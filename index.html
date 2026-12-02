@@ -56,6 +56,15 @@ details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}de
 .cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}
 .cap{font-size:13px;color:var(--muted);margin:0 0 12px}
 h2.sub{font-size:19px;margin:22px 0 4px}
+.site{display:block;padding:0;min-height:32px;font-size:15px;color:var(--muted);text-decoration:none;font-weight:bold}
+.links{display:flex;justify-content:space-between;gap:12px}
+.sphoto{margin:0 0 12px}.sphoto img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px}.sphoto figcaption{font-size:14px;color:var(--muted);margin-top:4px}
+.erow{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;margin:0 0 8px}.erow input{margin:0}
+.erow .ph{width:56px;height:56px;border-radius:10px;border:2px dashed var(--line);background:var(--card) center/cover no-repeat;color:var(--muted);font-size:12px;padding:0}
+.erow .x{width:44px;height:44px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font-size:20px}
+.danger{color:#C41230;border-color:#C41230}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:17px}.srow b{flex:1}.srow small{color:var(--muted)}
+.sitem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.sitem b{flex:1 1 100%}.sitem .link{padding:6px 0;min-height:36px;margin-right:14px}
 .trend{margin:14px 0 4px}.trend h3{font-size:15px;margin:0 0 6px}.cv.tr{height:170px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
@@ -72,6 +81,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
 <header><b>ACE ELECTRIC</b><span>Vibration Check</span></header>
 <main>
   <section id="home">
+    <button class="link site" id="siteName" hidden></button>
     <h1>Which machine?</h1>
     <div id="list"></div>
     <button class="plain" id="addBtn">+ Add a machine</button>
@@ -95,12 +105,14 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
       <label>New spot name<input id="spotName" placeholder="e.g. Pump bearing" autocomplete="off" enterkeyhint="done"></label>
       <div class="pair"><button class="plain" type="button" id="spotCancel">Cancel</button><button class="big" type="submit">Add spot</button></div>
     </form>
+    <p class="note" id="spotStep" hidden></p>
+    <figure class="sphoto" id="spotFig" hidden><img id="spotImg" alt=""><figcaption id="spotCap"></figcaption></figure>
     <div class="seg" id="mode"><button data-m="sensor">Sensor</button><button data-m="mic">Phone mic</button></div>
     <ol class="how" id="how"></ol>
     <button class="go ring" id="goBtn">START</button>
     <input type="file" id="pick" accept=".wav,audio/*" hidden>
     <div class="warn" id="noMic" hidden>This page can't listen to the sensor here, so tap the button to pick a recording instead.</div>
-    <button class="link" id="checkBack">← Back to machines</button>
+    <div class="links"><button class="link" id="checkBack">← Back to machines</button><button class="link" id="editBtn">Edit machine</button></div>
   </section>
 
   <section id="res" hidden>
@@ -113,6 +125,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <div class="trend" id="rTrend"><h3>Trend at this spot</h3><canvas class="cv tr" id="cTrend"></canvas><p class="cap" id="cTrendCap"></p></div>
     <p class="say" id="rSay"></p>
     <div class="warn" id="rMic" hidden></div>
+    <button class="big" id="nextBtn" hidden></button>
     <button class="big" id="sendBtn">Send to Ace</button>
     <div id="sendHelp" class="note" hidden></div>
     <button class="plain" id="againBtn">Check again</button>
@@ -126,6 +139,32 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     </details>
   </section>
 
+  <section id="edit" hidden>
+    <h1>Edit machine</h1>
+    <form id="editForm">
+      <label>Machine name<input id="eName" required autocomplete="off" enterkeyhint="next"></label>
+      <label>Machine type<select id="eType"></select></label>
+      <label>Speed in RPM, from the nameplate (optional)<input id="eRpm" type="number" inputmode="numeric" enterkeyhint="done"></label>
+      <h2 class="sub">Spots</h2>
+      <p class="note">Checked in this order. A photo shows everyone where to put the sensor.</p>
+      <div id="eSpots"></div>
+      <button class="plain" type="button" id="eAdd">+ Add a spot</button>
+      <div class="pair"><button class="plain" type="button" id="editCancel">Cancel</button><button class="big" type="submit">Save</button></div>
+    </form>
+    <input type="file" id="ePhoto" accept="image/*" capture="environment" hidden>
+    <button class="plain danger" id="delMachine">Delete this machine</button>
+  </section>
+
+  <section id="sum" hidden>
+    <div class="result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale" id="sScale"></div></div>
+    <p class="hear" id="sHear"></p>
+    <p class="why" id="sWhy"></p>
+    <div id="sRows"></div>
+    <button class="big" id="sSend">Send all to Ace</button>
+    <div id="sHelp" class="note" hidden></div>
+    <button class="plain" id="sDone">Done</button>
+  </section>
+
   <section id="set" hidden>
     <h1>Settings</h1>
     <form id="setForm">
@@ -134,6 +173,11 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <label>Your name or site (goes on each reading)<input id="sWho" autocomplete="off" enterkeyhint="done"></label>
     <div class="pair"><button class="plain" type="button" id="setCancel">Cancel</button><button class="big" type="submit">Save</button></div>
     </form>
+    <h2 class="sub">Sites</h2>
+    <p class="note">Each customer site keeps its own machines. Sharing a site's link sets up only that site on the other phone.</p>
+    <div id="siteList"></div>
+    <button class="plain" id="siteNew">+ New site</button>
+    <div class="note" id="siteHelp" hidden></div>
     <h2 class="sub">For Ace</h2>
     <p class="note">Open a recording someone sent from this page to see the same result screen they saw. Save it from the email to Files first.</p>
     <button class="plain" id="openBtn">Open a reading</button>
@@ -261,11 +305,17 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
 {
 const $ = id => document.getElementById(id);
 const KEY = 'ace-vib-check-v1';
-let D = { machines:[], fsG:115.6, mail:'j.naisbitt@aceelectricmotor.com', who:'', mode:'sensor' };
-try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && Array.isArray(s.machines)) D = { ...D, ...s }; }catch(e){}
+let D = { machines:[], sites:null, site:null, fsG:115.6, mail:'j.naisbitt@aceelectricmotor.com', who:'', mode:'sensor' };
+try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && (Array.isArray(s.machines) || Array.isArray(s.sites))) D = { ...D, ...s }; }catch(e){}
+// Each customer site keeps its own machines. Older saves had one list: it becomes the first site.
+if(!Array.isArray(D.sites) || !D.sites.length) D.sites = [{ id:'main', name:'', machines:D.machines || [] }];
 // Each machine has spots (places you check). Older saves had one result per machine: it becomes the first spot.
-D.machines.forEach(m => { if(!m.spots) m.spots = [{ id:'main', name:'Motor', last:m.last || null, base:null }]; delete m.last; });
-const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){} };
+D.sites.forEach(st => st.machines.forEach(m => { if(!m.spots) m.spots = [{ id:'main', name:'Motor', last:m.last || null, base:null }]; delete m.last; }));
+const siteOf = id => D.sites.find(x => x.id === id) || D.sites[0];
+function useSite(id){ const st = siteOf(id); D.site = st.id; D.machines = st.machines; return st; }
+useSite(D.site);
+const save = () => { try{ const { machines, ...keep } = D; localStorage.setItem(KEY, JSON.stringify(keep)); }catch(e){} };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Five levels, 1 (best) to 5 (worst).
 const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
 const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do yet. Check again next time.', 'Send this to Ace so we can take a look.', 'Send this to Ace and plan a repair.', 'Send this to Ace now.'];
@@ -278,11 +328,13 @@ const louderLevel = d => d < 2 ? 1 : d < 4 ? 2 : d < 6 ? 3 : d <= 8 ? 4 : 5;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cur = null, spot = null, last = null;
 
-function show(id){ ['home','add','check','res','set'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
+function show(id){ ['home','add','check','res','set','edit','sum'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
 function machineState(m){ let lv = 0, t = 0;
   m.spots.forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } }); return { lv, t }; }
 function renderHome(){
+  const st = siteOf(D.site); $('siteName').hidden = !st.name && D.sites.length < 2;
+  $('siteName').textContent = (st.name || 'My machines') + (D.sites.length > 1 ? '  ·  switch site' : '');
   $('empty').hidden = D.machines.length > 0;
   $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m);
     return `<button class="m" data-i="${i}"><span class="dot L${st.lv}"></span><span>${esc(m.name)}<small>${st.lv ? esc(WORD[st.lv].toLowerCase() + ' · ' + fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span></button>`; }).join('');
@@ -294,7 +346,7 @@ $('aName').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('aRpm
 $('sMail').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('sWho').focus(); } };
 $('addForm').onsubmit = e => { e.preventDefault(); const name = $('aName').value.trim(); if(!name) return $('aName').focus(); document.activeElement && document.activeElement.blur();
   const type = $('aType').value || 'motor', names = (TYPES.find(t => t[0] === type) || TYPES[0])[2];
-  const m = { id:Date.now().toString(36), name, type, rpm:Number($('aRpm').value) || null, spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }; D.machines.push(m); save(); openCheck(m); };
+  const m = { id:uid(), name, type, rpm:Number($('aRpm').value) || null, spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }; D.machines.push(m); save(); openCheck(m); };
 
 // ---------- check screen: spot + sensor or phone mic ----------
 const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!(window.AudioContext || window.webkitAudioContext);
@@ -302,18 +354,22 @@ let micBlocked = !canListen;
 const HOW = {
   sensor:['Plug the sensor into the phone.', 'Stick the sensor on this spot.', 'Tap <b>START</b> and hold still.'],
   mic:['Unplug the sensor.', "Hold the phone's bottom edge about an inch from this spot, the same way every time.", 'Tap <b>START</b> and hold still.'] };
-function openCheck(m, keepSpot){ cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name; renderCheck(); show('check'); }
+let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
+function openCheck(m, keepSpot){ if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name; renderCheck(); show('check'); }
 function renderCheck(){
   $('spots').innerHTML = cur.spots.map((s, i) => `<button class="chip${s === spot ? ' on' : ''}" data-i="${i}"><span class="dot L${s.last ? lvOf(s.last.level) : 0}"></span>${esc(s.name)}</button>`).join('') + '<button class="chip add" id="spotAdd">+ Spot</button>';
   $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { spot = cur.spots[+b.dataset.i]; renderCheck(); });
   $('spotAdd').onclick = () => { $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };
   [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === D.mode));
   $('how').innerHTML = HOW[D.mode].map(t => `<li>${t}</li>`).join('');
+  const n = cur.spots.length, i = cur.spots.indexOf(spot); $('spotStep').hidden = n < 2;
+  $('spotStep').textContent = `Spot ${i + 1} of ${n}: ${spot.name}. Check every spot and you get one read for the whole machine.`;
+  $('spotFig').hidden = !spot.photo; if(spot.photo){ $('spotImg').src = spot.photo; $('spotCap').textContent = D.mode === 'mic' ? 'Hold the phone here.' : 'Put the sensor here.'; }
   const b = $('goBtn'); b.disabled = false; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
   $('noMic').hidden = !micBlocked; $('noMic').textContent = "This page can't use the microphone here, so tap the button to pick a recording instead."; }
 [...$('mode').children].forEach(b => b.onclick = () => { D.mode = b.dataset.m; save(); renderCheck(); });
 $('spotForm').onsubmit = e => { e.preventDefault(); const n = $('spotName').value.trim(); if(!n) return;
-  spot = { id:Date.now().toString(36), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
+  spot = { id:uid(), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
 $('spotCancel').onclick = () => { $('spotForm').hidden = true; };
 $('checkBack').onclick = renderHome;
 
@@ -561,7 +617,7 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
   $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
   $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.</p>' : '';
-  last.match = M; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
+  last.match = M; last.ins = ins; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   $('rWhere').textContent = cur.name + ' · ' + spot.name;
   if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];
@@ -578,6 +634,11 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
   $('rFrom').hidden = !rv; $('rFrom').textContent = rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
   ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
+  if(!rv){ last.photo = spot.photo || null; if(round.mid === cur.id) round.res[spot.id] = last; }
+  const multi = !rv && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
+  $('nextBtn').hidden = !multi; $('sendBtn').className = multi ? 'plain' : 'big';
+  if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
+  $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
   show('res'); drawTrend(); drawCharts();
   last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30); }
 $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t }; save(); $('baseBtn').textContent = 'Saved as normal'; };
@@ -695,6 +756,9 @@ async function reportPng(){
   for(let i = 1; i <= 5; i++){ g.globalAlpha = i <= r.status ? 1 : .35; panel(g, W / 2 - 150 + (i - 1) * 61, 216, 56, 9, i <= r.status ? fg : '#fff'); } g.globalAlpha = 1;
   g.textAlign = 'left'; let y = 290;
   g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, new Date(last.t).toLocaleString('en-US') + (last.who ? ' · ' + last.who : ''), P, y, IW, 20) + 8;
+  if(last.photo){ const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); setTimeout(() => ok(null), 2000); i.src = last.photo; });
+    if(im){ const h = 220, w2 = Math.min(IW, im.width * h / im.height); g.save(); g.beginPath(); if(g.roundRect) g.roundRect(P, y, w2, h, 10); else g.rect(P, y, w2, h); g.clip(); g.drawImage(im, P, y, w2, h); g.restore();
+      g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; g.fillText('Where the reading was taken', P, y + h + 18); y += h + 34; } }
   g.fillStyle = '#1d1d1d'; g.font = 'bold 21px Arial'; y = wrapText(g, $('rHear').textContent, P, y, IW, 28) + 6;
   g.font = '17px Arial'; y = wrapText(g, $('rWhy').textContent, P, y, IW, 24) + 4;
   if($('rRef').textContent){ g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rRef').textContent, P, y, IW, 19) + 6; }
@@ -756,6 +820,105 @@ $('sendBtn').onclick = async () => {
 $('againBtn').onclick = () => openCheck(cur, true);
 $('doneBtn').onclick = () => { if(last && last.review){ $('sendBtn').hidden = $('againBtn').hidden = false; } renderHome(); };
 
+// ---------- edit a machine: name, type, speed, spots (order, photo, delete) ----------
+let eSpots = [], ePhotoFor = -1;
+$('eType').innerHTML = TYPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+function renderESpots(){
+  $('eSpots').innerHTML = eSpots.map((x, i) => `<div class="erow"><button type="button" class="ph" data-p="${i}" style="${x.photo ? `background-image:url(${x.photo});border-style:solid` : ''}">${x.photo ? '' : 'Photo'}</button><input data-n="${i}" value="${esc(x.name)}" autocomplete="off"><button type="button" class="x" data-x="${i}" aria-label="Delete spot">✕</button></div>`).join('');
+  $('eSpots').querySelectorAll('[data-n]').forEach(el => el.oninput = () => { eSpots[+el.dataset.n].name = el.value; });
+  $('eSpots').querySelectorAll('[data-p]').forEach(el => el.onclick = () => { ePhotoFor = +el.dataset.p; $('ePhoto').click(); });
+  $('eSpots').querySelectorAll('[data-x]').forEach(el => el.onclick = () => { const x = eSpots[+el.dataset.x];
+    if(eSpots.length < 2) return alert('A machine needs at least one spot.');
+    if((x.last || x.hist) && !confirm(`Delete the spot "${x.name}" and its readings?`)) return;
+    eSpots.splice(+el.dataset.x, 1); renderESpots(); }); }
+$('editBtn').onclick = () => { $('eName').value = cur.name; $('eType').value = typeOf(cur); $('eRpm').value = cur.rpm || ''; eSpots = cur.spots.map(x => ({ ...x })); renderESpots(); show('edit'); };
+$('eAdd').onclick = () => { eSpots.push({ id:uid(), name:'Spot ' + (eSpots.length + 1), last:null, base:null }); renderESpots(); const ins = $('eSpots').querySelectorAll('input'); ins[ins.length - 1].focus(); ins[ins.length - 1].select(); };
+$('editCancel').onclick = () => openCheck(cur, true);
+$('editForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur();
+  cur.name = $('eName').value.trim() || cur.name; cur.type = $('eType').value || 'motor'; cur.rpm = Number($('eRpm').value) || null;
+  cur.spots = eSpots.map(x => ({ ...x, name:x.name.trim() || 'Spot' })); save(); openCheck(cur, true); };
+$('delMachine').onclick = () => { if(!confirm(`Delete ${cur.name} and all its readings from this phone?`)) return;
+  const i = D.machines.indexOf(cur); if(i >= 0) D.machines.splice(i, 1); save(); renderHome(); };
+// photos are shrunk to about 640 px so many fit on the phone
+$('ePhoto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if(!f || ePhotoFor < 0) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => { const k = Math.min(1, 640 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); eSpots[ePhotoFor].photo = c.toDataURL('image/jpeg', 0.7); URL.revokeObjectURL(url); renderESpots(); };
+  img.src = url; };
+
+// ---------- the whole machine: every spot from this visit, read together ----------
+function machineRead(list){
+  const ty = typeOf(cur), lv = Math.max(...list.map(x => x.r.status)), byLv = (a, b) => b.r.status - a.r.status || (b.r.overall || 0) - (a.r.overall || 0);
+  const worst = [...list].sort(byLv)[0], val = x => x.r.mode === 'sensor' ? `${x.r.overall.toFixed(3)} in/s` : WORD[x.r.status];
+  if(lv <= 2) return { lv, worst, hear:`All ${list.length} spots are in good shape.`, why:'Nothing to do now. Check again next time.' };
+  let hear = `${worst.spot} is the worst spot, ${WORD[worst.r.status]} at ${val(worst)}.`, why = '';
+  const sens = list.filter(x => x.r.mode === 'sensor');
+  if(sens.length >= 2){ const hi = sens.reduce((a, b) => b.r.overall > a.r.overall ? b : a), lo = sens.reduce((a, b) => b.r.overall < a.r.overall ? b : a), ratio = hi.r.overall / Math.max(lo.r.overall, 1e-6);
+    hear += ratio >= 1.5 ? ` It shakes ${ratio.toFixed(1)} times more at ${hi.spot} than at ${lo.spot}, so the problem is most likely at or near ${hi.spot}.` : ' The shaking is about the same at every spot, so it is likely the whole machine or its base.';
+    const tops = sens.map(x => x.match && x.match[0] && x.match[0].pct >= 50 ? x.match[0].name : '').filter(Boolean);
+    if(tops.length >= 2 && tops.every(t => t === tops[0])){ const t = tops[0].toLowerCase();
+      if(/misalign|sheave/.test(t)) why = ty === 'belt_fan' ? 'Both spots show the same strong 2x pattern, which points to sheave misalignment more than one loose foot. Recommendation: check sheave alignment, then the motor base bolts and belt tension.'
+        : ty === 'cc_pump' || ty === 'dd_fan' ? 'Every spot shows the same strong 2x pattern. With no coupling, that points to the base or a bent shaft. Recommendation: tighten the base bolts, check for soft foot, then have the shaft runout checked.'
+        : 'Both sides show the same strong 2x pattern, which points to misalignment between the motor and what it drives, more than one loose foot. Recommendation: check soft foot, then have the shafts laser aligned.';
+      else if(/imbalance|unbalance/.test(t)) why = `Every spot shows imbalance, strongest at ${hi.spot}. Recommendation: start with what turns at ${hi.spot}: clean and inspect it, then have it balanced.`;
+      else if(/loose/.test(t)) why = `Every spot shows looseness, worst at ${hi.spot}. Recommendation: tighten the base and bearing housing bolts there first.`; } }
+  else { const mic = list.filter(x => x.r.mode === 'mic' && x.r.change != null); if(mic.length >= 2){ const m = mic.reduce((a, b) => b.r.change > a.r.change ? b : a); hear += ` The biggest change from normal is at ${m.spot} (${m.r.change >= 0 ? '+' : ''}${m.r.change} dB).`; } }
+  if(!why) why = worst.ins ? worst.ins.why : '';
+  return { lv, worst, hear, why }; }
+function showSummary(){
+  const list = cur.spots.map(x => round.res[x.id]).filter(Boolean); if(!list.length) return;
+  const M = machineRead(list), [bg] = LVC[M.lv];
+  $('sBox').className = 'result L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${cur.name} · ${list.length} spots`;
+  const sens = list.filter(x => x.r.mode === 'sensor'); $('sNum').textContent = sens.length ? `highest ${Math.max(...sens.map(x => x.r.overall)).toFixed(3)} in/s` : 'Phone mic';
+  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.lv ? 'on' : ''}"></i>`).join('');
+  $('sHear').textContent = M.hear; $('sWhy').textContent = M.why;
+  $('sRows').innerHTML = list.map(x => `<div class="srow"><span class="dot L${x.r.status}"></span><b>${esc(x.spot)}</b><span>${WORD[x.r.status]}<br><small>${x.r.mode === 'sensor' ? x.r.overall.toFixed(3) + ' in/s' : 'phone mic'}</small></span></div>`).join('');
+  $('sHelp').hidden = true; $('sSend').textContent = 'Send all to Ace'; last.sum = { M, list }; show('sum'); }
+$('sDone').onclick = renderHome;
+$('sSend').onclick = async () => { const { M, list } = last.sum, when = new Date().toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
+  const subject = `Vibration check: ${cur.name}, ${list.length} spots – ${WORD[M.lv]}`;
+  const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s` : ', phone mic') + (x.ins ? `. ${x.ins.hear}` : '')).join('\n');
+  const files = list.flatMap(x => [x.png, x.file]).filter(Boolean), data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
+  try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : navigator.canShare({ ...data, files:files.filter(f => f.type !== 'image/png') }) ? { ...data, files:files.filter(f => f.type !== 'image/png') } : null;
+    if(ok){ await navigator.share(ok); $('sSend').textContent = 'Send again'; return; } } }
+  catch(e){ if(e.name === 'AbortError') return; }
+  $('sHelp').hidden = false; $('sHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}">open email</a>, and attach each spot's picture and recording.`; };
+
+// ---------- sites ----------
+const b64e = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+function siteLink(st){ const j = { v:1, id:st.id, name:st.name, mail:D.mail, machines:st.machines.map(m => ({ id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, spots:m.spots.map(x => ({ id:x.id, name:x.name })) })) };
+  return location.origin + location.pathname + '#site=' + b64e(JSON.stringify(j)); }
+// Opening a site's link adds only that site (or updates it). On a phone with nothing saved yet, it is the only site.
+function importSite(){ const mm = location.hash.match(/site=([\w-]+)/); if(!mm) return;
+  try{ const j = JSON.parse(b64d(mm[1])); if(!j || !j.id || !Array.isArray(j.machines)) return;
+    if(D.sites.length === 1 && D.sites[0].id === 'main' && !D.sites[0].machines.length) D.sites = [];
+    let st = D.sites.find(x => x.id === j.id); if(!st){ st = { id:j.id, name:j.name || 'Site', machines:[] }; D.sites.push(st); } st.name = j.name || st.name;
+    j.machines.forEach(jm => { let m = st.machines.find(x => x.id === jm.id);
+      if(!m){ m = { id:jm.id, name:jm.name, type:jm.type || 'motor', rpm:jm.rpm || null, spots:[] }; st.machines.push(m); } else Object.assign(m, { name:jm.name, type:jm.type || 'motor', rpm:jm.rpm || null });
+      (jm.spots || []).forEach(js => { const x = m.spots.find(y => y.id === js.id); if(x) x.name = js.name; else m.spots.push({ id:js.id, name:js.name, last:null, base:null }); });
+      if(!m.spots.length) m.spots.push({ id:'main', name:'Motor', last:null, base:null }); });
+    if(j.mail) D.mail = j.mail; useSite(st.id); save(); }
+  catch(e){ console.warn(e); }
+  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} }
+function renderSites(){
+  $('siteList').innerHTML = D.sites.map((st, i) => `<div class="sitem"><b>${st.id === D.site ? '● ' : ''}${esc(st.name || 'My machines')} <small>· ${st.machines.length} machine${st.machines.length === 1 ? '' : 's'}</small></b>`
+    + (st.id === D.site ? '' : `<button class="link" data-open="${i}">Open</button>`) + `<button class="link" data-share="${i}">Share link</button><button class="link" data-ren="${i}">Rename</button><button class="link danger" data-del="${i}">Delete</button></div>`).join('');
+  const at = (k, f) => $('siteList').querySelectorAll(`[data-${k}]`).forEach(b => b.onclick = () => f(D.sites[+b.dataset[k]]));
+  at('open', st => { useSite(st.id); save(); renderHome(); });
+  at('ren', st => { const n = prompt('Site name (customer and plant)', st.name || ''); if(n != null){ st.name = n.trim(); save(); renderSites(); } });
+  at('del', st => { if(!confirm(`Delete ${st.name || 'this site'} and all its machines and readings from this phone?`)) return;
+    D.sites.splice(D.sites.indexOf(st), 1); if(!D.sites.length) D.sites.push({ id:'main', name:'', machines:[] }); useSite(D.site === st.id ? D.sites[0].id : D.site); save(); renderSites(); });
+  at('share', async st => { if(st.id === 'main'){ const was = D.site === st.id; st.id = uid(); if(was) D.site = st.id; save(); }   // a shared site needs its own id
+    if(!st.name){ const n = prompt('Name this site first (customer and plant)', ''); if(!n) return; st.name = n.trim(); save(); renderSites(); }
+    const url = siteLink(st), data = { title:`Ace Vibration Check: ${st.name}`, text:`Your machines for ${st.name}. Open this on your phone to check them.`, url };
+    try{ if(navigator.share){ await navigator.share(data); return; } }catch(e){ if(e.name === 'AbortError') return; }
+    $('siteHelp').hidden = false; $('siteHelp').innerHTML = `Send this link to the customer: <button class="link" id="siteCopy">Copy the link</button>`;
+    $('siteCopy').onclick = async () => { try{ await navigator.clipboard.writeText(url); $('siteCopy').textContent = 'Copied'; }catch(e){ $('siteCopy').textContent = 'Copy failed'; } }; }); }
+$('siteNew').onclick = () => { const n = prompt('New site name (customer and plant)', ''); if(!n || !n.trim()) return;
+  const st = { id:uid(), name:n.trim(), machines:[] }; D.sites.push(st); useSite(st.id); save(); renderHome(); };
+$('siteName').onclick = () => { $('setBtn').onclick(); };
+
 // Ace opens a recording someone sent and sees the same result screen they saw (nothing is saved on this phone).
 $('openBtn').onclick = () => { $('openErr').hidden = true; $('openPick').click(); };
 $('openPick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
@@ -767,7 +930,7 @@ $('openPick').onchange = async e => { const f = e.target.files[0]; e.target.valu
     if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }
   catch(err){ $('openErr').hidden = false; $('openErr').textContent = "That file couldn't be read. Open a WAV recording sent from this page."; } };
 
-$('setBtn').onclick = () => { $('sFs').value = String(D.fsG); $('sMail').value = D.mail; $('sWho').value = D.who; show('set'); };
+$('setBtn').onclick = () => { renderSites(); $('siteHelp').hidden = true; $('sFs').value = String(D.fsG); $('sMail').value = D.mail; $('sWho').value = D.who; show('set'); };
 $('setCancel').onclick = renderHome;
 $('setForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur(); D.fsG = Number($('sFs').value) || 115.6; D.mail = $('sMail').value.trim() || D.mail; D.who = $('sWho').value.trim(); save(); renderHome(); };
 
@@ -781,7 +944,7 @@ const keepInView = () => { const el = document.activeElement; if(!isField(el)) r
 document.addEventListener('focusin', e => { if(isField(e.target)){ document.body.classList.add('typing'); setTimeout(keepInView, 300); } });
 document.addEventListener('focusout', () => setTimeout(() => { if(!isField(document.activeElement)) document.body.classList.remove('typing'); }, 50));
 if(window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(keepInView, 50));
-save(); renderHome();
+importSite(); save(); renderHome();
 }
 </script>
 </body>

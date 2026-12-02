@@ -63,6 +63,9 @@ h2.sub{font-size:19px;margin:22px 0 4px}
 .erow .ph{width:56px;height:56px;border-radius:10px;border:2px dashed var(--line);background:var(--card) center/cover no-repeat;color:var(--muted);font-size:12px;padding:0}
 .erow .x{width:44px;height:44px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font-size:20px}
 .danger{color:#C41230;border-color:#C41230}
+.ocount{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.ocount span{padding:8px 12px;border-radius:18px;font-weight:bold;font-size:15px}
+.orow{display:grid;grid-template-columns:1fr 110px;gap:4px 12px;align-items:center;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit}
+.orow b{font-size:18px}.orow small{display:block;color:var(--muted);font-size:14px}.orow canvas{width:110px;height:40px;background:#121212;border-radius:6px}
 .srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:17px}.srow b{flex:1}.srow small{color:var(--muted)}
 .sitem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.sitem b{flex:1 1 100%}.sitem .link{padding:6px 0;min-height:36px;margin-right:14px}
 .trend{margin:14px 0 4px}.trend h3{font-size:15px;margin:0 0 6px}.cv.tr{height:170px}
@@ -84,6 +87,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <button class="link site" id="siteName" hidden></button>
     <h1>Which machine?</h1>
     <div id="list"></div>
+    <button class="plain" id="ovrBtn" hidden>Site overview</button>
     <button class="plain" id="addBtn">+ Add a machine</button>
     <p class="note" id="empty">Add each machine once. After that, tap its name to check it.</p>
   </section>
@@ -153,6 +157,14 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     </form>
     <input type="file" id="ePhoto" accept="image/*" capture="environment" hidden>
     <button class="plain danger" id="delMachine">Delete this machine</button>
+  </section>
+
+  <section id="ovr" hidden>
+    <h1 id="oName"></h1>
+    <div class="ocount" id="oCount"></div>
+    <div class="trend"><h3>Site health over time</h3><canvas class="cv tr" id="cSite"></canvas><p class="cap" id="cSiteCap"></p></div>
+    <div id="oRows"></div>
+    <button class="plain" id="oBack">Back to machines</button>
   </section>
 
   <section id="sum" hidden>
@@ -328,14 +340,14 @@ const louderLevel = d => d < 2 ? 1 : d < 4 ? 2 : d < 6 ? 3 : d <= 8 ? 4 : 5;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cur = null, spot = null, last = null;
 
-function show(id){ ['home','add','check','res','set','edit','sum'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
+function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
 function machineState(m){ let lv = 0, t = 0;
   m.spots.forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } }); return { lv, t }; }
 function renderHome(){
   const st = siteOf(D.site); $('siteName').hidden = !st.name && D.sites.length < 2;
   $('siteName').textContent = (st.name || 'My machines') + (D.sites.length > 1 ? '  ·  switch site' : '');
-  $('empty').hidden = D.machines.length > 0;
+  $('empty').hidden = D.machines.length > 0; $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
   $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m);
     return `<button class="m" data-i="${i}"><span class="dot L${st.lv}"></span><span>${esc(m.name)}<small>${st.lv ? esc(WORD[st.lv].toLowerCase() + ' · ' + fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span></button>`; }).join('');
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
@@ -693,7 +705,7 @@ const ZONES = [0.03, 0.07, 0.11, 0.18];   // sensor in/s, the same limits as the
 function trendScale(pts, mode){
   if(mode === 'sensor'){ const top = Math.max(0.25, ...pts.map(p => p.val * 1.15)); return { lo:0, top, v:p => p.val, ticks:ZONES, fmt:v => v.toFixed(2),
     levelAt:v => v < ZONES[0] ? 1 : v < ZONES[1] ? 2 : v < ZONES[2] ? 3 : v <= ZONES[3] ? 4 : 5 }; }
-  return { lo:0.5, top:5.5, v:p => lvOf(p.level), ticks:[1.5, 2.5, 3.5, 4.5], fmt:v => String(Math.round(v - .5)), levelAt:v => Math.max(1, Math.min(5, Math.round(v))) }; }
+  return { lo:0.5, top:5.5, v:p => p.y != null ? p.y : lvOf(p.level), ticks:[1.5, 2.5, 3.5, 4.5], fmt:v => String(Math.round(v - .5)), levelAt:v => Math.max(1, Math.min(5, Math.round(v))) }; }
 function chartTrend(g, W, H, pts, mode){
   const L = 40, R = 16, T = 14, B = 20, sc = trendScale(pts, mode), X = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
   const Y = v => T + (H - T - B) * (1 - (Math.min(v, sc.top) - sc.lo) / (sc.top - sc.lo)), y0 = Y(sc.lo);
@@ -883,6 +895,40 @@ $('sSend').onclick = async () => { const { M, list } = last.sum, when = new Date
     if(ok){ await navigator.share(ok); $('sSend').textContent = 'Send again'; return; } } }
   catch(e){ if(e.name === 'AbortError') return; }
   $('sHelp').hidden = false; $('sHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}">open email</a>, and attach each spot's picture and recording.`; };
+
+// ---------- site overview: every machine's level now, and the site's health over time ----------
+const histOf = x => x.hist || (x.last ? [x.last] : []);
+function siteTrend(){   // each day with checks: the average of every checked machine's latest level
+  const ev = []; D.machines.forEach(m => m.spots.forEach(x => histOf(x).forEach(h => ev.push({ t:h.t, lv:lvOf(h.level), k:m.id + '/' + x.id, m:m.id }))));
+  ev.sort((a, b) => a.t - b.t); const spotLv = {}, pts = [];
+  ev.forEach((e, i) => { spotLv[e.k] = e.lv; const day = new Date(e.t).toDateString();
+    if(i < ev.length - 1 && new Date(ev[i + 1].t).toDateString() === day) return;
+    const mLv = {}; Object.entries(spotLv).forEach(([k, v]) => { const mid = k.split('/')[0]; mLv[mid] = Math.max(mLv[mid] || 0, v); });
+    const vals = Object.values(mLv), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    pts.push({ t:e.t, y:Math.round(avg * 10) / 10, level:Math.max(1, Math.min(5, Math.round(avg))), n:vals.length }); });
+  return pts.slice(-30); }
+function machineHist(m){ const a = []; m.spots.forEach(x => histOf(x).forEach(h => a.push({ t:h.t, lv:lvOf(h.level) }))); return a.sort((p, q) => p.t - q.t).slice(-20); }
+function spark(c, pts){ const W = 110, H = 40, r = window.devicePixelRatio || 1; c.width = W * r; c.height = H * r; const g = c.getContext('2d'); if(!g || !pts.length) return;
+  g.setTransform(r, 0, 0, r, 0, 0); const X = i => pts.length < 2 ? W / 2 : 8 + (W - 16) * i / (pts.length - 1), Y = l => 6 + (H - 12) * (5 - l) / 4;
+  if(pts.length > 1){ g.beginPath(); g.moveTo(X(0), H); pts.forEach((p, i) => g.lineTo(X(i), Y(p.lv))); g.lineTo(X(pts.length - 1), H); g.closePath();
+    const gr = g.createLinearGradient(0, H, 0, 0); [1, 2, 3, 4, 5].forEach(l => gr.addColorStop((l - 1) / 4, LVC[l][0] + '66')); g.fillStyle = gr; g.fill();
+    for(let i = 1; i < pts.length; i++){ g.strokeStyle = LVC[Math.max(pts[i - 1].lv, pts[i].lv) || 1][0]; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(X(i - 1), Y(pts[i - 1].lv)); g.lineTo(X(i), Y(pts[i].lv)); g.stroke(); } }
+  const lp = pts[pts.length - 1]; g.beginPath(); g.arc(X(pts.length - 1), Y(lp.lv), 4.5, 0, Math.PI * 2); g.fillStyle = LVC[lp.lv || 1][0]; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); }
+function renderOverview(){
+  const st = siteOf(D.site); $('oName').textContent = st.name || 'My machines';
+  const ms = D.machines.map(m => ({ m, s:machineState(m), h:machineHist(m) })).sort((a, b) => b.s.lv - a.s.lv || a.m.name.localeCompare(b.m.name));
+  const cnt = [0, 0, 0, 0, 0, 0]; ms.forEach(x => cnt[x.s.lv]++);
+  $('oCount').innerHTML = [5, 4, 3, 2, 1].filter(l => cnt[l]).map(l => `<span style="background:${LVC[l][0]};color:${LVC[l][1]}">${cnt[l]} ${WORD[l]}</span>`).join('') + (cnt[0] ? `<span style="background:var(--card)">${cnt[0]} not checked</span>` : '');
+  $('oRows').innerHTML = ms.map((x, i) => `<button class="orow" data-i="${i}"><span><b><span class="dot L${x.s.lv}" style="display:inline-block;vertical-align:-2px;margin-right:8px"></span>${esc(x.m.name)}</b><small>${x.s.lv ? WORD[x.s.lv] + ' · ' + fmtDate(x.s.t) : 'not checked yet'}${x.m.spots.length > 1 ? ' · ' + x.m.spots.length + ' spots' : ''}</small></span><canvas></canvas></button>`).join('');
+  $('oRows').querySelectorAll('.orow').forEach(b => { const x = ms[+b.dataset.i]; spark(b.querySelector('canvas'), x.h); b.onclick = () => openCheck(x.m); });
+  show('ovr');
+  const pts = siteTrend(), c = canvas('cSite');
+  if(c && pts.length) chartTrend(c.g, c.W, c.H, pts, 'level');
+  const worst = ms.find(x => x.s.lv >= 3);
+  $('cSiteCap').textContent = !pts.length ? 'No checks yet.' : (pts.length < 2 ? `First day of checks: average level ${pts[0].y} across ${pts[0].n} machine${pts[0].n === 1 ? '' : 's'}.`
+    : `Average level across the site went from ${pts[0].y} on ${fmtDate(pts[0].t)} to ${pts[pts.length - 1].y} now (1 is GOOD, 5 is CALL ACE).`) + (worst ? ` Needs attention: ${worst.m.name} (${WORD[worst.s.lv]}).` : ''); }
+$('ovrBtn').onclick = renderOverview;
+$('oBack').onclick = renderHome;
 
 // ---------- sites ----------
 const b64e = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

@@ -55,6 +55,7 @@ ol.how{padding-left:26px;font-size:20px;margin:0 0 8px}ol.how li{margin:0 0 10px
 details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}details.ch summary{font-size:17px;font-weight:bold;min-height:44px;display:flex;align-items:center;cursor:pointer}
 .cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}
 .cap{font-size:13px;color:var(--muted);margin:0 0 12px}
+h2.sub{font-size:19px;margin:22px 0 4px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
 form label{display:block}
@@ -103,6 +104,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
 
   <section id="res" hidden>
     <div class="result" id="rBox"><div class="where" id="rWhere"></div><div class="word" id="rWord"></div><div class="num" id="rNum"></div><div class="scale" id="rScale"></div></div>
+    <p class="note" id="rFrom" hidden></p>
     <p class="hear" id="rHear"></p>
     <p class="why" id="rWhy"></p>
     <p class="ref" id="rRef"></p>
@@ -130,6 +132,11 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <label>Your name or site (goes on each reading)<input id="sWho" autocomplete="off" enterkeyhint="done"></label>
     <div class="pair"><button class="plain" type="button" id="setCancel">Cancel</button><button class="big" type="submit">Save</button></div>
     </form>
+    <h2 class="sub">For Ace</h2>
+    <p class="note">Open a recording someone sent from this page to see the same result screen they saw. Save it from the email to Files first.</p>
+    <button class="plain" id="openBtn">Open a reading</button>
+    <input type="file" id="openPick" accept=".wav,audio/*" hidden>
+    <div class="warn" id="openErr" hidden></div>
     <p class="note">Five levels: 1 GOOD, 2 OKAY, 3 WATCH IT, 4 FIX SOON, 5 CALL ACE.</p>
     <p class="note">Sensor (in/s rms, ISO 10816-1 small machines): under 0.03, 0.03 to 0.07, 0.07 to 0.11, 0.11 to 0.18, over 0.18. A strong 2x running-speed peak is at least WATCH IT.</p>
     <p class="note">Phone mic: knock score under 4, 4 to 6, 6 to 9, 9 to 12, 12 and up; or louder than this spot's normal by under 2, 2 to 4, 4 to 6, 6 to 8, over 8 dB. The worse of the two counts. The first good check at a spot is saved as its normal.</p>
@@ -530,16 +537,20 @@ function patternMatch(r, sp){
 const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
 
 // ---------- result ----------
-function finish(w, micLabel, file){
-  let r, sp;
+function finish(w, micLabel, file, rv){   // rv: the reading's own details when Ace opens one that was sent
+  let r, sp; const baseUsed = spot.base;
   try{ sp = spectra(w);
     r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyze(w.x, w.sr, { rpm:cur.rpm, fsG:D.fsG }) };
     if(r.mode === 'sensor'){ r.status = sensorLevel(r); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; } }
   catch(e){ $('noMic').hidden = false; $('noMic').textContent = e.message; renderCheck(); return; }
-  const t = Date.now();
-  if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t };   // only a healthy sound becomes normal
-  const prev = spot.last; spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save();
-  last = { r, t, w, sp, machine:cur.name, spot:spot.name, file:file || wavFile(w, cur.name + '_' + spot.name, t) };
+  const t = rv ? rv.t : Date.now(), prev = spot.last;
+  if(!rv){
+    if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t };   // only a healthy sound becomes normal
+    spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save(); }
+  const who = rv ? rv.who || '' : D.who;
+  // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
+  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, base:baseUsed || null, prev:prev || null, label:micLabel || null };
+  last = { r, t, w, sp, who, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
   $('rBox').className = 'result L' + r.status; $('rWord').textContent = WORD[r.status];
   $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= r.status ? 'on' : ''}"></i>`).join('');
   const ins = insight(r, sp, prev); $('rHear').textContent = ins.hear; const M = patternMatch(r, sp), top = M[0];
@@ -561,7 +572,10 @@ function finish(w, micLabel, file){
   $('baseBtn').hidden = !(r.mode === 'mic' && !(r.first && r.status <= 2)); $('baseBtn').textContent = 'Make this sound the new normal';
   $('charts').open = false;
   $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
-  show('res'); drawCharts(); }
+  $('rFrom').hidden = !rv; $('rFrom').textContent = rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
+  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
+  show('res'); drawCharts();
+  last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30); }
 $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t }; save(); $('baseBtn').textContent = 'Saved as normal'; };
 
 // ---------- charts ----------
@@ -570,69 +584,134 @@ function canvas(id){ const c = $(id), W = c.clientWidth || 340, H = c.clientHeig
   c.width = W * r; c.height = H * r; const g = c.getContext('2d'); if(!g) return null; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
   g.font = '12px Arial'; return { g, W, H }; }
 function axisX(g, W, H, max, unit, L){ g.fillStyle = CH.text; g.textAlign = 'center'; const step = niceStep(max, W < 400 ? 4 : 6);
-  for(let v = 0; v <= max + 1e-9; v += step){ const x = L + (W - L - 4) * v / max; g.fillText(fmtTick(v) + (v + step > max ? ' ' + unit : ''), Math.min(x, W - 24), H - 3); } }
+  for(let v = 0; v <= max + 1e-9; v += step){ const x = L + (W - L - 4) * v / max; g.fillText(fmtTick(v) + (v + step > max ? ' ' + unit : ''), Math.min(Math.max(x, 6), W - 24), H - 3); } }
 const niceStep = (max, n) => { const raw = max / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
 const fmtTick = v => v >= 1000 ? (v / 1000) + 'k' : String(Math.round(v * 100) / 100);
+function chartWave(g, W, H, w){ const n = w.x.length, mid = (H - 16) / 2; let peak = 1e-9; for(let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(w.x[i]));
+  g.strokeStyle = CH.red; g.beginPath();
+  for(let px = 0; px < W; px++){ let lo = 1, hi = -1; for(let i = Math.floor(px * n / W); i < Math.floor((px + 1) * n / W); i++){ if(w.x[i] < lo) lo = w.x[i]; if(w.x[i] > hi) hi = w.x[i]; }
+    if(hi < lo) continue; g.moveTo(px + .5, mid - hi / peak * mid * .95); g.lineTo(px + .5, mid - lo / peak * mid * .95 + 1); }
+  g.stroke(); axisX(g, W, H, n / w.sr, 's', 0); }
+function chartSpec(g, W, H, sp, rpm){ const L = 4, B = 16, ys = sp.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70;
+  const f0 = 10, lx = Math.log(sp.fmax / f0), X = f => L + (W - L - 4) * Math.log(Math.max(f, f0) / f0) / lx, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
+  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
+  g.strokeStyle = CH.red; g.lineWidth = 1.5; g.beginPath(); sp.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
+  g.fillStyle = CH.text; g.textAlign = 'center'; const used = [];
+  sp.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
+    if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText(Math.round(f) + ' Hz', x, y); });
+  g.fillStyle = CH.text; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
+  g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 15); g.textAlign = 'left'; }
+function chartSg(g, W, H, sp){ const B = 16, cols = sp.sgram.cols; if(!cols.length) return;
+  let mx = -1e9; cols.forEach(col => col.forEach(v => { if(v > mx) mx = v; })); const lo = mx - 60, h = H - B, rows = cols[0].length;
+  const img = g.createImageData(W, h), d = img.data, fLo = 20, fTop = sp.sgram.fTop, bw = fTop / rows;
+  const yOf = f => (h - 1) * (1 - Math.log(f / fLo) / Math.log(fTop / fLo));   // pitch goes up the screen, spread out like the ear hears it
+  const rowOf = Array.from({ length:h }, (_, py) => Math.min(rows - 1, Math.max(0, Math.round(fLo * (fTop / fLo) ** (1 - py / (h - 1)) / bw) - 1)));
+  for(let px = 0; px < W; px++){ const col = cols[Math.min(cols.length - 1, Math.floor(px * cols.length / W))];
+    for(let py = 0; py < h; py++){ const v = col[rowOf[py]], t = Math.max(0, Math.min(1, (v - lo) / 60));
+      const o = (py * W + px) * 4; d[o] = 20 + 235 * Math.min(1, t * 1.5); d[o + 1] = 16 + 239 * Math.max(0, t * 1.6 - .6) ** 1.2; d[o + 2] = 40 * (1 - t) + 60 * Math.max(0, t - .85) / .15; d[o + 3] = 255; } }
+  const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = h; tmp.getContext('2d').putImageData(img, 0, 0);
+  g.drawImage(tmp, 0, 0, W, h); g.fillStyle = '#fff'; g.textAlign = 'left';
+  [50, 100, 200, 500, 1000, 2000, 5000].filter(f => f > fLo * 1.5 && f < fTop / 1.3).forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
+  axisX(g, W, H, sp.sgram.sec, 's', 0); }
+const specCap = r => (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB)' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
 function drawCharts(){
   if(!last || $('charts').hidden) return;
-  const { w, sp, r } = last, ink = CH.text, red = CH.red;
-  // waveform: min/max per pixel
-  let c = canvas('cWave'); if(c){ const { g, W, H } = c, n = w.x.length, mid = (H - 16) / 2; let peak = 1e-9; for(let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(w.x[i]));
-    g.strokeStyle = red; g.beginPath();
-    for(let px = 0; px < W; px++){ let lo = 1, hi = -1; for(let i = Math.floor(px * n / W); i < Math.floor((px + 1) * n / W); i++){ if(w.x[i] < lo) lo = w.x[i]; if(w.x[i] > hi) hi = w.x[i]; }
-      if(hi < lo) continue; g.moveTo(px + .5, mid - hi / peak * mid * .95); g.lineTo(px + .5, mid - lo / peak * mid * .95 + 1); }
-    g.stroke(); axisX(g, W, H, n / w.sr, 's', 0); }
-  // spectrum
-  c = canvas('cSpec'); if(c){ const { g, W, H } = c, L = 4, B = 16, ys = sp.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70;
-    const f0 = 10, lx = Math.log(sp.fmax / f0), X = f => L + (W - L - 4) * Math.log(Math.max(f, f0) / f0) / lx, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
-    if(cur.rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * cur.rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
-    g.strokeStyle = red; g.lineWidth = 1.5; g.beginPath(); sp.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
-    g.fillStyle = ink; g.textAlign = 'center'; const used = [];
-    sp.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
-      if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText(Math.round(f) + ' Hz', x, y); });
-    g.fillStyle = CH.text; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
-    g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 15); }
-  // time-frequency map
-  c = canvas('cSg'); if(c){ const { g, W, H } = c, B = 16, cols = sp.sgram.cols; if(cols.length){
-    let mx = -1e9; cols.forEach(col => col.forEach(v => { if(v > mx) mx = v; })); const lo = mx - 60, h = H - B, rows = cols[0].length;
-    const img = g.createImageData(W, h), d = img.data, fLo = 20, fTop = sp.sgram.fTop, bw = fTop / rows;
-    const yOf = f => (h - 1) * (1 - Math.log(f / fLo) / Math.log(fTop / fLo));   // pitch goes up the screen, spread out like the ear hears it
-    const rowOf = Array.from({ length:h }, (_, py) => Math.min(rows - 1, Math.max(0, Math.round(fLo * (fTop / fLo) ** (1 - py / (h - 1)) / bw) - 1)));
-    for(let px = 0; px < W; px++){ const col = cols[Math.min(cols.length - 1, Math.floor(px * cols.length / W))];
-      for(let py = 0; py < h; py++){ const v = col[rowOf[py]], t = Math.max(0, Math.min(1, (v - lo) / 60));
-        const o = (py * W + px) * 4; d[o] = 20 + 235 * Math.min(1, t * 1.5); d[o + 1] = 16 + 239 * Math.max(0, t * 1.6 - .6) ** 1.2; d[o + 2] = 40 * (1 - t) + 60 * Math.max(0, t - .85) / .15; d[o + 3] = 255; } }
-    const r2 = window.devicePixelRatio || 1, tmp = document.createElement('canvas'); tmp.width = W; tmp.height = h; tmp.getContext('2d').putImageData(img, 0, 0);
-    g.drawImage(tmp, 0, 0, W, h); g.fillStyle = '#fff'; g.textAlign = 'left';
-    [50, 100, 200, 500, 1000, 2000, 5000].filter(f => f > fLo * 1.5 && f < fTop / 1.3).forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
-    axisX(g, W, H, sp.sgram.sec, 's', 0); } }
-  $('cSpecCap').textContent = (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB)' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
+  const { w, sp, r } = last; let c;
+  if((c = canvas('cWave'))) chartWave(c.g, c.W, c.H, w);
+  if((c = canvas('cSpec'))) chartSpec(c.g, c.W, c.H, sp, cur.rpm);
+  if((c = canvas('cSg'))) chartSg(c.g, c.W, c.H, sp);
+  $('cSpecCap').textContent = specCap(r);
 }
+
+// ---------- picture of the result, sent with the recording so Ace sees what the customer saw ----------
+const LVC = [null, ['#2E7D32', '#fff'], ['#7CB342', '#1d1d1d'], ['#FBC02D', '#1d1d1d'], ['#EF6C00', '#fff'], ['#C41230', '#fff']];
+function wrapText(g, text, x, y, maxW, lh){ if(!text) return y; let line = '';
+  for(const word of String(text).split(/\s+/)){ const t = line ? line + ' ' + word : word;
+    if(g.measureText(t).width > maxW && line){ g.fillText(line, x, y); y += lh; line = word; } else line = t; }
+  if(line){ g.fillText(line, x, y); y += lh; } return y; }
+function panel(g, x, y, w, h, fill){ g.fillStyle = fill; g.beginPath(); if(g.roundRect) g.roundRect(x, y, w, h, 10); else g.rect(x, y, w, h); g.fill(); }
+async function reportPng(){
+  if(!last) return null; const { r, w, sp } = last, W = 720, S = 2, P = 28, IW = W - 2 * P;
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = 2600 * S; const g = cv.getContext('2d'); if(!g) return null;
+  g.scale(S, S); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 2600); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  // header
+  g.fillStyle = '#C41230'; g.fillRect(0, 0, W, 56); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('ACE ELECTRIC', P, 36);
+  g.font = '17px Arial'; g.fillText('Vibration Check', P + g.measureText('ACE ELECTRIC').width + 46, 36);
+  // result band, same color and words as the phone
+  const [bg, fg] = LVC[r.status]; g.fillStyle = bg; g.fillRect(0, 56, W, 196); g.fillStyle = fg; g.textAlign = 'center';
+  g.font = '18px Arial'; g.fillText($('rWhere').textContent, W / 2, 92);
+  g.font = 'bold 64px Arial'; g.fillText(WORD[r.status], W / 2, 160);
+  g.font = '20px Arial'; g.fillText($('rNum').textContent + ' · level ' + r.status + ' of 5', W / 2, 196);
+  for(let i = 1; i <= 5; i++){ g.globalAlpha = i <= r.status ? 1 : .35; panel(g, W / 2 - 150 + (i - 1) * 61, 216, 56, 9, i <= r.status ? fg : '#fff'); } g.globalAlpha = 1;
+  g.textAlign = 'left'; let y = 290;
+  g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, new Date(last.t).toLocaleString('en-US') + (last.who ? ' · ' + last.who : ''), P, y, IW, 20) + 8;
+  g.fillStyle = '#1d1d1d'; g.font = 'bold 21px Arial'; y = wrapText(g, $('rHear').textContent, P, y, IW, 28) + 6;
+  g.font = '17px Arial'; y = wrapText(g, $('rWhy').textContent, P, y, IW, 24) + 4;
+  if($('rRef').textContent){ g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rRef').textContent, P, y, IW, 19) + 6; }
+  if(last.match && last.match.length){ y += 8; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Pattern match', P, y); y += 26;
+    last.match.forEach(m => { g.font = '16px Arial'; g.fillStyle = '#1d1d1d'; g.fillText(m.name, P, y); g.textAlign = 'right'; g.font = 'bold 16px Arial'; g.fillText(m.pct + '%', W - P, y); g.textAlign = 'left';
+      panel(g, P, y + 8, IW, 9, '#e3e3e3'); panel(g, P, y + 8, Math.max(9, IW * m.pct / 100), 9, '#C41230'); y += 40; });
+    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, 'How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.', P, y, IW, 18); }
+  g.fillStyle = '#1d1d1d'; g.font = 'bold 19px Arial'; y = wrapText(g, $('rSay').textContent, P, y + 10, IW, 26);
+  g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rDetail').textContent, P, y + 6, IW, 19) + 10;
+  // the same three charts as See data
+  const charts = [[170, (c, cw, ch) => chartWave(c, cw, ch, w), 'Waveform: the signal over the ' + Math.round(w.x.length / w.sr) + ' seconds'],
+    [190, (c, cw, ch) => chartSpec(c, cw, ch, sp, cur.rpm), specCap(r)],
+    [210, (c, cw, ch) => chartSg(c, cw, ch, sp), 'Time and frequency: brighter means louder at that pitch and moment']];
+  for(const [h, draw, cap] of charts){
+    const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d'); if(!og) continue;
+    og.scale(S, S); og.font = '12px Arial'; draw(og, IW - 20, h - 16);
+    panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
+    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, cap, P, y, IW, 18) + 10; }
+  g.fillStyle = '#6b6b6b'; g.font = '12px Arial'; y = wrapText(g, 'Ace Electric Motor & Pump Co. · Ace Vibration Check', P, y + 6, IW, 16) + 12;
+  const out = document.createElement('canvas'); out.width = W * S; out.height = Math.ceil(y) * S; out.getContext('2d').drawImage(cv, 0, 0);
+  return new Promise(ok => { if(out.toBlob) out.toBlob(b => ok(b), 'image/png'); else ok(null); }); }
 $('charts').ontoggle = () => { if($('charts').open) drawCharts(); };
 let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden && $('charts').open) drawCharts(); }, 150); });
 
 // 16-bit WAV of what was heard, so Ace can look at the full picture.
-function wavFile(w, name, t){
-  const n = w.x.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), s = (o, txt) => [...txt].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  s(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+function wavFile(w, name, t, meta){
+  const js = meta ? new TextEncoder().encode(JSON.stringify(meta)) : new Uint8Array(0), mlen = js.length ? 8 + js.length + (js.length & 1) : 0;
+  const n = w.x.length, buf = new ArrayBuffer(44 + n * 2 + mlen), v = new DataView(buf), s = (o, txt) => [...txt].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  if(mlen){ const o = 44 + n * 2; s(o, 'acev'); v.setUint32(o + 4, js.length, true); new Uint8Array(buf, o + 8, js.length).set(js); }   // our details, after the sound; players skip it
+  s(0, 'RIFF'); v.setUint32(4, 36 + n * 2 + mlen, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, w.sr, true); v.setUint32(28, w.sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true);
   for(let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(w.x[i] * 32768))), true);
-  return new File([buf], `${name.replace(/[^\w-]+/g, '_')}_${new Date(t).toISOString().slice(0, 10)}.wav`, { type:'audio/wav' }); }
+  return new File([buf], `${name.replace(/[^\w-]+/g, '_')}_${new Date(t).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.wav`, { type:'audio/wav' }); }
+function readMeta(buf){ try{ const v = new DataView(buf), tag = o => String.fromCharCode(...new Uint8Array(buf, o, 4));
+  if(tag(0) !== 'RIFF') return null; let o = 12;
+  while(o + 8 <= buf.byteLength){ const id = tag(o), n = v.getUint32(o + 4, true);
+    if(id === 'acev'){ const m = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o + 8, Math.min(n, buf.byteLength - o - 8)))); return m && m.app === 'ace-vib-check' ? m : null; }
+    o += 8 + n + (n & 1); } }catch(e){} return null; }
 
-function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
+function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en-US') + (last.who ? ` · ${last.who}` : '');
   if(r.mode === 'mic') return `${last.machine}, ${last.spot} (phone mic): ${WORD[r.status]} (${r.status} of 5)` + (r.change != null ? `, ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` + (r.where === 'overall' ? '' : `, mostly ${bandName(r.where)}`) : '') + ` (knock score ${r.impact}). ${when}`;
   return `${last.machine}, ${last.spot}: ${WORD[r.status]} (${r.status} of 5), ${r.overall.toFixed(3)} in/s rms. ${when}\nBiggest peak ${r.peakHz} Hz` + (r.oneXHz ? `, running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? `, 2x/1x ${r.twoXoverOneX}` : '') + '.'; }
 $('sendBtn').onclick = async () => {
   const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} – ${WORD[last.r.status]}`;
-  const data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files:[last.file] };
-  try{ if(navigator.canShare && navigator.canShare(data)){ await navigator.share(data); $('sendBtn').textContent = 'Send again'; return; } }
+  const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
+  try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : (files.length > 1 && navigator.canShare({ ...data, files:[last.file] })) ? { ...data, files:[last.file] } : null;
+    if(ok){ await navigator.share(ok); $('sendBtn').textContent = 'Send again'; return; } } }
   catch(e){ if(e.name === 'AbortError') return; }
   const mail = `mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   $('sendHelp').hidden = false;
-  $('sendHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="${mail}">open email</a>. <button class="link" id="copyBtn">Copy the reading</button>`;
+  const dl = f => f && URL.createObjectURL ? ` <a href="${URL.createObjectURL(f)}" download="${esc(f.name)}">${f.type === 'image/png' ? 'Save the picture' : 'Save the recording'}</a>.` : '';
+  $('sendHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="${mail}">open email</a>, and attach the picture and recording.${dl(last.png)}${dl(last.file)} <button class="link" id="copyBtn">Copy the reading</button>`;
   $('copyBtn').onclick = async () => { try{ await navigator.clipboard.writeText(subject + '\n' + text); $('copyBtn').textContent = 'Copied'; }catch(e){ $('copyBtn').textContent = 'Copy failed'; } };
 };
 $('againBtn').onclick = () => openCheck(cur, true);
-$('doneBtn').onclick = renderHome;
+$('doneBtn').onclick = () => { if(last && last.review){ $('sendBtn').hidden = $('againBtn').hidden = false; } renderHome(); };
+
+// Ace opens a recording someone sent and sees the same result screen they saw (nothing is saved on this phone).
+$('openBtn').onclick = () => { $('openErr').hidden = true; $('openPick').click(); };
+$('openPick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  try{ const buf = await f.arrayBuffer(), m = readMeta(buf) || {}, w = AceVib.parseWav(buf); if(!w) throw new Error('not a WAV');
+    cur = { id:'review', name:m.machine || f.name.replace(/\.wav$/i, ''), type:m.type || 'motor', rpm:m.rpm || null, spots:[] };
+    spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null };
+    const keep = { mode:D.mode, fsG:D.fsG }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG;
+    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; }
+    if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }
+  catch(err){ $('openErr').hidden = false; $('openErr').textContent = "That file couldn't be read. Open a WAV recording sent from this page."; } };
 
 $('setBtn').onclick = () => { $('sFs').value = String(D.fsG); $('sMail').value = D.mail; $('sWho').value = D.who; show('set'); };
 $('setCancel').onclick = renderHome;

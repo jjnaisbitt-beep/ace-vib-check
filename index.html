@@ -56,6 +56,7 @@ details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}de
 .cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}
 .cap{font-size:13px;color:var(--muted);margin:0 0 12px}
 h2.sub{font-size:19px;margin:22px 0 4px}
+.trend{margin:14px 0 4px}.trend h3{font-size:15px;margin:0 0 6px}.cv.tr{height:170px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
 form label{display:block}
@@ -109,6 +110,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <p class="why" id="rWhy"></p>
     <p class="ref" id="rRef"></p>
     <div class="match" id="rMatch"></div>
+    <div class="trend" id="rTrend"><h3>Trend at this spot</h3><canvas class="cv tr" id="cTrend"></canvas><p class="cap" id="cTrendCap"></p></div>
     <p class="say" id="rSay"></p>
     <div class="warn" id="rMic" hidden></div>
     <button class="big" id="sendBtn">Send to Ace</button>
@@ -544,12 +546,14 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
     if(r.mode === 'sensor'){ r.status = sensorLevel(r); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; } }
   catch(e){ $('noMic').hidden = false; $('noMic').textContent = e.message; renderCheck(); return; }
   const t = rv ? rv.t : Date.now(), prev = spot.last;
-  if(!rv){
+  const histBefore = (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
+  if(r.mode === 'sensor') pt.val = r.overall;
+  if(!rv){ spot.hist = histBefore.concat(pt);
     if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t };   // only a healthy sound becomes normal
     spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save(); }
   const who = rv ? rv.who || '' : D.who;
   // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
-  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, base:baseUsed || null, prev:prev || null, label:micLabel || null };
+  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore };
   last = { r, t, w, sp, who, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
   $('rBox').className = 'result L' + r.status; $('rWord').textContent = WORD[r.status];
   $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= r.status ? 'on' : ''}"></i>`).join('');
@@ -557,7 +561,7 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
   $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
   $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.</p>' : '';
-  last.match = M;
+  last.match = M; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   $('rWhere').textContent = cur.name + ' · ' + spot.name;
   if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];
@@ -574,7 +578,7 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
   $('rFrom').hidden = !rv; $('rFrom').textContent = rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
   ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
-  show('res'); drawCharts();
+  show('res'); drawTrend(); drawCharts();
   last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30); }
 $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t }; save(); $('baseBtn').textContent = 'Saved as normal'; };
 
@@ -623,6 +627,52 @@ function drawCharts(){
   $('cSpecCap').textContent = specCap(r);
 }
 
+// ---------- trend at this spot: line and fill take the level color of their height ----------
+const ZONES = [0.03, 0.07, 0.11, 0.18];   // sensor in/s, the same limits as the levels
+function trendScale(pts, mode){
+  if(mode === 'sensor'){ const top = Math.max(0.25, ...pts.map(p => p.val * 1.15)); return { lo:0, top, v:p => p.val, ticks:ZONES, fmt:v => v.toFixed(2),
+    levelAt:v => v < ZONES[0] ? 1 : v < ZONES[1] ? 2 : v < ZONES[2] ? 3 : v <= ZONES[3] ? 4 : 5 }; }
+  return { lo:0.5, top:5.5, v:p => lvOf(p.level), ticks:[1.5, 2.5, 3.5, 4.5], fmt:v => String(Math.round(v - .5)), levelAt:v => Math.max(1, Math.min(5, Math.round(v))) }; }
+function chartTrend(g, W, H, pts, mode){
+  const L = 40, R = 16, T = 14, B = 20, sc = trendScale(pts, mode), X = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
+  const Y = v => T + (H - T - B) * (1 - (Math.min(v, sc.top) - sc.lo) / (sc.top - sc.lo)), y0 = Y(sc.lo);
+  // faint zone bands and their limits
+  const edges = [sc.lo, ...sc.ticks, sc.top];
+  for(let i = 0; i < 5; i++){ const a = Y(edges[i + 1]), b = Y(edges[i]); if(b <= a) continue; g.fillStyle = LVC[i + 1][0]; g.globalAlpha = .1; g.fillRect(L, a, W - L - R, b - a); }
+  g.globalAlpha = 1; g.strokeStyle = CH.grid; g.fillStyle = CH.dim; g.textAlign = 'right'; g.font = '11px Arial';
+  sc.ticks.forEach(v => { const y = Y(v); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.setLineDash([]); if(mode === 'sensor') g.fillText(sc.fmt(v), L - 5, y + 4); });
+  if(mode !== 'sensor') for(let l = 1; l <= 5; l++) g.fillText(String(l), L - 8, Y(l) + 4);
+  g.fillText(mode === 'sensor' ? 'in/s' : 'level', L - 5, T - 2);
+  // the gradient: each height gets its level's color
+  const grad = (alphaTop, alphaBot) => { const gr = g.createLinearGradient(0, y0, 0, T);
+    for(let i = 0; i < 5; i++){ const a = (Y(edges[i]) - y0) / (T - y0), b = (Y(edges[i + 1]) - y0) / (T - y0), c = LVC[i + 1][0];
+      const hex = (al) => c + Math.round(al * 255).toString(16).padStart(2, '0'), al = f => alphaBot + (alphaTop - alphaBot) * f;
+      if(b > a){ gr.addColorStop(Math.max(0, Math.min(1, a)), hex(al(a))); gr.addColorStop(Math.max(0, Math.min(1, b)) - 1e-4, hex(al(b))); } }
+    return gr; };
+  const P = pts.map((p, i) => [X(i), Y(sc.v(p))]);
+  if(P.length > 1){
+    g.beginPath(); g.moveTo(P[0][0], y0); P.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(P[P.length - 1][0], y0); g.closePath(); g.fillStyle = grad(.75, .12); g.fill();
+    g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = grad(1, 1); g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); g.lineWidth = 1; }
+  // dots in the color of each reading's level, the newest one glowing
+  P.forEach(([x, y], i) => { const lv = lvOf(pts[i].level) || 1, newest = i === P.length - 1;
+    g.save(); if(newest){ g.shadowColor = LVC[lv][0]; g.shadowBlur = 14; }
+    g.beginPath(); g.arc(x, y, newest ? 7 : 4.5, 0, Math.PI * 2); g.fillStyle = LVC[lv][0]; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.restore(); });
+  const [lx, ly] = P[P.length - 1], lp = pts[pts.length - 1]; g.fillStyle = CH.text; g.font = 'bold 13px Arial';
+  g.textAlign = lx > W - 70 ? 'right' : 'left'; g.fillText(mode === 'sensor' ? lp.val.toFixed(3) : WORD[lvOf(lp.level)], lx + (lx > W - 70 ? -11 : 11), Math.max(T + 10, ly - 9));
+  // dates along the bottom, a few at most
+  g.fillStyle = CH.text; g.font = '11px Arial'; const n = pts.length, k = Math.max(1, Math.ceil(n / ((W - L) / 70))); let lastLbl = '';
+  pts.forEach((p, i) => { if(i % k && i !== n - 1) return; const lbl = fmtDate(p.t); if(lbl === lastLbl && i !== n - 1) return; lastLbl = lbl;
+    g.textAlign = n < 2 ? 'center' : i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.fillText(i === n - 1 ? (n > 1 ? 'Now' : lbl) : lbl, X(i) + (n < 2 ? 0 : i === 0 ? -4 : i === n - 1 ? 4 : 0), H - 4); }); g.textAlign = 'left'; }
+function trendCap(pts, mode){
+  if(pts.length < 2) return 'First check at this spot. The trend builds with each check.';
+  const a = pts[0], b = pts[pts.length - 1], n = pts.length;
+  if(mode === 'sensor'){ const pc = a.val > 0 ? Math.round((b.val / a.val - 1) * 100) : 0;
+    return `${n} checks since ${fmtDate(a.t)}: ${a.val.toFixed(3)} to ${b.val.toFixed(3)} in/s` + (Math.abs(pc) >= 5 ? ` (${pc > 0 ? 'up' : 'down'} ${Math.abs(pc)}%)` : ' (about the same)') + '.'; }
+  const la = lvOf(a.level), lb = lvOf(b.level);
+  return `${n} phone mic checks since ${fmtDate(a.t)}: ${WORD[la]} to ${WORD[lb]}.`; }
+function drawTrend(){ if(!last || !last.trend || !last.trend.length){ $('rTrend').hidden = true; return; }
+  $('rTrend').hidden = false; const c = canvas('cTrend'); if(c) chartTrend(c.g, c.W, c.H, last.trend, last.r.mode); $('cTrendCap').textContent = trendCap(last.trend, last.r.mode); }
+
 // ---------- picture of the result, sent with the recording so Ace sees what the customer saw ----------
 const LVC = [null, ['#2E7D32', '#fff'], ['#7CB342', '#1d1d1d'], ['#FBC02D', '#1d1d1d'], ['#EF6C00', '#fff'], ['#C41230', '#fff']];
 function wrapText(g, text, x, y, maxW, lh){ if(!text) return y; let line = '';
@@ -652,6 +702,10 @@ async function reportPng(){
     last.match.forEach(m => { g.font = '16px Arial'; g.fillStyle = '#1d1d1d'; g.fillText(m.name, P, y); g.textAlign = 'right'; g.font = 'bold 16px Arial'; g.fillText(m.pct + '%', W - P, y); g.textAlign = 'left';
       panel(g, P, y + 8, IW, 9, '#e3e3e3'); panel(g, P, y + 8, Math.max(9, IW * m.pct / 100), 9, '#C41230'); y += 40; });
     g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, 'How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.', P, y, IW, 18); }
+  if(last.trend && last.trend.length){ y += 14; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Trend at this spot', P, y); y += 12; const h = 210;
+    const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d');
+    if(og){ og.scale(S, S); og.font = '12px Arial'; chartTrend(og, IW - 20, h - 16, last.trend, r.mode); panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
+      g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, trendCap(last.trend, r.mode), P, y, IW, 18); } }
   g.fillStyle = '#1d1d1d'; g.font = 'bold 19px Arial'; y = wrapText(g, $('rSay').textContent, P, y + 10, IW, 26);
   g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rDetail').textContent, P, y + 6, IW, 19) + 10;
   // the same three charts as See data
@@ -667,7 +721,7 @@ async function reportPng(){
   const out = document.createElement('canvas'); out.width = W * S; out.height = Math.ceil(y) * S; out.getContext('2d').drawImage(cv, 0, 0);
   return new Promise(ok => { if(out.toBlob) out.toBlob(b => ok(b), 'image/png'); else ok(null); }); }
 $('charts').ontoggle = () => { if($('charts').open) drawCharts(); };
-let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden && $('charts').open) drawCharts(); }, 150); });
+let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden){ drawTrend(); if($('charts').open) drawCharts(); } }, 150); });
 
 // 16-bit WAV of what was heard, so Ace can look at the full picture.
 function wavFile(w, name, t, meta){
@@ -707,7 +761,7 @@ $('openBtn').onclick = () => { $('openErr').hidden = true; $('openPick').click()
 $('openPick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   try{ const buf = await f.arrayBuffer(), m = readMeta(buf) || {}, w = AceVib.parseWav(buf); if(!w) throw new Error('not a WAV');
     cur = { id:'review', name:m.machine || f.name.replace(/\.wav$/i, ''), type:m.type || 'motor', rpm:m.rpm || null, spots:[] };
-    spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null };
+    spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null, hist:Array.isArray(m.hist) ? m.hist : null };
     const keep = { mode:D.mode, fsG:D.fsG }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG;
     try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; }
     if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }

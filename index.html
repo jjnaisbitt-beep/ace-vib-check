@@ -50,10 +50,10 @@ ol.how{padding-left:26px;font-size:20px;margin:0 0 8px}ol.how li{margin:0 0 10px
 .seg button{min-height:48px;border:0;background:none;color:var(--red);font-size:17px;font-weight:bold}.seg button.on{background:var(--red);color:#fff}
 .dot.L1,.result.L1{background:#2E7D32}.dot.L2,.result.L2{background:#7CB342}.dot.L3,.result.L3{background:#FBC02D}.dot.L4,.result.L4{background:#EF6C00}.dot.L5,.result.L5{background:#C41230}
 .result.L2,.result.L3{color:#1d1d1d}.result.L1,.result.L4,.result.L5{color:#fff}
-.hear{font-size:19px;font-weight:bold;margin:18px 0 4px}.scale{display:flex;gap:4px;margin:14px auto 0;max-width:260px}.scale i{flex:1;height:8px;border-radius:4px;background:rgb(255 255 255/.35)}.scale i.on{background:currentColor}
+.hear{font-size:19px;font-weight:bold;margin:18px 0 4px}.why{font-size:16px;margin:0 0 8px}.ref{font-size:13px;color:var(--muted);margin:0 0 8px}.match{margin:10px 0 6px}.match h3{font-size:15px;margin:0 0 6px}.mrow{display:grid;grid-template-columns:1fr 44px;gap:2px 8px;align-items:center;font-size:15px;margin:0 0 8px}.mbar{grid-column:1/3;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.mbar i{display:block;height:100%;background:var(--red)}.mrow b{text-align:right}.match p{font-size:12px;color:var(--muted);margin:4px 0 0}.scale{display:flex;gap:4px;margin:14px auto 0;max-width:260px}.scale i{flex:1;height:8px;border-radius:4px;background:rgb(255 255 255/.35)}.scale i.on{background:currentColor}
 .where{font-size:15px;opacity:.9;margin-bottom:8px}
 details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}details.ch summary{font-size:17px;font-weight:bold;min-height:44px;display:flex;align-items:center;cursor:pointer}
-.cv{display:block;width:100%;height:150px;margin:4px 0 2px}.cv.tall{height:190px}
+.cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}
 .cap{font-size:13px;color:var(--muted);margin:0 0 12px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
@@ -80,6 +80,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <h1>Add a machine</h1>
     <form id="addForm">
       <label>Machine name<input id="aName" placeholder="e.g. Burnout oven fan" required autocomplete="off" enterkeyhint="next"></label>
+      <label>Machine type<select id="aType"></select></label>
       <label>Speed in RPM, from the nameplate (optional)<input id="aRpm" type="number" inputmode="numeric" placeholder="e.g. 1750" enterkeyhint="done"></label>
       <div class="pair"><button class="plain" type="button" id="addCancel">Cancel</button><button class="big" type="submit">Save</button></div>
     </form>
@@ -103,6 +104,9 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
   <section id="res" hidden>
     <div class="result" id="rBox"><div class="where" id="rWhere"></div><div class="word" id="rWord"></div><div class="num" id="rNum"></div><div class="scale" id="rScale"></div></div>
     <p class="hear" id="rHear"></p>
+    <p class="why" id="rWhy"></p>
+    <p class="ref" id="rRef"></p>
+    <div class="match" id="rMatch"></div>
     <p class="say" id="rSay"></p>
     <div class="warn" id="rMic" hidden></div>
     <button class="big" id="sendBtn">Send to Ace</button>
@@ -275,12 +279,13 @@ function renderHome(){
     return `<button class="m" data-i="${i}"><span class="dot L${st.lv}"></span><span>${esc(m.name)}<small>${st.lv ? esc(WORD[st.lv].toLowerCase() + ' · ' + fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span></button>`; }).join('');
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
   show('home'); }
-$('addBtn').onclick = () => { $('aName').value = ''; $('aRpm').value = ''; show('add'); $('aName').focus(); };
+$('addBtn').onclick = () => { $('aName').value = ''; $('aRpm').value = ''; $('aType').value = 'motor'; show('add'); $('aName').focus(); };
 $('addCancel').onclick = renderHome;
 $('aName').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('aRpm').focus(); } };
 $('sMail').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('sWho').focus(); } };
 $('addForm').onsubmit = e => { e.preventDefault(); const name = $('aName').value.trim(); if(!name) return $('aName').focus(); document.activeElement && document.activeElement.blur();
-  const m = { id:Date.now().toString(36), name, rpm:Number($('aRpm').value) || null, spots:[{ id:'main', name:'Motor', last:null, base:null }] }; D.machines.push(m); save(); openCheck(m); };
+  const type = $('aType').value || 'motor', names = (TYPES.find(t => t[0] === type) || TYPES[0])[2];
+  const m = { id:Date.now().toString(36), name, type, rpm:Number($('aRpm').value) || null, spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }; D.machines.push(m); save(); openCheck(m); };
 
 // ---------- check screen: spot + sensor or phone mic ----------
 const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!(window.AudioContext || window.webkitAudioContext);
@@ -392,28 +397,136 @@ function impactScore(x, sr){
   for(let s = 0; s + n <= y.length; s += n){ let m = 0; for(let i = s; i < s + n; i++) m += y[i]; m /= n;
     let m2 = 0, m4 = 0; for(let i = s; i < s + n; i++){ const d = y[i] - m, d2 = d * d; m2 += d2; m4 += d2 * d2; } m2 /= n; m4 /= n; ks.push(m2 > 0 ? m4 / (m2 * m2) : 3); }
   ks.sort((p, q) => p - q); return ks.length ? ks[ks.length >> 1] : 3; }
-// One sentence on what the page thinks it hears, from the strongest pattern it finds.
-function hearing(r, sp){
-  const P = sp.P, df = sp.df, near = (f, bw) => { let b = 0, k0 = Math.max(1, Math.round((f - bw) / df)), k1 = Math.min(P.length - 1, Math.round((f + bw) / df)); for(let k = k0; k <= k1; k++) b = Math.max(b, P[k]); return b; };
-  const sum = (f0, f1) => { let s = 0; for(let k = Math.max(1, Math.ceil(f0 / df)); k <= Math.min(P.length - 1, Math.floor(f1 / df)); k++) s += P[k]; return s; };
-  const med = (f, bw) => { const a = []; for(let k = Math.max(1, Math.round((f - bw) / df)); k <= Math.min(P.length - 1, Math.round((f + bw) / df)); k++) a.push(P[k]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
-  const k = r.impact || 3;
-  if(k >= 6) return 'It hears knocking or clicking, which usually means a worn bearing or something loose.';
+// What it hears: a finding with numbers, the likely cause, and what to check first.
+// Sensor: splits the shaking (velocity, 10 to 1000 Hz) into running speed, 2x, 3x, higher multiples and 120 Hz electrical.
+// Phone mic: knocks, change from this spot's normal, steady tones, hiss and hum.
+// Machine types: shape the starting spots and the recommendations.
+const TYPES = [
+  ['motor', 'Motor (other or unknown load)', ['Motor']],
+  ['cc_pump', 'Close-coupled pump', ['Motor', 'Pump end']],
+  ['frame_pump', 'Frame-mounted pump (with coupling)', ['Motor', 'Pump']],
+  ['vert_pump', 'Vertical pump motor', ['Motor top', 'Motor bottom']],
+  ['dd_fan', 'Direct-drive fan', ['Motor', 'Fan end']],
+  ['belt_fan', 'Belt-driven fan or blower', ['Motor', 'Fan bearing']],
+  ['gear', 'Gearbox drive (conveyor, mixer, agitator)', ['Motor', 'Gearbox']],
+  ['comp', 'Air compressor', ['Motor', 'Compressor']] ];
+const typeOf = m => (m && m.type) || 'motor';
+$('aType').innerHTML = TYPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+const REF = {
+  iso:'ISO 10816-1 vibration zones for small machines.',
+  bal:'EASA: high 1x running speed is often corrected by balancing (ANSI/EASA AR100 Sec. 4 Testing; EASA Technical Manual Sec. 10).',
+  lf:'EASA: vibration at 2x line frequency (120 Hz) is traditionally attributed to air-gap problems or voltage or winding unbalance (EASA, Motor vibration: electrical or mechanical?; Failures in Three-Phase Stator Windings).',
+  base:'EASA: a faulty machine base or foundation can lead to excessive vibration and early failure (EASA Vibration and Alignment; Mechanical Repair Fundamentals Sec. 12).',
+  align:'Strong 2x running speed is the common vibration sign of misalignment, soft foot or looseness. Alignment and coupling practice: EASA Removal and Installation of Couplings; ANSI/EASA AR100 Sec. 2.',
+  loose:'Many running-speed harmonics is the common vibration sign of mechanical looseness. Bearing and housing fits: ANSI/EASA AR100 Sec. 2; EASA Mechanical Reference Handbook.',
+  brg:'Sharp, repeating impacts are an early sign of bearing damage or looseness. Bearing fits and replacement: ANSI/EASA AR100 Sec. 2; EASA Mechanical Reference Handbook.',
+  res:'A peak away from running speed often means resonance in the base or frame (EASA, Quick Checks for Resonance and Bump Test).',
+  lube:'Bearing care, fits and replacement: ANSI/EASA AR100 Sec. 2; EASA Mechanical Reference Handbook.',
+  vert:'EASA: when motors are installed on top of vertical pumps, high vibration is a common problem; the cause may be mechanical, hydraulic or structural (EASA Vibration and Alignment).',
+  belt:'Belt tension: the belt maker\'s tensioning guide. Alignment practice: EASA Vibration and Alignment.',
+  pump:'Pump troubleshooting and impeller wear: EASA Pump Reliability; ANSI/EASA AR100 for repair.',
+  mic:'Phone mic readings compare this spot to its own normal; they are not a calibrated vibration level.' };
+function insight(r, sp, prev){
+  const P = sp.P, df = sp.df, top = P.length - 1, pct = v => Math.round(v * 100) + '%';
+  const bin = f => Math.round(f / df), med = (f, bw) => { const a = []; for(let k = Math.max(1, bin(f - bw)); k <= Math.min(top, bin(f + bw)); k++) a.push(P[k]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
+  const sumA = (f0, f1) => { let s = 0; for(let k = Math.max(1, Math.ceil(f0 / df)); k <= Math.min(top, Math.floor(f1 / df)); k++) s += P[k]; return s; };
+  const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
+  const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
+  const knock = { hear:`It hears sharp, repeating impacts (knock score ${k}; a smooth machine is about 3).`,
+    ref:REF.brg, why:'Likely a bearing starting to fail, or something loose rattling. Recommendation: listen at each bearing housing, check the grease, and look for loose guards, bolts or a rubbing fan.' };
   if(r.mode === 'sensor'){
-    if(r.twoXoverOneX != null && r.twoXoverOneX > 3) return 'The strongest shaking is at twice running speed, which points to loose bolts, soft foot or misalignment.';
-    if(r.oneXHz && Math.abs(r.peakHz - r.oneXHz) < 1.5 && r.status >= 3) return 'The strongest shaking is at running speed, which points to imbalance or a coupling problem.';
-    if(r.status >= 3) return `It feels rough all over, with the biggest peak at ${r.peakHz} Hz.`;
-    return 'It feels smooth and steady, with nothing unusual.';
+    // velocity power per bin, 10 to 1000 Hz
+    const Pv = k2 => P[k2] / ((k2 * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
+    const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let s = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) s += Pv(q); return tot ? s / tot : 0; };
+    const s1 = comp(rpmHz), s2 = comp(2 * rpmHz), s3 = comp(3 * rpmHz);
+    let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
+    const s120 = Math.abs(120 - 2 * rpmHz) > 6 ? comp(120) : 0;
+    let trend = '';
+    if(prev && prev.mode === 'sensor' && prev.val){ const ch = (r.overall - prev.val) / prev.val;
+      if(Math.abs(ch) >= 0.2) trend = ` That's ${ch > 0 ? 'up' : 'down'} ${pct(Math.abs(ch))} from ${prev.val.toFixed(3)} on ${fmtDate(prev.t)}.`; }
+    const rs = rpmHz ? ` (${Math.round(rpmHz * 10) / 10} Hz)` : '';
+    if(k >= 6) return { hear:knock.hear + trend, why:knock.why, ref:knock.ref };
+    if(r.status <= 2){
+      return { hear:`Smooth: ${r.overall.toFixed(3)} in/s is in the good range for a small machine` + (rpmHz && s1 > 0.3 ? `, and most of it is at running speed, which is normal.` : '.') + trend,
+        ref:REF.iso, why:trend && r.overall > (prev && prev.val) ? 'Still fine, but it is climbing. Check again sooner than usual.' : 'Nothing to check now.' }; }
+    if(rpmHz && (r.twoXoverOneX > 3 || (s2 > s1 && s2 > 0.15)))
+      return { hear:`${pct(s2)} of the shaking is at 2x running speed (${Math.round(2 * rpmHz)} Hz)` + (r.twoXoverOneX ? `, ${r.twoXoverOneX} times the 1x level.` : '.') + trend,
+        ...(noCoupling ? { ref:REF.base, why:'With no coupling to misalign, strong 2x on this machine points to a loose or uneven base (soft foot) or a bent shaft. Recommendation: tighten the base bolts, check for soft foot under each foot, then have the shaft runout checked.' }
+          : ty === 'belt_fan' ? { ref:REF.belt, why:'On a belt drive, strong 2x often comes from misaligned sheaves or a loose motor base. Recommendation: check sheave alignment with a straightedge or laser, then the motor base bolts and belt tension.' }
+          : ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, strong 2x often points to a loose motor-to-pump mounting or misalignment. Recommendation: check the motor hold-down bolts and the coupling, then alignment.' }
+          : { ref:REF.align, why:'Strong 2x usually means a loose or uneven base (soft foot) or misalignment. Recommendation: tighten the base bolts, check for soft foot under each foot, then check shaft alignment.' }) };
+    if(rpmHz && sH + s3 > 0.25 && sH + s3 > s1)
+      return { hear:`The shaking shows up at many multiples of running speed (3x to 10x carry ${pct(sH + s3)} of it).` + trend,
+        ref:REF.loose, why:'That pattern points to mechanical looseness: a bearing loose in its housing, worn fits or loose parts. Recommendation: tighten the bearing housing and cap bolts, and have the bearing fits measured at the next repair.' };
+    if(rpmHz && s1 > 0.35)
+      return { hear:`${pct(s1)} of the shaking is at running speed${rs}.` + trend,
+        ...(ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, high 1x is often imbalance made worse by the tall motor stand resonating. Recommendation: have Ace do a bump test for resonance, and check the impeller and coupling for wear.' }
+          : fan && ty === 'belt_fan' ? { ref:REF.bal, why:'Strong 1x at motor speed on a belt drive points to an unbalanced or wobbling motor sheave or motor rotor. Recommendation: check the motor sheave for wobble and wear, then have the motor balanced if needed.' }
+          : fan ? { ref:REF.bal, why:'Strong 1x on a fan usually means imbalance from buildup or damage on the fan wheel. Recommendation: clean the fan wheel and look for broken or bent blades, then have it balanced.' }
+          : pump ? { ref:REF.bal + ' ' + REF.pump, why:'Strong 1x on a pump usually means imbalance from a worn, clogged or damaged impeller, or a worn coupling. Recommendation: check the impeller for debris and wear, then check the coupling.' }
+          : { ref:REF.bal, why:'Strong 1x usually means imbalance: dirt or damage on the rotating part, or a worn coupling. Recommendation: clean and inspect what the motor drives, then check the coupling and have it balanced if needed.' }) };
+    if(s120 > 0.25)
+      return { hear:`${pct(s120)} of the shaking is a 120 Hz buzz, twice line frequency.` + trend,
+        ref:REF.lf, why:'That is electrical: unbalanced supply voltage, a stator problem or an uneven air gap. Recommendation: have an electrician measure the three phase voltages and currents for balance.' };
+    return { hear:`The shaking is spread out, with the biggest peak at ${r.peakHz} Hz` + (rpmHz ? ` (${Math.round(r.peakHz / rpmHz * 10) / 10}x running speed).` : '.') + trend,
+      ...(ty === 'belt_fan' && rpmHz && r.peakHz < rpmHz * 0.9 ? { ref:REF.belt, why:'A peak below motor speed on a belt drive often comes from the belts or the fan speed. Recommendation: check the belts for wear, cracking and tension, and the fan bearings.' }
+        : ty === 'vert_pump' ? { ref:REF.vert, why:'A peak away from running speed on a vertical pump motor often means the motor stand is resonating. Recommendation: have Ace do a bump test, and check the hold-down bolts.' }
+        : ty === 'gear' ? { ref:REF.res, why:'A peak away from motor speed on a gear drive can come from the gearbox. Recommendation: check the gearbox oil level and condition, and listen at the gearbox for grinding.' }
+        : { ref:REF.res, why:'A peak that does not line up with running speed often comes from the base, frame or nearby equipment resonating. Recommendation: check the frame and base for cracks or loose bolts, and note whether a nearby machine was running.' }) };
   }
-  if(r.sChg >= 3 && r.where !== 'overall') return `It sounds ${r.change} dB louder than its normal, mostly ${bandName(r.where)}.`;
-  if(r.sChg >= 3) return `It sounds ${r.change} dB louder than its normal, across the board.`;
-  const lo = sum(80, 1000), hi = sum(2000, Math.min(8000, (P.length - 1) * df));
-  let tone = 0, toneDb = 0; for(let q = Math.ceil(400 / df); q < Math.min(P.length - 1, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
-  const hum = Math.max(near(120, 3), near(100, 3)), humRel = db(hum) - db(med(120, 60));
-  if(toneDb > 20) return `It hears a steady whine near ${Math.round(tone)} Hz, often a fan, gears or the motor drive.`;
-  if(hi > lo * 1.5) return 'It hears mostly a high hiss, like air flow, rubbing or a bearing that needs grease.';
-  if(humRel > 15) return 'It hears mostly a steady electrical hum, which is normal for a running motor.';
-  return 'It hears a smooth, steady sound with nothing unusual.'; }
+  // phone mic
+  if(k >= 6) return knock;
+  if(r.sChg >= 3){
+    const f = r.where, band = f === 'overall' ? null : f;
+    const what = !band ? ['across every pitch', 'More load or speed, a change in airflow, or general wear. Recommendation: find what changed since the normal was saved (load, speed, doors or guards open), then check again.']
+      : band <= 125 ? [`mostly in the low rumble ${bandName(band)}`, 'Low rumble points to imbalance, looseness or the base. Recommendation: tighten the base bolts and clean the fan.']
+      : band <= 500 ? [`mostly in the hum ${bandName(band)}`, ty === 'belt_fan' ? 'Mid-range growl on a belt drive often points to belts or sheaves. Recommendation: check belt tension and wear, and sheave alignment.' : 'Mid-range growl points to couplings, the driven machine or the motor itself. Recommendation: check the coupling and listen along the machine for the loudest point.']
+      : [`mostly in the high pitch ${bandName(band)}`, 'Higher pitch points to bearings, lubrication or an air leak. Recommendation: check when the bearings were last greased, then listen for air leaks.'];
+    return { hear:`It sounds ${r.change} dB louder than this spot's normal, ${what[0]}.`, why:what[1], ref:(band && band <= 125 ? REF.base + ' ' : '') + REF.mic }; }
+  const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
+  let tone = 0, toneDb = 0; for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
+  const hum = Math.max(P[bin(120)] || 0, P[bin(100)] || 0), humRel = db(hum) - db(med(120, 60));
+  const base = '';
+  if(toneDb > 20){ const n = rpmHz ? tone / rpmHz : 0, mult = n >= 3 && Math.abs(n - Math.round(n)) < 0.15 ? Math.round(n) : 0;
+    return { hear:`It hears a steady whine at ${Math.round(tone)} Hz` + (mult ? `, exactly ${mult} times running speed.` : '.'),
+      ref:REF.mic, why:(mult ? (pump ? `A tone at ${mult}x running speed is usually the impeller vanes passing; it matters if it gets louder, which can mean impeller or wear ring trouble.` : fan ? `A tone at ${mult}x running speed is usually the fan blades passing; it matters if it gets louder.` : ty === 'gear' ? `A tone at ${mult}x running speed can be gear teeth meshing; it matters if it gets louder.` : `A tone at ${mult}x running speed is usually blades, vanes or gear teeth passing; it matters if it gets louder.`) : 'A steady whine is often a fan, gears or the motor drive; it matters if it gets louder.') + ' Recommendation: no action now, compare at the next check.' + base }; }
+  if(hi > lo * 1.5 && pump) return { hear:'Most of the sound is high-pitched hiss and crackle, not low hum.', ref:REF.pump + ' ' + REF.mic, why:'On a pump, a crackling hiss like gravel can be cavitation, or a dry bearing. Recommendation: check the suction side (valves open, strainer clean, tank level), then when the bearings were last greased.' };
+  if(hi > lo * 1.5) return { hear:'Most of the sound is high-pitched hiss, not low hum.', ref:REF.lube + ' ' + REF.mic, why:'That can be airflow, but also a dry bearing or rubbing. Recommendation: check when the bearings were last greased and grease them if they are due.' + base };
+  if(humRel > 15) return { hear:'It hears mostly a steady 120 Hz electrical hum.', ref:REF.lf, why:'That is normal for a running motor unless it gets louder.' + base };
+  return { hear:`A smooth, steady sound with no knocks (knock score ${k}; smooth is about 3).`, ref:REF.mic, why:'Nothing stands out.' + base }; }
+// Pattern match: how closely this reading fits the known vibration or sound pattern for each problem, 0 to 95%.
+// It scores the pattern only; it is not a proven probability. Ace confirms each call, and Ace's confirmed repairs can tune it later.
+function patternMatch(r, sp){
+  const P = sp.P, df = sp.df, top = P.length - 1, bin = f => Math.round(f / df);
+  const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+  const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
+  const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
+  const out = [], add = (name, score, ref) => { if(score >= 0.2) out.push({ name, pct:Math.min(95, Math.round(score * 100)), ref }); };
+  add('Bearing damage or loose parts (impacts)', lin(k, 4, 10), REF.brg);
+  if(r.mode === 'sensor'){
+    const Pv = q => P[q] / ((q * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
+    const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let x = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) x += Pv(q); return tot ? x / tot : 0; };
+    const s1 = comp(rpmHz), s2 = comp(2 * rpmHz), s3 = comp(3 * rpmHz); let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
+    const s120 = Math.abs(120 - 2 * rpmHz) > 6 ? comp(120) : 0, ratio = r.twoXoverOneX || (s1 ? s2 / s1 : 0);
+    if(rpmHz){
+      add(noCoupling ? 'Loose or uneven base (soft foot)' : ty === 'belt_fan' ? 'Sheave misalignment or loose base' : 'Misalignment or soft foot',
+        0.5 * lin(ratio, 1, 3) + 0.5 * lin(s2, 0.1, 0.5), noCoupling ? REF.base : ty === 'belt_fan' ? REF.belt : ty === 'vert_pump' ? REF.vert : REF.align);
+      add(fan && ty !== 'belt_fan' ? 'Fan imbalance (buildup or damage)' : pump ? 'Impeller imbalance or wear' : ty === 'belt_fan' ? 'Motor sheave or rotor imbalance' : 'Imbalance',
+        lin(s1, 0.2, 0.6) * (s2 < s1 ? 1 : 0.5) * (ty === 'vert_pump' ? 0.85 : 1), pump ? REF.bal + ' ' + REF.pump : REF.bal);
+      add('Mechanical looseness', lin(s3 + sH, 0.1, 0.4), REF.loose); }
+    add('Electrical: voltage unbalance or air gap (120 Hz)', lin(s120, 0.1, 0.4), REF.lf);
+    add(ty === 'vert_pump' ? 'Motor stand resonance' : 'Resonance in the base or frame', lin(1 - (s1 + s2 + s3 + sH + s120), 0.4, 0.85) * (ty === 'vert_pump' ? 1 : 0.9), ty === 'vert_pump' ? REF.vert : REF.res);
+  } else {
+    const sumA = (f0, f1) => { let x = 0; for(let q = Math.max(1, Math.ceil(f0 / df)); q <= Math.min(top, Math.floor(f1 / df)); q++) x += P[q]; return x; };
+    const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
+    if(r.change != null) add('Getting louder than this spot\'s normal', lin(r.change, 2, 8), REF.mic);
+    add(pump ? 'Cavitation or a dry bearing (hiss)' : 'Dry bearing or rubbing (hiss)', lin(lo ? hi / lo : 0, 1.2, 3) * 0.8, pump ? REF.pump : REF.lube);
+    let tone = 0, toneDb = 0; const med = (f, bw) => { const a = []; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) a.push(P[q]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
+    for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
+    const n = rpmHz ? tone / rpmHz : 0, mult = n >= 3 && Math.abs(n - Math.round(n)) < 0.15;
+    if(mult) add(pump ? 'Impeller vane pass (tone)' : fan ? 'Fan blade pass (tone)' : ty === 'gear' ? 'Gear mesh (tone)' : 'Blade, vane or gear tone', lin(toneDb, 15, 30) * 0.8, REF.mic);
+  }
+  return out.sort((a, b) => b.pct - a.pct).slice(0, 3); }
 const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
 
 // ---------- result ----------
@@ -425,11 +538,15 @@ function finish(w, micLabel, file){
   catch(e){ $('noMic').hidden = false; $('noMic').textContent = e.message; renderCheck(); return; }
   const t = Date.now();
   if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t };   // only a healthy sound becomes normal
-  spot.last = { t, level:r.status, mode:r.mode }; save();
+  const prev = spot.last; spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save();
   last = { r, t, w, sp, machine:cur.name, spot:spot.name, file:file || wavFile(w, cur.name + '_' + spot.name, t) };
   $('rBox').className = 'result L' + r.status; $('rWord').textContent = WORD[r.status];
   $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= r.status ? 'on' : ''}"></i>`).join('');
-  $('rHear').textContent = hearing(r, sp);
+  const ins = insight(r, sp, prev); $('rHear').textContent = ins.hear; const M = patternMatch(r, sp), top = M[0];
+  if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
+  $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
+  $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.</p>' : '';
+  last.match = M;
   $('rWhere').textContent = cur.name + ' · ' + spot.name;
   if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];
@@ -448,32 +565,32 @@ function finish(w, micLabel, file){
 $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t }; save(); $('baseBtn').textContent = 'Saved as normal'; };
 
 // ---------- charts ----------
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+const CH = { text:'#ffffff', dim:'#bdbdbd', grid:'#555555', red:'#ff2d4f' };   // charts: dark panel, white text, red traces
 function canvas(id){ const c = $(id), W = c.clientWidth || 340, H = c.clientHeight || 160, r = window.devicePixelRatio || 1;
   c.width = W * r; c.height = H * r; const g = c.getContext('2d'); if(!g) return null; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
   g.font = '12px Arial'; return { g, W, H }; }
-function axisX(g, W, H, max, unit, L){ g.fillStyle = css('--muted'); g.textAlign = 'center'; const step = niceStep(max, W < 400 ? 4 : 6);
+function axisX(g, W, H, max, unit, L){ g.fillStyle = CH.text; g.textAlign = 'center'; const step = niceStep(max, W < 400 ? 4 : 6);
   for(let v = 0; v <= max + 1e-9; v += step){ const x = L + (W - L - 4) * v / max; g.fillText(fmtTick(v) + (v + step > max ? ' ' + unit : ''), Math.min(x, W - 24), H - 3); } }
 const niceStep = (max, n) => { const raw = max / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
 const fmtTick = v => v >= 1000 ? (v / 1000) + 'k' : String(Math.round(v * 100) / 100);
 function drawCharts(){
   if(!last || $('charts').hidden) return;
-  const { w, sp, r } = last, ink = css('--ink'), red = css('--red');
+  const { w, sp, r } = last, ink = CH.text, red = CH.red;
   // waveform: min/max per pixel
   let c = canvas('cWave'); if(c){ const { g, W, H } = c, n = w.x.length, mid = (H - 16) / 2; let peak = 1e-9; for(let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(w.x[i]));
-    g.strokeStyle = ink; g.beginPath();
+    g.strokeStyle = red; g.beginPath();
     for(let px = 0; px < W; px++){ let lo = 1, hi = -1; for(let i = Math.floor(px * n / W); i < Math.floor((px + 1) * n / W); i++){ if(w.x[i] < lo) lo = w.x[i]; if(w.x[i] > hi) hi = w.x[i]; }
       if(hi < lo) continue; g.moveTo(px + .5, mid - hi / peak * mid * .95); g.lineTo(px + .5, mid - lo / peak * mid * .95 + 1); }
     g.stroke(); axisX(g, W, H, n / w.sr, 's', 0); }
   // spectrum
   c = canvas('cSpec'); if(c){ const { g, W, H } = c, L = 4, B = 16, ys = sp.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70;
     const f0 = 10, lx = Math.log(sp.fmax / f0), X = f => L + (W - L - 4) * Math.log(Math.max(f, f0) / f0) / lx, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
-    if(cur.rpm){ g.strokeStyle = css('--line'); g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * cur.rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = css('--muted'); g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
+    if(cur.rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * cur.rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
     g.strokeStyle = red; g.lineWidth = 1.5; g.beginPath(); sp.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
     g.fillStyle = ink; g.textAlign = 'center'; const used = [];
     sp.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
       if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText(Math.round(f) + ' Hz', x, y); });
-    g.fillStyle = css('--muted'); [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
+    g.fillStyle = CH.text; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
     g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 15); }
   // time-frequency map
   c = canvas('cSg'); if(c){ const { g, W, H } = c, B = 16, cols = sp.sgram.cols; if(cols.length){
@@ -505,7 +622,7 @@ function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en
   if(r.mode === 'mic') return `${last.machine}, ${last.spot} (phone mic): ${WORD[r.status]} (${r.status} of 5)` + (r.change != null ? `, ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` + (r.where === 'overall' ? '' : `, mostly ${bandName(r.where)}`) : '') + ` (knock score ${r.impact}). ${when}`;
   return `${last.machine}, ${last.spot}: ${WORD[r.status]} (${r.status} of 5), ${r.overall.toFixed(3)} in/s rms. ${when}\nBiggest peak ${r.peakHz} Hz` + (r.oneXHz ? `, running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? `, 2x/1x ${r.twoXoverOneX}` : '') + '.'; }
 $('sendBtn').onclick = async () => {
-  const text = summary() + '\nHeard: ' + $('rHear').textContent, subject = `Vibration check: ${last.machine}, ${last.spot} – ${WORD[last.r.status]}`;
+  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} – ${WORD[last.r.status]}`;
   const data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files:[last.file] };
   try{ if(navigator.canShare && navigator.canShare(data)){ await navigator.share(data); $('sendBtn').textContent = 'Send again'; return; } }
   catch(e){ if(e.name === 'AbortError') return; }

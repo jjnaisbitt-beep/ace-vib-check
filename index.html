@@ -49,6 +49,7 @@ ol.how{padding-left:26px;font-size:20px;margin:0 0 8px}ol.how li{margin:0 0 10px
 .seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--red);border-radius:12px;overflow:hidden;margin:0 0 14px}
 .seg button{min-height:48px;border:0;background:none;color:var(--red);font-size:17px;font-weight:bold}.seg button.on{background:var(--red);color:#fff}
 .dot.L1,.result.L1{background:#2E7D32}.dot.L2,.result.L2{background:#7CB342}.dot.L3,.result.L3{background:#FBC02D}.dot.L4,.result.L4{background:#EF6C00}.dot.L5,.result.L5{background:#C41230}
+.result.L0{background:#5f6368;color:#fff}.conf{font-size:14px;color:var(--muted);margin:0 0 10px}
 .result.L2,.result.L3{color:#1d1d1d}.result.L1,.result.L4,.result.L5{color:#fff}
 .hear{font-size:19px;font-weight:bold;margin:18px 0 4px}.why{font-size:16px;margin:0 0 8px}.ref{font-size:13px;color:var(--muted);margin:0 0 8px}.match{margin:10px 0 6px}.match h3{font-size:15px;margin:0 0 6px}.mrow{display:grid;grid-template-columns:1fr 44px;gap:2px 8px;align-items:center;font-size:15px;margin:0 0 8px}.mbar{grid-column:1/3;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.mbar i{display:block;height:100%;background:var(--red)}.mrow b{text-align:right}.match p{font-size:12px;color:var(--muted);margin:4px 0 0}.scale{display:flex;gap:4px;margin:14px auto 0;max-width:260px}.scale i{flex:1;height:8px;border-radius:4px;background:rgb(255 255 255/.35)}.scale i.on{background:currentColor}
 .where{font-size:15px;opacity:.9;margin-bottom:8px}
@@ -125,6 +126,7 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <p class="hear" id="rHear"></p>
     <p class="why" id="rWhy"></p>
     <p class="ref" id="rRef"></p>
+    <p class="conf" id="rConf"></p>
     <div class="match" id="rMatch"></div>
     <div class="trend" id="rTrend"><h3>Trend at this spot</h3><canvas class="cv tr" id="cTrend"></canvas><p class="cap" id="cTrendCap"></p></div>
     <p class="say" id="rSay"></p>
@@ -164,6 +166,8 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <div class="ocount" id="oCount"></div>
     <div class="trend"><h3>Site health over time</h3><canvas class="cv tr" id="cSite"></canvas><p class="cap" id="cSiteCap"></p></div>
     <div id="oRows"></div>
+    <button class="plain" id="oExport">Export for Site View</button>
+    <p class="note">Saves this site's machines and latest readings as a file the Ace Site View can open, to show them on the 3D site map.</p>
     <button class="plain" id="oBack">Back to machines</button>
   </section>
 
@@ -197,7 +201,8 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <div class="warn" id="openErr" hidden></div>
     <p class="note">Five levels: 1 GOOD, 2 OKAY, 3 WATCH IT, 4 FIX SOON, 5 CALL ACE.</p>
     <p class="note">Sensor (in/s rms, ISO 10816-1 small machines): under 0.03, 0.03 to 0.07, 0.07 to 0.11, 0.11 to 0.18, over 0.18. A strong 2x running-speed peak is at least WATCH IT.</p>
-    <p class="note">Phone mic: knock score under 4, 4 to 6, 6 to 9, 9 to 12, 12 and up; or louder than this spot's normal by under 2, 2 to 4, 4 to 6, 6 to 8, over 8 dB. The worse of the two counts. The first good check at a spot is saved as its normal.</p>
+    <p class="note">Phone mic: louder than this spot's normal by under 3, 3 to 5, 5 to 7, 7 to 10, over 10 dB; or sharp impacts that repeat steadily (knock score 4.5 to 6 is WATCH IT, 6 to 9 FIX SOON, 9 and up CALL ACE). The worse of the two counts. The first good check at a spot is saved as its normal.</p>
+    <p class="note">Every check must first sound or feel like a machine running steadily. Voices, bumps and other noise are left out, and if there isn't enough steady sound the result is NO READING. A result of WATCH IT or worse counts once a second check agrees.</p>
   </section>
   <button class="link" id="setBtn">Settings</button>
 </main>
@@ -314,6 +319,124 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
 
 </script>
 <script>
+// Is this recording a usable machine reading? Checked BEFORE any diagnosis, so a voice, a bump,
+// a cough or the phone being moved can't turn into "bearing damage". Runs in the phone and in Node (tests).
+//   AceQuality.assess(x, sr, { mode, rpm }) -> { ok, reason, message, tip, clean, steadySec, droppedSec, steadyFrac, signature, speedFound }
+//   AceQuality.impacts(x, sr, { mode, rpmHz }) -> { kurt, persist, periodicity, rateHz, order, repeating }
+// The steady part of the recording ("clean") is what gets analyzed; the rest is left out and said so.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.AceQuality = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const T = {   // tuning: what counts as steady, clipped, too quiet, a machine tone, repeating impacts
+    blockSec: 1, maxRmsDevDb: 4, minCorr: 0.85, maxFrameCv: 0.6, minSteadySec: 6, minSteadyFrac: 0.6,
+    clip: 0.985, maxClipFrac: 0.0005, micQuietDb: -75, toneDb: 10, toneBlockDb: 6, toneFrac: 0.7,
+    kurt: 4.5, persist: 0.6, periodicity: 0.25 };
+  const db = v => 10 * Math.log10(Math.max(v, 1e-20));
+  const pow2 = n => { let p = 1; while (p * 2 <= n) p *= 2; return p; };
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let len = 2; len <= n; len <<= 1) { const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), half = len >> 1;
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+        for (let k = 0; k < half; k++) { const a = i + k, b = a + half, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } } }
+  function spectrum(x, i0, n) {   // Hann power spectrum of x[i0 .. i0+n)
+    const re = new Float64Array(n), im = new Float64Array(n); let m = 0;
+    for (let i = 0; i < n; i++) m += x[i0 + i]; m /= n;
+    for (let i = 0; i < n; i++) re[i] = (x[i0 + i] - m) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)));
+    fft(re, im); const P = new Float64Array((n >> 1) + 1); for (let k = 0; k < P.length; k++) P[k] = re[k] * re[k] + im[k] * im[k]; return P; }
+  const median = a => { const s = Array.from(a).sort((p, q) => p - q); return s.length ? s[s.length >> 1] : 0; };
+  function corr(a, b) { const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    let sab = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { const p = a[i] - ma, q = b[i] - mb; sab += p * q; sa += p * p; sb += q * q; }
+    return sa > 0 && sb > 0 ? sab / Math.sqrt(sa * sb) : 1; }
+  function localProm(P, k, df) {   // how far bin k stands above the spectrum around it, in dB
+    const w = Math.max(8, Math.round(k * 0.2)), a = [];
+    for (let q = Math.max(1, k - w); q <= Math.min(P.length - 1, k + w); q++) if (Math.abs(q - k) > 2) a.push(P[q]);
+    return db(P[k]) - db(median(a)); }
+
+  function assess(x, sr, opts) {
+    opts = opts || {}; const mode = opts.mode === 'mic' ? 'mic' : 'sensor', rpmHz = Number(opts.rpm) > 0 ? opts.rpm / 60 : 0;
+    const out = { ok: false, reason: null, message: '', tip: '', clean: null, steadySec: 0, droppedSec: 0, steadyFrac: 0, signature: null, speedFound: null };
+    const fail = (reason, message, tip) => Object.assign(out, { reason, message, tip });
+    if (!x || x.length < sr * 2) return fail('short', 'The recording was too short to read.', 'Record the full 10 seconds.');
+    let clip = 0; for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) >= T.clip) clip++;
+    if (clip / x.length > T.maxClipFrac) return mode === 'mic'
+      ? fail('clipped', 'Too loud to read: the sound overloaded the microphone.', 'Hold the phone a little farther away (about two inches) and check again.')
+      : fail('clipped', 'The sensor signal overloaded.', 'Check the sensor channel in Settings, then check again.');
+    // 1-second blocks: loudness, tone shape (octave bands) and burstiness (50 ms frames)
+    const bn = Math.round(sr * T.blockSec), nb = Math.floor(x.length / bn), nfft = pow2(bn), df = sr / nfft;
+    const fTop = Math.min(mode === 'mic' ? 8000 : 4000, sr / 2), edges = [];
+    for (let f = mode === 'mic' ? 44 : 11; f * 2 <= fTop; f *= 2) edges.push([f, f * 2]);
+    const fl = Math.round(sr * 0.05), B = [];
+    for (let b = 0; b < nb; b++) {
+      const i0 = b * bn; let s2 = 0; for (let i = i0; i < i0 + bn; i++) s2 += x[i] * x[i];
+      const P = spectrum(x, i0 + ((bn - nfft) >> 1), nfft);
+      const bands = edges.map(([a, c]) => { let s = 0; for (let k = Math.ceil(a / df); k <= Math.min(P.length - 1, Math.floor(c / df)); k++) s += P[k]; return db(s); });
+      const fe = []; for (let s = i0; s + fl <= i0 + bn; s += fl) { let e = 0; for (let i = s; i < s + fl; i++) e += x[i] * x[i]; fe.push(e); }
+      const fm = fe.reduce((p, q) => p + q, 0) / fe.length, fv = Math.sqrt(fe.reduce((p, q) => p + (q - fm) * (q - fm), 0) / fe.length);
+      B.push({ i0, rms: db(s2 / bn), bands, cv: fm > 0 ? fv / fm : 0, P }); }
+    const mRms = median(B.map(b => b.rms));
+    if (mode === 'mic' && mRms < T.micQuietDb) return fail('quiet', 'Too quiet to hear a machine.', 'Make sure the machine is running, hold the phone about an inch from it, and check again.');
+    const mBands = edges.map((e, j) => median(B.map(b => b.bands[j])));
+    B.forEach(b => { b.steady = Math.abs(b.rms - mRms) <= T.maxRmsDevDb && corr(b.bands, mBands) >= T.minCorr && b.cv <= T.maxFrameCv; });
+    const good = B.filter(b => b.steady);
+    out.steadySec = good.length * T.blockSec; out.droppedSec = Math.round((x.length / sr - out.steadySec) * 10) / 10; out.steadyFrac = nb ? good.length / nb : 0;
+    if (out.steadySec < T.minSteadySec || out.steadyFrac < T.minSteadyFrac)
+      return fail('unsteady', mode === 'mic' ? "That didn't sound like a machine running steadily. The sound kept changing (voices, bumps, the phone moving, or other noise)."
+        : 'The vibration kept changing during the check (the sensor moving, bumps, or the machine starting or stopping).',
+        mode === 'mic' ? 'Hold the phone still in the same spot while the machine runs, keep quiet nearby, and check again.' : 'Make sure the sensor is stuck firmly and the machine is running steadily, then check again.');
+    // the steady blocks, joined with a short crossfade so the joins don't click
+    const xf = Math.round(sr * 0.01), clean = new Float64Array(good.length * bn); let o = 0;
+    good.forEach((b, gi) => { let i = 0;
+      if (gi > 0 && good[gi - 1].i0 + bn !== b.i0) for (; i < xf; i++) { const w = (i + 1) / (xf + 1); clean[o - xf + i] = clean[o - xf + i] * (1 - w) + x[b.i0 + i] * w; }
+      for (; i < bn; i++) clean[o++] = x[b.i0 + i]; });
+    out.clean = clean.subarray(0, o);
+    // the machine's signature: a steady tone (running speed, motor hum, blade pass) present the whole time
+    const L = new Float64Array(B[0].P.length); good.forEach(b => { for (let k = 0; k < L.length; k++) L[k] += b.P[k] / good.length; });
+    const [f0, f1] = mode === 'mic' ? [40, 1500] : [5, 1000]; let best = null;
+    for (let k = Math.max(2, Math.ceil(f0 / df)); k < Math.min(L.length - 2, f1 / df); k++) {
+      if (!(L[k] >= L[k - 1] && L[k] >= L[k + 1])) continue; const pr = localProm(L, k, df);
+      if (pr >= T.toneDb && (!best || pr > best.pr)) best = { k, pr }; }
+    if (best) { const held = good.filter(b => { let m = 0; for (let q = best.k - 1; q <= best.k + 1; q++) m = Math.max(m, localProm(b.P, q, df)); return m >= T.toneBlockDb; }).length / good.length;
+      if (held >= T.toneFrac) { const hz = best.k * df, line = [100, 120].find(f => Math.abs(hz - f) < 2.5), n = rpmHz ? hz / rpmHz : 0, mult = n >= 0.95 && Math.abs(n - Math.round(n)) < 0.06 ? Math.round(n) : 0;
+        out.signature = { hz: Math.round(hz * 10) / 10, db: Math.round(best.pr), label: line ? 'motor hum (' + line + ' Hz)' : mult === 1 ? 'running speed' : mult ? mult + 'x running speed' : 'a steady tone at ' + Math.round(hz) + ' Hz' }; } }
+    if (rpmHz) { let pk = 0; for (let k = Math.max(2, Math.floor(rpmHz * 0.95 / df)); k <= Math.ceil(rpmHz * 1.01 / df) && k < L.length - 1; k++) pk = Math.max(pk, localProm(L, k, df));
+      out.speedFound = pk >= 6; }
+    out.ok = true; return out; }
+
+  // Impacts that matter: sharp (high kurtosis), there most of the time (persistent) and regular (periodic).
+  // A single knock, a bump or random crackle is not a bearing.
+  function impacts(x, sr, opts) {
+    opts = opts || {}; const fc = Math.min(opts.mode === 'mic' ? 2000 : 1000, sr / 4), w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), a = Math.sin(w0) / Math.SQRT2;
+    const b0 = (1 + c) / 2, b1 = -(1 + c), a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, y = new Float64Array(x.length);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+    const n = Math.round(sr / 4), ks = [];
+    for (let s = Math.round(sr * 0.05); s + n <= y.length; s += n) { let m2 = 0, m4 = 0, m = 0; for (let i = s; i < s + n; i++) m += y[i]; m /= n;
+      for (let i = s; i < s + n; i++) { const d = (y[i] - m) ** 2; m2 += d; m4 += d * d; } m2 /= n; m4 /= n; ks.push(m2 > 0 ? m4 / (m2 * m2) : 3); }
+    const kurt = median(ks), persist = ks.length ? ks.filter(k => k >= T.kurt).length / ks.length : 0;
+    // envelope -> autocorrelation: how regular are the impacts, and how often
+    const dec = Math.max(1, Math.floor(sr / 4000)), fsE = sr / dec, ne = Math.floor(y.length / dec), e = new Float64Array(ne); let lp = 0, me = 0;
+    const al = Math.exp(-2 * Math.PI * 800 / sr);
+    for (let i = 0, j = 0; i < y.length && j < ne; i++) { lp = al * lp + (1 - al) * Math.abs(y[i]); if (i % dec === dec - 1) { e[j++] = lp; me += lp; } }
+    me /= ne; const N2 = pow2(ne) * 2, re = new Float64Array(N2), im = new Float64Array(N2);
+    for (let i = 0; i < ne; i++) re[i] = e[i] - me;
+    fft(re, im); for (let k = 0; k < N2; k++) { re[k] = re[k] * re[k] + im[k] * im[k]; im[k] = 0; } fft(re, im);
+    const ac0 = re[0] || 1, lo = Math.max(2, Math.floor(fsE / 400)), hi = Math.min(ne >> 1, Math.ceil(fsE / 4)); let bestL = 0, bestV = 0;
+    for (let L = lo; L <= hi; L++) { const v = re[L] / ac0 * ne / (ne - L); if (v > bestV) { bestV = v; bestL = L; } }
+    for (let L = lo; L < bestL; L++) { const v = re[L] / ac0 * ne / (ne - L); if (v >= 0.85 * bestV && re[L] >= re[L - 1] && re[L] >= re[L + 1]) { bestL = L; break; } }   // the shortest repeat, not a multiple of it
+    const rateHz = bestL ? fsE / bestL : 0, rpmHz = Number(opts.rpmHz) || 0;
+    return { kurt: Math.round(kurt * 10) / 10, persist: Math.round(persist * 100) / 100, periodicity: Math.round(bestV * 100) / 100,
+      rateHz: Math.round(rateHz * 10) / 10, order: rpmHz && rateHz ? Math.round(rateHz / rpmHz * 100) / 100 : null,
+      repeating: kurt >= T.kurt && persist >= T.persist && bestV >= T.periodicity }; }
+
+  return { assess, impacts, T };
+});
+</script>
+<script>
 {
 const $ = id => document.getElementById(id);
 const KEY = 'ace-vib-check-v1';
@@ -335,21 +458,25 @@ const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 
 // Sensor, in/s rms (ISO 10816-1 small machines: zone A under 0.028, B to 0.07, C to 0.18, D above; C split at 0.11).
 const sensorLevel = r => { let l = r.overall < 0.03 ? 1 : r.overall < 0.07 ? 2 : r.overall < 0.11 ? 3 : r.overall <= 0.18 ? 4 : 5;
   if(r.twoXoverOneX != null && r.twoXoverOneX > 3) l = Math.max(l, 3); return l; };   // strong 2x: looseness, soft foot or misalignment
-const knockLevel = k => k < 4 ? 1 : k < 6 ? 2 : k < 9 ? 3 : k < 12 ? 4 : 5;
-const louderLevel = d => d < 2 ? 1 : d < 4 ? 2 : d < 6 ? 3 : d <= 8 ? 4 : 5;
+// Impacts count only when they repeat steadily (see AceQuality.impacts); random clicks and single knocks don't.
+const impactLevel = im => !im || !im.repeating ? 1 : im.kurt < 6 ? 3 : im.kurt < 9 ? 4 : 5;
+const louderLevel = d => d < 3 ? 1 : d < 5 ? 2 : d < 7 ? 3 : d < 10 ? 4 : 5;   // a hand-held phone repeats to about 3 dB, so smaller changes are noise
+const bandCorr = (a, b) => { const p = [], q = []; (a || []).forEach((v, i) => { if(v != null && b && b[i] != null){ p.push(v); q.push(b[i]); } });
+  if(p.length < 3) return 0; const m = x => x.reduce((s, v) => s + v, 0) / x.length, mp = m(p), mq = m(q); let sx = 0, sy = 0, sxy = 0;
+  p.forEach((v, i) => { sxy += (v - mp) * (q[i] - mq); sx += (v - mp) ** 2; sy += (q[i] - mq) ** 2; }); return sx && sy ? sxy / Math.sqrt(sx * sy) : 0; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cur = null, spot = null, last = null;
 
 function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
-function machineState(m){ let lv = 0, t = 0;
-  m.spots.forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } }); return { lv, t }; }
+function machineState(m){ let lv = 0, t = 0, u = false;
+  m.spots.forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); if(s.last.u) u = true; } }); return { lv, t, u }; }
 function renderHome(){
   const st = siteOf(D.site); $('siteName').hidden = !st.name && D.sites.length < 2;
   $('siteName').textContent = (st.name || 'My machines') + (D.sites.length > 1 ? '  ·  switch site' : '');
   $('empty').hidden = D.machines.length > 0; $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
   $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m);
-    return `<button class="m" data-i="${i}"><span class="dot L${st.lv}"></span><span>${esc(m.name)}<small>${st.lv ? esc(WORD[st.lv].toLowerCase() + ' · ' + fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span></button>`; }).join('');
+    return `<button class="m" data-i="${i}"><span class="dot L${st.lv}"></span><span>${esc(m.name)}<small>${st.lv ? esc(WORD[st.lv].toLowerCase() + (st.u ? ' (not confirmed)' : '') + ' · ' + fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span></button>`; }).join('');
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
   show('home'); }
 $('addBtn').onclick = () => { $('aName').value = ''; $('aRpm').value = ''; $('aType').value = 'motor'; show('add'); $('aName').focus(); };
@@ -448,15 +575,15 @@ function spectra(w){
     const c = new Float32Array(sk); for(let k = 1; k <= sk; k++) c[k - 1] = db(re[k] * re[k] + im[k] * im[k]); cols.push(c); }
   return { spec, peaks, fmax, P, df, sgram:{ cols, fTop:sk * w.sr / sn, sec:w.x.length / w.sr } }; }
 const BANDS = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
-function micAnalyze(w, sp){
+function micAnalyze(w, sp, imp){
   let s2 = 0; for(let i = 0; i < w.x.length; i++) s2 += w.x[i] * w.x[i];
   const level = db(s2 / w.x.length);
   const bands = BANDS.map(fc => { let p = 0; for(let k = Math.ceil(fc / 1.4142 / sp.df); k <= Math.min(sp.P.length - 1, Math.floor(fc * 1.4142 / sp.df)); k++) p += sp.P[k]; return p > 0 ? db(p) : null; });
   const out = { mode:'mic', level:Math.round(level * 10) / 10, bands, seconds:Math.round(w.x.length / w.sr * 10) / 10, first:!spot.base };
   // 1) Knocks and clicks: a healthy machine makes a smooth sound; worn bearings and loose parts add sharp impacts.
   //    Measured as kurtosis of the sound above 1 kHz in quarter-second blocks (median, so one bump does not count).
-  out.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10;
-  const sImp = knockLevel(out.impact);
+  out.imp = imp; out.impact = imp.kurt;
+  const sImp = impactLevel(imp);
   // 2) Louder than this spot's normal (once a normal is saved).
   let sChg = 1;
   const b = spot.base;
@@ -509,8 +636,10 @@ function insight(r, sp, prev){
   const sumA = (f0, f1) => { let s = 0; for(let k = Math.max(1, Math.ceil(f0 / df)); k <= Math.min(top, Math.floor(f1 / df)); k++) s += P[k]; return s; };
   const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
   const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
-  const knock = { hear:`It hears sharp, repeating impacts (knock score ${k}; a smooth machine is about 3).`,
-    ref:REF.brg, why:'Likely a bearing starting to fail, or something loose rattling. Recommendation: listen at each bearing housing, check the grease, and look for loose guards, bolts or a rubbing fan.' };
+  const im = r.imp || {}, rep = !!im.repeating && k >= 4.5, offOrder = im.order && Math.abs(im.order - Math.round(im.order)) > 0.1;
+  const knock = { hear:`It hears sharp impacts repeating steadily, about ${Math.round(im.rateHz)} a second` + (im.order ? ` (${im.order}x running speed${offOrder ? ', not a whole multiple' : ''})` : '') + ` (knock score ${k}; a smooth machine is about 3).`,
+    ref:REF.brg, why:(!im.order ? 'Steady, repeating impacts are consistent with bearing damage or something loose.' : offOrder ? 'Impacts at a rate that is not a whole multiple of running speed are consistent with bearing damage.'
+      : 'Impacts in step with running speed are more consistent with looseness or rubbing than with the bearing itself.') + ' Recommendation: listen at each bearing housing, check the grease, and look for loose guards, bolts or a rubbing fan.' };
   if(r.mode === 'sensor'){
     // velocity power per bin, 10 to 1000 Hz
     const Pv = k2 => P[k2] / ((k2 * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
@@ -522,7 +651,7 @@ function insight(r, sp, prev){
     if(prev && prev.mode === 'sensor' && prev.val){ const ch = (r.overall - prev.val) / prev.val;
       if(Math.abs(ch) >= 0.2) trend = ` That's ${ch > 0 ? 'up' : 'down'} ${pct(Math.abs(ch))} from ${prev.val.toFixed(3)} on ${fmtDate(prev.t)}.`; }
     const rs = rpmHz ? ` (${Math.round(rpmHz * 10) / 10} Hz)` : '';
-    if(k >= 6) return { hear:knock.hear + trend, why:knock.why, ref:knock.ref };
+    if(rep) return { hear:knock.hear + trend, why:knock.why, ref:knock.ref };
     if(r.status <= 2){
       return { hear:`Smooth: ${r.overall.toFixed(3)} in/s is in the good range for a small machine` + (rpmHz && s1 > 0.3 ? `, and most of it is at running speed, which is normal.` : '.') + trend,
         ref:REF.iso, why:trend && r.overall > (prev && prev.val) ? 'Still fine, but it is climbing. Check again sooner than usual.' : 'Nothing to check now.' }; }
@@ -552,7 +681,7 @@ function insight(r, sp, prev){
         : { ref:REF.res, why:'A peak that does not line up with running speed often comes from the base, frame or nearby equipment resonating. Recommendation: check the frame and base for cracks or loose bolts, and note whether a nearby machine was running.' }) };
   }
   // phone mic
-  if(k >= 6) return knock;
+  if(rep) return knock;
   if(r.sChg >= 3){
     const f = r.where, band = f === 'overall' ? null : f;
     const what = !band ? ['across every pitch', 'More load or speed, a change in airflow, or general wear. Recommendation: find what changed since the normal was saved (load, speed, doors or guards open), then check again.']
@@ -560,6 +689,7 @@ function insight(r, sp, prev){
       : band <= 500 ? [`mostly in the hum ${bandName(band)}`, ty === 'belt_fan' ? 'Mid-range growl on a belt drive often points to belts or sheaves. Recommendation: check belt tension and wear, and sheave alignment.' : 'Mid-range growl points to couplings, the driven machine or the motor itself. Recommendation: check the coupling and listen along the machine for the loudest point.']
       : [`mostly in the high pitch ${bandName(band)}`, 'Higher pitch points to bearings, lubrication or an air leak. Recommendation: check when the bearings were last greased, then listen for air leaks.'];
     return { hear:`It sounds ${r.change} dB louder than this spot's normal, ${what[0]}.`, why:what[1], ref:(band && band <= 125 ? REF.base + ' ' : '') + REF.mic }; }
+  if(k >= 6) return { hear:`A few clicks (knock score ${k}), but they come and go instead of repeating steadily, so they don't count as a fault.`, ref:'', why:'Nothing to do now. If you hear clicking by ear, check again and note when it happens.' };
   const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
   let tone = 0, toneDb = 0; for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
   const hum = Math.max(P[bin(120)] || 0, P[bin(100)] || 0), humRel = db(hum) - db(med(120, 60));
@@ -578,7 +708,8 @@ function patternMatch(r, sp){
   const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
   const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
   const out = [], add = (name, score, ref) => { if(score >= 0.2) out.push({ name, pct:Math.min(95, Math.round(score * 100)), ref }); };
-  add('Bearing damage or loose parts (impacts)', lin(k, 4, 10), REF.brg);
+  const rep = !!(r.imp && r.imp.repeating);
+  add('Bearing damage or loose parts (impacts)', rep ? lin(k, 4.5, 8) : 0, REF.brg);
   if(r.mode === 'sensor'){
     const Pv = q => P[q] / ((q * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
     const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let x = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) x += Pv(q); return tot ? x / tot : 0; };
@@ -595,7 +726,7 @@ function patternMatch(r, sp){
   } else {
     const sumA = (f0, f1) => { let x = 0; for(let q = Math.max(1, Math.ceil(f0 / df)); q <= Math.min(top, Math.floor(f1 / df)); q++) x += P[q]; return x; };
     const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
-    if(r.change != null) add('Getting louder than this spot\'s normal', lin(r.change, 2, 8), REF.mic);
+    if(r.change != null) add('Getting louder than this spot\'s normal', lin(r.change, 3, 10) * (rep ? 0.5 : 1), REF.mic);   // impacts explain the extra sound
     add(pump ? 'Cavitation or a dry bearing (hiss)' : 'Dry bearing or rubbing (hiss)', lin(lo ? hi / lo : 0, 1.2, 3) * 0.8, pump ? REF.pump : REF.lube);
     let tone = 0, toneDb = 0; const med = (f, bw) => { const a = []; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) a.push(P[q]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
     for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
@@ -606,18 +737,51 @@ function patternMatch(r, sp){
 const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
 
 // ---------- result ----------
+// Not a usable reading: say why and how to fix it. Nothing is saved, so it can't change the machine's level.
+function noReading(q){
+  last = null; $('rBox').className = 'result L0'; $('rWhere').textContent = cur.name + ' · ' + spot.name; $('rWord').textContent = 'NO READING'; $('rNum').textContent = ''; $('rScale').innerHTML = '';
+  $('rHear').textContent = q.message; $('rWhy').textContent = q.tip; $('rConf').textContent = "Nothing was saved, so this doesn't change the machine's level.";
+  $('rRef').textContent = ''; $('rMatch').innerHTML = ''; $('rSay').textContent = ''; $('rTrend').hidden = true; $('rMic').hidden = true; $('rFrom').hidden = true;
+  ['sendBtn', 'nextBtn', 'baseBtn', 'charts', 'sendHelp'].forEach(id => $(id).hidden = true);
+  $('againBtn').hidden = false; $('againBtn').className = 'big'; $('againBtn').textContent = 'Check again'; show('res'); }
+// How much to trust this reading, and why, in plain words.
+function confidence(r, q, conf){
+  let pts = r.mode === 'sensor' ? 2 : 0; const said = [`steady ${q.steadySec} s`];
+  if(q.droppedSec >= 1) said.push(`${q.droppedSec} s of other noise left out`); else pts++;
+  if(q.signature){ pts++; said.push(q.signature.label + ' heard'); } else said.push('no clear machine tone');
+  if(r.mode === 'mic'){ if(r.change != null){ pts++; said.push("compared with this spot's normal"); } else said.push('no normal saved for this spot yet'); }
+  else if(cur.rpm){ if(q.speedFound){ pts++; said.push('running speed found'); } else said.push(`running speed not found near ${cur.rpm} RPM`); } else said.push('no RPM set');
+  if(conf === 'confirmed'){ pts++; said.push('confirmed by a second check'); }
+  const label = pts >= 4 ? 'High' : pts >= 2 ? 'Medium' : 'Low';
+  return { label, text:`Confidence: ${label}. ${said.join(' · ')}.` }; }
 function finish(w, micLabel, file, rv){   // rv: the reading's own details when Ace opens one that was sent
-  let r, sp; const baseUsed = spot.base;
-  try{ sp = spectra(w);
-    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyze(w.x, w.sr, { rpm:cur.rpm, fsG:D.fsG }) };
-    if(r.mode === 'sensor'){ r.status = sensorLevel(r); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; } }
+  let r, sp, q; const baseUsed = spot.base;
+  try{ q = AceQuality.assess(w.x, w.sr, { mode:D.mode, rpm:cur.rpm });   // a steady machine sound first: nothing else gets a diagnosis
+    if(!q.ok) return noReading(q);
+    const ws = { sr:w.sr, x:q.clean }; sp = spectra(ws);   // only the steady part is analyzed
+    const imp = AceQuality.impacts(ws.x, ws.sr, { mode:D.mode, rpmHz:cur.rpm ? cur.rpm / 60 : 0 });
+    r = D.mode === 'mic' ? micAnalyze(ws, sp, imp) : { mode:'sensor', ...AceVib.analyze(ws.x, ws.sr, { rpm:cur.rpm, fsG:D.fsG }), imp, impact:imp.kurt };
+    if(r.mode === 'sensor'){
+      if(r.overall < 0.002) return noReading({ message:'Almost no vibration measured.', tip:'Make sure the machine is running and the sensor is stuck firmly to it, then check again.' });
+      r.status = sensorLevel(r); if(imp.repeating && imp.kurt >= 6) r.status = Math.max(r.status, 3); }
+    else if(!q.signature){   // no steady machine tone: go on only if it still sounds like this spot's normal
+      const b = baseUsed, sim = b ? bandCorr(r.bands, b.bands) : 0;
+      if(!b || sim < 0.7 || r.level < b.level - 12) return noReading({ message:"Couldn't pick out a machine running: no steady motor hum or running tone" + (b ? ", and it doesn't sound like this spot's normal." : '.'),
+        tip:'Make sure the machine is running, hold the phone about an inch from it, and check again.' }); } }
   catch(e){ $('noMic').hidden = false; $('noMic').textContent = e.message; renderCheck(); return; }
   const t = rv ? rv.t : Date.now(), prev = spot.last;
+  // One check can catch a passing noise: a worse-than-normal reading counts once a second check agrees (within 30 minutes).
+  // It confirms only if the second check finds the same kind of problem (impacts, louder than normal, or vibration level).
+  const kind = r.imp && r.imp.repeating ? 'impacts' : r.mode === 'mic' ? 'louder' : 'vibration';
+  const pend = !rv && spot.pending && t - spot.pending.t < 30 * 60e3 ? spot.pending : null;
+  const conf = rv ? 'review' : r.status >= 3 ? (pend && pend.kind === kind ? 'confirmed' : 'unconfirmed') : (pend ? 'cleared' : 'normal');
+  if(!rv) spot.pending = conf === 'unconfirmed' ? { t, level:r.status, kind } : null;
   const histBefore = (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
+  if(conf === 'unconfirmed') pt.u = 1; if(conf === 'confirmed' && histBefore.length) delete histBefore[histBefore.length - 1].u;
   if(r.mode === 'sensor') pt.val = r.overall;
   if(!rv){ spot.hist = histBefore.concat(pt);
     if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t };   // only a healthy sound becomes normal
-    spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save(); }
+    spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; if(conf === 'unconfirmed') spot.last.u = 1; save(); }
   const who = rv ? rv.who || '' : D.who;
   // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
   const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore };
@@ -628,8 +792,10 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   if(calm && ins.ref !== REF.iso) ins.ref = '';
   if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
   $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
+  const cf = confidence(r, q, conf); $('rConf').textContent = cf.text;
+  if(!rv){ Object.assign(spot.last, { hear:ins.hear.slice(0, 300), why:ins.why.slice(0, 300), conf:cf.label }); save(); }
   $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.</p>' : '';
-  last.match = M; last.ins = ins; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
+  last.match = M; last.ins = ins; last.conf = cf; last.q = q; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   $('rWhere').textContent = cur.name + ' · ' + spot.name;
   if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];
@@ -645,10 +811,14 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   $('charts').open = false;
   $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
   $('rFrom').hidden = !rv; $('rFrom').textContent = rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
-  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
+  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); $('nextBtn').hidden = true; if(rv) $('baseBtn').hidden = true;
   if(!rv){ last.photo = spot.photo || null; if(round.mid === cur.id) round.res[spot.id] = last; }
   const multi = !rv && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
-  $('nextBtn').hidden = !multi; $('sendBtn').className = multi ? 'plain' : 'big';
+  $('nextBtn').hidden = !multi; $('sendBtn').className = multi || conf === 'unconfirmed' ? 'plain' : 'big';
+  if(conf === 'unconfirmed') $('rSay').textContent = 'Not confirmed yet. Check this spot again now: one check can catch a passing noise, two in a row is a real reading.';
+  else if(conf === 'confirmed') $('rSay').textContent = 'Confirmed by a second check. ' + $('rSay').textContent;
+  else if(conf === 'cleared') $('rSay').textContent += ' The check before this looked worse, but this one is normal, so that was likely a passing noise.';
+  $('againBtn').className = conf === 'unconfirmed' ? 'big' : 'plain'; $('againBtn').textContent = conf === 'unconfirmed' ? 'Check again to confirm' : 'Check again'; $('charts').hidden = false;
   if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
   $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
   show('res'); drawTrend(); drawCharts();
@@ -928,6 +1098,14 @@ function renderOverview(){
   $('cSiteCap').textContent = !pts.length ? 'No checks yet.' : (pts.length < 2 ? `First day of checks: average level ${pts[0].y} across ${pts[0].n} machine${pts[0].n === 1 ? '' : 's'}.`
     : `Average level across the site went from ${pts[0].y} on ${fmtDate(pts[0].t)} to ${pts[pts.length - 1].y} now (1 is GOOD, 5 is CALL ACE).`) + (worst ? ` Needs attention: ${worst.m.name} (${WORD[worst.s.lv]}).` : ''); }
 $('ovrBtn').onclick = renderOverview;
+// For the Ace Site View (3D site map): this site's machines and latest readings, as a file.
+$('oExport').onclick = async () => { const st = siteOf(D.site);
+  const j = { schema:'ace-vib-export/1', exported:new Date().toISOString(), site:{ id:st.id, name:st.name || 'My machines' },
+    machines:st.machines.map(m => { const s = machineState(m); return { id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, level:s.lv, t:s.t || null, unconfirmed:s.u,
+      spots:m.spots.map(x => ({ id:x.id, name:x.name, last:x.last || null, hist:(x.hist || []).slice(-30) })) }; }) };
+  const name = `site-${(st.name || 'machines').replace(/[^\w-]+/g, '-').toLowerCase()}.json`, file = new File([JSON.stringify(j)], name, { type:'application/json' });
+  try{ if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:name }); return; } }catch(e){ if(e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 $('oBack').onclick = renderHome;
 
 // ---------- sites ----------

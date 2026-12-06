@@ -24,5 +24,9 @@ These are standard field rules, not quotes from EASA:
 - Sharp, repeating impacts (high kurtosis): bearing damage or loose parts.
 - A tone at a whole multiple of running speed: vane pass, blade pass or gear mesh.
 
+## Recording quality
+- Steadiness: the recording is split into 1-second blocks. A block counts as steady when its level is within 4 dB of the typical block, its sound shape (octave bands) correlates 0.85 or better with the typical block, and its loudness doesn't jump around inside the block.
+- Impacts: kurtosis of the high-pass signal (above 2 kHz for the mic, 1 kHz for the sensor), how many quarter-second pieces show it, and whether the impacts repeat (envelope autocorrelation). This is the standard envelope-analysis idea used for rolling-element bearings.
+
 ## About the pattern-match percentage
 It shows how closely a reading fits the pattern for each problem. It is a rule-based score, not a proven probability, and Ace confirms every call. Scores can be tuned once Ace has confirmed repair findings matched to readings.

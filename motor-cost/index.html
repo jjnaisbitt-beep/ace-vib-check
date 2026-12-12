@@ -89,6 +89,11 @@
       <button class="chip" data-h="16">16 hrs</button>
       <button class="chip" data-h="24">24 hrs</button>
     </div>
+    <label class="f" style="margin-top:14px">Speed (RPM) <span style="font-weight:400;color:var(--muted)">optional</span></label>
+    <div class="chips" id="rchips" style="margin-top:0" aria-label="Motor speed">
+      <button class="chip" data-r="3600">3600</button><button class="chip on" data-r="1800">1800</button><button class="chip" data-r="1200">1200</button><button class="chip" data-r="900">900</button>
+    </div>
+    <div class="hint">Pick the closest. A 1750 or 1780 RPM nameplate is 1800. Speed changes the typical efficiency.</div>
   </section>
 
   <section class="card result" aria-live="polite">
@@ -149,7 +154,7 @@
 
   <div class="src">
     <p><b>How it's figured:</b> input kW = HP &times; 0.746 &times; load &divide; efficiency. Yearly cost = input kW &times; hours a year &times; rate.</p>
-    <p><b>Efficiency:</b> U.S. DOE minimum (NEMA Premium) full-load efficiency for a 4-pole enclosed motor of that size, 10 CFR 431.25. Above 500 HP, 96.2% is used as a typical value. Older motor: the 1997&ndash;2010 federal minimum (EPAct) for the same size.</p>
+    <p><b>Efficiency:</b> U.S. DOE minimum (NEMA Premium) full-load efficiency for an enclosed motor of that size and speed, 10 CFR 431.25. Above the largest size listed for a speed, that size&rsquo;s value is used as typical. Older motor: the 1997&ndash;2010 federal minimum (EPAct) for the same size and speed.</p>
     <p><b>Rate:</b> <span id="ratesrc"></span></p>
     <p>This is a planning estimate. Your real cost depends on your actual load, your motor and your utility tariff, including demand charges, which are not included here.</p>
   </div>
@@ -164,10 +169,19 @@
   var RATE_SRC = "California industrial average, January to September 2026 (21.48 cents per kWh), U.S. EIA Electric Power Monthly, Table 5.6.B, released November 24, 2026.";
   var LOAD = 75, DAYS = 7;
 
-  // 10 CFR 431.25 Table 5: NEMA Premium, 4-pole enclosed (HP: %)
-  var PREMIUM = [[1,85.5],[1.5,86.5],[2,86.5],[3,89.5],[5,89.5],[7.5,91.7],[10,91.7],[15,92.4],[20,93.0],[25,93.6],[30,93.6],[40,94.1],[50,94.5],[60,95.0],[75,95.4],[100,95.4],[125,95.4],[150,95.8],[200,96.2],[250,96.2],[300,96.2],[350,96.2],[400,96.2],[450,96.2],[500,96.2]];
-  // 10 CFR 431.25(a), 1997-2010 (EPAct), 4-pole enclosed
-  var EPACT = [[1,82.5],[1.5,84.0],[2,84.0],[3,87.5],[5,87.5],[7.5,89.5],[10,89.5],[15,91.0],[20,91.0],[25,92.4],[30,92.4],[40,93.0],[50,93.0],[60,93.6],[75,94.1],[100,94.5],[125,94.5],[150,95.0],[200,95.0]];
+  // 10 CFR 431.25 Table 5: NEMA Premium minimum, enclosed, by synchronous speed (HP: %). Above the last listed size the last value is used as typical.
+  var PREMIUM = {
+    3600: [[1,77.0],[1.5,84.0],[2,85.5],[3,86.5],[5,88.5],[7.5,89.5],[10,90.2],[15,91.0],[20,91.0],[25,91.7],[30,91.7],[40,92.4],[50,93.0],[60,93.6],[75,93.6],[100,94.1],[125,95.0],[150,95.0],[200,95.4],[250,95.8],[300,95.8],[350,95.8],[400,95.8],[450,95.8],[500,95.8]],
+    1800: [[1,85.5],[1.5,86.5],[2,86.5],[3,89.5],[5,89.5],[7.5,91.7],[10,91.7],[15,92.4],[20,93.0],[25,93.6],[30,93.6],[40,94.1],[50,94.5],[60,95.0],[75,95.4],[100,95.4],[125,95.4],[150,95.8],[200,96.2],[250,96.2],[300,96.2],[350,96.2],[400,96.2],[450,96.2],[500,96.2]],
+    1200: [[1,82.5],[1.5,87.5],[2,88.5],[3,89.5],[5,89.5],[7.5,91.0],[10,91.0],[15,91.7],[20,91.7],[25,93.0],[30,93.0],[40,94.1],[50,94.1],[60,94.5],[75,94.5],[100,95.0],[125,95.0],[150,95.8],[200,95.8],[250,95.8],[300,95.8],[350,95.8]],
+    900: [[1,75.5],[1.5,78.5],[2,84.0],[3,85.5],[5,86.5],[7.5,86.5],[10,89.5],[15,89.5],[20,90.2],[25,90.2],[30,91.7],[40,91.7],[50,92.4],[60,92.4],[75,93.6],[100,93.6],[125,94.1],[150,94.1],[200,94.5],[250,95.0]]
+  };
+  // 10 CFR 431.25(a), 1997-2010 federal minimum (EPAct), enclosed. No 900 RPM column existed.
+  var EPACT = {
+    3600: [[1,75.5],[1.5,82.5],[2,84.0],[3,85.5],[5,87.5],[7.5,88.5],[10,89.5],[15,90.2],[20,90.2],[25,91.0],[30,91.0],[40,91.7],[50,92.4],[60,93.0],[75,93.0],[100,93.6],[125,94.5],[150,94.5],[200,95.0]],
+    1800: [[1,82.5],[1.5,84.0],[2,84.0],[3,87.5],[5,87.5],[7.5,89.5],[10,89.5],[15,91.0],[20,91.0],[25,92.4],[30,92.4],[40,93.0],[50,93.0],[60,93.6],[75,94.1],[100,94.5],[125,94.5],[150,95.0],[200,95.0]],
+    1200: [[1,80.0],[1.5,85.5],[2,86.5],[3,87.5],[5,87.5],[7.5,89.5],[10,89.5],[15,90.2],[20,90.2],[25,91.7],[30,91.7],[40,93.0],[50,93.0],[60,93.6],[75,93.6],[100,94.1],[125,94.1],[150,95.0],[200,95.0]]
+  };
 
   // 431.25(b): a rating between two listed ones goes up at or above the midpoint, down below it.
   function lookup(tbl, hp) {
@@ -182,7 +196,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var hpEl = $("hp"), hEl = $("hpd"), loadEl = $("load"), effEl = $("eff"), rateEl = $("rate"), cmpEl = $("cmp"), oeffEl = $("oeff");
-  var days = DAYS, effAuto = true, oeffAuto = true;
+  var RPM = 1800, rpm = RPM, days = DAYS, effAuto = true, oeffAuto = true;
 
   $("ratesrc").textContent = RATE_SRC;
   rateEl.value = RATE;
@@ -190,6 +204,11 @@
   function num(el) { var v = parseFloat(el.value); return isFinite(v) ? v : NaN; }
   function money(v) { return "$" + Math.round(v).toLocaleString("en-US"); }
   function round(v, n) { var p = Math.pow(10, n); return Math.round(v * p) / p; }
+
+  function nearestRpm(v) {
+    var best = RPM; [3600, 1800, 1200, 900].forEach(function (r) { if (Math.abs(v - r) < Math.abs(v - best)) best = r; });
+    return v > 0 ? best : RPM;
+  }
 
   function setRateHint() {
     var r = num(rateEl);
@@ -201,13 +220,15 @@
 
   function fillEff(hp) {
     if (!(hp > 0)) return;
-    if (effAuto) effEl.value = lookup(PREMIUM, hp);
-    if (oeffAuto) oeffEl.value = lookup(EPACT, hp);
+    var hasOld = !!EPACT[rpm];
+    if (effAuto) effEl.value = lookup(PREMIUM[rpm], hp);
+    if (oeffAuto) oeffEl.value = hasOld ? lookup(EPACT[rpm], hp) : "";
     $("effhint").innerHTML = effAuto
-      ? "NEMA Premium for " + hp + " HP. Change it if you know your motor's nameplate efficiency."
+      ? "NEMA Premium for " + hp + " HP at " + rpm + " RPM. Change it if you know your motor's nameplate efficiency."
       : 'Your figure. <button type="button" id="er">Use NEMA Premium for ' + hp + ' HP</button>';
     $("oeffhint").innerHTML = oeffAuto
-      ? "1997 to 2010 federal minimum for " + hp + " HP. An older or rewound motor may be lower."
+      ? (hasOld ? "1997 to 2010 federal minimum for " + hp + " HP at " + rpm + " RPM. An older or rewound motor may be lower."
+                : "There was no federal minimum for " + rpm + " RPM motors before 2016. Enter your older motor's efficiency.")
       : 'Your figure. <button type="button" id="oer">Use the 1997 to 2010 minimum</button>';
     var er = $("er"); if (er) er.onclick = function () { effAuto = true; fillEff(num(hpEl)); calc(); };
     var oer = $("oer"); if (oer) oer.onclick = function () { oeffAuto = true; fillEff(num(hpEl)); calc(); };
@@ -231,6 +252,7 @@
   function calc() {
     var hp = num(hpEl), h = num(hEl);
     document.querySelectorAll("#hchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.h === h); });
+    document.querySelectorAll("#rchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.r === rpm); });
     if (hp > 0) fillEff(hp);
     setRateHint();
     var load = num(loadEl), eff = num(effEl), rate = num(rateEl), oeff = cmpEl.checked ? num(oeffEl) : 0;
@@ -251,7 +273,7 @@
         ? 'An older motor at ' + p.oldEff + '% would cost about <b>' + money(r.extra) + ' more a year</b> (' + money(r.oldCost) + ').'
         : 'The older motor figure (' + p.oldEff + '%) is higher than this one, so it would cost about ' + money(-r.extra) + ' less a year.') + '</div>';
     }
-    html += '<div class="basis">' + hp + ' HP, ' + h + ' hours a day, ' + days + ' days a week, ' + load + '% load, ' + eff + '% efficiency, $' + rate + ' per kWh. <button type="button" id="chg">Change</button></div>';
+    html += '<div class="basis">' + hp + ' HP at ' + rpm + ' RPM, ' + h + ' hours a day, ' + days + ' days a week, ' + load + '% load, ' + eff + '% efficiency, $' + rate + ' per kWh. <button type="button" id="chg">Change</button></div>';
     $("out").innerHTML = html;
     $("chg").onclick = function () { $("advd").open = true; $("advd").scrollIntoView({ behavior: "smooth", block: "start" }); };
     writeUrl();
@@ -261,6 +283,7 @@
     if (!last) return "";
     var p = last.p, q = new URLSearchParams();
     q.set("hp", p.hp); q.set("h", p.hoursPerDay);
+    if (rpm !== RPM) q.set("rpm", rpm);
     if (p.daysPerWeek !== DAYS) q.set("d", p.daysPerWeek);
     if (p.load !== LOAD) q.set("load", p.load);
     if (!effAuto) q.set("eff", p.eff);
@@ -279,6 +302,7 @@
     var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
     if (q.get("hp")) hpEl.value = q.get("hp");
     if (q.get("h")) hEl.value = q.get("h");
+    if (q.get("rpm")) rpm = nearestRpm(+q.get("rpm"));
     if (q.get("d")) days = +q.get("d") || DAYS;
     if (q.get("load")) loadEl.value = q.get("load");
     if (q.get("eff")) { effAuto = false; effEl.value = q.get("eff"); }
@@ -291,7 +315,7 @@
   $("share").onclick = function () {
     if (!last) { show("Enter horsepower and hours first."); return; }
     var p = last.p, r = last.r;
-    var text = p.hp + " HP motor running " + p.hoursPerDay + " hours a day, " + p.daysPerWeek + " days a week: about " + money(r.cost) + " a year to run (" + p.load + "% load, " + p.eff + "% efficiency, $" + p.rate + "/kWh)." +
+    var text = p.hp + " HP, " + rpm + " RPM motor running " + p.hoursPerDay + " hours a day, " + p.daysPerWeek + " days a week: about " + money(r.cost) + " a year to run (" + p.load + "% load, " + p.eff + "% efficiency, $" + p.rate + "/kWh)." +
       (p.oldEff && r.extra > 0 ? " An older motor at " + p.oldEff + "% would cost about " + money(r.extra) + " more a year." : "") +
       " Estimate from Ace Electric Motor & Pump Co., (209) 464-6428.";
     var url = canUseUrl() ? location.origin + location.pathname + "?" + params() : "";
@@ -309,7 +333,7 @@
   }
 
   $("reset").onclick = function () {
-    hpEl.value = ""; hEl.value = ""; loadEl.value = LOAD; rateEl.value = RATE; days = DAYS; effAuto = true; oeffAuto = true; effEl.value = ""; oeffEl.value = ""; cmpEl.checked = false;
+    hpEl.value = ""; hEl.value = ""; loadEl.value = LOAD; rateEl.value = RATE; days = DAYS; rpm = RPM; effAuto = true; oeffAuto = true; effEl.value = ""; oeffEl.value = ""; cmpEl.checked = false;
     $("oldwrap").style.display = "none";
     document.querySelectorAll("#dchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.d === DAYS); });
     $("copybox").style.display = "none"; $("effhint").textContent = "Filled in from the horsepower."; $("oeffhint").textContent = "";
@@ -317,6 +341,9 @@
   };
 
   document.querySelectorAll("#hchips .chip").forEach(function (c) { c.onclick = function () { hEl.value = c.dataset.h; calc(); }; });
+  document.querySelectorAll("#rchips .chip").forEach(function (c) {
+    c.onclick = function () { rpm = +c.dataset.r; calc(); };
+  });
   document.querySelectorAll("#dchips .chip").forEach(function (c) {
     c.onclick = function () { days = +c.dataset.d; document.querySelectorAll("#dchips .chip").forEach(function (x) { x.classList.toggle("on", x === c); }); calc(); };
   });
@@ -330,7 +357,7 @@
   document.querySelectorAll("#dchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.d === days); });
   calc();
 
-  window.AceMotorCost = { compute: compute, lookup: lookup, PREMIUM: PREMIUM, EPACT: EPACT, RATE: RATE };
+  window.AceMotorCost = { compute: compute, lookup: lookup, nearestRpm: nearestRpm, PREMIUM: PREMIUM, EPACT: EPACT, RATE: RATE };
 })();
 </script>
 </body>

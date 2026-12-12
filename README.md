@@ -16,5 +16,5 @@ What an electric motor costs to run each year, from horsepower and hours a day.
 
 Live page: https://jjnaisbitt-beep.github.io/ace-vib-check/motor-cost/
 
-- Load (75%), efficiency (NEMA Premium minimum for the size, 10 CFR 431.25) and rate (California industrial average, U.S. EIA) are filled in and can be changed.
-- A link can carry the inputs, for QR codes and quotes: `motor-cost/?hp=50&h=24` (also `d` days a week, `load`, `eff`, `rate`, `old=1` to compare with an older motor).
+- Load (75%), efficiency (NEMA Premium minimum for the size and speed, 10 CFR 431.25) and rate (California industrial average, U.S. EIA) are filled in and can be changed.
+- A link can carry the inputs, for QR codes and quotes: `motor-cost/?hp=50&h=24` (also `rpm`, `d` days a week, `load`, `eff`, `rate`, `old=1` to compare with an older motor).

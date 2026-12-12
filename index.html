@@ -56,6 +56,7 @@ details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}de
 .cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}
 .cap{font-size:13px;color:var(--muted);margin:0 0 12px}
 h2.sub{font-size:19px;margin:22px 0 4px}
+.chk{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--ink);margin:0 0 10px;min-height:44px}.chk input{width:24px;height:24px;margin:0}
 .site{display:block;padding:0;min-height:32px;font-size:15px;color:var(--muted);text-decoration:none;font-weight:bold}
 .links{display:flex;justify-content:space-between;gap:12px}
 .sphoto{margin:0 0 12px}.sphoto img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px}.sphoto figcaption{font-size:14px;color:var(--muted);margin-top:4px}
@@ -113,6 +114,8 @@ body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
     <figure class="sphoto" id="spotFig" hidden><img id="spotImg" alt=""><figcaption id="spotCap"></figcaption></figure>
     <div class="seg" id="mode"><button data-m="sensor">Sensor</button><button data-m="mic">Phone mic</button></div>
     <ol class="how" id="how"></ol>
+    <label class="chk" id="probeRow" hidden><input type="checkbox" id="probe"> Ace probe clip is on</label>
+    <p class="note" id="micNote" hidden>A phone mic hears sound in the air, not vibration. It is good at knocks, tones and changes from this spot's normal, but it can't give an in/s number, and phones hear little below about 50 Hz. The Ace probe clip blocks room noise and listens to the spot its tip touches.</p>
     <button class="go ring" id="goBtn">START</button>
     <input type="file" id="pick" accept=".wav,audio/*" hidden>
     <div class="warn" id="noMic" hidden>This page can't listen to the sensor here, so tap the button to pick a recording instead.</div>
@@ -365,7 +368,8 @@ const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMed
 let micBlocked = !canListen;
 const HOW = {
   sensor:['Plug the sensor into the phone.', 'Stick the sensor on this spot.', 'Tap <b>START</b> and hold still.'],
-  mic:['Unplug the sensor.', "Hold the phone's bottom edge about an inch from this spot, the same way every time.", 'Tap <b>START</b> and hold still.'] };
+  mic:['Unplug the sensor.', "Hold the phone's bottom edge about an inch from this spot, the same way every time.", 'Tap <b>START</b> and hold still.'],
+  probe:['Unplug the sensor and clip the Ace probe on.', "Press the probe's tip flat on this spot, the same spot every time.", 'Tap <b>START</b> and hold still. Keep fingers off the probe.'] };
 let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
 function openCheck(m, keepSpot){ if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name; renderCheck(); show('check'); }
 function renderCheck(){
@@ -373,43 +377,51 @@ function renderCheck(){
   $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { spot = cur.spots[+b.dataset.i]; renderCheck(); });
   $('spotAdd').onclick = () => { $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };
   [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === D.mode));
-  $('how').innerHTML = HOW[D.mode].map(t => `<li>${t}</li>`).join('');
+  const mic = D.mode === 'mic'; $('how').innerHTML = HOW[mic && D.probe ? 'probe' : D.mode].map(t => `<li>${t}</li>`).join('');
+  $('probeRow').hidden = $('micNote').hidden = !mic; $('probe').checked = !!D.probe;
   const n = cur.spots.length, i = cur.spots.indexOf(spot); $('spotStep').hidden = n < 2;
   $('spotStep').textContent = `Spot ${i + 1} of ${n}: ${spot.name}. Check every spot and you get one read for the whole machine.`;
   $('spotFig').hidden = !spot.photo; if(spot.photo){ $('spotImg').src = spot.photo; $('spotCap').textContent = D.mode === 'mic' ? 'Hold the phone here.' : 'Put the sensor here.'; }
   const b = $('goBtn'); b.disabled = false; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
   $('noMic').hidden = !micBlocked; $('noMic').textContent = "This page can't use the microphone here, so tap the button to pick a recording instead."; }
 [...$('mode').children].forEach(b => b.onclick = () => { D.mode = b.dataset.m; save(); renderCheck(); });
+$('probe').onchange = () => { D.probe = $('probe').checked; save(); renderCheck(); };
 $('spotForm').onsubmit = e => { e.preventDefault(); const n = $('spotName').value.trim(); if(!n) return;
   spot = { id:uid(), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
 $('spotCancel').onclick = () => { $('spotForm').hidden = true; };
 $('checkBack').onclick = renderHome;
 
 // Listen for 10 seconds (plus half a second to settle, thrown away). Sensor or phone mic: whichever input the phone is using.
+// For the cleanest sound: the phone's voice processing (echo cancelling, noise removal, auto volume) is asked off, the phone's own
+// sample rate is kept (no resampling), and samples are copied off the audio thread so none are dropped.
+const CAP = "class C extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('ace-cap',C)";
 async function listen(seconds, tick){
   const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();   // made inside the tap, so the phone allows it
   let stream;
-  try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 } }); }
+  try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, voiceIsolation:false, channelCount:1, sampleRate:{ ideal:48000 }, sampleSize:{ ideal:24 } } }); }
   catch(e){ ctx.close(); throw e; }
   await ctx.resume();
-  const track = stream.getAudioTracks()[0], label = (track && track.label) || '';
-  const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1);
-  const skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate), x = new Float64Array(need);
-  let n = -skip;
+  const track = stream.getAudioTracks()[0], label = (track && track.label) || '', settings = (track && track.getSettings && track.getSettings()) || {};
+  const src = ctx.createMediaStreamSource(stream), skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate), x = new Float64Array(need);
+  let n = -skip, node = null, worklet = false;
+  if(ctx.audioWorklet && window.AudioWorkletNode && window.Blob && URL.createObjectURL){
+    try{ const url = URL.createObjectURL(new Blob([CAP], { type:'application/javascript' })); await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      node = new AudioWorkletNode(ctx, 'ace-cap', { numberOfInputs:1, numberOfOutputs:1, channelCount:1, channelCountMode:'explicit' }); worklet = true; }catch(e){ node = null; } }
+  if(!node) node = ctx.createScriptProcessor(4096, 1, 1);
+  const mute = ctx.createGain(); mute.gain.value = 0;   // keeps the graph running without playing anything
   return new Promise(ok => {
-    proc.onaudioprocess = e => {
-      const d = e.inputBuffer.getChannelData(0);
-      for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0) x[n] = d[i];
+    const take = d => { if(n >= need) return; for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0) x[n] = d[i];
       tick(Math.max(0, n) / need);
-      if(n >= need){ proc.onaudioprocess = null; src.disconnect(); proc.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); ok({ sr:ctx.sampleRate, x, label }); }
-    };
-    src.connect(proc); proc.connect(ctx.destination);
+      if(n >= need){ if(worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close();
+        ok({ sr:ctx.sampleRate, x, label, settings, worklet }); } };
+    if(worklet) node.port.onmessage = e => take(e.data); else node.onaudioprocess = e => take(e.inputBuffer.getChannelData(0));
+    src.connect(node); node.connect(mute); mute.connect(ctx.destination);
   }); }
 $('goBtn').onclick = async () => {
   if(micBlocked) return $('pick').click();
   const b = $('goBtn'); b.disabled = true; b.textContent = '10';
   try{ const rec = await listen(10, p => { b.style.setProperty('--p', Math.round(p * 100)); b.textContent = String(Math.max(1, Math.ceil(10 - p * 10))); });
-    finish(rec, rec.label); }
+    finish(rec, rec.label, null, null, rec); }
   catch(e){ console.warn(e); micBlocked = true; renderCheck(); }
 };
 $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
@@ -452,14 +464,16 @@ function micAnalyze(w, sp){
   let s2 = 0; for(let i = 0; i < w.x.length; i++) s2 += w.x[i] * w.x[i];
   const level = db(s2 / w.x.length);
   const bands = BANDS.map(fc => { let p = 0; for(let k = Math.ceil(fc / 1.4142 / sp.df); k <= Math.min(sp.P.length - 1, Math.floor(fc * 1.4142 / sp.df)); k++) p += sp.P[k]; return p > 0 ? db(p) : null; });
-  const out = { mode:'mic', level:Math.round(level * 10) / 10, bands, seconds:Math.round(w.x.length / w.sr * 10) / 10, first:!spot.base };
+  const probe = !!D.probe, b0 = spot.base, same = b0 && !!b0.probe === probe;
+  const out = { mode:'mic', level:Math.round(level * 10) / 10, bands, seconds:Math.round(w.x.length / w.sr * 10) / 10, first:!b0, probe };
+  if(b0 && !same) out.probeMismatch = b0.probe ? 'with' : 'without';
   // 1) Knocks and clicks: a healthy machine makes a smooth sound; worn bearings and loose parts add sharp impacts.
   //    Measured as kurtosis of the sound above 1 kHz in quarter-second blocks (median, so one bump does not count).
   out.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10;
   const sImp = knockLevel(out.impact);
   // 2) Louder than this spot's normal (once a normal is saved).
   let sChg = 1;
-  const b = spot.base;
+  const b = same ? b0 : null;
   if(b){ let up = level - b.level, where = 'overall';
     bands.forEach((v, i) => { if(v != null && b.bands[i] != null && v - b.bands[i] > up){ up = v - b.bands[i]; where = BANDS[i]; } });
     out.change = Math.round(up * 10) / 10 || 0; out.where = where; sChg = louderLevel(up); }
@@ -606,7 +620,9 @@ function patternMatch(r, sp){
 const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
 
 // ---------- result ----------
-function finish(w, micLabel, file, rv){   // rv: the reading's own details when Ace opens one that was sent
+function signalQuality(x){ let pk = 0, clip = 0, s2 = 0; for(let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if(a > pk) pk = a; if(a >= 0.985) clip++; s2 += x[i] * x[i]; }
+  return { peak:pk, clip:clip / Math.max(1, x.length), rmsDb:Math.round(10 * Math.log10(Math.max(s2 / Math.max(1, x.length), 1e-20))) }; }
+function finish(w, micLabel, file, rv, rec){   // rv: the reading's own details when Ace opens one that was sent
   let r, sp; const baseUsed = spot.base;
   try{ sp = spectra(w);
     r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyze(w.x, w.sr, { rpm:cur.rpm, fsG:D.fsG }) };
@@ -616,11 +632,11 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   const histBefore = (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
   if(r.mode === 'sensor') pt.val = r.overall;
   if(!rv){ spot.hist = histBefore.concat(pt);
-    if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t };   // only a healthy sound becomes normal
+    if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t, probe:r.probe };   // only a healthy sound becomes normal
     spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save(); }
   const who = rv ? rv.who || '' : D.who;
   // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
-  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore };
+  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, probe:!!D.probe, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore };
   last = { r, t, w, sp, who, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
   $('rBox').className = 'result L' + r.status; $('rWord').textContent = WORD[r.status];
   $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= r.status ? 'on' : ''}"></i>`).join('');
@@ -637,10 +653,17 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   } else {
     $('rNum').textContent = 'Phone mic';
     $('rSay').textContent = DO[r.status] + (r.first && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
-    $('rDetail').textContent = `Phone mic · knock score ${r.impact} (smooth is about 3)` + (r.sImp > 1 ? `, level ${r.sImp}` : '') + (r.change != null ? ` · ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` : ' · no normal saved yet') + ` · sound level ${r.level} dB (relative) · ${r.seconds} s. A phone mic hears the machine and the room, so it flags changes and knocks, not a vibration number.`;
+    $('rDetail').textContent = `Phone mic · knock score ${r.impact} (smooth is about 3)` + (r.sImp > 1 ? `, level ${r.sImp}` : '') + (r.change != null ? ` · ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` : r.probeMismatch ? ` · normal was saved ${r.probeMismatch} the probe, not compared` : ' · no normal saved yet') + ` · sound level ${r.level} dB (relative) · ${r.seconds} s at ${Math.round(w.sr / 100) / 10} kHz` + (r.probe ? ' · probe on' : '') + '. A phone mic hears sound in the air, not vibration, so it flags knocks, tones and changes from normal, not an in/s number.';
   }
-  const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel);
-  $('rMic').hidden = sensorSeen; $('rMic').textContent = "The phone's own microphone may have been used. Check the sensor is plugged in and check again.";
+  const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel), q = signalQuality(w.x), st = (rec && rec.settings) || {};
+  const warns = [];
+  if(!sensorSeen) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
+  if(q.clip > 0.0005) warns.push(r.mode === 'mic' ? 'The sound was too loud for the mic and got cut off at the top, so this read is rough. Hold the phone a little farther back, or use the probe, and check again.' : 'The signal was too strong and got cut off at the top, so this read is rough. Check the sensor setting and check again.');
+  else if(q.rmsDb < -80) warns.push(r.mode === 'mic' ? 'Very quiet. Make sure nothing covers the mic at the bottom of the phone, and check again.' : 'Almost no signal. Check the sensor is plugged in and stuck on, and check again.');
+  if(r.mode === 'mic' && (st.autoGainControl === true || st.noiseSuppression === true || st.echoCancellation === true)) warns.push("This phone kept its voice processing on, so loudness changes are rough on this phone.");
+  if(r.mode === 'mic' && r.probeMismatch) warns.push(`This spot's normal was saved ${r.probeMismatch === 'with' ? 'with' : 'without'} the probe, so loudness isn't compared. Tap "Make this sound the new normal" if this one is healthy.`);
+  $('rMic').hidden = !warns.length; $('rMic').textContent = warns.join(' ');
+  last.quality = { ...q, sr:w.sr, worklet:!!(rec && rec.worklet) };
   $('baseBtn').hidden = !(r.mode === 'mic' && !(r.first && r.status <= 2)); $('baseBtn').textContent = 'Make this sound the new normal';
   $('charts').open = false;
   $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
@@ -653,7 +676,7 @@ function finish(w, micLabel, file, rv){   // rv: the reading's own details when 
   $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
   show('res'); drawTrend(); drawCharts();
   last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30); }
-$('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t }; save(); $('baseBtn').textContent = 'Saved as normal'; };
+$('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t, probe:!!last.r.probe }; save(); $('baseBtn').textContent = 'Saved as normal'; };
 
 // ---------- charts ----------
 const CH = { text:'#ffffff', dim:'#bdbdbd', grid:'#555555', red:'#ff2d4f' };   // charts: dark panel, white text, red traces
@@ -690,7 +713,7 @@ function chartSg(g, W, H, sp){ const B = 16, cols = sp.sgram.cols; if(!cols.leng
   g.drawImage(tmp, 0, 0, W, h); g.fillStyle = '#fff'; g.textAlign = 'left';
   [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(f => f > fLo * 1.5 && f < fTop / 1.3).forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
   axisX(g, W, H, sp.sgram.sec, 's', 0); }
-const specCap = r => (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB)' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
+const specCap = r => (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB). Phones hear little below about 50 Hz' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
 function drawCharts(){
   if(!last || $('charts').hidden) return;
   const { w, sp, r } = last; let c;
@@ -971,8 +994,8 @@ $('openPick').onchange = async e => { const f = e.target.files[0]; e.target.valu
   try{ const buf = await f.arrayBuffer(), m = readMeta(buf) || {}, w = AceVib.parseWav(buf); if(!w) throw new Error('not a WAV');
     cur = { id:'review', name:m.machine || f.name.replace(/\.wav$/i, ''), type:m.type || 'motor', rpm:m.rpm || null, spots:[] };
     spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null, hist:Array.isArray(m.hist) ? m.hist : null };
-    const keep = { mode:D.mode, fsG:D.fsG }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG;
-    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; }
+    const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG; D.probe = !!m.probe;
+    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; D.probe = keep.probe; }
     if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }
   catch(err){ $('openErr').hidden = false; $('openErr').textContent = "That file couldn't be read. Open a WAV recording sent from this page."; } };
 

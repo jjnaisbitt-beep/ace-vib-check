@@ -137,9 +137,13 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <button class="link" id="baseBtn" hidden>Make this the new normal</button>
     <details class="ch" id="charts"><summary>See data</summary>
       <p class="note" id="rDetail"></p>
+      <div class="chips" id="zoomChips" role="group" aria-label="Chart range" style="margin:8px 0">
+        <button type="button" class="chip" data-z="full" aria-pressed="true">All pitches</button>
+        <button type="button" class="chip" data-z="low" aria-pressed="false">Low end, 0 to 500 Hz</button>
+      </div>
       <canvas class="cv" id="cWave"></canvas><p class="cap">Waveform: the signal over the 10 seconds</p>
       <canvas class="cv" id="cSpec"></canvas><p class="cap" id="cSpecCap"></p>
-      <canvas class="cv tall" id="cSg"></canvas><p class="cap">Time and frequency: brighter means louder at that pitch and moment</p>
+      <canvas class="cv tall" id="cSg"></canvas><p class="cap" id="cSgCap">Time and frequency: brighter means louder at that pitch and moment</p>
     </details>
   </section>
 
@@ -738,6 +742,24 @@ $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.b
 
 // ---------- charts ----------
 const CH = { text:'#ffffff', dim:'#bdbdbd', grid:'#555555', red:'#ff2d4f' };   // charts: dark panel, white text, red traces
+// Sharp low end: long windows (about 0.34 s for the map, 1.4 s for the spectrum) give about 3 Hz and 0.7 Hz steps below 1 kHz,
+// where the short map window (about 43 ms, 23 Hz steps) blurs everything together. Worked out only when charts are shown.
+const LOW_TOP = 1000;
+function lowRes(w, sp){
+  if(sp.lowRes) return sp.lowRes;
+  const ln = Math.min(pow2(w.x.length), pow2(w.sr * 0.5)), hop = ln >> 3, df = w.sr / ln, rows = Math.min(ln >> 1, Math.floor(LOW_TOP / df));
+  const win = new Float64Array(ln); let ws = 0; for(let i = 0; i < ln; i++){ win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (ln - 1)); ws += win[i]; }
+  const re = new Float64Array(ln), im = new Float64Array(ln), cols = [], norm = ws * ws;
+  for(let s = 0; s + ln <= w.x.length; s += hop){ let mean = 0; for(let i = 0; i < ln; i++) mean += w.x[s + i]; mean /= ln;
+    for(let i = 0; i < ln; i++){ re[i] = (w.x[s + i] - mean) * win[i]; im[i] = 0; } AceVib.fft(re, im);
+    const c = new Float32Array(rows); for(let k = 1; k <= rows; k++) c[k - 1] = db((re[k] * re[k] + im[k] * im[k]) / norm); cols.push({ c, t:(s + ln / 2) / w.sr }); }
+  const nf = Math.min(pow2(w.x.length), pow2(w.sr * 1.4)), P = welch(w.x, nf), dfs = w.sr / nf, spec = [];
+  for(let k = 1; k * dfs <= 500; k++) spec.push([k * dfs, db(P[k])]);
+  const idx = spec.map((p, i) => i).filter(i => i > 0 && i < spec.length - 1 && spec[i][1] > spec[i - 1][1] && spec[i][1] >= spec[i + 1][1]).sort((a, b) => spec[b][1] - spec[a][1]), peaks = [];
+  for(const i of idx){ if(peaks.length >= 3) break; if(peaks.every(q => Math.abs(q[0] - spec[i][0]) > 6)) peaks.push(spec[i]); }
+  return (sp.lowRes = { cols, df, rows, spec, peaks, sdf: dfs });
+}
+let zoom = 'full';
 function canvas(id){ const c = $(id), W = c.clientWidth || 340, H = c.clientHeight || 160, r = window.devicePixelRatio || 1;
   c.width = W * r; c.height = H * r; const g = c.getContext('2d'); if(!g) return null; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
   g.font = '12px Arial'; return { g, W, H }; }
@@ -750,6 +772,14 @@ function chartWave(g, W, H, w){ const n = w.x.length, mid = (H - 16) / 2; let pe
   for(let px = 0; px < W; px++){ let lo = 1, hi = -1; for(let i = Math.floor(px * n / W); i < Math.floor((px + 1) * n / W); i++){ if(w.x[i] < lo) lo = w.x[i]; if(w.x[i] > hi) hi = w.x[i]; }
     if(hi < lo) continue; g.moveTo(px + .5, mid - hi / peak * mid * .95); g.lineTo(px + .5, mid - lo / peak * mid * .95 + 1); }
   g.stroke(); axisX(g, W, H, n / w.sr, 's', 0); }
+function chartSpecLow(g, W, H, lr, rpm){ const L = 4, B = 16, ys = lr.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70, fM = 500;
+  const X = f => L + (W - L - 4) * f / fM, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
+  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2, 3].forEach(k => { const f = k * rpm / 60; if(f < fM){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
+  g.strokeStyle = CH.red; g.lineWidth = 1.5; g.beginPath(); lr.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
+  g.fillStyle = CH.text; g.textAlign = 'center'; const used = [];
+  lr.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
+    if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText((Math.round(f * 10) / 10) + ' Hz', x, y); });
+  axisX(g, W, H, fM, 'Hz', L); }
 function chartSpec(g, W, H, sp, rpm){ const L = 4, B = 16, ys = sp.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70;
   const f0 = 10, lx = Math.log(sp.fmax / f0), X = f => L + (W - L - 4) * Math.log(Math.max(f, f0) / f0) / lx, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
   if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
@@ -759,26 +789,42 @@ function chartSpec(g, W, H, sp, rpm){ const L = 4, B = 16, ys = sp.spec.map(p =>
     if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText(Math.round(f) + ' Hz', x, y); });
   g.fillStyle = CH.text; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
   g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 15); g.textAlign = 'left'; }
-function chartSg(g, W, H, sp){ const B = 16, cols = sp.sgram.cols; if(!cols.length) return;
-  let mx = -1e9; cols.forEach(col => col.forEach(v => { if(v > mx) mx = v; })); const lo = mx - 60, h = H - B, rows = cols[0].length;
-  const img = g.createImageData(W, h), d = img.data, fLo = 20, fTop = sp.sgram.fTop, bw = fTop / rows;
-  const yOf = f => (h - 1) * (1 - Math.log(f / fLo) / Math.log(fTop / fLo));   // pitch goes up the screen, spread out like the ear hears it
-  const rowOf = Array.from({ length:h }, (_, py) => Math.min(rows - 1, Math.max(0, Math.round(fLo * (fTop / fLo) ** (1 - py / (h - 1)) / bw) - 1)));
-  for(let px = 0; px < W; px++){ const col = cols[Math.min(cols.length - 1, Math.floor(px * cols.length / W))];
-    for(let py = 0; py < h; py++){ const v = col[rowOf[py]], t = Math.max(0, Math.min(1, (v - lo) / 60));
+const SG_SPLIT = 400;   // below this the map uses the long window
+function chartSg(g, W, H, sp, lr, view, rpm){ const B = 16, cols = sp.sgram.cols; if(!cols.length) return;
+  const h = H - B, sec = sp.sgram.sec, low = view === 'low' && lr && lr.cols.length;
+  const longAt = px => { const t = (px + .5) / W * sec; let b = 0; for(let i = 1; i < lr.cols.length; i++) if(Math.abs(lr.cols[i].t - t) < Math.abs(lr.cols[b].t - t)) b = i; return lr.cols[b].c; };
+  const fLo = low ? 0 : 20, fTop = low ? 500 : sp.sgram.fTop, rows = cols[0].length, bw = sp.sgram.fTop / rows;
+  const yOf = low ? f => (h - 1) * (1 - f / fTop) : f => (h - 1) * (1 - Math.log(f / fLo) / Math.log(fTop / fLo));
+  const fAt = py => low ? fTop * (1 - py / (h - 1)) : fLo * (fTop / fLo) ** (1 - py / (h - 1));
+  // each screen row reads the short map, or the long one where it is sharper
+  const src = Array.from({ length:h }, (_, py) => { const f = fAt(py);
+    if(lr && lr.cols.length && (low || f < SG_SPLIT)) return { long:true, k:Math.min(lr.rows - 1, Math.max(0, Math.round(f / lr.df) - 1)) };
+    return { long:false, k:Math.min(rows - 1, Math.max(0, Math.round(f / bw) - 1)) }; });
+  const useLong = src.some(r => r.long), useShort = src.some(r => !r.long);
+  // color range: the short map is in raw power, the long one per unit window; each part gets its own 60 dB range from its loudest point
+  let mxS = -1e9, mxL = -1e9; if(useShort) cols.forEach(col => col.forEach(v => { if(v > mxS) mxS = v; })); if(useLong) lr.cols.forEach(o => o.c.forEach(v => { if(v > mxL) mxL = v; }));
+  const img = g.createImageData(W, h), d = img.data;
+  for(let px = 0; px < W; px++){ const col = cols[Math.min(cols.length - 1, Math.floor(px * cols.length / W))], lc = useLong ? longAt(px) : null;
+    for(let py = 0; py < h; py++){ const r = src[py], v = r.long ? lc[r.k] : col[r.k], lo = (r.long ? mxL : mxS) - 60, t = Math.max(0, Math.min(1, (v - lo) / 60));
       const o = (py * W + px) * 4; d[o] = 20 + 235 * Math.min(1, t * 1.5); d[o + 1] = 16 + 239 * Math.max(0, t * 1.6 - .6) ** 1.2; d[o + 2] = 40 * (1 - t) + 60 * Math.max(0, t - .85) / .15; d[o + 3] = 255; } }
   const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = h; tmp.getContext('2d').putImageData(img, 0, 0);
   g.drawImage(tmp, 0, 0, W, h); g.fillStyle = '#fff'; g.textAlign = 'left';
-  [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(f => f > fLo * 1.5 && f < fTop / 1.3).forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
-  axisX(g, W, H, sp.sgram.sec, 's', 0); }
+  const ticks = low ? [50, 100, 150, 200, 250, 300, 350, 400, 450] : [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(f => f > fLo * 1.5 && f < fTop / 1.3);
+  ticks.forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
+  g.fillText(fmtTick(Math.round(fTop / 100) * 100) + ' Hz', 12, 12);   // the top edge
+  if(low && rpm){ g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,.55)'; [1, 2, 3].forEach(k => { const f = k * rpm / 60; if(f < fTop){ const y = yOf(f); g.beginPath(); g.moveTo(W - 40, y); g.lineTo(W, y); g.stroke(); g.textAlign = 'right'; g.fillText(k + 'x', W - 44, y + 4); g.textAlign = 'left'; } }); g.setLineDash([]); }
+  axisX(g, W, H, sec, 's', 0); }
 const specCap = r => (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB). Phones hear little below about 50 Hz' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
 function drawCharts(){
   if(!last || $('charts').hidden) return;
   const { w, sp, r } = last; let c;
   if((c = canvas('cWave'))) chartWave(c.g, c.W, c.H, w);
-  if((c = canvas('cSpec'))) chartSpec(c.g, c.W, c.H, sp, cur.rpm);
-  if((c = canvas('cSg'))) chartSg(c.g, c.W, c.H, sp);
-  $('cSpecCap').textContent = specCap(r);
+  let lr = null; try{ lr = lowRes(w, sp); }catch(e){ lr = null; }
+  if((c = canvas('cSpec'))){ if(zoom === 'low' && lr) chartSpecLow(c.g, c.W, c.H, lr, cur.rpm); else chartSpec(c.g, c.W, c.H, sp, cur.rpm); }
+  if((c = canvas('cSg'))) chartSg(c.g, c.W, c.H, sp, lr, zoom, cur.rpm);
+  $('cSpecCap').textContent = zoom === 'low' && lr ? 'Low end, 0 to 500 Hz, in ' + (Math.round(lr.sdf * 100) / 100) + ' Hz steps' + (r.mode === 'mic' ? '. A phone mic hears little below about 50 Hz, so running speed often shows faintly or not at all.' : '.') + (cur.rpm ? ' Dashed lines: 1x, 2x and 3x running speed.' : '') : specCap(r);
+  $('cSgCap').textContent = zoom === 'low' ? 'Low end over time, 0 to 500 Hz, in ' + (lr ? Math.round(lr.df * 10) / 10 : '') + ' Hz steps. Brighter means louder.' : 'Time and frequency: brighter means louder at that pitch and moment. Below 400 Hz the map uses finer steps.';
+  document.querySelectorAll('#zoomChips [data-z]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.z === zoom)));
 }
 
 // ---------- trend at this spot: line and fill take the level color of their height ----------
@@ -868,7 +914,7 @@ async function reportPng(){
   // the same three charts as See data
   const charts = [[170, (c, cw, ch) => chartWave(c, cw, ch, w), 'Waveform: the signal over the ' + Math.round(w.x.length / w.sr) + ' seconds'],
     [190, (c, cw, ch) => chartSpec(c, cw, ch, sp, cur.rpm), specCap(r)],
-    [210, (c, cw, ch) => chartSg(c, cw, ch, sp), 'Time and frequency: brighter means louder at that pitch and moment']];
+    [210, (c, cw, ch) => { let lr = null; try{ lr = lowRes(w, sp); }catch(e){} chartSg(c, cw, ch, sp, lr, 'full', cur.rpm); }, 'Time and frequency: brighter means louder at that pitch and moment']];
   for(const [h, draw, cap] of charts){
     const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d'); if(!og) continue;
     og.scale(S, S); og.font = '12px Arial'; draw(og, IW - 20, h - 16);
@@ -878,6 +924,7 @@ async function reportPng(){
   const out = document.createElement('canvas'); out.width = W * S; out.height = Math.ceil(y) * S; out.getContext('2d').drawImage(cv, 0, 0);
   return new Promise(ok => { if(out.toBlob) out.toBlob(b => ok(b), 'image/png'); else ok(null); }); }
 $('charts').ontoggle = () => { if($('charts').open) drawCharts(); };
+document.querySelectorAll('#zoomChips [data-z]').forEach(b => b.onclick = () => { zoom = b.dataset.z; drawCharts(); });
 let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden){ drawTrend(); if($('charts').open) drawCharts(); } }, 150); });
 
 // 16-bit WAV of what was heard, so Ace can look at the full picture.

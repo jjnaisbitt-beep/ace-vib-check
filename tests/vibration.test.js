@@ -475,4 +475,20 @@ test('dark mode text uses the -ink tokens; no faded text on level colors', async
   assert.deepEqual(N.errors, [], 'no console errors through the new tests');
 });
 
+test('See data: Low end chip redraws both charts in fine steps, with no errors', async () => {
+  await addMachine(N, 'Low end test motor', 'motor', 1776); setMode(N, 'sensor');
+  await check(N, sensorSignal());
+  const ch = N.$('charts'); ch.open = true; ch.dispatchEvent(new N.w.Event('toggle'));
+  const low = N.w.document.querySelector('#zoomChips [data-z="low"]'), full = N.w.document.querySelector('#zoomChips [data-z="full"]');
+  assert.ok(low && full, 'range chips are there');
+  low.click();
+  assert.equal(low.getAttribute('aria-pressed'), 'true');
+  assert.match(N.$('cSpecCap').textContent, /Low end, 0 to 500 Hz, in 0\.\d+ Hz steps/);
+  assert.match(N.$('cSgCap').textContent, /Low end over time, 0 to 500 Hz, in [0-9.]+ Hz steps/);
+  full.click();
+  assert.equal(full.getAttribute('aria-pressed'), 'true');
+  assert.match(N.$('cSgCap').textContent, /Below 400 Hz the map uses finer steps/);
+  assert.deepEqual(N.errors, [], 'no console errors');
+});
+
 run({ title: 'vibration.test.js' });

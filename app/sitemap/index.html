@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="See every machine at your plant on an aerial photo or your own site drawing, colored by condition, with a site overview and trend.">
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="sitemap.css"><title>Site map | Ace Reliability</title></head>
+<body class="sm-page"><main class="ace-main" id="smMain">
+  <h1 class="sr-only" id="smTitle">Site map</h1>
+  <section class="sm-stage" id="stage" aria-label="Site map">
+    <div class="sm-canvas" id="canvas"></div>
+    <div class="sm-top" id="top"></div>
+    <div class="sm-fabs" id="fabs">
+      <button class="sm-fab" id="fEdit" type="button" aria-label="Edit pins" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg><span>Edit</span></button>
+      <button class="sm-fab" id="fIn" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="sm-fab" id="fOut" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button class="sm-fab" id="fFit" type="button" aria-label="Show all pins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+      <button class="sm-fab" id="fMore" type="button" aria-label="Map settings and files"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+    </div>
+    <div class="sm-credit" id="credit" hidden></div>
+  </section>
+  <section class="sm-panel" id="panel" data-state="peek" aria-label="Site overview">
+    <button class="sm-handle" id="handle" type="button" aria-label="Show or hide the site overview" aria-expanded="false"><i></i></button>
+    <div class="sm-panel-body" id="panelBody"></div>
+  </section>
+  <input type="file" id="fileJson" accept=".json,application/json" hidden>
+  <input type="file" id="fileImg" accept="image/*" hidden>
+</main>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="sitemap" data-title="Site map"></script>
+<script src="core.js"></script>
+<script src="sitemap.js"></script>
+</body></html>

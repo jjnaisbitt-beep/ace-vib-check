@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="stylesheet" href="./shared/ace.css"><title>No signal | Ace Reliability</title>
+<style>
+  .off-head { display: flex; align-items: center; gap: 12px; margin: 8px 0 18px; }
+  .off-head img { width: 48px; height: 48px; border-radius: 10px; }
+  .off-head b { display: block; font-size: 1.05rem; } .off-head small { color: var(--muted); }
+  .tool .state { font-size: .8rem; font-weight: 700; white-space: nowrap; color: var(--muted); }
+  .tool.ready .state { color: var(--ok); }
+  .tool.missing { opacity: .55; }
+</style></head>
+<body><main class="ace-main" style="padding-top:max(16px, env(safe-area-inset-top))">
+  <div class="off-head"><img src="./shared/ace-logo.png" alt="Ace Electric"><div><b>Ace Reliability</b><small>Partner in reliability</small></div></div>
+
+  <div class="card">
+    <h1>No signal right now</h1>
+    <p>This page is not saved on this phone yet. The tools below are saved and work without signal. Your readings stay on the phone.</p>
+    <button class="btn btn-primary btn-block btn-lg" type="button" id="retry">Try again</button>
+  </div>
+
+  <h2>Saved on this phone</h2>
+  <ul class="list" id="tools">
+    <li><a class="item tool" href="./" data-check="index.html"><span class="grow"><b>Home</b><small>Sites, machines and what needs attention</small></span><span class="state">Saved</span></a></li>
+    <li><a class="item tool" href="./vibration/" data-check="vibration/index.html"><span class="grow"><b>Vibration check</b><small>Screen a machine in under a minute</small></span><span class="state">Saved</span></a></li>
+    <li><a class="item tool" href="./route/" data-check="route/index.html"><span class="grow"><b>PM route</b><small>Walk the route and log each machine</small></span><span class="state">Saved</span></a></li>
+    <li><a class="item tool" href="./sitemap/" data-check="sitemap/index.html"><span class="grow"><b>Site map</b><small>Maps you opened before still show</small></span><span class="state">Saved</span></a></li>
+    <li><a class="item tool" href="./cost/" data-check="cost/index.html"><span class="grow"><b>Running cost</b><small>Yearly cost to run a motor</small></span><span class="state">Saved</span></a></li>
+    <li><a class="item tool" href="./report/" data-check="report/index.html"><span class="grow"><b>Condition report</b><small>Print or share when you have signal</small></span><span class="state">Saved</span></a></li>
+    <li><a class="item tool" href="./settings/" data-check="settings/index.html"><span class="grow"><b>Settings</b><small>Backup, restore and your details</small></span><span class="state">Saved</span></a></li>
+  </ul>
+  <p class="hint muted" style="margin-top:14px">Questions? Call Ace at <a href="tel:+12094646428">(209) 464-6428</a>.</p>
+</main>
+<script>
+(function () {
+  document.getElementById('retry').onclick = function () { location.reload(); };
+  window.addEventListener('online', function () { location.reload(); });
+  // Mark which tools are really saved on this phone (the page may be shown at any address; links resolve from the app folder).
+  if (!('caches' in window)) return;
+  document.querySelectorAll('[data-check]').forEach(function (a) {
+    var url = new URL(a.getAttribute('data-check'), document.baseURI).href;
+    caches.match(url).then(function (hit) {
+      a.classList.add(hit ? 'ready' : 'missing');
+      a.querySelector('.state').textContent = hit ? 'Saved' : 'Needs signal';
+    }).catch(function () {});
+  });
+})();
+</script>
+</body></html>

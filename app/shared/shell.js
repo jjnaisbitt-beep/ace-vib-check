@@ -1,0 +1,178 @@
+/* Ace Reliability app shell: header with site switcher, bottom/side navigation, service worker, and small UI helpers (AceUI).
+ * Use on every app page, after store.js:
+ *   <link rel="stylesheet" href="../shared/ace.css">
+ *   <script src="../shared/store.js"></script>
+ *   <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
+ * Put page content in <main class="ace-main">. data-page is one of: home, route, vibration, sitemap, cost, machine, report, settings.
+ * Add data-nosite to hide the site switcher. Changing site fires the window event 'ace:site' (detail = site); pages that
+ * don't listen for it are reloaded.
+ * Accessibility: the header title becomes the page's <h1> when the page has none; a "Skip to content" link goes to <main>;
+ * AceUI.sheet() is a modal dialog (focus moves in, Tab stays inside, Escape or Close returns focus to where it was, the
+ * rest of the page is inert); AceUI.toast() speaks through one polite live region.
+ */
+(function () {
+  'use strict';
+  const me = document.currentScript;
+  const APP = new URL('../', me.src).href;             // .../app/
+  const ROOT = new URL('../../', me.src).href;         // site root (landing page)
+  const page = me.dataset.page || '', title = me.dataset.title || document.title;
+  const S = window.AceStore;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const ICON = {
+    home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+    route: '<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/>',
+    vibration: '<path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/>',
+    sitemap: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>',
+    cost: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/>'
+  };
+  const NAV = [['home', 'Home', ''], ['route', 'Route', 'route/'], ['vibration', 'Vibration', 'vibration/'], ['sitemap', 'Site map', 'sitemap/'], ['cost', 'Cost', 'cost/']];
+  const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+  function build() {
+    document.body.classList.add('ace-app');
+    const h = document.createElement('header');
+    h.className = 'ace-header';
+    const tag = document.querySelector('main h1') ? 'div' : 'h1';
+    h.innerHTML = `<a class="logo" href="${APP}" aria-label="Ace Reliability home"><img src="${APP}shared/ace-logo.png" alt="" width="40" height="40"></a>
+      <${tag} class="title">${esc(title)}<small>Ace Reliability</small></${tag}>
+      ${me.hasAttribute('data-nosite') || !S ? '' : '<button class="site-chip" type="button" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span></span><span class="sr-only">, switch site</span></button>'}`;
+    document.body.prepend(h);
+    // skip link: first thing a keyboard or switch user reaches; moves focus to the page content without touching the URL hash
+    const main = document.querySelector('main');
+    if (main) {
+      const skip = document.createElement('a');
+      if (!main.id) main.id = 'ace-content';
+      skip.className = 'skip-link'; skip.href = '#' + main.id; skip.textContent = 'Skip to content';
+      skip.addEventListener('click', e => { e.preventDefault(); if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1'); main.focus(); });
+      document.body.prepend(skip);
+    }
+    liveRegion();
+    const n = document.createElement('nav');
+    n.className = 'ace-nav'; n.setAttribute('aria-label', 'Tools');
+    n.innerHTML = NAV.map(([k, label, href]) => `<a href="${APP}${href}"${k === page ? ' aria-current="page"' : ''}>${svg(k)}<span>${label}</span></a>`).join('');
+    document.body.append(n);
+    const chip = h.querySelector('.site-chip');
+    if (chip) { paintChip(); chip.onclick = siteSheet; S.on(paintChip); }
+  }
+  function paintChip() { const c = document.querySelector('.site-chip span'); if (c && S) c.textContent = S.siteLabel(S.currentSite()); }
+
+  function siteSheet() {
+    const cur = S.currentSite();
+    const body = `<ul class="list">${S.sites().map(s => `<li><button class="item" data-s="${esc(s.id)}">
+        <span class="dot ${s.id === cur.id ? 'lv1' : ''}"></span><span class="grow"><b>${esc(S.siteLabel(s))}</b><small>${s.machines.length} machine${s.machines.length === 1 ? '' : 's'}${s.customer ? ' · ' + esc(s.customer) : ''}</small></span></button></li>`).join('')}</ul>
+      <div class="row" style="margin-top:12px"><button class="btn btn-primary grow" data-new>Add a site</button><a class="btn" href="${APP}#sites">Manage</a></div>`;
+    const sh = AceUI.sheet('Switch site', body);
+    sh.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AceUI.close(); pick(b.dataset.s); });
+    sh.querySelector('[data-new]').onclick = async () => {
+      const name = await AceUI.prompt('New site', 'Site or customer name', '');
+      if (name && name.trim()) { AceUI.close(); const s = S.addSite({ name: name.trim() }); pick(s.id, true); }
+    };
+  }
+  function pick(id, force) {
+    if (!force && id === S.currentSite().id) return;
+    const s = S.setCurrentSite(id); paintChip();
+    const ev = new CustomEvent('ace:site', { detail: s, cancelable: true });
+    if (window.dispatchEvent(ev) && !ev.defaultPrevented && !window.__aceHandlesSite) location.reload();
+  }
+
+  // ---------- UI helpers ----------
+  let scrim = null, lastFocus = null, inerted = [], live = null;
+  const FOCUSABLE = 'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),[contenteditable="true"],summary';
+  const focusables = root => [...root.querySelectorAll(FOCUSABLE)].filter(el => !el.closest('[hidden],[inert]') && el.getAttribute('aria-hidden') !== 'true');
+  // one polite live region for every toast, made before the first message so screen readers announce it
+  function liveRegion() {
+    if (live && live.isConnected) return live;
+    if (!document.body) return null;
+    live = document.createElement('div'); live.className = 'ace-live'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'false');
+    document.body.append(live); return live;
+  }
+  // keep the open sheet inside the visible area when the iPhone keyboard is up
+  function fitViewport() {
+    const v = window.visualViewport;
+    if (!scrim || !v) return;
+    scrim.style.top = v.offsetTop + 'px'; scrim.style.height = v.height + 'px'; scrim.style.bottom = 'auto';
+  }
+  function trapKeys(e) {
+    if (!scrim) return;
+    if (e.key === 'Escape') { e.preventDefault(); AceUI.close(); return; }
+    if (e.key !== 'Tab') return;
+    const sh = scrim.querySelector('.ace-sheet'), f = focusables(sh);
+    if (!f.length) { e.preventDefault(); sh.focus(); return; }
+    const first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (e.shiftKey && (a === first || !sh.contains(a))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (a === last || !sh.contains(a))) { e.preventDefault(); first.focus(); }
+  }
+  const AceUI = {
+    APP, ROOT, esc,
+    sheet(heading, html) {
+      AceUI.close(); lastFocus = document.activeElement;
+      const hid = 'aceSheetH' + Date.now().toString(36);
+      scrim = document.createElement('div'); scrim.className = 'ace-scrim';
+      scrim.innerHTML = `<div class="ace-sheet" role="dialog" aria-modal="true" aria-labelledby="${hid}" tabindex="-1"><div class="sheet-head"><h2 id="${hid}">${esc(heading)}</h2>
+        <button class="btn btn-sm btn-ghost" type="button" data-close>Close</button></div><div class="sheet-body">${html}</div></div>`;
+      scrim.addEventListener('click', e => { if (e.target === scrim || e.target.closest('[data-close]')) AceUI.close(); });
+      // everything behind the sheet is inert while it is open (no tabbing or screen-reader browsing into the page)
+      inerted = [...document.body.children].filter(el => el !== live && !el.hasAttribute('inert') && el.tagName !== 'SCRIPT');
+      inerted.forEach(el => el.setAttribute('inert', ''));
+      document.body.append(scrim);
+      document.documentElement.classList.add('ace-lock');
+      const sh = scrim.querySelector('.ace-sheet'), mine = scrim;
+      sh.addEventListener('focusin', e => { // keep the field being typed in visible above the keyboard
+        setTimeout(() => { if (scrim === mine && typeof e.target.scrollIntoView === 'function') try { e.target.scrollIntoView({ block: 'nearest' }); } catch (_) { /* old browsers */ } }, 300);
+      });
+      if (window.visualViewport) { fitViewport(); visualViewport.addEventListener('resize', fitViewport); visualViewport.addEventListener('scroll', fitViewport); }
+      const f = focusables(sh.querySelector('.sheet-body'))[0];
+      setTimeout(() => { const a = document.activeElement; if (scrim === mine && (a === sh || !sh.contains(a))) (f || sh).focus(); }, 30);
+      sh.focus();
+      return sh;
+    },
+    close() {
+      if (!scrim) return;
+      scrim.remove(); scrim = null;
+      inerted.forEach(el => el.removeAttribute('inert')); inerted = [];
+      document.documentElement.classList.remove('ace-lock');
+      if (window.visualViewport) { visualViewport.removeEventListener('resize', fitViewport); visualViewport.removeEventListener('scroll', fitViewport); }
+      if (lastFocus && lastFocus.focus && lastFocus.isConnected) lastFocus.focus();
+    },
+    isOpen: () => !!scrim,
+    toast(msg, ms) {
+      const host = liveRegion() || document.documentElement, t = document.createElement('div');
+      t.className = 'ace-toast'; t.textContent = msg; host.append(t);
+      setTimeout(() => t.remove(), ms || Math.max(2600, Math.min(8000, String(msg).length * 70)));
+      return t;
+    },
+    prompt(heading, label, value) {
+      return new Promise(res => {
+        const sh = AceUI.sheet(heading, `<form><div class="field"><label for="acePr">${esc(label)}</label><input id="acePr" value="${esc(value || '')}" autocomplete="off"></div>
+          <button class="btn btn-primary btn-block" type="submit">OK</button></form>`);
+        let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+        sh.querySelector('form').onsubmit = e => { e.preventDefault(); const v = sh.querySelector('input').value; AceUI.close(); fin(v); };
+        const obs = new MutationObserver(() => { if (!document.body.contains(sh)) { obs.disconnect(); fin(null); } }); obs.observe(document.body, { childList: true });
+      });
+    },
+    confirm(heading, text, okLabel) {
+      return new Promise(res => {
+        const sh = AceUI.sheet(heading, `<p>${esc(text)}</p><div class="row"><button class="btn grow" data-no>Cancel</button><button class="btn btn-primary grow" data-yes>${esc(okLabel || 'OK')}</button></div>`);
+        let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+        sh.querySelector('[data-yes]').onclick = () => { AceUI.close(); fin(true); };
+        sh.querySelector('[data-no]').onclick = () => { AceUI.close(); fin(false); };
+        const obs = new MutationObserver(() => { if (!document.body.contains(sh)) { obs.disconnect(); fin(false); } }); obs.observe(document.body, { childList: true });
+      });
+    },
+    level(cond) { // cond from AceStore.condition() or a number 0-5
+      const c = typeof cond === 'number' ? (S && S.LEVELS[cond]) || { n: 0, label: 'NOT CHECKED' } : cond;
+      return `<span class="lv lv${c.n || 0}">${esc(c.label || 'NOT CHECKED')}</span>`;
+    },
+    machineUrl: id => `${APP}machine/?id=${encodeURIComponent(id)}`,
+    toolUrl: (tool, id) => `${APP}${{ vib: 'vibration/', route: 'route/', cost: 'cost/', map: 'sitemap/' }[tool] || ''}${id ? '?m=' + encodeURIComponent(id) : ''}`
+  };
+  window.AceUI = AceUI;
+  document.addEventListener('keydown', trapKeys);
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register(APP + 'sw.js', { scope: APP }).catch(() => {});
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'ace-sw-updated') AceUI.toast('Updated to the latest version'); });
+  }
+})();

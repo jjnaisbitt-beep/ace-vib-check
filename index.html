@@ -1,1020 +1,535 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#C41230">
-<title>Ace Vibration Check</title>
-<style>
-/* VOICE: a gauge on a machine: one big answer, no reading required.
-   IDEA: a traffic light on the motor. Green, yellow, red fill the whole screen.
-   PICTURE: the start button and then the result color are the picture.
-   COLOUR and TYPE: Ace red header, white ground, status colors full bleed; Arial bold, huge words.
-   LAYOUT: one column, thumb-sized buttons, three screens: machines, check, result. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#1d1d1d,#f2f2f2);--muted:light-dark(#6b6b6b,#a8a8a8);--line:light-dark(#e3e3e3,#333);--card:light-dark(#f5f5f5,#1e1e1e);
-  --red:#C41230;--ok:#2E7D32;--watch:#E8A100;--alert:#C41230}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Arial,Helvetica,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 18px 12px;display:flex;align-items:center;gap:12px}
-header b{font-size:20px;letter-spacing:.5px}header span{opacity:.85;font-size:15px}
-main{max-width:560px;margin:0 auto;padding:18px 16px calc(env(safe-area-inset-bottom) + 24px)}
-h1{font-size:30px;line-height:1.1;margin:6px 0 16px}
-.m{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:12px 16px;margin:0 0 10px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:20px;font-weight:bold;text-align:left}
-.m small{display:block;font-weight:normal;font-size:14px;color:var(--muted)}
-.dot{flex:none;width:18px;height:18px;border-radius:9px;background:var(--line)}
-.dot.OK{background:var(--ok)}.dot.WATCH{background:var(--watch)}.dot.ALERT{background:var(--alert)}
-button{font:inherit;cursor:pointer}
-.big{display:block;width:100%;min-height:64px;border:0;border-radius:14px;background:var(--red);color:#fff;font-size:22px;font-weight:bold;margin:10px 0}
-.plain{display:block;width:100%;min-height:52px;border:2px solid var(--line);border-radius:14px;background:none;color:var(--ink);font-size:18px;margin:10px 0}
-.link{border:0;background:none;color:var(--muted);text-decoration:underline;font-size:15px;padding:12px 0;min-height:44px}
-input,select{width:100%;font:inherit;font-size:18px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:6px 0 14px}
-label{font-size:15px;color:var(--muted)}
-ol.how{padding-left:26px;font-size:20px;margin:0 0 8px}ol.how li{margin:0 0 10px}
-.go{display:grid;place-items:center;width:min(72vw,260px);aspect-ratio:1;margin:18px auto;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:34px;font-weight:bold;box-shadow:0 8px 24px rgb(196 18 48/.35)}
-.go:disabled{opacity:.9}
-.ring{--p:0;background:conic-gradient(#fff3 calc(var(--p)*1%),transparent 0),var(--red)}
-.result{margin:-18px -16px 0;padding:36px 20px 28px;color:#fff;text-align:center}
-.result.OK{background:var(--ok)}.result.WATCH{background:var(--watch);color:#1d1d1d}.result.ALERT{background:var(--alert)}
-.result .word{font-size:clamp(44px,14vw,72px);font-weight:bold;line-height:1}
-.result .num{font-size:18px;margin-top:12px;opacity:.9}
-.say{font-size:20px;margin:18px 0 6px}
-.note{font-size:14px;color:var(--muted);margin:8px 0}
-.warn{background:light-dark(#fff4d6,#3a2f10);border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0}
-[hidden]{display:none!important}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);font-size:16px}
-.chip.on{border-color:var(--red);font-weight:bold}.chip.add{color:var(--muted)}.chip .dot{width:12px;height:12px}
-.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--red);border-radius:12px;overflow:hidden;margin:0 0 14px}
-.seg button{min-height:48px;border:0;background:none;color:var(--red);font-size:17px;font-weight:bold}.seg button.on{background:var(--red);color:#fff}
-.dot.L1,.result.L1{background:#2E7D32}.dot.L2,.result.L2{background:#7CB342}.dot.L3,.result.L3{background:#FBC02D}.dot.L4,.result.L4{background:#EF6C00}.dot.L5,.result.L5{background:#C41230}
-.result.L2,.result.L3{color:#1d1d1d}.result.L1,.result.L4,.result.L5{color:#fff}
-.hear{font-size:19px;font-weight:bold;margin:18px 0 4px}.why{font-size:16px;margin:0 0 8px}.ref{font-size:13px;color:var(--muted);margin:0 0 8px}.match{margin:10px 0 6px}.match h3{font-size:15px;margin:0 0 6px}.mrow{display:grid;grid-template-columns:1fr 44px;gap:2px 8px;align-items:center;font-size:15px;margin:0 0 8px}.mbar{grid-column:1/3;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.mbar i{display:block;height:100%;background:var(--red)}.mrow b{text-align:right}.match p{font-size:12px;color:var(--muted);margin:4px 0 0}.scale{display:flex;gap:4px;margin:14px auto 0;max-width:260px}.scale i{flex:1;height:8px;border-radius:4px;background:rgb(255 255 255/.35)}.scale i.on{background:currentColor}
-.where{font-size:15px;opacity:.9;margin-bottom:8px}
-details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}details.ch summary{font-size:17px;font-weight:bold;min-height:44px;display:flex;align-items:center;cursor:pointer}
-.cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}
-.cap{font-size:13px;color:var(--muted);margin:0 0 12px}
-h2.sub{font-size:19px;margin:22px 0 4px}
-.chk{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--ink);margin:0 0 10px;min-height:44px}.chk input{width:24px;height:24px;margin:0}
-.site{display:block;padding:0;min-height:32px;font-size:15px;color:var(--muted);text-decoration:none;font-weight:bold}
-.links{display:flex;justify-content:space-between;gap:12px}
-.sphoto{margin:0 0 12px}.sphoto img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px}.sphoto figcaption{font-size:14px;color:var(--muted);margin-top:4px}
-.erow{display:grid;grid-template-columns:56px 1fr 44px;gap:8px;align-items:center;margin:0 0 8px}.erow input{margin:0}
-.erow .ph{width:56px;height:56px;border-radius:10px;border:2px dashed var(--line);background:var(--card) center/cover no-repeat;color:var(--muted);font-size:12px;padding:0}
-.erow .x{width:44px;height:44px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font-size:20px}
-.danger{color:#C41230;border-color:#C41230}
-.ocount{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.ocount span{padding:8px 12px;border-radius:18px;font-weight:bold;font-size:15px}
-.orow{display:grid;grid-template-columns:1fr 110px;gap:4px 12px;align-items:center;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit}
-.orow b{font-size:18px}.orow small{display:block;color:var(--muted);font-size:14px}.orow canvas{width:110px;height:40px;background:#121212;border-radius:6px}
-.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:17px}.srow b{flex:1}.srow small{color:var(--muted)}
-.sitem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.sitem b{flex:1 1 100%}.sitem .link{padding:6px 0;min-height:36px;margin-right:14px}
-.trend{margin:14px 0 4px}.trend h3{font-size:15px;margin:0 0 6px}.cv.tr{height:170px}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
-.pair .big,.pair .plain{margin:0;min-height:56px}
-form label{display:block}
-/* Keyboard open: slim header, smaller title, nothing extra on screen, so the field and Save stay in view. */
-body.typing header{padding:calc(env(safe-area-inset-top) + 6px) 14px 6px}body.typing header b{font-size:16px}
-body.typing h1{font-size:22px;margin:0 0 8px}body.typing main{padding-top:10px}
-body.typing .note,body.typing #setBtn{display:none}
-body.typing input,body.typing select{margin:4px 0 10px;padding:10px 12px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<script>
+/* Old share links for the vibration check used this address with #site=... Send them straight to the new page, same hash. */
+(function () {
+  var h = location.hash || '';
+  if (/site=/.test(h)) {
+    var target = 'app/vibration/' + location.search + h;
+    document.documentElement.style.visibility = 'hidden';
+    (window.__aceNav || function (u) { location.replace(u); })(target);
+  }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ace Reliability | Maintenance tools backed by Ace Electric</title>
+<meta name="description" content="Free phone tools for maintenance teams: PM route walk-around, 60-second vibration check, site map with every machine's condition, motor running cost and an Ace-format report. Backed by Ace Electric Motor &amp; Pump Co., Stockton, CA, since 1952.">
+<meta name="theme-color" content="#BF1E2E">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ace Reliability">
+<meta property="og:title" content="Ace Reliability | Maintenance tools backed by Ace Electric">
+<meta property="og:description" content="Walk the route, check vibration, see every machine worst first, and send it to Ace when you need a hand. Free tools, real people behind them.">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Ace Reliability | Maintenance tools backed by Ace Electric">
+<meta name="twitter:description" content="Free phone tools for maintenance teams, backed by Ace Electric's shop, analysts and field crews.">
+<link rel="icon" href="app/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="app/icons/icon-180.png">
+<link rel="stylesheet" href="app/shared/ace.css">
+<link rel="stylesheet" href="assets/landing/landing.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "Ace Electric Motor & Pump Co.",
+      "url": "https://aceelectricmotor.com",
+      "telephone": "+1-209-464-6428",
+      "foundingDate": "1952",
+      "address": { "@type": "PostalAddress", "addressLocality": "Stockton", "addressRegion": "CA", "addressCountry": "US" },
+      "slogan": "Your partner in reliability"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "name": "Ace Reliability",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Any modern phone browser",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "publisher": { "@type": "Organization", "name": "Ace Electric Motor & Pump Co." }
+    }
+  ]
+}
+</script>
 </head>
-<body>
-<header><b>ACE ELECTRIC</b><span>Vibration Check</span></header>
-<main>
-  <section id="home">
-    <button class="link site" id="siteName" hidden></button>
-    <h1>Which machine?</h1>
-    <div id="list"></div>
-    <button class="plain" id="ovrBtn" hidden>Site overview</button>
-    <button class="plain" id="addBtn">+ Add a machine</button>
-    <p class="note" id="empty">Add each machine once. After that, tap its name to check it.</p>
-  </section>
+<body class="lp">
+<a class="skip" href="#main">Skip to content</a>
 
-  <section id="add" hidden>
-    <h1>Add a machine</h1>
-    <form id="addForm">
-      <label>Machine name<input id="aName" placeholder="e.g. Burnout oven fan" required autocomplete="off" enterkeyhint="next"></label>
-      <label>Machine type<select id="aType"></select></label>
-      <label>Speed in RPM, from the nameplate (optional)<input id="aRpm" type="number" inputmode="numeric" placeholder="e.g. 1750" enterkeyhint="done"></label>
-      <div class="pair"><button class="plain" type="button" id="addCancel">Cancel</button><button class="big" type="submit">Save</button></div>
-    </form>
-  </section>
+<div class="moved" id="moved">
+  <div class="wrap">
+    <p id="movedText">Looking for the Ace vibration check? It lives here now, next to a PM route, a site map and a cost calculator.</p>
+    <a href="app/vibration/" id="movedLink">Start a vibration check &rarr;</a>
+  </div>
+</div>
 
-  <section id="check" hidden>
-    <h1 id="cName"></h1>
-    <div class="chips" id="spots"></div>
-    <form id="spotForm" hidden>
-      <label>New spot name<input id="spotName" placeholder="e.g. Pump bearing" autocomplete="off" enterkeyhint="done"></label>
-      <div class="pair"><button class="plain" type="button" id="spotCancel">Cancel</button><button class="big" type="submit">Add spot</button></div>
-    </form>
-    <p class="note" id="spotStep" hidden></p>
-    <figure class="sphoto" id="spotFig" hidden><img id="spotImg" alt=""><figcaption id="spotCap"></figcaption></figure>
-    <div class="seg" id="mode"><button data-m="sensor">Sensor</button><button data-m="mic">Phone mic</button></div>
-    <ol class="how" id="how"></ol>
-    <label class="chk" id="probeRow" hidden><input type="checkbox" id="probe"> Ace probe clip is on</label>
-    <p class="note" id="micNote" hidden>A phone mic hears sound in the air, not vibration. It is good at knocks, tones and changes from this spot's normal, but it can't give an in/s number, and phones hear little below about 50 Hz. The Ace probe clip blocks room noise and listens to the spot its tip touches.</p>
-    <button class="go ring" id="goBtn">START</button>
-    <input type="file" id="pick" accept=".wav,audio/*" hidden>
-    <div class="warn" id="noMic" hidden>This page can't listen to the sensor here, so tap the button to pick a recording instead.</div>
-    <div class="links"><button class="link" id="checkBack">← Back to machines</button><button class="link" id="editBtn">Edit machine</button></div>
-  </section>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Ace Reliability home">
+      <img src="app/icons/icon-180.png" alt="Ace Electric logo" width="36" height="36">
+      <span>Ace Reliability<small>by Ace Electric Motor &amp; Pump Co.</small></span>
+    </a>
+    <nav aria-label="Page sections">
+      <a href="#tools">Tools</a>
+      <a href="#how">How it works</a>
+      <a href="#why">Why Ace</a>
+      <a href="plans/">Plans</a>
+      <a href="accuracy/">Accuracy</a>
+    </nav>
+    <a class="btn btn-primary" href="app/">Open the tools</a>
+  </div>
+</header>
 
-  <section id="res" hidden>
-    <div class="result" id="rBox"><div class="where" id="rWhere"></div><div class="word" id="rWord"></div><div class="num" id="rNum"></div><div class="scale" id="rScale"></div></div>
-    <p class="note" id="rFrom" hidden></p>
-    <p class="hear" id="rHear"></p>
-    <p class="why" id="rWhy"></p>
-    <p class="ref" id="rRef"></p>
-    <div class="match" id="rMatch"></div>
-    <div class="trend" id="rTrend"><h3>Trend at this spot</h3><canvas class="cv tr" id="cTrend"></canvas><p class="cap" id="cTrendCap"></p></div>
-    <p class="say" id="rSay"></p>
-    <div class="warn" id="rMic" hidden></div>
-    <button class="big" id="nextBtn" hidden></button>
-    <button class="big" id="sendBtn">Send to Ace</button>
-    <div id="sendHelp" class="note" hidden></div>
-    <button class="plain" id="againBtn">Check again</button>
-    <button class="plain" id="doneBtn">Done</button>
-    <button class="link" id="baseBtn" hidden>Make this the new normal</button>
-    <details class="ch" id="charts"><summary>See data</summary>
-      <p class="note" id="rDetail"></p>
-      <canvas class="cv" id="cWave"></canvas><p class="cap">Waveform: the signal over the 10 seconds</p>
-      <canvas class="cv" id="cSpec"></canvas><p class="cap" id="cSpecCap"></p>
-      <canvas class="cv tall" id="cSg"></canvas><p class="cap">Time and frequency: brighter means louder at that pitch and moment</p>
-    </details>
-  </section>
+<main id="main">
 
-  <section id="edit" hidden>
-    <h1>Edit machine</h1>
-    <form id="editForm">
-      <label>Machine name<input id="eName" required autocomplete="off" enterkeyhint="next"></label>
-      <label>Machine type<select id="eType"></select></label>
-      <label>Speed in RPM, from the nameplate (optional)<input id="eRpm" type="number" inputmode="numeric" enterkeyhint="done"></label>
-      <h2 class="sub">Spots</h2>
-      <p class="note">Checked in this order. A photo shows everyone where to put the sensor.</p>
-      <div id="eSpots"></div>
-      <button class="plain" type="button" id="eAdd">+ Add a spot</button>
-      <div class="pair"><button class="plain" type="button" id="editCancel">Cancel</button><button class="big" type="submit">Save</button></div>
-    </form>
-    <input type="file" id="ePhoto" accept="image/*" capture="environment" hidden>
-    <button class="plain danger" id="delMachine">Delete this machine</button>
-  </section>
+<!-- HERO -->
+<section class="hero" aria-labelledby="hero-h">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Your partner in reliability</span>
+      <h1 id="hero-h">Find the problem early. <em>Ace fixes it.</em></h1>
+      <p class="lede">Free phone tools for maintenance teams: PM routes, vibration checks, a map of every machine and motor running cost. When a reading looks bad, Ace analysts, our Stockton shop and our field crews take it from there.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="app/">Open the tools</a>
+        <a class="btn" href="app/demo/">Try the sample plant</a>
+      </div>
+      <p class="callnow">A machine worrying you today? <a href="tel:+12094646428"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Talk to Ace: (209) 464-6428</a></p>
+      <ul class="trust">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Free, no account</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Your data stays on your phone</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Works offline after the first visit</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>EASA accredited service center</li>
+      </ul>
+    </div>
 
-  <section id="ovr" hidden>
-    <h1 id="oName"></h1>
-    <div class="ocount" id="oCount"></div>
-    <div class="trend"><h3>Site health over time</h3><canvas class="cv tr" id="cSite"></canvas><p class="cap" id="cSiteCap"></p></div>
-    <div id="oRows"></div>
-    <button class="plain" id="oBack">Back to machines</button>
-  </section>
+    <div class="phone" role="img" aria-label="The Ace Reliability home screen on a phone, showing the made-up Valley Foods sample plant: 12 machines, 3 that need attention, and a worst first list. Evaporator fan 4 at Call Ace, Cooling tower fan at Fix soon, Boiler feed pump 2 at Watch it, Ammonia compressor 1 at Okay, Mixer drive 2 at Good.">
+      <div class="screen" aria-hidden="true">
+        <div class="s-status"><span>7:42</span><span>&#9679;&#9679;&#9679; 5G</span></div>
+        <div class="s-head">
+          <span class="s-logo">A</span>
+          <span class="s-title">Home<small>Ace Reliability</small></span>
+          <span class="s-chip">Valley Foods</span>
+        </div>
+        <div class="s-body">
+          <div class="s-stats">
+            <div class="s-stat"><b>12</b><span>Machines</span></div>
+            <div class="s-stat"><b style="color:#BF1E2E">3</b><span>Need you</span></div>
+            <div class="s-stat"><b>2</b><span>Not checked</span></div>
+          </div>
+          <div class="s-label">Worst first</div>
+          <div class="s-list">
+            <div class="s-row"><span class="dot lv5"></span><span class="g"><b>Evaporator fan 4</b><small>Fan end &middot; 0.224 in/s</small></span><span class="lv lv5">CALL ACE</span></div>
+            <div class="s-row"><span class="dot lv4"></span><span class="g"><b>Cooling tower fan</b><small>0.142 in/s, strong 2x</small></span><span class="lv lv4">FIX SOON</span></div>
+            <div class="s-row"><span class="dot lv3"></span><span class="g"><b>Boiler feed pump 2</b><small>0.084 in/s, up from 0.071</small></span><span class="lv lv3">WATCH IT</span></div>
+            <div class="s-row"><span class="dot lv2"></span><span class="g"><b>Ammonia compressor 1</b><small>0.048 in/s &middot; steady</small></span><span class="lv lv2">OKAY</span></div>
+            <div class="s-row"><span class="dot lv1"></span><span class="g"><b>Mixer drive 2</b><small>Route OK &middot; last week</small></span><span class="lv lv1">GOOD</span></div>
+          </div>
+        </div>
+        <div class="s-nav">
+          <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>Home</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/></svg>Route</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/></svg>Vibration</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/></svg>Site map</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/></svg>Cost</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-  <section id="sum" hidden>
-    <div class="result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale" id="sScale"></div></div>
-    <p class="hear" id="sHear"></p>
-    <p class="why" id="sWhy"></p>
-    <div id="sRows"></div>
-    <button class="big" id="sSend">Send all to Ace</button>
-    <div id="sHelp" class="note" hidden></div>
-    <button class="plain" id="sDone">Done</button>
-  </section>
+<!-- TOOLS -->
+<section id="tools" class="alt" aria-labelledby="tools-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Four tools, one list of machines</span>
+      <h2 id="tools-h">Everything your team checks, in one place on the phone</h2>
+      <p>Each machine gets one record. The route, the vibration check, the site map and the cost calculator all add to it, so anyone can open a machine and see its whole history.</p>
+    </div>
 
-  <section id="set" hidden>
-    <h1>Settings</h1>
-    <form id="setForm">
-    <label>Sensor<select id="sFs"><option value="115.6">Digiducer channel A (±100 g)</option><option value="58.1">Digiducer channel B (±50 g)</option></select></label>
-    <label>Send readings to<input id="sMail" type="email" autocomplete="off" enterkeyhint="next"></label>
-    <label>Your name or site (goes on each reading)<input id="sWho" autocomplete="off" enterkeyhint="done"></label>
-    <div class="pair"><button class="plain" type="button" id="setCancel">Cancel</button><button class="big" type="submit">Save</button></div>
-    </form>
-    <h2 class="sub">Sites</h2>
-    <p class="note">Each customer site keeps its own machines. Sharing a site's link sets up only that site on the other phone.</p>
-    <div id="siteList"></div>
-    <button class="plain" id="siteNew">+ New site</button>
-    <div class="note" id="siteHelp" hidden></div>
-    <h2 class="sub">For Ace</h2>
-    <p class="note">Open a recording someone sent from this page to see the same result screen they saw. Save it from the email to Files first.</p>
-    <button class="plain" id="openBtn">Open a reading</button>
-    <input type="file" id="openPick" accept=".wav,audio/*" hidden>
-    <div class="warn" id="openErr" hidden></div>
-    <p class="note">Five levels: 1 GOOD, 2 OKAY, 3 WATCH IT, 4 FIX SOON, 5 CALL ACE.</p>
-    <p class="note">Sensor (in/s rms, ISO 10816-1 small machines): under 0.03, 0.03 to 0.07, 0.07 to 0.11, 0.11 to 0.18, over 0.18. A strong 2x running-speed peak is at least WATCH IT.</p>
-    <p class="note">Phone mic: knock score under 4, 4 to 6, 6 to 9, 9 to 12, 12 and up; or louder than this spot's normal by under 2, 2 to 4, 4 to 6, 6 to 8, over 8 dB. The worse of the two counts. The first good check at a spot is saved as its normal.</p>
-  </section>
-  <button class="link" id="setBtn">Settings</button>
+    <div class="tools">
+      <article class="tool">
+        <div class="mock">
+          <div class="mini" role="img" aria-label="PM route screen: Boiler house route, 7 of 12 machines done. Each machine has OK, Watch and Alert buttons. Boiler feed pump 2 is marked Watch.">
+            <div aria-hidden="true">
+              <div class="mh">Boiler house route <small>7 of 12</small></div>
+              <div class="bar"><i></i></div>
+              <div class="rr"><span>Boiler feed pump 2</span><span class="seg"><i>OK</i><i class="wa">WATCH</i><i>ALERT</i></span></div>
+              <div class="rr"><span>Boiler forced draft fan</span><span class="seg"><i class="ok">OK</i><i>WATCH</i><i>ALERT</i></span></div>
+              <div class="rr"><span>Plant air compressor 2</span><span class="seg"><i class="ok">OK</i><i>WATCH</i><i>ALERT</i></span></div>
+              <div class="rr"><span>Chilled water pump 1</span><span class="seg"><i>OK</i><i>WATCH</i><i>ALERT</i></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="txt">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/></svg>PM route walk-around</h3>
+          <p>Your rounds in walking order. One tap per machine: OK, Watch or Alert, with a note or a photo when something is off. Big buttons for gloves and bright sun.</p>
+          <p class="saves"><b>Saves:</b> typing up the clipboard at the end of the shift. Results save as you walk. Hand the finished route to the next shift as a protected file, or export it to a spreadsheet.</p>
+          <a class="btn" href="app/route/">Walk a route</a>
+        </div>
+      </article>
+
+      <article class="tool">
+        <div class="mock">
+          <div class="mini dark" role="img" aria-label="Vibration check result with the Ace sensor: Boiler feed pump 2, pump end, 0.084 inches per second, rated Watch it, up from 0.071 last month, with a small vibration trace.">
+            <div aria-hidden="true">
+              <div class="mh">Boiler feed pump 2, pump end <small>Ace sensor</small></div>
+              <div class="big">0.084<small>in/s</small></div>
+              <div style="margin:8px 0 10px"><span class="lv lv3">WATCH IT</span> <span style="color:#9A9CA1;font-size:12px;margin-left:6px">up from 0.071 last month</span></div>
+              <svg viewBox="0 0 300 70" width="100%" height="70" aria-hidden="true"><rect width="300" height="70" fill="#121212"/><g stroke="#333" stroke-width="1"><path d="M0 17.5h300M0 35h300M0 52.5h300"/></g><path d="M0 60 L20 58 L28 30 L34 59 L60 57 L70 12 L78 58 L110 56 L120 40 L128 58 L150 57 L160 48 L168 59 L200 58 L210 52 L218 60 L250 59 L262 55 L270 60 L300 60" fill="none" stroke="#FF3B4E" stroke-width="2" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="txt">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/></svg>60-second vibration check</h3>
+          <p>Plug in the Ace USB sensor for a true reading in in/s, or use the phone's mic for a quick sound check. You get a plain answer from Good to Call Ace, and a trend for every spot you check.</p>
+          <p class="saves"><b>Saves:</b> the Saturday night breakdown. A worn bearing often shows a rising trend before it gets loud, so you can plan the fix for a down day.</p>
+          <a class="btn" href="app/vibration/">Start a vibration check</a>
+        </div>
+      </article>
+
+      <article class="tool">
+        <div class="mock">
+          <div class="mini" role="img" aria-label="Site map: an overhead drawing of the sample plant with colored pins on each machine. One red pin at the cooling tower, one orange pin in the boiler house, one yellow pin by the compressors, the rest green.">
+            <div aria-hidden="true">
+              <div class="mh">Valley Foods <small>12 pins</small></div>
+              <svg viewBox="0 0 300 170" width="100%" height="170" aria-hidden="true">
+                <rect width="300" height="170" rx="10" fill="#E9EBE4"/>
+                <path d="M0 128 C80 120 140 140 300 124" stroke="#fff" stroke-width="12" fill="none"/>
+                <rect x="18" y="18" width="110" height="80" rx="4" fill="#C9CCD1" stroke="#9EA2A8"/>
+                <rect x="146" y="18" width="70" height="52" rx="4" fill="#C9CCD1" stroke="#9EA2A8"/>
+                <rect x="230" y="22" width="52" height="44" rx="22" fill="#B9D1DE" stroke="#8FAABA"/>
+                <rect x="160" y="82" width="58" height="28" rx="4" fill="#D5D7DB" stroke="#9EA2A8"/>
+                <text x="26" y="34" font-size="10" font-family="sans-serif" fill="#45474B">Processing</text>
+                <text x="152" y="34" font-size="10" font-family="sans-serif" fill="#45474B">Boiler house</text>
+                <text x="234" y="80" font-size="10" font-family="sans-serif" fill="#45474B">Tower</text>
+                <g stroke="#fff" stroke-width="2">
+                  <circle cx="256" cy="44" r="8" fill="#BF1E2E"/>
+                  <circle cx="182" cy="50" r="8" fill="#E65100"/>
+                  <circle cx="190" cy="96" r="8" fill="#E8A100"/>
+                  <circle cx="44" cy="60" r="7" fill="#2E7D32"/><circle cx="74" cy="72" r="7" fill="#2E7D32"/><circle cx="104" cy="56" r="7" fill="#7CB342"/>
+                  <circle cx="60" cy="88" r="7" fill="#2E7D32"/><circle cx="204" cy="40" r="7" fill="#2E7D32"/>
+                  <circle cx="36" cy="150" r="7" fill="#2E7D32"/><circle cx="120" cy="150" r="7" fill="#2E7D32"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="txt">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/></svg>Site map</h3>
+          <p>Pin every machine on an aerial photo of your plant, or on your own drawing or floor plan. Each pin shows that machine's latest condition. A drawing works with no signal. The aerial photo needs one.</p>
+          <p class="saves"><b>Saves:</b> the walk to find out. A new tech finds the right pump, and a manager sees the whole plant on one screen.</p>
+          <a class="btn" href="app/sitemap/">Map a site</a>
+        </div>
+      </article>
+
+      <article class="tool">
+        <div class="mock">
+          <div class="mini" role="img" aria-label="Motor running cost example: a 50 horsepower motor at 75 percent load, 6,000 hours a year, 22 cents per kilowatt hour, costs about 39,200 dollars a year to run.">
+            <div aria-hidden="true">
+              <div class="mh">Motor running cost <small>Example</small></div>
+              <div class="cost-out">$39,200<small style="font-size:14px;color:#6E7076;font-weight:700"> / year</small></div>
+              <div class="kv">
+                <span>Motor</span><b>50 HP, 94.1% eff.</b>
+                <span>Load</span><b>75%</b>
+                <span>Runs</span><b>6,000 h / year</b>
+                <span>Power</span><b>$0.22 / kWh</b>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="txt">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/></svg>Motor running cost</h3>
+          <p>Horsepower, hours and your power rate give the yearly cost to run a motor. Compare it with an older motor, or add up every motor for a whole site total.</p>
+          <p class="saves"><b>Saves:</b> guesswork on repair or replace. In the example, two points of efficiency come to about $850 a year. Your motors and rates will give different numbers.</p>
+          <a class="btn" href="app/cost/">Price a motor</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="report">
+      <div>
+        <h3>Plus an Ace-format condition report</h3>
+        <p>One report for the whole site or a single machine, with every tool's latest results. Print it or save it as a PDF to hand up the chain.</p>
+      </div>
+      <a class="btn" href="app/report/">See the report</a>
+    </div>
+
+    <div class="also" id="alsoTools">
+      <h3>Also in the tools</h3>
+      <ul>
+        <li>Mark a machine as fixed after a repair, so its condition starts fresh</li>
+        <li>Photo notes on any machine</li>
+        <li>Route schedule with due dates</li>
+        <li>Live sensor readings inside the route</li>
+        <li>Whole site export to a spreadsheet</li>
+        <li>Trend lines on each machine's page</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">How it works with Ace</span>
+      <h2 id="how-h">Walk. Check. See. Send. Fix.</h2>
+      <p>Your team does the first three with the free tools. When something needs a second look or a repair, Ace takes it from there.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="n">1</span><h3>Walk</h3><p>Your tech walks the PM route and taps OK, Watch or Alert at each machine.</p><span class="who">Your team</span></li>
+      <li><span class="n">2</span><h3>Check</h3><p>Anything that sounds or feels off gets a vibration check right there.</p><span class="who">Your team</span></li>
+      <li><span class="n">3</span><h3>See</h3><p>The home list and site map put every machine worst first, so the day's priorities are clear.</p><span class="who">Your team</span></li>
+      <li class="ace"><span class="n">4</span><h3>Send</h3><p>Want a second opinion? Send the readings to Ace. Only when you choose.</p><span class="who">You and Ace</span></li>
+      <li class="ace"><span class="n">5</span><h3>Fix</h3><p>An Ace analyst reviews it. The Stockton shop or a field crew fixes it.</p><span class="who">Ace</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- SEND TO ACE -->
+<section id="send" class="alt" aria-labelledby="send-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Send to Ace</span>
+      <h2 id="send-h">What happens when you send to Ace</h2>
+      <p>Send to Ace opens an email on your phone with the readings filled in. You see exactly what goes before you send it. Nothing leaves your phone on its own.</p>
+    </div>
+    <ol class="sendflow">
+      <li><h3>An Ace analyst looks at it</h3><p>A person at Ace reviews the levels, the trend and your notes.</p></li>
+      <li><h3>You hear back</h3><p>You get a call or an Ace report with a plain next step: keep running and watch it, plan a fix, or have Ace confirm it on site.</p></li>
+      <li><h3>If it needs work, Ace quotes it</h3><p>Repair in the Stockton shop or a field crew at your plant. You decide whether to go ahead.</p></li>
+    </ol>
+    <div class="urgent">
+      <p><b>Worried about a machine right now?</b> Skip the email and call. An Ace tech will talk it through with you.</p>
+      <a class="btn btn-primary" href="tel:+12094646428"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Call (209) 464-6428</a>
+    </div>
+  </div>
+</section>
+
+<!-- WHO -->
+<section id="who" aria-labelledby="who-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Who it's for</span>
+      <h2 id="who-h">Built for the people who keep plants running</h2>
+      <p>Food and beverage, glass, water and wastewater, chemical and manufacturing plants, in the Central Valley and beyond.</p>
+    </div>
+    <div class="people">
+      <div class="person">
+        <div class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z"/></svg></div>
+        <h3>The tech on the floor</h3>
+        <ul><li>Big buttons, one hand, gloves on.</li><li>No login, no typing up the route after.</li><li>A quick answer on that noisy pump before you walk away.</li></ul>
+      </div>
+      <div class="person">
+        <div class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/><circle cx="19" cy="6" r="1.5"/></svg></div>
+        <h3>The reliability engineer</h3>
+        <ul><li>Every machine's history in one record: route notes, vibration trends, cost.</li><li>Trends by measurement spot, not one-off readings.</li><li>Ace analysts a phone call away when a reading needs a real analysis.</li></ul>
+      </div>
+      <div class="person">
+        <div class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l6-4v4l6-4v4l6-4v16H3Z"/><path d="M7 17h2M11 17h2M15 17h2"/></svg></div>
+        <h3>The plant manager</h3>
+        <ul><li>The whole site's condition on one screen, worst first.</li><li>Ace-format reports you can hand up the chain.</li><li>Running cost in dollars to back a repair or replace decision.</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY ACE -->
+<section id="why" class="alt" aria-labelledby="why-h">
+  <div class="wrap why">
+    <div>
+      <span class="eyebrow">Why Ace</span>
+      <h2 id="why-h">Software is the easy part. The people behind it are the point.</h2>
+      <p class="why-lede">Plenty of apps can tell you a machine is in trouble. Ace is a working motor repair and field service company, so a bad reading leads to a fix, not just an alert.</p>
+      <p class="svc-h">What Ace does at your plant and in our shop</p>
+      <ul class="services" aria-label="Ace services">
+        <li>Vibration analysis</li><li>Laser alignment</li><li>Balancing</li><li>Motor testing</li><li>Ultrasound</li><li>Thermography</li><li>Motor and pump repair</li>
+      </ul>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>Since 1952</b><span>Repairing motors and pumps for California plants.</span></div>
+      <div class="fact"><b>EASA</b><span>Accredited service center for motor repair.</span></div>
+      <div class="fact"><b>Stockton</b><span>Our own shop, and field crews that come to your plant.</span></div>
+      <div class="fact"><b>Real people</b><span>Ace analysts review what you send. No black box.</span></div>
+      <div class="fact wide"><b>Start free</b><span>Use the tools for nothing. Bring Ace in when you need us. A paid plan is optional.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- HONEST ABOUT MEASUREMENT -->
+<section id="accuracy" aria-labelledby="acc-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Straight talk on measurement</span>
+      <h2 id="acc-h">What a phone can and can't tell you</h2>
+      <p>We would rather you trust the numbers than be impressed by them. Here is the short version.</p>
+    </div>
+    <div class="honest">
+      <div class="hcard"><span class="tag t1">Phone microphone</span><h3>Hears sound, not vibration</h3><p>Good for catching knocks and a change from normal on a spot you check the same way every time. It gives no in/s number.</p></div>
+      <div class="hcard"><span class="tag t2">Ace USB sensor</span><h3>Reads true velocity</h3><p>A real accelerometer that plugs into the phone and gives vibration in in/s, the number analysts work from.</p></div>
+      <div class="hcard"><span class="tag t3">Every result</span><h3>Screening, then Ace confirms</h3><p>The tools sort machines into good, watch and act. A diagnosis comes from an Ace analyst with the right gear.</p></div>
+    </div>
+    <a class="more" href="accuracy/">See exactly what each one can measure &rarr;</a>
+  </div>
+</section>
+
+<!-- PLANS TEASER -->
+<section id="plans" class="alt" aria-labelledby="plans-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Plans</span>
+      <h2 id="plans-h">Free to start. Ace when you need us.</h2>
+      <p>The tools cost nothing and need no sign up. Paid plans add Ace people, a sensor and service on top.</p>
+    </div>
+    <div class="tiers">
+      <div class="tier free" data-plan="free">
+        <h3>Free tools</h3>
+        <div class="price">$0 <small>no account</small></div>
+        <ul><li>All four tools plus the Ace report</li><li>Unlimited sites and machines on your phone</li><li>Send to Ace any time</li></ul>
+        <a class="btn btn-primary btn-block" href="app/">Open the tools</a>
+      </div>
+      <div class="tier" data-plan="monitor">
+        <h3>Ace Monitor</h3>
+        <div class="price"><small>Proposed pricing on the plans page</small></div>
+        <ul><li>Ace USB sensor placed with you</li><li>Monthly analyst review and condition report</li><li>Priority scheduling for field service</li></ul>
+        <a class="btn btn-block" href="plans/">See plans</a>
+      </div>
+      <div class="tier" data-plan="guard">
+        <h3>Ace Reliability Guard</h3>
+        <div class="price"><small>Proposed pricing on the plans page</small></div>
+        <ul><li>Scheduled route visits by Ace techs</li><li>Alignment or balancing hours included</li><li>Yearly testing on critical motors</li></ul>
+        <a class="btn btn-block" href="plans/">See plans</a>
+      </div>
+      <div class="tier" data-plan="partner">
+        <h3>Partner</h3>
+        <div class="price"><small>Custom, after a walk-through</small></div>
+        <ul><li>One program and one Ace contact across your sites</li><li>Root cause analysis and consulting</li><li>Ultrasound and thermography on your route</li></ul>
+        <a class="btn btn-block" href="plans/">See plans</a>
+      </div>
+    </div>
+    <p class="fine">Paid plan prices on the plans page are proposals and may change. Ace confirms price, scope and terms for your site in writing.</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Questions</span>
+      <h2 id="faq-h">Common questions</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Can I try it without setting up my own plant?</summary>
+        <div><p>Yes. <a href="app/demo/">Load the sample plant</a>, a made-up food plant with 12 machines and six months of readings. It sits next to your own sites, never touches them, and you can remove it any time.</p></div>
+      </details>
+      <details>
+        <summary>Does it work without signal?</summary>
+        <div><p>Yes, after the first visit. Open the tools once while you have signal and add them to your home screen. After that they open and run with no signal, which helps in pump rooms, basements and tank farms. The aerial photo on the site map and sending to Ace need signal.</p></div>
+      </details>
+      <details>
+        <summary>Is my data private?</summary>
+        <div><p>Your sites, machines and readings are saved on your phone, in the browser. Nothing goes to Ace or anyone else unless you tap a send, share or export button.</p><p>Because it lives on the phone, clearing your browser data erases it. Use Backup in <a href="app/settings/">Settings</a> to keep a copy.</p></div>
+      </details>
+      <details>
+        <summary>Do I need an account?</summary>
+        <div><p>No. There is no sign up and no password. Open the tools and start.</p></div>
+      </details>
+      <details>
+        <summary>Can my whole crew use it?</summary>
+        <div><p>Yes. Each phone keeps its own copy. Pass a finished route to another phone as a protected route file, or move everything with a backup from Settings.</p></div>
+      </details>
+      <details>
+        <summary>What does it cost?</summary>
+        <div><p>The tools are free. You pay Ace only for work you ask for, like analyst review, reports, repair or field service. Proposed paid plans are on the <a href="plans/">plans page</a>.</p></div>
+      </details>
+      <details>
+        <summary>What phones does it work on?</summary>
+        <div><p>Recent iPhones and Android phones with a current browser, like Safari or Chrome. Tablets and computers work too. The vibration check uses the plug-in Ace USB sensor for true in/s readings, or the phone's microphone for a quick sound check.</p></div>
+      </details>
+      <details>
+        <summary>Is a phone reading good enough to act on?</summary>
+        <div><p>It is good enough to tell you where to look. It is not a diagnosis. When a machine reads Watch it or worse, have Ace confirm with professional instruments before you plan a repair. <a href="accuracy/">See what each one can measure.</a></p></div>
+      </details>
+      <details>
+        <summary>I used the old Ace vibration check. Where did my machines go?</summary>
+        <div><p>Nowhere. On the same phone and browser, the new tools pick up your saved machines and readings the first time you open them. <a href="app/vibration/">Start a vibration check</a> to see them.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSING -->
+<section aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="band">
+      <div>
+        <h2 id="close-h">Your partner in reliability</h2>
+        <p>Start with the free tools today. When something needs a closer look, call the people who have fixed motors and pumps in the Valley since 1952.</p>
+      </div>
+      <div class="cta">
+        <a class="btn btn-primary" href="app/">Open the tools</a>
+        <a class="btn" href="tel:+12094646428">Call (209) 464-6428</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 </main>
 
+<footer class="foot">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h2>Ace Electric Motor &amp; Pump Co.</h2>
+        <p class="addr">Motor repair and field service since 1952. EASA accredited service center. Stockton, California.</p>
+        <ul>
+          <li><a href="tel:+12094646428">(209) 464-6428</a></li>
+          <li><a href="https://aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Tools</h2>
+        <ul>
+          <li><a href="app/">Home</a></li>
+          <li><a href="app/route/">PM route</a></li>
+          <li><a href="app/vibration/">Vibration check</a></li>
+          <li><a href="app/sitemap/">Site map</a></li>
+          <li><a href="app/cost/">Motor running cost</a></li>
+          <li><a href="app/report/">Condition report</a></li>
+          <li><a href="app/demo/">Sample plant</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>About</h2>
+        <ul>
+          <li><a href="plans/">Plans</a></li>
+          <li><a href="accuracy/">Accuracy and limits</a></li>
+          <li><a href="#faq">Questions</a></li>
+          <li><a href="app/settings/">Settings and backup</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="legal">&copy; <span id="yr">2026</span> Ace Electric Motor &amp; Pump Co. Readings from these tools are screening results, not a diagnosis. Demo machines shown on this page are made up.</p>
+  </div>
+</footer>
+
 <script>
-// Vibration reading from a Digiducer (or any USB accelerometer) WAV recording.
-// Runs in the phone's browser and in Node (for testing), so both give the same numbers.
-//   AceVib.parseWav(arrayBuffer) -> { sr, x: Float64Array (first channel, -1..1) } | null if not plain WAV
-//   AceVib.analyze(x, sr, { rpm, fsG }) -> { seconds, overall, peakHz, oneXHz, twoXoverOneX, level }
-// Method: Hann-window FFT of the whole recording, acceleration -> velocity per line,
-// overall velocity = in/s rms from 10 to 1000 Hz. fsG = sensor full scale in g
-// (Digiducer 333D06: channel A about 115.6 g, channel B about 58.1 g).
-// Draft levels, ISO 10816-1 Class I (small motors): OK < 0.07, WATCH 0.07 to 0.18, ALERT > 0.18 in/s rms.
-(function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.AceVib = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
-  'use strict';
-  const LIMITS = { warn: 0.07, alert: 0.18 };
-  const MAX_N = 1 << 21;   // about 2 minutes at 16 kHz; longer recordings use the first part
-
-  function parseWav(buf) {
-    const v = new DataView(buf);
-    const tag = o => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
-    if (buf.byteLength < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
-    let o = 12, fmt = null, data = null;
-    while (o + 8 <= buf.byteLength) {
-      const id = tag(o), size = v.getUint32(o + 4, true);
-      if (id === 'fmt ') {
-        fmt = { code: v.getUint16(o + 8, true), ch: v.getUint16(o + 10, true), sr: v.getUint32(o + 12, true), bits: v.getUint16(o + 22, true) };
-        if (fmt.code === 0xFFFE && size >= 40) fmt.code = v.getUint16(o + 32, true);   // extensible: real format in the sub-format
-      }
-      if (id === 'data') { data = { off: o + 8, len: Math.min(size, buf.byteLength - o - 8) }; break; }
-      o += 8 + size + (size & 1);
+(function () {
+  try { document.getElementById('yr').textContent = new Date().getFullYear(); } catch (e) {}
+  /* Returning users: their machines are already on this phone. */
+  try {
+    var ls = window.localStorage;
+    if (ls && (ls.getItem('ace-reliability-v1') || ls.getItem('ace-vib-check-v1'))) {
+      var bar = document.getElementById('moved');
+      bar.classList.add('back');
+      document.getElementById('movedText').textContent = 'Welcome back. Your machines and readings are still saved on this phone.';
+      document.getElementById('movedLink').innerHTML = 'Start a vibration check &rarr;';
     }
-    if (!fmt || !data) return null;
-    if (fmt.code !== 1 && fmt.code !== 3) return null;
-    const bps = fmt.bits / 8, frame = bps * fmt.ch, n = Math.floor(data.len / frame), x = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      const p = data.off + i * frame;
-      if (fmt.code === 3) x[i] = bps === 8 ? v.getFloat64(p, true) : v.getFloat32(p, true);
-      else if (bps === 2) x[i] = v.getInt16(p, true) / 32768;
-      else if (bps === 3) { const b = v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getInt8(p + 2) << 16); x[i] = b / 8388608; }
-      else if (bps === 4) x[i] = v.getInt32(p, true) / 2147483648;
-      else if (bps === 1) x[i] = (v.getUint8(p) - 128) / 128;
-      else return null;
-    }
-    return { sr: fmt.sr, x };
-  }
-
-  // In-place radix-2 FFT on re/im arrays of length 2^k.
-  function fft(re, im) {
-    const n = re.length;
-    for (let i = 1, j = 0; i < n; i++) {
-      let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
-      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
-    }
-    for (let len = 2; len <= n; len <<= 1) {
-      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), half = len >> 1;
-      for (let i = 0; i < n; i += len) {
-        let cr = 1, ci = 0;
-        for (let k = 0; k < half; k++) {
-          const a = i + k, b = a + half, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
-          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-          const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-        }
-      }
-    }
-  }
-
-  function analyze(x0, sr, opts) {
-    opts = opts || {};
-    const rpm = Number(opts.rpm) > 0 ? Number(opts.rpm) : 1750, fsG = Number(opts.fsG) > 0 ? Number(opts.fsG) : 115.6;
-    const N = Math.min(x0.length, MAX_N);
-    if (N < sr) throw new Error('Recording is shorter than 1 second. Record at least 10 seconds.');
-    let mean = 0; for (let i = 0; i < N; i++) mean += x0[i]; mean /= N;
-    let P = 1; while (P < N) P <<= 1;
-    const re = new Float64Array(P), im = new Float64Array(P);
-    let sw = 0;
-    for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)); sw += w; re[i] = (x0[i] - mean) * w; }
-    fft(re, im);
-    const df = sr / P, half = P >> 1, A = new Float64Array(half + 1);
-    for (let k = 0; k <= half; k++) A[k] = Math.hypot(re[k], im[k]) * 2 / sw;   // peak amplitude, full-scale units
-    const G = fsG * 386.09;   // g -> in/s^2
-    // Overall velocity, 10-1000 Hz. Zero padding to P points adds lines, so scale the power by N/P.
-    let pw = 0, bestK = -1;
-    const k0 = Math.ceil(10 / df), k1 = Math.min(half, Math.floor(1000 / df));
-    for (let k = Math.max(1, k0); k <= k1; k++) {
-      const vel = A[k] * G / (2 * Math.PI * k * df); pw += vel * vel / 2;
-      if (bestK < 0 || A[k] > A[bestK]) bestK = k;
-    }
-    const overall = Math.sqrt(pw * (N / P) / 1.5);   // 1.5 = Hann noise bandwidth
-    const peakNear = (f, bw) => { let b = -1; for (let k = Math.max(1, Math.ceil((f - bw) / df)); k <= Math.min(half, Math.floor((f + bw) / df)); k++) if (b < 0 || A[k] > A[b]) b = k; return b; };
-    const k1x = peakNear(rpm / 60, 2), k2x = peakNear(2 * k1x * df, 1.5);
-    const ratio = k1x > 0 && k2x > 0 ? A[k2x] / Math.max(A[k1x], 1e-12) : null;
-    let level = overall > LIMITS.alert ? 'ALERT' : overall >= LIMITS.warn ? 'WATCH' : 'OK';
-    if (level === 'OK' && ratio != null && ratio > 3) level = 'WATCH';   // strong 2x: looseness, soft foot or misalignment
-    const r1 = v => Math.round(v * 10) / 10;
-    return { seconds: r1(N / sr), sr, overall: Math.round(overall * 1000) / 1000, peakHz: r1(bestK * df),
-      oneXHz: k1x > 0 ? r1(k1x * df) : null, twoXoverOneX: ratio == null ? null : r1(ratio), level, rpm, fsG };
-  }
-
-  // Plain-words reading of the pattern, for the tech and the report.
-  function hint(r) {
-    if (!r) return '';
-    if (r.twoXoverOneX != null && r.twoXoverOneX > 3) return 'Strong 2x running speed: check base bolts, soft foot and alignment.';
-    if (r.oneXHz && Math.abs(r.peakHz - r.oneXHz) < 1) return 'Largest peak at running speed: check balance and coupling.';
-    if (r.level === 'OK') return 'Nothing stands out.';
-    return 'Largest peak at ' + r.peakHz + ' Hz: compare with the next reading.';
-  }
-
-  return { parseWav, analyze, hint, LIMITS, fft };
-});
-
-</script>
-<script>
-{
-const $ = id => document.getElementById(id);
-const KEY = 'ace-vib-check-v1';
-let D = { machines:[], sites:null, site:null, fsG:115.6, mail:'j.naisbitt@aceelectricmotor.com', who:'', mode:'sensor' };
-try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && (Array.isArray(s.machines) || Array.isArray(s.sites))) D = { ...D, ...s }; }catch(e){}
-// Each customer site keeps its own machines. Older saves had one list: it becomes the first site.
-if(!Array.isArray(D.sites) || !D.sites.length) D.sites = [{ id:'main', name:'', machines:D.machines || [] }];
-// Each machine has spots (places you check). Older saves had one result per machine: it becomes the first spot.
-D.sites.forEach(st => st.machines.forEach(m => { if(!m.spots) m.spots = [{ id:'main', name:'Motor', last:m.last || null, base:null }]; delete m.last; }));
-const siteOf = id => D.sites.find(x => x.id === id) || D.sites[0];
-function useSite(id){ const st = siteOf(id); D.site = st.id; D.machines = st.machines; return st; }
-useSite(D.site);
-const save = () => { try{ const { machines, ...keep } = D; localStorage.setItem(KEY, JSON.stringify(keep)); }catch(e){} };
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-// Five levels, 1 (best) to 5 (worst).
-const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
-const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do yet. Check again next time.', 'Send this to Ace so we can take a look.', 'Send this to Ace and plan a repair.', 'Send this to Ace now.'];
-const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 })[v] || 0;   // older saves used 3 words
-// Sensor, in/s rms (ISO 10816-1 small machines: zone A under 0.028, B to 0.07, C to 0.18, D above; C split at 0.11).
-const sensorLevel = r => { let l = r.overall < 0.03 ? 1 : r.overall < 0.07 ? 2 : r.overall < 0.11 ? 3 : r.overall <= 0.18 ? 4 : 5;
-  if(r.twoXoverOneX != null && r.twoXoverOneX > 3) l = Math.max(l, 3); return l; };   // strong 2x: looseness, soft foot or misalignment
-const knockLevel = k => k < 4 ? 1 : k < 6 ? 2 : k < 9 ? 3 : k < 12 ? 4 : 5;
-const louderLevel = d => d < 2 ? 1 : d < 4 ? 2 : d < 6 ? 3 : d <= 8 ? 4 : 5;
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let cur = null, spot = null, last = null;
-
-function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
-const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
-function machineState(m){ let lv = 0, t = 0;
-  m.spots.forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } }); return { lv, t }; }
-function renderHome(){
-  const st = siteOf(D.site); $('siteName').hidden = !st.name && D.sites.length < 2;
-  $('siteName').textContent = (st.name || 'My machines') + (D.sites.length > 1 ? '  ·  switch site' : '');
-  $('empty').hidden = D.machines.length > 0; $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
-  $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m);
-    return `<button class="m" data-i="${i}"><span class="dot L${st.lv}"></span><span>${esc(m.name)}<small>${st.lv ? esc(WORD[st.lv].toLowerCase() + ' · ' + fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span></button>`; }).join('');
-  $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
-  show('home'); }
-$('addBtn').onclick = () => { $('aName').value = ''; $('aRpm').value = ''; $('aType').value = 'motor'; show('add'); $('aName').focus(); };
-$('addCancel').onclick = renderHome;
-$('aName').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('aRpm').focus(); } };
-$('sMail').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('sWho').focus(); } };
-$('addForm').onsubmit = e => { e.preventDefault(); const name = $('aName').value.trim(); if(!name) return $('aName').focus(); document.activeElement && document.activeElement.blur();
-  const type = $('aType').value || 'motor', names = (TYPES.find(t => t[0] === type) || TYPES[0])[2];
-  const m = { id:uid(), name, type, rpm:Number($('aRpm').value) || null, spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }; D.machines.push(m); save(); openCheck(m); };
-
-// ---------- check screen: spot + sensor or phone mic ----------
-const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!(window.AudioContext || window.webkitAudioContext);
-let micBlocked = !canListen;
-const HOW = {
-  sensor:['Plug the sensor into the phone.', 'Stick the sensor on this spot.', 'Tap <b>START</b> and hold still.'],
-  mic:['Unplug the sensor.', "Hold the phone's bottom edge about an inch from this spot, the same way every time.", 'Tap <b>START</b> and hold still.'],
-  probe:['Unplug the sensor and clip the Ace probe on.', "Press the probe's tip flat on this spot, the same spot every time.", 'Tap <b>START</b> and hold still. Keep fingers off the probe.'] };
-let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
-function openCheck(m, keepSpot){ if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name; renderCheck(); show('check'); }
-function renderCheck(){
-  $('spots').innerHTML = cur.spots.map((s, i) => `<button class="chip${s === spot ? ' on' : ''}" data-i="${i}"><span class="dot L${s.last ? lvOf(s.last.level) : 0}"></span>${esc(s.name)}</button>`).join('') + '<button class="chip add" id="spotAdd">+ Spot</button>';
-  $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { spot = cur.spots[+b.dataset.i]; renderCheck(); });
-  $('spotAdd').onclick = () => { $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };
-  [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === D.mode));
-  const mic = D.mode === 'mic'; $('how').innerHTML = HOW[mic && D.probe ? 'probe' : D.mode].map(t => `<li>${t}</li>`).join('');
-  $('probeRow').hidden = $('micNote').hidden = !mic; $('probe').checked = !!D.probe;
-  const n = cur.spots.length, i = cur.spots.indexOf(spot); $('spotStep').hidden = n < 2;
-  $('spotStep').textContent = `Spot ${i + 1} of ${n}: ${spot.name}. Check every spot and you get one read for the whole machine.`;
-  $('spotFig').hidden = !spot.photo; if(spot.photo){ $('spotImg').src = spot.photo; $('spotCap').textContent = D.mode === 'mic' ? 'Hold the phone here.' : 'Put the sensor here.'; }
-  const b = $('goBtn'); b.disabled = false; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
-  $('noMic').hidden = !micBlocked; $('noMic').textContent = "This page can't use the microphone here, so tap the button to pick a recording instead."; }
-[...$('mode').children].forEach(b => b.onclick = () => { D.mode = b.dataset.m; save(); renderCheck(); });
-$('probe').onchange = () => { D.probe = $('probe').checked; save(); renderCheck(); };
-$('spotForm').onsubmit = e => { e.preventDefault(); const n = $('spotName').value.trim(); if(!n) return;
-  spot = { id:uid(), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
-$('spotCancel').onclick = () => { $('spotForm').hidden = true; };
-$('checkBack').onclick = renderHome;
-
-// Listen for 10 seconds (plus half a second to settle, thrown away). Sensor or phone mic: whichever input the phone is using.
-// For the cleanest sound: the phone's voice processing (echo cancelling, noise removal, auto volume) is asked off, the phone's own
-// sample rate is kept (no resampling), and samples are copied off the audio thread so none are dropped.
-const CAP = "class C extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('ace-cap',C)";
-async function listen(seconds, tick){
-  const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();   // made inside the tap, so the phone allows it
-  let stream;
-  try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, voiceIsolation:false, channelCount:1, sampleRate:{ ideal:48000 }, sampleSize:{ ideal:24 } } }); }
-  catch(e){ ctx.close(); throw e; }
-  await ctx.resume();
-  const track = stream.getAudioTracks()[0], label = (track && track.label) || '', settings = (track && track.getSettings && track.getSettings()) || {};
-  const src = ctx.createMediaStreamSource(stream), skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate), x = new Float64Array(need);
-  let n = -skip, node = null, worklet = false;
-  if(ctx.audioWorklet && window.AudioWorkletNode && window.Blob && URL.createObjectURL){
-    try{ const url = URL.createObjectURL(new Blob([CAP], { type:'application/javascript' })); await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-      node = new AudioWorkletNode(ctx, 'ace-cap', { numberOfInputs:1, numberOfOutputs:1, channelCount:1, channelCountMode:'explicit' }); worklet = true; }catch(e){ node = null; } }
-  if(!node) node = ctx.createScriptProcessor(4096, 1, 1);
-  const mute = ctx.createGain(); mute.gain.value = 0;   // keeps the graph running without playing anything
-  return new Promise(ok => {
-    const take = d => { if(n >= need) return; for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0) x[n] = d[i];
-      tick(Math.max(0, n) / need);
-      if(n >= need){ if(worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close();
-        ok({ sr:ctx.sampleRate, x, label, settings, worklet }); } };
-    if(worklet) node.port.onmessage = e => take(e.data); else node.onaudioprocess = e => take(e.inputBuffer.getChannelData(0));
-    src.connect(node); node.connect(mute); mute.connect(ctx.destination);
-  }); }
-$('goBtn').onclick = async () => {
-  if(micBlocked) return $('pick').click();
-  const b = $('goBtn'); b.disabled = true; b.textContent = '10';
-  try{ const rec = await listen(10, p => { b.style.setProperty('--p', Math.round(p * 100)); b.textContent = String(Math.max(1, Math.ceil(10 - p * 10))); });
-    finish(rec, rec.label, null, null, rec); }
-  catch(e){ console.warn(e); micBlocked = true; renderCheck(); }
-};
-$('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-  try{ const buf = await f.arrayBuffer(); let w = AceVib.parseWav(buf);
-    if(!w){ const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(); const ab = await ctx.decodeAudioData(buf.slice(0)); w = { sr:ab.sampleRate, x:Float64Array.from(ab.getChannelData(0)) }; ctx.close(); }
-    finish(w, null, f); }
-  catch(err){ $('noMic').hidden = false; $('noMic').textContent = "That file couldn't be read. Pick a WAV recording."; } };
-
-// ---------- signal tools ----------
-const N10 = Math.log(10);
-function welch(x, nfft){   // averaged power spectrum, Hann window, 50% overlap
-  const half = nfft >> 1, P = new Float64Array(half + 1), w = new Float64Array(nfft); let segs = 0;
-  for(let i = 0; i < nfft; i++) w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (nfft - 1));
-  const re = new Float64Array(nfft), im = new Float64Array(nfft);
-  for(let s = 0; s + nfft <= x.length; s += half){
-    let mean = 0; for(let i = 0; i < nfft; i++) mean += x[s + i]; mean /= nfft;
-    for(let i = 0; i < nfft; i++){ re[i] = (x[s + i] - mean) * w[i]; im[i] = 0; }
-    AceVib.fft(re, im); for(let k = 0; k <= half; k++) P[k] += re[k] * re[k] + im[k] * im[k]; segs++; }
-  for(let k = 0; k <= half; k++) P[k] /= Math.max(1, segs);
-  return P; }
-const pow2 = n => { let p = 1; while(p * 2 <= n) p *= 2; return p; };
-const db = v => 10 * Math.log(Math.max(v, 1e-20)) / N10;
-function spectra(w){
-  const nfft = Math.min(pow2(w.x.length), pow2(w.sr * 0.35)), P = welch(w.x, nfft), df = w.sr / nfft;
-  const fmax = Math.min(D.mode === 'mic' ? 20000 : 8000, w.sr / 2);   // phone mic: up to the edge of hearing; sensor: the Digiducer's rated 2 Hz to 8 kHz
-  const k1 = Math.floor(fmax / df), k0 = Math.max(1, Math.ceil(10 / df));
-  const spec = []; for(let k = k0; k <= k1; k++) spec.push([k * df, db(P[k])]);
-  const peaks = [];   // three biggest local peaks, kept apart
-  const idx = spec.map((p, i) => i).filter(i => i > 0 && i < spec.length - 1 && spec[i][1] > spec[i - 1][1] && spec[i][1] >= spec[i + 1][1]).sort((a, b) => spec[b][1] - spec[a][1]);
-  for(const i of idx){ if(peaks.length >= 3) break; if(peaks.every(p => Math.abs(p[0] - spec[i][0]) > Math.max(8, fmax / 60))) peaks.push(spec[i]); }
-  // time-frequency map
-  const sn = pow2(w.sr / 20), hop = sn >> 1, sk = Math.min(sn >> 1, Math.floor(Math.min(D.mode === 'mic' ? 20000 : 8000, w.sr / 2) / (w.sr / sn)));
-  const win = new Float64Array(sn); for(let i = 0; i < sn; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (sn - 1));
-  const re = new Float64Array(sn), im = new Float64Array(sn), cols = [];
-  for(let s = 0; s + sn <= w.x.length; s += hop){ for(let i = 0; i < sn; i++){ re[i] = w.x[s + i] * win[i]; im[i] = 0; } AceVib.fft(re, im);
-    const c = new Float32Array(sk); for(let k = 1; k <= sk; k++) c[k - 1] = db(re[k] * re[k] + im[k] * im[k]); cols.push(c); }
-  return { spec, peaks, fmax, P, df, sgram:{ cols, fTop:sk * w.sr / sn, sec:w.x.length / w.sr } }; }
-const BANDS = [63, 125, 250, 500, 1000, 2000, 4000, 8000];
-function micAnalyze(w, sp){
-  let s2 = 0; for(let i = 0; i < w.x.length; i++) s2 += w.x[i] * w.x[i];
-  const level = db(s2 / w.x.length);
-  const bands = BANDS.map(fc => { let p = 0; for(let k = Math.ceil(fc / 1.4142 / sp.df); k <= Math.min(sp.P.length - 1, Math.floor(fc * 1.4142 / sp.df)); k++) p += sp.P[k]; return p > 0 ? db(p) : null; });
-  const probe = !!D.probe, b0 = spot.base, same = b0 && !!b0.probe === probe;
-  const out = { mode:'mic', level:Math.round(level * 10) / 10, bands, seconds:Math.round(w.x.length / w.sr * 10) / 10, first:!b0, probe };
-  if(b0 && !same) out.probeMismatch = b0.probe ? 'with' : 'without';
-  // 1) Knocks and clicks: a healthy machine makes a smooth sound; worn bearings and loose parts add sharp impacts.
-  //    Measured as kurtosis of the sound above 1 kHz in quarter-second blocks (median, so one bump does not count).
-  out.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10;
-  const sImp = knockLevel(out.impact);
-  // 2) Louder than this spot's normal (once a normal is saved).
-  let sChg = 1;
-  const b = same ? b0 : null;
-  if(b){ let up = level - b.level, where = 'overall';
-    bands.forEach((v, i) => { if(v != null && b.bands[i] != null && v - b.bands[i] > up){ up = v - b.bands[i]; where = BANDS[i]; } });
-    out.change = Math.round(up * 10) / 10 || 0; out.where = where; sChg = louderLevel(up); }
-  out.status = Math.max(sImp, sChg); out.sImp = sImp; out.sChg = sChg;   // rough: a phone mic is not a calibrated sensor
-  return out; }
-function impactScore(x, sr){
-  const fc = Math.min(1000, sr / 4), w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), a = Math.sin(w0) / Math.SQRT2;
-  const b0 = (1 + c) / 2, b1 = -(1 + c), a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, y = new Float64Array(x.length);
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for(let i = 0; i < x.length; i++){ const v = (b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
-  const n = Math.round(sr / 4), ks = [];
-  for(let s = 0; s + n <= y.length; s += n){ let m = 0; for(let i = s; i < s + n; i++) m += y[i]; m /= n;
-    let m2 = 0, m4 = 0; for(let i = s; i < s + n; i++){ const d = y[i] - m, d2 = d * d; m2 += d2; m4 += d2 * d2; } m2 /= n; m4 /= n; ks.push(m2 > 0 ? m4 / (m2 * m2) : 3); }
-  ks.sort((p, q) => p - q); return ks.length ? ks[ks.length >> 1] : 3; }
-// What it hears: a finding with numbers, the likely cause, and what to check first.
-// Sensor: splits the shaking (velocity, 10 to 1000 Hz) into running speed, 2x, 3x, higher multiples and 120 Hz electrical.
-// Phone mic: knocks, change from this spot's normal, steady tones, hiss and hum.
-// Machine types: shape the starting spots and the recommendations.
-const TYPES = [
-  ['motor', 'Motor (other or unknown load)', ['Motor']],
-  ['cc_pump', 'Close-coupled pump', ['Motor', 'Pump end']],
-  ['frame_pump', 'Frame-mounted pump (with coupling)', ['Motor', 'Pump']],
-  ['vert_pump', 'Vertical pump motor', ['Motor top', 'Motor bottom']],
-  ['dd_fan', 'Direct-drive fan', ['Motor', 'Fan end']],
-  ['belt_fan', 'Belt-driven fan or blower', ['Motor', 'Fan bearing']],
-  ['gear', 'Gearbox drive (conveyor, mixer, agitator)', ['Motor', 'Gearbox']],
-  ['comp', 'Air compressor', ['Motor', 'Compressor']] ];
-const typeOf = m => (m && m.type) || 'motor';
-$('aType').innerHTML = TYPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-const REF = {
-  iso:'ISO 10816-1 vibration zones for small machines.',
-  bal:'EASA: high 1x running speed is often corrected by balancing (ANSI/EASA AR100 Sec. 4 Testing; EASA Technical Manual Sec. 10).',
-  lf:'EASA: vibration at 2x line frequency (120 Hz) is traditionally attributed to air-gap problems or voltage or winding unbalance (EASA, Motor vibration: electrical or mechanical?; Failures in Three-Phase Stator Windings).',
-  base:'EASA: a faulty machine base or foundation can lead to excessive vibration and early failure (EASA Vibration and Alignment; Mechanical Repair Fundamentals Sec. 12).',
-  align:'Strong 2x running speed is the common vibration sign of misalignment, soft foot or looseness. Alignment and coupling practice: EASA Removal and Installation of Couplings; ANSI/EASA AR100 Sec. 2.',
-  loose:'Many running-speed harmonics is the common vibration sign of mechanical looseness. Bearing and housing fits: ANSI/EASA AR100 Sec. 2; EASA Mechanical Reference Handbook.',
-  brg:'Sharp, repeating impacts are an early sign of bearing damage or looseness. Bearing fits and replacement: ANSI/EASA AR100 Sec. 2; EASA Mechanical Reference Handbook.',
-  res:'A peak away from running speed often means resonance in the base or frame (EASA, Quick Checks for Resonance and Bump Test).',
-  lube:'Bearing care, fits and replacement: ANSI/EASA AR100 Sec. 2; EASA Mechanical Reference Handbook.',
-  vert:'EASA: when motors are installed on top of vertical pumps, high vibration is a common problem; the cause may be mechanical, hydraulic or structural (EASA Vibration and Alignment).',
-  belt:'Belt tension: the belt maker\'s tensioning guide. Alignment practice: EASA Vibration and Alignment.',
-  pump:'Pump troubleshooting and impeller wear: EASA Pump Reliability; ANSI/EASA AR100 for repair.',
-  mic:'Phone mic readings compare this spot to its own normal; they are not a calibrated vibration level.' };
-function insight(r, sp, prev){
-  const P = sp.P, df = sp.df, top = P.length - 1, pct = v => Math.round(v * 100) + '%';
-  const bin = f => Math.round(f / df), med = (f, bw) => { const a = []; for(let k = Math.max(1, bin(f - bw)); k <= Math.min(top, bin(f + bw)); k++) a.push(P[k]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
-  const sumA = (f0, f1) => { let s = 0; for(let k = Math.max(1, Math.ceil(f0 / df)); k <= Math.min(top, Math.floor(f1 / df)); k++) s += P[k]; return s; };
-  const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
-  const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
-  const knock = { hear:`It hears sharp, repeating impacts (knock score ${k}; a smooth machine is about 3).`,
-    ref:REF.brg, why:'Likely a bearing starting to fail, or something loose rattling. Recommendation: listen at each bearing housing, check the grease, and look for loose guards, bolts or a rubbing fan.' };
-  if(r.mode === 'sensor'){
-    // velocity power per bin, 10 to 1000 Hz
-    const Pv = k2 => P[k2] / ((k2 * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
-    const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let s = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) s += Pv(q); return tot ? s / tot : 0; };
-    const s1 = comp(rpmHz), s2 = comp(2 * rpmHz), s3 = comp(3 * rpmHz);
-    let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
-    const s120 = Math.abs(120 - 2 * rpmHz) > 6 ? comp(120) : 0;
-    let trend = '';
-    if(prev && prev.mode === 'sensor' && prev.val){ const ch = (r.overall - prev.val) / prev.val;
-      if(Math.abs(ch) >= 0.2) trend = ` That's ${ch > 0 ? 'up' : 'down'} ${pct(Math.abs(ch))} from ${prev.val.toFixed(3)} on ${fmtDate(prev.t)}.`; }
-    const rs = rpmHz ? ` (${Math.round(rpmHz * 10) / 10} Hz)` : '';
-    if(k >= 6) return { hear:knock.hear + trend, why:knock.why, ref:knock.ref };
-    if(r.status <= 2){
-      return { hear:`Smooth: ${r.overall.toFixed(3)} in/s is in the good range for a small machine` + (rpmHz && s1 > 0.3 ? `, and most of it is at running speed, which is normal.` : '.') + trend,
-        ref:REF.iso, why:trend && r.overall > (prev && prev.val) ? 'Still fine, but it is climbing. Check again sooner than usual.' : 'Nothing to check now.' }; }
-    if(rpmHz && (r.twoXoverOneX > 3 || (s2 > s1 && s2 > 0.15)))
-      return { hear:`${pct(s2)} of the shaking is at 2x running speed (${Math.round(2 * rpmHz)} Hz)` + (r.twoXoverOneX ? `, ${r.twoXoverOneX} times the 1x level.` : '.') + trend,
-        ...(noCoupling ? { ref:REF.base, why:'With no coupling to misalign, strong 2x on this machine points to a loose or uneven base (soft foot) or a bent shaft. Recommendation: tighten the base bolts, check for soft foot under each foot, then have the shaft runout checked.' }
-          : ty === 'belt_fan' ? { ref:REF.belt, why:'On a belt drive, strong 2x often comes from misaligned sheaves or a loose motor base. Recommendation: check sheave alignment with a straightedge or laser, then the motor base bolts and belt tension.' }
-          : ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, strong 2x often points to a loose motor-to-pump mounting or misalignment. Recommendation: check the motor hold-down bolts and the coupling, then alignment.' }
-          : { ref:REF.align, why:'Strong 2x usually means a loose or uneven base (soft foot) or misalignment. Recommendation: tighten the base bolts, check for soft foot under each foot, then check shaft alignment.' }) };
-    if(rpmHz && sH + s3 > 0.25 && sH + s3 > s1)
-      return { hear:`The shaking shows up at many multiples of running speed (3x to 10x carry ${pct(sH + s3)} of it).` + trend,
-        ref:REF.loose, why:'That pattern points to mechanical looseness: a bearing loose in its housing, worn fits or loose parts. Recommendation: tighten the bearing housing and cap bolts, and have the bearing fits measured at the next repair.' };
-    if(rpmHz && s1 > 0.35)
-      return { hear:`${pct(s1)} of the shaking is at running speed${rs}.` + trend,
-        ...(ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, high 1x is often imbalance made worse by the tall motor stand resonating. Recommendation: have Ace do a bump test for resonance, and check the impeller and coupling for wear.' }
-          : fan && ty === 'belt_fan' ? { ref:REF.bal, why:'Strong 1x at motor speed on a belt drive points to an unbalanced or wobbling motor sheave or motor rotor. Recommendation: check the motor sheave for wobble and wear, then have the motor balanced if needed.' }
-          : fan ? { ref:REF.bal, why:'Strong 1x on a fan usually means imbalance from buildup or damage on the fan wheel. Recommendation: clean the fan wheel and look for broken or bent blades, then have it balanced.' }
-          : pump ? { ref:REF.bal + ' ' + REF.pump, why:'Strong 1x on a pump usually means imbalance from a worn, clogged or damaged impeller, or a worn coupling. Recommendation: check the impeller for debris and wear, then check the coupling.' }
-          : { ref:REF.bal, why:'Strong 1x usually means imbalance: dirt or damage on the rotating part, or a worn coupling. Recommendation: clean and inspect what the motor drives, then check the coupling and have it balanced if needed.' }) };
-    if(s120 > 0.25)
-      return { hear:`${pct(s120)} of the shaking is a 120 Hz buzz, twice line frequency.` + trend,
-        ref:REF.lf, why:'That is electrical: unbalanced supply voltage, a stator problem or an uneven air gap. Recommendation: have an electrician measure the three phase voltages and currents for balance.' };
-    return { hear:`The shaking is spread out, with the biggest peak at ${r.peakHz} Hz` + (rpmHz ? ` (${Math.round(r.peakHz / rpmHz * 10) / 10}x running speed).` : '.') + trend,
-      ...(ty === 'belt_fan' && rpmHz && r.peakHz < rpmHz * 0.9 ? { ref:REF.belt, why:'A peak below motor speed on a belt drive often comes from the belts or the fan speed. Recommendation: check the belts for wear, cracking and tension, and the fan bearings.' }
-        : ty === 'vert_pump' ? { ref:REF.vert, why:'A peak away from running speed on a vertical pump motor often means the motor stand is resonating. Recommendation: have Ace do a bump test, and check the hold-down bolts.' }
-        : ty === 'gear' ? { ref:REF.res, why:'A peak away from motor speed on a gear drive can come from the gearbox. Recommendation: check the gearbox oil level and condition, and listen at the gearbox for grinding.' }
-        : { ref:REF.res, why:'A peak that does not line up with running speed often comes from the base, frame or nearby equipment resonating. Recommendation: check the frame and base for cracks or loose bolts, and note whether a nearby machine was running.' }) };
-  }
-  // phone mic
-  if(k >= 6) return knock;
-  if(r.sChg >= 3){
-    const f = r.where, band = f === 'overall' ? null : f;
-    const what = !band ? ['across every pitch', 'More load or speed, a change in airflow, or general wear. Recommendation: find what changed since the normal was saved (load, speed, doors or guards open), then check again.']
-      : band <= 125 ? [`mostly in the low rumble ${bandName(band)}`, 'Low rumble points to imbalance, looseness or the base. Recommendation: tighten the base bolts and clean the fan.']
-      : band <= 500 ? [`mostly in the hum ${bandName(band)}`, ty === 'belt_fan' ? 'Mid-range growl on a belt drive often points to belts or sheaves. Recommendation: check belt tension and wear, and sheave alignment.' : 'Mid-range growl points to couplings, the driven machine or the motor itself. Recommendation: check the coupling and listen along the machine for the loudest point.']
-      : [`mostly in the high pitch ${bandName(band)}`, 'Higher pitch points to bearings, lubrication or an air leak. Recommendation: check when the bearings were last greased, then listen for air leaks.'];
-    return { hear:`It sounds ${r.change} dB louder than this spot's normal, ${what[0]}.`, why:what[1], ref:(band && band <= 125 ? REF.base + ' ' : '') + REF.mic }; }
-  const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
-  let tone = 0, toneDb = 0; for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
-  const hum = Math.max(P[bin(120)] || 0, P[bin(100)] || 0), humRel = db(hum) - db(med(120, 60));
-  const base = '';
-  if(toneDb > 20){ const n = rpmHz ? tone / rpmHz : 0, mult = n >= 3 && Math.abs(n - Math.round(n)) < 0.15 ? Math.round(n) : 0;
-    return { hear:`It hears a steady whine at ${Math.round(tone)} Hz` + (mult ? `, exactly ${mult} times running speed.` : '.'),
-      ref:'', why:(mult ? (pump ? 'That is the impeller vanes passing, which is normal.' : fan ? 'That is the fan blades passing, which is normal.' : ty === 'gear' ? 'That is likely the gear teeth meshing, which is normal.' : 'That is likely blades, vanes or gear teeth passing, which is normal.') : 'That is usually a fan, gears or the motor drive, which is normal.') + ' Nothing to do now.' }; }
-  if(hi > lo * 1.5) return { hear:'Mostly a steady high-pitched hiss, with no knocks.', ref:'', why:pump ? 'That is usually water flow, which is normal. Nothing to do now.' : 'That is usually airflow, which is normal. Nothing to do now.' };
-  if(humRel > 15) return { hear:'Mostly the steady hum of a running motor, with no knocks.', ref:'', why:'That is normal. Nothing to do now.' };
-  return { hear:`A smooth, steady sound with no knocks (knock score ${k}; smooth is about 3).`, ref:'', why:'Nothing stands out. Nothing to do now.' }; }
-// Pattern match: how closely this reading fits the known vibration or sound pattern for each problem, 0 to 95%.
-// It scores the pattern only; it is not a proven probability. Ace confirms each call, and Ace's confirmed repairs can tune it later.
-function patternMatch(r, sp){
-  const P = sp.P, df = sp.df, top = P.length - 1, bin = f => Math.round(f / df);
-  const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
-  const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
-  const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
-  const out = [], add = (name, score, ref) => { if(score >= 0.2) out.push({ name, pct:Math.min(95, Math.round(score * 100)), ref }); };
-  add('Bearing damage or loose parts (impacts)', lin(k, 4, 10), REF.brg);
-  if(r.mode === 'sensor'){
-    const Pv = q => P[q] / ((q * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
-    const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let x = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) x += Pv(q); return tot ? x / tot : 0; };
-    const s1 = comp(rpmHz), s2 = comp(2 * rpmHz), s3 = comp(3 * rpmHz); let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
-    const s120 = Math.abs(120 - 2 * rpmHz) > 6 ? comp(120) : 0, ratio = r.twoXoverOneX || (s1 ? s2 / s1 : 0);
-    if(rpmHz){
-      add(noCoupling ? 'Loose or uneven base (soft foot)' : ty === 'belt_fan' ? 'Sheave misalignment or loose base' : 'Misalignment or soft foot',
-        0.5 * lin(ratio, 1, 3) + 0.5 * lin(s2, 0.1, 0.5), noCoupling ? REF.base : ty === 'belt_fan' ? REF.belt : ty === 'vert_pump' ? REF.vert : REF.align);
-      add(fan && ty !== 'belt_fan' ? 'Fan imbalance (buildup or damage)' : pump ? 'Impeller imbalance or wear' : ty === 'belt_fan' ? 'Motor sheave or rotor imbalance' : 'Imbalance',
-        lin(s1, 0.2, 0.6) * (s2 < s1 ? 1 : 0.5) * (ty === 'vert_pump' ? 0.85 : 1), pump ? REF.bal + ' ' + REF.pump : REF.bal);
-      add('Mechanical looseness', lin(s3 + sH, 0.1, 0.4), REF.loose); }
-    add('Electrical: voltage unbalance or air gap (120 Hz)', lin(s120, 0.1, 0.4), REF.lf);
-    add(ty === 'vert_pump' ? 'Motor stand resonance' : 'Resonance in the base or frame', lin(1 - (s1 + s2 + s3 + sH + s120), 0.4, 0.85) * (ty === 'vert_pump' ? 1 : 0.9), ty === 'vert_pump' ? REF.vert : REF.res);
-  } else {
-    const sumA = (f0, f1) => { let x = 0; for(let q = Math.max(1, Math.ceil(f0 / df)); q <= Math.min(top, Math.floor(f1 / df)); q++) x += P[q]; return x; };
-    const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
-    if(r.change != null) add('Getting louder than this spot\'s normal', lin(r.change, 2, 8), REF.mic);
-    add(pump ? 'Cavitation or a dry bearing (hiss)' : 'Dry bearing or rubbing (hiss)', lin(lo ? hi / lo : 0, 1.2, 3) * 0.8, pump ? REF.pump : REF.lube);
-    let tone = 0, toneDb = 0; const med = (f, bw) => { const a = []; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) a.push(P[q]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
-    for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
-    const n = rpmHz ? tone / rpmHz : 0, mult = n >= 3 && Math.abs(n - Math.round(n)) < 0.15;
-    if(mult) add(pump ? 'Impeller vane pass (tone)' : fan ? 'Fan blade pass (tone)' : ty === 'gear' ? 'Gear mesh (tone)' : 'Blade, vane or gear tone', lin(toneDb, 15, 30) * 0.8, REF.mic);
-  }
-  return out.sort((a, b) => b.pct - a.pct).slice(0, 3); }
-const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
-
-// ---------- result ----------
-function signalQuality(x){ let pk = 0, clip = 0, s2 = 0; for(let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if(a > pk) pk = a; if(a >= 0.985) clip++; s2 += x[i] * x[i]; }
-  return { peak:pk, clip:clip / Math.max(1, x.length), rmsDb:Math.round(10 * Math.log10(Math.max(s2 / Math.max(1, x.length), 1e-20))) }; }
-function finish(w, micLabel, file, rv, rec){   // rv: the reading's own details when Ace opens one that was sent
-  let r, sp; const baseUsed = spot.base;
-  try{ sp = spectra(w);
-    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyze(w.x, w.sr, { rpm:cur.rpm, fsG:D.fsG }) };
-    if(r.mode === 'sensor'){ r.status = sensorLevel(r); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; } }
-  catch(e){ $('noMic').hidden = false; $('noMic').textContent = e.message; renderCheck(); return; }
-  const t = rv ? rv.t : Date.now(), prev = spot.last;
-  const histBefore = (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
-  if(r.mode === 'sensor') pt.val = r.overall;
-  if(!rv){ spot.hist = histBefore.concat(pt);
-    if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t, probe:r.probe };   // only a healthy sound becomes normal
-    spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save(); }
-  const who = rv ? rv.who || '' : D.who;
-  // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
-  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, probe:!!D.probe, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore };
-  last = { r, t, w, sp, who, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
-  $('rBox').className = 'result L' + r.status; $('rWord').textContent = WORD[r.status];
-  $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= r.status ? 'on' : ''}"></i>`).join('');
-  const ins = insight(r, sp, prev); $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm ? [] : patternMatch(r, sp), top = M[0];
-  if(calm && ins.ref !== REF.iso) ins.ref = '';
-  if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
-  $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
-  $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.</p>' : '';
-  last.match = M; last.ins = ins; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
-  $('rWhere').textContent = cur.name + ' · ' + spot.name;
-  if(r.mode === 'sensor'){
-    $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];
-    $('rDetail').textContent = `Sensor · biggest peak ${r.peakHz} Hz` + (r.oneXHz ? ` · running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? ` · 2x is ${r.twoXoverOneX} times 1x` : '') + ` · ${r.seconds} s`;
-  } else {
-    $('rNum').textContent = 'Phone mic';
-    $('rSay').textContent = DO[r.status] + (r.first && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
-    $('rDetail').textContent = `Phone mic · knock score ${r.impact} (smooth is about 3)` + (r.sImp > 1 ? `, level ${r.sImp}` : '') + (r.change != null ? ` · ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` : r.probeMismatch ? ` · normal was saved ${r.probeMismatch} the probe, not compared` : ' · no normal saved yet') + ` · sound level ${r.level} dB (relative) · ${r.seconds} s at ${Math.round(w.sr / 100) / 10} kHz` + (r.probe ? ' · probe on' : '') + '. A phone mic hears sound in the air, not vibration, so it flags knocks, tones and changes from normal, not an in/s number.';
-  }
-  const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel), q = signalQuality(w.x), st = (rec && rec.settings) || {};
-  const warns = [];
-  if(!sensorSeen) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
-  if(q.clip > 0.0005) warns.push(r.mode === 'mic' ? 'The sound was too loud for the mic and got cut off at the top, so this read is rough. Hold the phone a little farther back, or use the probe, and check again.' : 'The signal was too strong and got cut off at the top, so this read is rough. Check the sensor setting and check again.');
-  else if(q.rmsDb < -80) warns.push(r.mode === 'mic' ? 'Very quiet. Make sure nothing covers the mic at the bottom of the phone, and check again.' : 'Almost no signal. Check the sensor is plugged in and stuck on, and check again.');
-  if(r.mode === 'mic' && (st.autoGainControl === true || st.noiseSuppression === true || st.echoCancellation === true)) warns.push("This phone kept its voice processing on, so loudness changes are rough on this phone.");
-  if(r.mode === 'mic' && r.probeMismatch) warns.push(`This spot's normal was saved ${r.probeMismatch === 'with' ? 'with' : 'without'} the probe, so loudness isn't compared. Tap "Make this sound the new normal" if this one is healthy.`);
-  $('rMic').hidden = !warns.length; $('rMic').textContent = warns.join(' ');
-  last.quality = { ...q, sr:w.sr, worklet:!!(rec && rec.worklet) };
-  $('baseBtn').hidden = !(r.mode === 'mic' && !(r.first && r.status <= 2)); $('baseBtn').textContent = 'Make this sound the new normal';
-  $('charts').open = false;
-  $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
-  $('rFrom').hidden = !rv; $('rFrom').textContent = rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
-  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
-  if(!rv){ last.photo = spot.photo || null; if(round.mid === cur.id) round.res[spot.id] = last; }
-  const multi = !rv && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
-  $('nextBtn').hidden = !multi; $('sendBtn').className = multi ? 'plain' : 'big';
-  if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
-  $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
-  show('res'); drawTrend(); drawCharts();
-  last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30); }
-$('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t, probe:!!last.r.probe }; save(); $('baseBtn').textContent = 'Saved as normal'; };
-
-// ---------- charts ----------
-const CH = { text:'#ffffff', dim:'#bdbdbd', grid:'#555555', red:'#ff2d4f' };   // charts: dark panel, white text, red traces
-function canvas(id){ const c = $(id), W = c.clientWidth || 340, H = c.clientHeight || 160, r = window.devicePixelRatio || 1;
-  c.width = W * r; c.height = H * r; const g = c.getContext('2d'); if(!g) return null; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
-  g.font = '12px Arial'; return { g, W, H }; }
-function axisX(g, W, H, max, unit, L){ g.fillStyle = CH.text; g.textAlign = 'center'; const step = niceStep(max, W < 400 ? 4 : 6);
-  for(let v = 0; v <= max + 1e-9; v += step){ const x = L + (W - L - 4) * v / max; g.fillText(fmtTick(v) + (v + step > max ? ' ' + unit : ''), Math.min(Math.max(x, 6), W - 24), H - 3); } }
-const niceStep = (max, n) => { const raw = max / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
-const fmtTick = v => v >= 1000 ? (v / 1000) + 'k' : String(Math.round(v * 100) / 100);
-function chartWave(g, W, H, w){ const n = w.x.length, mid = (H - 16) / 2; let peak = 1e-9; for(let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(w.x[i]));
-  g.strokeStyle = CH.red; g.beginPath();
-  for(let px = 0; px < W; px++){ let lo = 1, hi = -1; for(let i = Math.floor(px * n / W); i < Math.floor((px + 1) * n / W); i++){ if(w.x[i] < lo) lo = w.x[i]; if(w.x[i] > hi) hi = w.x[i]; }
-    if(hi < lo) continue; g.moveTo(px + .5, mid - hi / peak * mid * .95); g.lineTo(px + .5, mid - lo / peak * mid * .95 + 1); }
-  g.stroke(); axisX(g, W, H, n / w.sr, 's', 0); }
-function chartSpec(g, W, H, sp, rpm){ const L = 4, B = 16, ys = sp.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70;
-  const f0 = 10, lx = Math.log(sp.fmax / f0), X = f => L + (W - L - 4) * Math.log(Math.max(f, f0) / f0) / lx, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
-  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
-  g.strokeStyle = CH.red; g.lineWidth = 1.5; g.beginPath(); sp.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
-  g.fillStyle = CH.text; g.textAlign = 'center'; const used = [];
-  sp.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
-    if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText(Math.round(f) + ' Hz', x, y); });
-  g.fillStyle = CH.text; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
-  g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 15); g.textAlign = 'left'; }
-function chartSg(g, W, H, sp){ const B = 16, cols = sp.sgram.cols; if(!cols.length) return;
-  let mx = -1e9; cols.forEach(col => col.forEach(v => { if(v > mx) mx = v; })); const lo = mx - 60, h = H - B, rows = cols[0].length;
-  const img = g.createImageData(W, h), d = img.data, fLo = 20, fTop = sp.sgram.fTop, bw = fTop / rows;
-  const yOf = f => (h - 1) * (1 - Math.log(f / fLo) / Math.log(fTop / fLo));   // pitch goes up the screen, spread out like the ear hears it
-  const rowOf = Array.from({ length:h }, (_, py) => Math.min(rows - 1, Math.max(0, Math.round(fLo * (fTop / fLo) ** (1 - py / (h - 1)) / bw) - 1)));
-  for(let px = 0; px < W; px++){ const col = cols[Math.min(cols.length - 1, Math.floor(px * cols.length / W))];
-    for(let py = 0; py < h; py++){ const v = col[rowOf[py]], t = Math.max(0, Math.min(1, (v - lo) / 60));
-      const o = (py * W + px) * 4; d[o] = 20 + 235 * Math.min(1, t * 1.5); d[o + 1] = 16 + 239 * Math.max(0, t * 1.6 - .6) ** 1.2; d[o + 2] = 40 * (1 - t) + 60 * Math.max(0, t - .85) / .15; d[o + 3] = 255; } }
-  const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = h; tmp.getContext('2d').putImageData(img, 0, 0);
-  g.drawImage(tmp, 0, 0, W, h); g.fillStyle = '#fff'; g.textAlign = 'left';
-  [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(f => f > fLo * 1.5 && f < fTop / 1.3).forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
-  axisX(g, W, H, sp.sgram.sec, 's', 0); }
-const specCap = r => (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB). Phones hear little below about 50 Hz' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
-function drawCharts(){
-  if(!last || $('charts').hidden) return;
-  const { w, sp, r } = last; let c;
-  if((c = canvas('cWave'))) chartWave(c.g, c.W, c.H, w);
-  if((c = canvas('cSpec'))) chartSpec(c.g, c.W, c.H, sp, cur.rpm);
-  if((c = canvas('cSg'))) chartSg(c.g, c.W, c.H, sp);
-  $('cSpecCap').textContent = specCap(r);
-}
-
-// ---------- trend at this spot: line and fill take the level color of their height ----------
-const ZONES = [0.03, 0.07, 0.11, 0.18];   // sensor in/s, the same limits as the levels
-function trendScale(pts, mode){
-  if(mode === 'sensor'){ const top = Math.max(0.25, ...pts.map(p => p.val * 1.15)); return { lo:0, top, v:p => p.val, ticks:ZONES, fmt:v => v.toFixed(2),
-    levelAt:v => v < ZONES[0] ? 1 : v < ZONES[1] ? 2 : v < ZONES[2] ? 3 : v <= ZONES[3] ? 4 : 5 }; }
-  return { lo:0.5, top:5.5, v:p => p.y != null ? p.y : lvOf(p.level), ticks:[1.5, 2.5, 3.5, 4.5], fmt:v => String(Math.round(v - .5)), levelAt:v => Math.max(1, Math.min(5, Math.round(v))) }; }
-function chartTrend(g, W, H, pts, mode){
-  const L = 40, R = 16, T = 14, B = 20, sc = trendScale(pts, mode), X = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
-  const Y = v => T + (H - T - B) * (1 - (Math.min(v, sc.top) - sc.lo) / (sc.top - sc.lo)), y0 = Y(sc.lo);
-  // faint zone bands and their limits
-  const edges = [sc.lo, ...sc.ticks, sc.top];
-  for(let i = 0; i < 5; i++){ const a = Y(edges[i + 1]), b = Y(edges[i]); if(b <= a) continue; g.fillStyle = LVC[i + 1][0]; g.globalAlpha = .1; g.fillRect(L, a, W - L - R, b - a); }
-  g.globalAlpha = 1; g.strokeStyle = CH.grid; g.fillStyle = CH.dim; g.textAlign = 'right'; g.font = '11px Arial';
-  sc.ticks.forEach(v => { const y = Y(v); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.setLineDash([]); if(mode === 'sensor') g.fillText(sc.fmt(v), L - 5, y + 4); });
-  if(mode !== 'sensor') for(let l = 1; l <= 5; l++) g.fillText(String(l), L - 8, Y(l) + 4);
-  g.fillText(mode === 'sensor' ? 'in/s' : 'level', L - 5, T - 2);
-  // the gradient: each height gets its level's color
-  const grad = (alphaTop, alphaBot) => { const gr = g.createLinearGradient(0, y0, 0, T);
-    for(let i = 0; i < 5; i++){ const a = (Y(edges[i]) - y0) / (T - y0), b = (Y(edges[i + 1]) - y0) / (T - y0), c = LVC[i + 1][0];
-      const hex = (al) => c + Math.round(al * 255).toString(16).padStart(2, '0'), al = f => alphaBot + (alphaTop - alphaBot) * f;
-      if(b > a){ gr.addColorStop(Math.max(0, Math.min(1, a)), hex(al(a))); gr.addColorStop(Math.max(0, Math.min(1, b)) - 1e-4, hex(al(b))); } }
-    return gr; };
-  const P = pts.map((p, i) => [X(i), Y(sc.v(p))]);
-  if(P.length > 1){
-    g.beginPath(); g.moveTo(P[0][0], y0); P.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(P[P.length - 1][0], y0); g.closePath(); g.fillStyle = grad(.75, .12); g.fill();
-    g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = grad(1, 1); g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); g.lineWidth = 1; }
-  // dots in the color of each reading's level, the newest one glowing
-  P.forEach(([x, y], i) => { const lv = lvOf(pts[i].level) || 1, newest = i === P.length - 1;
-    g.save(); if(newest){ g.shadowColor = LVC[lv][0]; g.shadowBlur = 14; }
-    g.beginPath(); g.arc(x, y, newest ? 7 : 4.5, 0, Math.PI * 2); g.fillStyle = LVC[lv][0]; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.restore(); });
-  const [lx, ly] = P[P.length - 1], lp = pts[pts.length - 1]; g.fillStyle = CH.text; g.font = 'bold 13px Arial';
-  g.textAlign = lx > W - 70 ? 'right' : 'left'; g.fillText(mode === 'sensor' ? lp.val.toFixed(3) : WORD[lvOf(lp.level)], lx + (lx > W - 70 ? -11 : 11), Math.max(T + 10, ly - 9));
-  // dates along the bottom, a few at most
-  g.fillStyle = CH.text; g.font = '11px Arial'; const n = pts.length, k = Math.max(1, Math.ceil(n / ((W - L) / 70))); let lastLbl = '';
-  pts.forEach((p, i) => { if(i % k && i !== n - 1) return; const lbl = fmtDate(p.t); if(lbl === lastLbl && i !== n - 1) return; lastLbl = lbl;
-    g.textAlign = n < 2 ? 'center' : i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.fillText(i === n - 1 ? (n > 1 ? 'Now' : lbl) : lbl, X(i) + (n < 2 ? 0 : i === 0 ? -4 : i === n - 1 ? 4 : 0), H - 4); }); g.textAlign = 'left'; }
-function trendCap(pts, mode){
-  if(pts.length < 2) return 'First check at this spot. The trend builds with each check.';
-  const a = pts[0], b = pts[pts.length - 1], n = pts.length;
-  if(mode === 'sensor'){ const pc = a.val > 0 ? Math.round((b.val / a.val - 1) * 100) : 0;
-    return `${n} checks since ${fmtDate(a.t)}: ${a.val.toFixed(3)} to ${b.val.toFixed(3)} in/s` + (Math.abs(pc) >= 5 ? ` (${pc > 0 ? 'up' : 'down'} ${Math.abs(pc)}%)` : ' (about the same)') + '.'; }
-  const la = lvOf(a.level), lb = lvOf(b.level);
-  return `${n} phone mic checks since ${fmtDate(a.t)}: ${WORD[la]} to ${WORD[lb]}.`; }
-function drawTrend(){ if(!last || !last.trend || !last.trend.length){ $('rTrend').hidden = true; return; }
-  $('rTrend').hidden = false; const c = canvas('cTrend'); if(c) chartTrend(c.g, c.W, c.H, last.trend, last.r.mode); $('cTrendCap').textContent = trendCap(last.trend, last.r.mode); }
-
-// ---------- picture of the result, sent with the recording so Ace sees what the customer saw ----------
-const LVC = [null, ['#2E7D32', '#fff'], ['#7CB342', '#1d1d1d'], ['#FBC02D', '#1d1d1d'], ['#EF6C00', '#fff'], ['#C41230', '#fff']];
-function wrapText(g, text, x, y, maxW, lh){ if(!text) return y; let line = '';
-  for(const word of String(text).split(/\s+/)){ const t = line ? line + ' ' + word : word;
-    if(g.measureText(t).width > maxW && line){ g.fillText(line, x, y); y += lh; line = word; } else line = t; }
-  if(line){ g.fillText(line, x, y); y += lh; } return y; }
-function panel(g, x, y, w, h, fill){ g.fillStyle = fill; g.beginPath(); if(g.roundRect) g.roundRect(x, y, w, h, 10); else g.rect(x, y, w, h); g.fill(); }
-async function reportPng(){
-  if(!last) return null; const { r, w, sp } = last, W = 720, S = 2, P = 28, IW = W - 2 * P;
-  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = 2600 * S; const g = cv.getContext('2d'); if(!g) return null;
-  g.scale(S, S); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 2600); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  // header
-  g.fillStyle = '#C41230'; g.fillRect(0, 0, W, 56); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('ACE ELECTRIC', P, 36);
-  g.font = '17px Arial'; g.fillText('Vibration Check', P + g.measureText('ACE ELECTRIC').width + 46, 36);
-  // result band, same color and words as the phone
-  const [bg, fg] = LVC[r.status]; g.fillStyle = bg; g.fillRect(0, 56, W, 196); g.fillStyle = fg; g.textAlign = 'center';
-  g.font = '18px Arial'; g.fillText($('rWhere').textContent, W / 2, 92);
-  g.font = 'bold 64px Arial'; g.fillText(WORD[r.status], W / 2, 160);
-  g.font = '20px Arial'; g.fillText($('rNum').textContent + ' · level ' + r.status + ' of 5', W / 2, 196);
-  for(let i = 1; i <= 5; i++){ g.globalAlpha = i <= r.status ? 1 : .35; panel(g, W / 2 - 150 + (i - 1) * 61, 216, 56, 9, i <= r.status ? fg : '#fff'); } g.globalAlpha = 1;
-  g.textAlign = 'left'; let y = 290;
-  g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, new Date(last.t).toLocaleString('en-US') + (last.who ? ' · ' + last.who : ''), P, y, IW, 20) + 8;
-  if(last.photo){ const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); setTimeout(() => ok(null), 2000); i.src = last.photo; });
-    if(im){ const h = 220, w2 = Math.min(IW, im.width * h / im.height); g.save(); g.beginPath(); if(g.roundRect) g.roundRect(P, y, w2, h, 10); else g.rect(P, y, w2, h); g.clip(); g.drawImage(im, P, y, w2, h); g.restore();
-      g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; g.fillText('Where the reading was taken', P, y + h + 18); y += h + 34; } }
-  g.fillStyle = '#1d1d1d'; g.font = 'bold 21px Arial'; y = wrapText(g, $('rHear').textContent, P, y, IW, 28) + 6;
-  g.font = '17px Arial'; y = wrapText(g, $('rWhy').textContent, P, y, IW, 24) + 4;
-  if($('rRef').textContent){ g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rRef').textContent, P, y, IW, 19) + 6; }
-  if(last.match && last.match.length){ y += 8; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Pattern match', P, y); y += 26;
-    last.match.forEach(m => { g.font = '16px Arial'; g.fillStyle = '#1d1d1d'; g.fillText(m.name, P, y); g.textAlign = 'right'; g.font = 'bold 16px Arial'; g.fillText(m.pct + '%', W - P, y); g.textAlign = 'left';
-      panel(g, P, y + 8, IW, 9, '#e3e3e3'); panel(g, P, y + 8, Math.max(9, IW * m.pct / 100), 9, '#C41230'); y += 40; });
-    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, 'How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.', P, y, IW, 18); }
-  if(last.trend && last.trend.length){ y += 14; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Trend at this spot', P, y); y += 12; const h = 210;
-    const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d');
-    if(og){ og.scale(S, S); og.font = '12px Arial'; chartTrend(og, IW - 20, h - 16, last.trend, r.mode); panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
-      g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, trendCap(last.trend, r.mode), P, y, IW, 18); } }
-  g.fillStyle = '#1d1d1d'; g.font = 'bold 19px Arial'; y = wrapText(g, $('rSay').textContent, P, y + 10, IW, 26);
-  g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rDetail').textContent, P, y + 6, IW, 19) + 10;
-  // the same three charts as See data
-  const charts = [[170, (c, cw, ch) => chartWave(c, cw, ch, w), 'Waveform: the signal over the ' + Math.round(w.x.length / w.sr) + ' seconds'],
-    [190, (c, cw, ch) => chartSpec(c, cw, ch, sp, cur.rpm), specCap(r)],
-    [210, (c, cw, ch) => chartSg(c, cw, ch, sp), 'Time and frequency: brighter means louder at that pitch and moment']];
-  for(const [h, draw, cap] of charts){
-    const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d'); if(!og) continue;
-    og.scale(S, S); og.font = '12px Arial'; draw(og, IW - 20, h - 16);
-    panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
-    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, cap, P, y, IW, 18) + 10; }
-  g.fillStyle = '#6b6b6b'; g.font = '12px Arial'; y = wrapText(g, 'Ace Electric Motor & Pump Co. · Ace Vibration Check', P, y + 6, IW, 16) + 12;
-  const out = document.createElement('canvas'); out.width = W * S; out.height = Math.ceil(y) * S; out.getContext('2d').drawImage(cv, 0, 0);
-  return new Promise(ok => { if(out.toBlob) out.toBlob(b => ok(b), 'image/png'); else ok(null); }); }
-$('charts').ontoggle = () => { if($('charts').open) drawCharts(); };
-let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden){ drawTrend(); if($('charts').open) drawCharts(); } }, 150); });
-
-// 16-bit WAV of what was heard, so Ace can look at the full picture.
-function wavFile(w, name, t, meta){
-  const js = meta ? new TextEncoder().encode(JSON.stringify(meta)) : new Uint8Array(0), mlen = js.length ? 8 + js.length + (js.length & 1) : 0;
-  const n = w.x.length, buf = new ArrayBuffer(44 + n * 2 + mlen), v = new DataView(buf), s = (o, txt) => [...txt].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  if(mlen){ const o = 44 + n * 2; s(o, 'acev'); v.setUint32(o + 4, js.length, true); new Uint8Array(buf, o + 8, js.length).set(js); }   // our details, after the sound; players skip it
-  s(0, 'RIFF'); v.setUint32(4, 36 + n * 2 + mlen, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, w.sr, true); v.setUint32(28, w.sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 2, true);
-  for(let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-32768, Math.min(32767, Math.round(w.x[i] * 32768))), true);
-  return new File([buf], `${name.replace(/[^\w-]+/g, '_')}_${new Date(t).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.wav`, { type:'audio/wav' }); }
-function readMeta(buf){ try{ const v = new DataView(buf), tag = o => String.fromCharCode(...new Uint8Array(buf, o, 4));
-  if(tag(0) !== 'RIFF') return null; let o = 12;
-  while(o + 8 <= buf.byteLength){ const id = tag(o), n = v.getUint32(o + 4, true);
-    if(id === 'acev'){ const m = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o + 8, Math.min(n, buf.byteLength - o - 8)))); return m && m.app === 'ace-vib-check' ? m : null; }
-    o += 8 + n + (n & 1); } }catch(e){} return null; }
-
-function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en-US') + (last.who ? ` · ${last.who}` : '');
-  if(r.mode === 'mic') return `${last.machine}, ${last.spot} (phone mic): ${WORD[r.status]} (${r.status} of 5)` + (r.change != null ? `, ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` + (r.where === 'overall' ? '' : `, mostly ${bandName(r.where)}`) : '') + ` (knock score ${r.impact}). ${when}`;
-  return `${last.machine}, ${last.spot}: ${WORD[r.status]} (${r.status} of 5), ${r.overall.toFixed(3)} in/s rms. ${when}\nBiggest peak ${r.peakHz} Hz` + (r.oneXHz ? `, running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? `, 2x/1x ${r.twoXoverOneX}` : '') + '.'; }
-$('sendBtn').onclick = async () => {
-  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} – ${WORD[last.r.status]}`;
-  const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
-  try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : (files.length > 1 && navigator.canShare({ ...data, files:[last.file] })) ? { ...data, files:[last.file] } : null;
-    if(ok){ await navigator.share(ok); $('sendBtn').textContent = 'Send again'; return; } } }
-  catch(e){ if(e.name === 'AbortError') return; }
-  const mail = `mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-  $('sendHelp').hidden = false;
-  const dl = f => f && URL.createObjectURL ? ` <a href="${URL.createObjectURL(f)}" download="${esc(f.name)}">${f.type === 'image/png' ? 'Save the picture' : 'Save the recording'}</a>.` : '';
-  $('sendHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="${mail}">open email</a>, and attach the picture and recording.${dl(last.png)}${dl(last.file)} <button class="link" id="copyBtn">Copy the reading</button>`;
-  $('copyBtn').onclick = async () => { try{ await navigator.clipboard.writeText(subject + '\n' + text); $('copyBtn').textContent = 'Copied'; }catch(e){ $('copyBtn').textContent = 'Copy failed'; } };
-};
-$('againBtn').onclick = () => openCheck(cur, true);
-$('doneBtn').onclick = () => { if(last && last.review){ $('sendBtn').hidden = $('againBtn').hidden = false; } renderHome(); };
-
-// ---------- edit a machine: name, type, speed, spots (order, photo, delete) ----------
-let eSpots = [], ePhotoFor = -1;
-$('eType').innerHTML = TYPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-function renderESpots(){
-  $('eSpots').innerHTML = eSpots.map((x, i) => `<div class="erow"><button type="button" class="ph" data-p="${i}" style="${x.photo ? `background-image:url(${x.photo});border-style:solid` : ''}">${x.photo ? '' : 'Photo'}</button><input data-n="${i}" value="${esc(x.name)}" autocomplete="off"><button type="button" class="x" data-x="${i}" aria-label="Delete spot">✕</button></div>`).join('');
-  $('eSpots').querySelectorAll('[data-n]').forEach(el => el.oninput = () => { eSpots[+el.dataset.n].name = el.value; });
-  $('eSpots').querySelectorAll('[data-p]').forEach(el => el.onclick = () => { ePhotoFor = +el.dataset.p; $('ePhoto').click(); });
-  $('eSpots').querySelectorAll('[data-x]').forEach(el => el.onclick = () => { const x = eSpots[+el.dataset.x];
-    if(eSpots.length < 2) return alert('A machine needs at least one spot.');
-    if((x.last || x.hist) && !confirm(`Delete the spot "${x.name}" and its readings?`)) return;
-    eSpots.splice(+el.dataset.x, 1); renderESpots(); }); }
-$('editBtn').onclick = () => { $('eName').value = cur.name; $('eType').value = typeOf(cur); $('eRpm').value = cur.rpm || ''; eSpots = cur.spots.map(x => ({ ...x })); renderESpots(); show('edit'); };
-$('eAdd').onclick = () => { eSpots.push({ id:uid(), name:'Spot ' + (eSpots.length + 1), last:null, base:null }); renderESpots(); const ins = $('eSpots').querySelectorAll('input'); ins[ins.length - 1].focus(); ins[ins.length - 1].select(); };
-$('editCancel').onclick = () => openCheck(cur, true);
-$('editForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur();
-  cur.name = $('eName').value.trim() || cur.name; cur.type = $('eType').value || 'motor'; cur.rpm = Number($('eRpm').value) || null;
-  cur.spots = eSpots.map(x => ({ ...x, name:x.name.trim() || 'Spot' })); save(); openCheck(cur, true); };
-$('delMachine').onclick = () => { if(!confirm(`Delete ${cur.name} and all its readings from this phone?`)) return;
-  const i = D.machines.indexOf(cur); if(i >= 0) D.machines.splice(i, 1); save(); renderHome(); };
-// photos are shrunk to about 640 px so many fit on the phone
-$('ePhoto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if(!f || ePhotoFor < 0) return;
-  const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => { const k = Math.min(1, 640 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); eSpots[ePhotoFor].photo = c.toDataURL('image/jpeg', 0.7); URL.revokeObjectURL(url); renderESpots(); };
-  img.src = url; };
-
-// ---------- the whole machine: every spot from this visit, read together ----------
-function machineRead(list){
-  const ty = typeOf(cur), lv = Math.max(...list.map(x => x.r.status)), byLv = (a, b) => b.r.status - a.r.status || (b.r.overall || 0) - (a.r.overall || 0);
-  const worst = [...list].sort(byLv)[0], val = x => x.r.mode === 'sensor' ? `${x.r.overall.toFixed(3)} in/s` : WORD[x.r.status];
-  if(lv <= 2) return { lv, worst, hear:`All ${list.length} spots are in good shape.`, why:'Nothing to do now. Check again next time.' };
-  let hear = `${worst.spot} is the worst spot, ${WORD[worst.r.status]} at ${val(worst)}.`, why = '';
-  const sens = list.filter(x => x.r.mode === 'sensor');
-  if(sens.length >= 2){ const hi = sens.reduce((a, b) => b.r.overall > a.r.overall ? b : a), lo = sens.reduce((a, b) => b.r.overall < a.r.overall ? b : a), ratio = hi.r.overall / Math.max(lo.r.overall, 1e-6);
-    hear += ratio >= 1.5 ? ` It shakes ${ratio.toFixed(1)} times more at ${hi.spot} than at ${lo.spot}, so the problem is most likely at or near ${hi.spot}.` : ' The shaking is about the same at every spot, so it is likely the whole machine or its base.';
-    const tops = sens.map(x => x.match && x.match[0] && x.match[0].pct >= 50 ? x.match[0].name : '').filter(Boolean);
-    if(tops.length >= 2 && tops.every(t => t === tops[0])){ const t = tops[0].toLowerCase();
-      if(/misalign|sheave/.test(t)) why = ty === 'belt_fan' ? 'Both spots show the same strong 2x pattern, which points to sheave misalignment more than one loose foot. Recommendation: check sheave alignment, then the motor base bolts and belt tension.'
-        : ty === 'cc_pump' || ty === 'dd_fan' ? 'Every spot shows the same strong 2x pattern. With no coupling, that points to the base or a bent shaft. Recommendation: tighten the base bolts, check for soft foot, then have the shaft runout checked.'
-        : 'Both sides show the same strong 2x pattern, which points to misalignment between the motor and what it drives, more than one loose foot. Recommendation: check soft foot, then have the shafts laser aligned.';
-      else if(/imbalance|unbalance/.test(t)) why = `Every spot shows imbalance, strongest at ${hi.spot}. Recommendation: start with what turns at ${hi.spot}: clean and inspect it, then have it balanced.`;
-      else if(/loose/.test(t)) why = `Every spot shows looseness, worst at ${hi.spot}. Recommendation: tighten the base and bearing housing bolts there first.`; } }
-  else { const mic = list.filter(x => x.r.mode === 'mic' && x.r.change != null); if(mic.length >= 2){ const m = mic.reduce((a, b) => b.r.change > a.r.change ? b : a); hear += ` The biggest change from normal is at ${m.spot} (${m.r.change >= 0 ? '+' : ''}${m.r.change} dB).`; } }
-  if(!why) why = worst.ins ? worst.ins.why : '';
-  return { lv, worst, hear, why }; }
-function showSummary(){
-  const list = cur.spots.map(x => round.res[x.id]).filter(Boolean); if(!list.length) return;
-  const M = machineRead(list), [bg] = LVC[M.lv];
-  $('sBox').className = 'result L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${cur.name} · ${list.length} spots`;
-  const sens = list.filter(x => x.r.mode === 'sensor'); $('sNum').textContent = sens.length ? `highest ${Math.max(...sens.map(x => x.r.overall)).toFixed(3)} in/s` : 'Phone mic';
-  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.lv ? 'on' : ''}"></i>`).join('');
-  $('sHear').textContent = M.hear; $('sWhy').textContent = M.why;
-  $('sRows').innerHTML = list.map(x => `<div class="srow"><span class="dot L${x.r.status}"></span><b>${esc(x.spot)}</b><span>${WORD[x.r.status]}<br><small>${x.r.mode === 'sensor' ? x.r.overall.toFixed(3) + ' in/s' : 'phone mic'}</small></span></div>`).join('');
-  $('sHelp').hidden = true; $('sSend').textContent = 'Send all to Ace'; last.sum = { M, list }; show('sum'); }
-$('sDone').onclick = renderHome;
-$('sSend').onclick = async () => { const { M, list } = last.sum, when = new Date().toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
-  const subject = `Vibration check: ${cur.name}, ${list.length} spots – ${WORD[M.lv]}`;
-  const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s` : ', phone mic') + (x.ins ? `. ${x.ins.hear}` : '')).join('\n');
-  const files = list.flatMap(x => [x.png, x.file]).filter(Boolean), data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
-  try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : navigator.canShare({ ...data, files:files.filter(f => f.type !== 'image/png') }) ? { ...data, files:files.filter(f => f.type !== 'image/png') } : null;
-    if(ok){ await navigator.share(ok); $('sSend').textContent = 'Send again'; return; } } }
-  catch(e){ if(e.name === 'AbortError') return; }
-  $('sHelp').hidden = false; $('sHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}">open email</a>, and attach each spot's picture and recording.`; };
-
-// ---------- site overview: every machine's level now, and the site's health over time ----------
-const histOf = x => x.hist || (x.last ? [x.last] : []);
-function siteTrend(){   // each day with checks: the average of every checked machine's latest level
-  const ev = []; D.machines.forEach(m => m.spots.forEach(x => histOf(x).forEach(h => ev.push({ t:h.t, lv:lvOf(h.level), k:m.id + '/' + x.id, m:m.id }))));
-  ev.sort((a, b) => a.t - b.t); const spotLv = {}, pts = [];
-  ev.forEach((e, i) => { spotLv[e.k] = e.lv; const day = new Date(e.t).toDateString();
-    if(i < ev.length - 1 && new Date(ev[i + 1].t).toDateString() === day) return;
-    const mLv = {}; Object.entries(spotLv).forEach(([k, v]) => { const mid = k.split('/')[0]; mLv[mid] = Math.max(mLv[mid] || 0, v); });
-    const vals = Object.values(mLv), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-    pts.push({ t:e.t, y:Math.round(avg * 10) / 10, level:Math.max(1, Math.min(5, Math.round(avg))), n:vals.length }); });
-  return pts.slice(-30); }
-function machineHist(m){ const a = []; m.spots.forEach(x => histOf(x).forEach(h => a.push({ t:h.t, lv:lvOf(h.level) }))); return a.sort((p, q) => p.t - q.t).slice(-20); }
-function spark(c, pts){ const W = 110, H = 40, r = window.devicePixelRatio || 1; c.width = W * r; c.height = H * r; const g = c.getContext('2d'); if(!g || !pts.length) return;
-  g.setTransform(r, 0, 0, r, 0, 0); const X = i => pts.length < 2 ? W / 2 : 8 + (W - 16) * i / (pts.length - 1), Y = l => 6 + (H - 12) * (5 - l) / 4;
-  if(pts.length > 1){ g.beginPath(); g.moveTo(X(0), H); pts.forEach((p, i) => g.lineTo(X(i), Y(p.lv))); g.lineTo(X(pts.length - 1), H); g.closePath();
-    const gr = g.createLinearGradient(0, H, 0, 0); [1, 2, 3, 4, 5].forEach(l => gr.addColorStop((l - 1) / 4, LVC[l][0] + '66')); g.fillStyle = gr; g.fill();
-    for(let i = 1; i < pts.length; i++){ g.strokeStyle = LVC[Math.max(pts[i - 1].lv, pts[i].lv) || 1][0]; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(X(i - 1), Y(pts[i - 1].lv)); g.lineTo(X(i), Y(pts[i].lv)); g.stroke(); } }
-  const lp = pts[pts.length - 1]; g.beginPath(); g.arc(X(pts.length - 1), Y(lp.lv), 4.5, 0, Math.PI * 2); g.fillStyle = LVC[lp.lv || 1][0]; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke(); }
-function renderOverview(){
-  const st = siteOf(D.site); $('oName').textContent = st.name || 'My machines';
-  const ms = D.machines.map(m => ({ m, s:machineState(m), h:machineHist(m) })).sort((a, b) => b.s.lv - a.s.lv || a.m.name.localeCompare(b.m.name));
-  const cnt = [0, 0, 0, 0, 0, 0]; ms.forEach(x => cnt[x.s.lv]++);
-  $('oCount').innerHTML = [5, 4, 3, 2, 1].filter(l => cnt[l]).map(l => `<span style="background:${LVC[l][0]};color:${LVC[l][1]}">${cnt[l]} ${WORD[l]}</span>`).join('') + (cnt[0] ? `<span style="background:var(--card)">${cnt[0]} not checked</span>` : '');
-  $('oRows').innerHTML = ms.map((x, i) => `<button class="orow" data-i="${i}"><span><b><span class="dot L${x.s.lv}" style="display:inline-block;vertical-align:-2px;margin-right:8px"></span>${esc(x.m.name)}</b><small>${x.s.lv ? WORD[x.s.lv] + ' · ' + fmtDate(x.s.t) : 'not checked yet'}${x.m.spots.length > 1 ? ' · ' + x.m.spots.length + ' spots' : ''}</small></span><canvas></canvas></button>`).join('');
-  $('oRows').querySelectorAll('.orow').forEach(b => { const x = ms[+b.dataset.i]; spark(b.querySelector('canvas'), x.h); b.onclick = () => openCheck(x.m); });
-  show('ovr');
-  const pts = siteTrend(), c = canvas('cSite');
-  if(c && pts.length) chartTrend(c.g, c.W, c.H, pts, 'level');
-  const worst = ms.find(x => x.s.lv >= 3);
-  $('cSiteCap').textContent = !pts.length ? 'No checks yet.' : (pts.length < 2 ? `First day of checks: average level ${pts[0].y} across ${pts[0].n} machine${pts[0].n === 1 ? '' : 's'}.`
-    : `Average level across the site went from ${pts[0].y} on ${fmtDate(pts[0].t)} to ${pts[pts.length - 1].y} now (1 is GOOD, 5 is CALL ACE).`) + (worst ? ` Needs attention: ${worst.m.name} (${WORD[worst.s.lv]}).` : ''); }
-$('ovrBtn').onclick = renderOverview;
-$('oBack').onclick = renderHome;
-
-// ---------- sites ----------
-const b64e = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const b64d = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
-function siteLink(st){ const j = { v:1, id:st.id, name:st.name, mail:D.mail, machines:st.machines.map(m => ({ id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, spots:m.spots.map(x => ({ id:x.id, name:x.name })) })) };
-  return location.origin + location.pathname + '#site=' + b64e(JSON.stringify(j)); }
-// Opening a site's link adds only that site (or updates it). On a phone with nothing saved yet, it is the only site.
-function importSite(){ const mm = location.hash.match(/site=([\w-]+)/); if(!mm) return;
-  try{ const j = JSON.parse(b64d(mm[1])); if(!j || !j.id || !Array.isArray(j.machines)) return;
-    if(D.sites.length === 1 && D.sites[0].id === 'main' && !D.sites[0].machines.length) D.sites = [];
-    let st = D.sites.find(x => x.id === j.id); if(!st){ st = { id:j.id, name:j.name || 'Site', machines:[] }; D.sites.push(st); } st.name = j.name || st.name;
-    j.machines.forEach(jm => { let m = st.machines.find(x => x.id === jm.id);
-      if(!m){ m = { id:jm.id, name:jm.name, type:jm.type || 'motor', rpm:jm.rpm || null, spots:[] }; st.machines.push(m); } else Object.assign(m, { name:jm.name, type:jm.type || 'motor', rpm:jm.rpm || null });
-      (jm.spots || []).forEach(js => { const x = m.spots.find(y => y.id === js.id); if(x) x.name = js.name; else m.spots.push({ id:js.id, name:js.name, last:null, base:null }); });
-      if(!m.spots.length) m.spots.push({ id:'main', name:'Motor', last:null, base:null }); });
-    if(j.mail) D.mail = j.mail; useSite(st.id); save(); }
-  catch(e){ console.warn(e); }
-  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} }
-function renderSites(){
-  $('siteList').innerHTML = D.sites.map((st, i) => `<div class="sitem"><b>${st.id === D.site ? '● ' : ''}${esc(st.name || 'My machines')} <small>· ${st.machines.length} machine${st.machines.length === 1 ? '' : 's'}</small></b>`
-    + (st.id === D.site ? '' : `<button class="link" data-open="${i}">Open</button>`) + `<button class="link" data-share="${i}">Share link</button><button class="link" data-ren="${i}">Rename</button><button class="link danger" data-del="${i}">Delete</button></div>`).join('');
-  const at = (k, f) => $('siteList').querySelectorAll(`[data-${k}]`).forEach(b => b.onclick = () => f(D.sites[+b.dataset[k]]));
-  at('open', st => { useSite(st.id); save(); renderHome(); });
-  at('ren', st => { const n = prompt('Site name (customer and plant)', st.name || ''); if(n != null){ st.name = n.trim(); save(); renderSites(); } });
-  at('del', st => { if(!confirm(`Delete ${st.name || 'this site'} and all its machines and readings from this phone?`)) return;
-    D.sites.splice(D.sites.indexOf(st), 1); if(!D.sites.length) D.sites.push({ id:'main', name:'', machines:[] }); useSite(D.site === st.id ? D.sites[0].id : D.site); save(); renderSites(); });
-  at('share', async st => { if(st.id === 'main'){ const was = D.site === st.id; st.id = uid(); if(was) D.site = st.id; save(); }   // a shared site needs its own id
-    if(!st.name){ const n = prompt('Name this site first (customer and plant)', ''); if(!n) return; st.name = n.trim(); save(); renderSites(); }
-    const url = siteLink(st), data = { title:`Ace Vibration Check: ${st.name}`, text:`Your machines for ${st.name}. Open this on your phone to check them.`, url };
-    try{ if(navigator.share){ await navigator.share(data); return; } }catch(e){ if(e.name === 'AbortError') return; }
-    $('siteHelp').hidden = false; $('siteHelp').innerHTML = `Send this link to the customer: <button class="link" id="siteCopy">Copy the link</button>`;
-    $('siteCopy').onclick = async () => { try{ await navigator.clipboard.writeText(url); $('siteCopy').textContent = 'Copied'; }catch(e){ $('siteCopy').textContent = 'Copy failed'; } }; }); }
-$('siteNew').onclick = () => { const n = prompt('New site name (customer and plant)', ''); if(!n || !n.trim()) return;
-  const st = { id:uid(), name:n.trim(), machines:[] }; D.sites.push(st); useSite(st.id); save(); renderHome(); };
-$('siteName').onclick = () => { $('setBtn').onclick(); };
-
-// Ace opens a recording someone sent and sees the same result screen they saw (nothing is saved on this phone).
-$('openBtn').onclick = () => { $('openErr').hidden = true; $('openPick').click(); };
-$('openPick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-  try{ const buf = await f.arrayBuffer(), m = readMeta(buf) || {}, w = AceVib.parseWav(buf); if(!w) throw new Error('not a WAV');
-    cur = { id:'review', name:m.machine || f.name.replace(/\.wav$/i, ''), type:m.type || 'motor', rpm:m.rpm || null, spots:[] };
-    spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null, hist:Array.isArray(m.hist) ? m.hist : null };
-    const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG; D.probe = !!m.probe;
-    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; D.probe = keep.probe; }
-    if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }
-  catch(err){ $('openErr').hidden = false; $('openErr').textContent = "That file couldn't be read. Open a WAV recording sent from this page."; } };
-
-$('setBtn').onclick = () => { renderSites(); $('siteHelp').hidden = true; $('sFs').value = String(D.fsG); $('sMail').value = D.mail; $('sWho').value = D.who; show('set'); };
-$('setCancel').onclick = renderHome;
-$('setForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur(); D.fsG = Number($('sFs').value) || 115.6; D.mail = $('sMail').value.trim() || D.mail; D.who = $('sWho').value.trim(); save(); renderHome(); };
-
-// Keyboard open: compact the page and keep the field you're typing in, and the buttons under it, in view.
-const isField = el => el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.type !== 'file';
-const keepInView = () => { const el = document.activeElement; if(!isField(el)) return;
-  const end = el.closest('form') && el.closest('form').querySelector('.pair'), vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
-  const top = el.getBoundingClientRect().top, bottom = (end || el).getBoundingClientRect().bottom;
-  if(bottom - top < h - 16){ if(bottom > h - 8 || top < 8) window.scrollBy(0, top < 8 ? top - 8 : bottom - h + 8); }
-  else el.scrollIntoView({ block:'start' }); };
-document.addEventListener('focusin', e => { if(isField(e.target)){ document.body.classList.add('typing'); setTimeout(keepInView, 300); } });
-document.addEventListener('focusout', () => setTimeout(() => { if(!isField(document.activeElement)) document.body.classList.remove('typing'); }, 50));
-if(window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(keepInView, 50));
-importSite(); save(); renderHome();
-}
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E">
+<meta name="description" content="Ace Reliability plans: free phone tools for maintenance teams, plus Ace condition monitoring, Reliability Guard preventive maintenance and custom partner programs from Ace Electric Motor & Pump Co.">
+<link rel="apple-touch-icon" href="../app/icons/icon-180.png">
+<link rel="icon" href="../app/icons/icon-192.png">
+<link rel="stylesheet" href="../app/shared/ace.css">
+<title>Plans | Ace Reliability</title>
+<style>
+  /* Marketing page chrome (shared look with /accuracy/). */
+  .mk-top { position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .mk-top .in { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 16px; min-height: 60px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .mk-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.05rem; flex: 1; min-width: 0; }
+  .mk-brand img { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+  .mk-brand small { display: block; font-weight: 600; color: var(--muted); font-size: .72rem; }
+  .mk-links { display: none; gap: 4px; }
+  .mk-links a { color: var(--ink-2); text-decoration: none; font-weight: 600; padding: 10px 12px; border-radius: 10px; }
+  .mk-links a[aria-current="page"] { color: var(--accent-ink); }
+  @media (min-width: 760px) { .mk-links { display: flex; } }
+  .mk-wrap { max-width: 1100px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+  .mk-hero h1 { font-size: 2rem; margin-bottom: .35em; }
+  .mk-hero p { font-size: 1.08rem; color: var(--ink-2); max-width: 46em; }
+  @media (min-width: 760px) { .mk-hero h1 { font-size: 2.5rem; } }
+  .mk-foot { border-top: 1px solid var(--line); background: var(--surface); }
+  .mk-foot .in { max-width: 1100px; margin: 0 auto; padding: 22px 16px calc(28px + env(safe-area-inset-bottom)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); font-size: .9rem; color: var(--muted); }
+  .mk-foot nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
+  .mk-foot a { font-weight: 600; display: inline-flex; align-items: center; min-height: var(--tap); }
+  section { margin-top: 34px; }
+
+  /* Proposal banner */
+  .proposal { display: flex; gap: 12px; align-items: flex-start; border: 2px dashed var(--watch); background: color-mix(in srgb, var(--watch) 14%, var(--surface));
+    border-radius: var(--radius); padding: 14px 16px; margin: 8px 0 18px; font-size: .98rem; }
+  .proposal svg { flex: none; width: 26px; height: 26px; color: var(--watch-ink); margin-top: 1px; }
+  .proposal b { display: block; font-size: 1.02rem; }
+
+  /* Billing switch */
+  .billing { display: inline-flex; border: 1px solid var(--control-line); border-radius: 999px; padding: 4px; background: var(--surface); gap: 4px; }
+  .billing button { min-height: var(--tap); padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: 700 .95rem var(--font); cursor: pointer; }
+  .billing button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .billing-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; }
+  .save-tag { font-size: .85rem; font-weight: 700; color: var(--ok-ink); }
+
+  /* Plan cards */
+  .plans { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .plans { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1040px) { .plans { grid-template-columns: repeat(4, 1fr); } }
+  .plan { display: flex; flex-direction: column; margin: 0; position: relative; }
+  .plan.featured { border: 2px solid var(--ace-red); }
+  .plan .flag { position: absolute; top: -12px; left: 16px; background: var(--ace-red); color: #fff; font: 800 .72rem/1 var(--font); letter-spacing: .05em; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; }
+  .plan h3 { font-size: 1.2rem; margin: 4px 0 4px; }
+  .plan .tagline { color: var(--ink-2); font-size: .95rem; min-height: 2.8em; }
+  .price { margin: 6px 0 2px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .price .amt { font-size: 2.1rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .price .per { color: var(--muted); font-weight: 600; font-size: .9rem; }
+  .price-note { font-size: .82rem; color: var(--muted); min-height: 2.6em; margin-bottom: 10px; }
+  .price-note .prop { color: var(--watch-ink); font-weight: 700; }
+  .plan .lead-in { font-weight: 700; font-size: .9rem; margin: 6px 0 4px; }
+  .plan ul { list-style: none; padding: 0; margin: 0 0 16px; flex: 1; }
+  .plan li { position: relative; padding: 6px 0 6px 28px; font-size: .95rem; border-top: 1px solid var(--line); }
+  .plan li:first-child { border-top: 0; }
+  .plan li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.3 6.8 11 12 5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
+  .plan .actions { display: grid; gap: 8px; }
+  .also { margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; }
+  .also h3 { font-size: 1rem; margin: 0 0 6px; }
+  .also ul { margin: 0; padding-left: 20px; color: var(--ink-2); columns: 1; }
+  .also li { margin: 4px 0; break-inside: avoid; }
+  @media (min-width: 760px) { .also ul { columns: 2; column-gap: 32px; } }
+  @media (min-width: 1040px) { .also ul { columns: 3; } }
+
+  /* Comparison table: desktop and tablet */
+  .compare-wrap { display: none; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  @media (min-width: 760px) { .compare-wrap { display: block; } .compare-phone { display: none; } }
+  table.compare { width: 100%; border-collapse: collapse; font-size: .92rem; min-width: 720px; }
+  table.compare th, table.compare td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: top; }
+  table.compare thead th { position: sticky; top: 0; background: var(--surface-2); font-size: .95rem; }
+  table.compare th[scope="row"] { text-align: left; font-weight: 600; color: var(--ink-2); width: 30%; }
+  table.compare tr:last-child td, table.compare tr:last-child th { border-bottom: 0; }
+  table.compare .col-featured { background: color-mix(in srgb, var(--ace-red) 6%, transparent); }
+  .yes { color: var(--ok-ink); font-weight: 800; } .no { color: var(--muted); }
+
+  /* Steps and FAQ */
+  .steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 12px; }
+  @media (min-width: 760px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1040px) { .steps { grid-template-columns: repeat(4, 1fr); } }
+  .steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px 60px; position: relative; }
+  .steps li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 32px; height: 32px; border-radius: 50%; background: var(--ace-red); color: #fff; font-weight: 800; display: grid; place-items: center; }
+  .steps b { display: block; margin-bottom: 4px; }
+  .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); margin-bottom: 10px; }
+  .faq summary { cursor: pointer; padding: 14px 16px; min-height: var(--tap); font-weight: 700; list-style-position: outside; }
+  .faq details > div { padding: 0 16px 14px; color: var(--ink-2); }
+  .cta-band { background: var(--ink); color: var(--surface); border-radius: var(--radius); padding: 22px 18px; }
+  .cta-band h2 { color: inherit; }
+  .cta-band p { color: inherit; opacity: .85; }
+  .cta-band .btn:not(.btn-primary) { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--surface) 40%, transparent); }
+</style>
+</head>
+<body>
+<header class="mk-top">
+  <div class="in">
+    <a class="mk-brand" href="../"><img src="../app/shared/ace-logo.png" alt=""><span>Ace Reliability<small>by Ace Electric Motor &amp; Pump Co.</small></span></a>
+    <nav class="mk-links" aria-label="Main">
+      <a href="../">Home</a>
+      <a href="../app/">Tools</a>
+      <a href="../plans/" aria-current="page">Plans</a>
+      <a href="../accuracy/">Accuracy</a>
+    </nav>
+    <a class="btn btn-sm btn-primary" href="../app/">Open tools</a>
+  </div>
+</header>
+
+<main class="mk-wrap" id="top">
+  <div class="mk-hero">
+    <h1>Plans that grow with your maintenance program</h1>
+    <p>Start with the free tools on your phone. When you want Ace watching your machines with you, pick a plan. Every plan is backed by Ace technicians, analysts and our EASA accredited service center in Stockton, fixing motors and pumps since 1952.</p>
+  </div>
+
+  <div class="proposal" role="note" id="proposalBanner" data-proposal>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/></svg>
+    <div><b>Proposed pricing, for discussion. Final pricing comes from Ace.</b>
+    The amounts on this page are a starting point, not a quote. Ace confirms price, scope and terms for your site in writing.</div>
+  </div>
+
+  <section aria-labelledby="h-plans" style="margin-top:8px">
+    <h2 id="h-plans">Choose a plan</h2>
+    <div class="billing-row">
+      <div class="billing" role="group" aria-label="Billing">
+        <button type="button" data-billing="monthly" aria-pressed="true">Monthly</button>
+        <button type="button" data-billing="annual" aria-pressed="false">Annual</button>
+      </div>
+      <span class="save-tag" id="saveTag"></span>
+      <span class="sr-only" role="status" id="billingStatus"></span>
+    </div>
+    <div class="plans" id="plans">
+      <noscript><p class="notice">Turn on JavaScript to see plan details, or call Ace at <a href="tel:+12094646428">(209) 464-6428</a>.</p></noscript>
+    </div>
+    <div class="also" id="alsoTools">
+      <h3>Also in the tools</h3>
+      <ul>
+        <li>Mark a machine as fixed after a repair</li>
+        <li>Photo notes on any machine</li>
+        <li>Route schedule with due dates</li>
+        <li>Live sensor readings inside the route</li>
+        <li>Whole site export to a spreadsheet</li>
+        <li>Trend lines on each machine's page</li>
+      </ul>
+    </div>
+    <p class="small muted" style="margin-top:12px">Prices are per site. A site is one plant or facility address. Machines beyond a plan's count are added by quote.</p>
+  </section>
+
+  <section aria-labelledby="h-compare">
+    <h2 id="h-compare">Compare plans</h2>
+    <p class="compare-phone small muted">Each plan card above lists everything it includes. Open this page on a wider screen for the side by side table.</p>
+    <div class="compare-wrap"><table class="compare" id="compare"></table></div>
+  </section>
+
+  <section aria-labelledby="h-trial">
+    <h2 id="h-trial">How a trial works</h2>
+    <p>Try Ace Monitor on your own machines before you commit. A pilot runs 30 days on a handful of the machines you care about most.</p>
+    <ol class="steps">
+      <li><b>Pick your critical machines</b>Together we choose 5 to 10 machines where a surprise failure would hurt the most: process pumps, main fans, compressors.</li>
+      <li><b>Ace sets you up</b>An Ace tech brings the sensor, marks a test spot on each machine, and trains your team on site. It takes about an hour.</li>
+      <li><b>Your team takes readings</b>Walk the route once a week with your phone. Each reading takes under a minute, and you see a level right away.</li>
+      <li><b>Ace reviews and reports</b>An Ace analyst reviews every reading and sends a condition report at the end, with a call to walk through it. Then you decide.</li>
+    </ol>
+    <p class="small muted" style="margin-top:12px">Pilot terms come from Ace. If you don't continue, the sensor goes back to Ace and you keep your readings and the report.</p>
+  </section>
+
+  <section aria-labelledby="h-faq" class="faq">
+    <h2 id="h-faq">Questions</h2>
+    <details>
+      <summary>How long is the contract?</summary>
+      <div><p>Proposed terms: Ace Monitor runs month to month after the pilot. Ace Reliability Guard runs 12 months so Ace can schedule route visits and hold time for your site. Partner terms are set in your agreement. Final terms come from Ace.</p></div>
+    </details>
+    <details>
+      <summary>We already have a vibration program. Is this for us?</summary>
+      <div><p>Yes. Many plants have a program that covers some machines and misses others. Ace can cover the machines your current route skips, give your team a second set of eyes on readings, or handle the field work behind your program: laser alignment, balancing, motor circuit testing, ultrasound and thermography. Route readings export to a spreadsheet, so they can sit next to the data you already keep.</p></div>
+    </details>
+    <details>
+      <summary>Do we have to use Ace for repairs?</summary>
+      <div><p>No. Your plan pays for monitoring, reports and the services listed. When a machine needs work, you choose who does it. Plan members get Ace's discounted repair rates if they choose Ace.</p></div>
+    </details>
+    <details>
+      <summary>Do we need an account or an app store download?</summary>
+      <div><p>No. The tools open in your phone's browser and can be added to the home screen. There is no account and no sign up. Your readings stay on your phone until you tap Send to Ace or export them.</p></div>
+    </details>
+    <details>
+      <summary>How accurate is a phone?</summary>
+      <div><p>A phone microphone is a good screening tool for knocks, rubs and changes from normal, but it can't give a vibration number. The Ace USB sensor that comes with paid plans measures true vibration velocity in in/s. Read <a href="../accuracy/">what a phone can and can't measure</a> for the details.</p></div>
+    </details>
+    <details>
+      <summary>What happens to the sensor if we stop?</summary>
+      <div><p>The sensor stays Ace's property while it's placed with you and goes back to Ace when the plan ends. Your readings and reports are yours to keep.</p></div>
+    </details>
+    <details>
+      <summary>We have more than one plant.</summary>
+      <div><p>Plans are priced per site. For three or more sites, or a mix of plans across sites, the Partner plan puts everything under one agreement with one Ace contact.</p></div>
+    </details>
+  </section>
+
+  <section class="cta-band" aria-labelledby="h-talk">
+    <h2 id="h-talk">Talk it through with Ace</h2>
+    <p>Tell us about your plant and the machines that keep you up at night. We'll suggest the plan that fits, or tell you if the free tools are enough.</p>
+    <div class="row">
+      <a class="btn btn-primary" id="talkGeneral" href="mailto:j.naisbitt@aceelectricmotor.com">Email Ace</a>
+      <a class="btn" href="tel:+12094646428">Call (209) 464-6428</a>
+    </div>
+  </section>
+</main>
+
+<footer class="mk-foot">
+  <div class="in">
+    <nav aria-label="Footer">
+      <a href="../">Home</a>
+      <a href="../app/">Free tools</a>
+      <a href="../plans/">Plans</a>
+      <a href="../accuracy/">What a phone can measure</a>
+      <a href="../probe/">Ace mic probe</a>
+    </nav>
+    <p>Ace Electric Motor &amp; Pump Co. · Stockton, California · EASA-accredited motor repair and field service since 1952<br>
+    <a href="tel:+12094646428">(209) 464-6428</a> · <a href="https://aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a></p>
+  </div>
+</footer>
+
+<script>
+/* ======================================================================
+   EDIT PRICES AND PLAN DETAILS HERE. Everything on the page comes from
+   this one object. All amounts are PROPOSALS until Ace sets final pricing.
+   monthly: dollars per site per month, billed monthly (null = custom quote).
+   annualDiscount: share taken off when a year is paid up front (0.10 = 10%).
+   Text can use {machines}, {visits}, {allowanceHours}, {repairDiscount}.
+   ====================================================================== */
+const ACE_PLANS = {
+  proposal: true,
+  annualDiscount: 0.10,
+  contact: {
+    email: 'j.naisbitt@aceelectricmotor.com',
+    phone: '(209) 464-6428',
+    tel: '+12094646428'
+  },
+  plans: [
+    {
+      id: 'free', name: 'Free tools', paid: false, monthly: 0,
+      tagline: 'Every tool on your phone. No account, no cost.',
+      machines: 'Unlimited',
+      leadIn: 'Includes:',
+      includes: [
+        'PM route walk-around with OK, Watch and Alert checks',
+        'Vibration check with the Ace USB sensor or the phone mic, five clear levels',
+        'Site map with machine pins on an aerial photo or your plant drawing',
+        'Motor running cost, one motor or a whole site total',
+        'Ace-format condition report to print or save as PDF',
+        'Works offline after the first visit. Data stays on your phone',
+        'Send to Ace for a second look whenever you want one'
+      ]
+    },
+    {
+      id: 'monitor', name: 'Ace Monitor', paid: true, monthly: 395,
+      tagline: 'An Ace sensor in your hands and an Ace analyst behind it.',
+      machines: 20,
+      leadIn: 'Everything in Free tools, plus:',
+      includes: [
+        'Ace USB vibration sensor placed with you, true in/s readings',
+        'On-site setup and training for your team',
+        'Ace analyst reviews your readings every month',
+        'Monthly condition report for up to {machines} machines',
+        'Priority scheduling when a machine needs field service',
+        '{repairDiscount}% off Ace repair labor'
+      ]
+    },
+    {
+      id: 'guard', name: 'Ace Reliability Guard', paid: true, monthly: 1295, featured: true, flag: 'Ace recommends',
+      tagline: 'Ace techs walk your route on site, with alignment and balancing built in.',
+      machines: 40, visits: 4, allowanceHours: 8,
+      leadIn: 'Everything in Ace Monitor, plus:',
+      includes: [
+        '{visits} scheduled on-site route visits a year by Ace techs',
+        'Quarterly condition report and review meeting',
+        '{allowanceHours} hours a year of laser alignment or balancing included',
+        'Motor circuit testing on your critical motors once a year',
+        'Coverage for up to {machines} machines',
+        '{repairDiscount}% off Ace repair labor'
+      ]
+    },
+    {
+      id: 'partner', name: 'Partner', paid: true, monthly: null, priceLabel: 'Custom',
+      tagline: 'One reliability program across your sites, built with Ace.',
+      machines: 'Any',
+      leadIn: 'Everything in Ace Reliability Guard, plus:',
+      includes: [
+        'Multi-site program with one Ace contact',
+        'Reliability consulting and program planning',
+        'Root cause analysis on failures',
+        'Ultrasound and thermography on your route',
+        'Team training at ProTech Institute, Ace\u2019s sister training school',
+        'Repair rates set in your agreement'
+      ]
+    }
+  ],
+  repairDiscount: { monitor: 5, guard: 10 },
+  // Comparison table rows. Values in plan order: Free tools, Ace Monitor, Ace Reliability Guard, Partner.
+  // true = included, false = not included, text = shown as written ({...} tokens work here too).
+  compare: [
+    ['Phone tools: route, vibration, site map, cost, reports', true, true, true, true],
+    ['Send a reading to Ace for a second look', true, true, true, true],
+    ['Machines covered', 'Your own use', 'Up to {monitor.machines}', 'Up to {guard.machines}', 'Any'],
+    ['Ace USB vibration sensor placed with you', false, true, true, true],
+    ['On-site setup and training', false, true, true, true],
+    ['Ace analyst reviews your readings', false, 'Monthly', 'Monthly', 'Monthly'],
+    ['Condition report', false, 'Monthly', 'Monthly, plus quarterly review', 'Custom'],
+    ['Priority scheduling', false, true, true, true],
+    ['On-site route visits by Ace techs', false, false, '{guard.visits} a year', 'As planned'],
+    ['Laser alignment and balancing', 'Quoted', 'Quoted', '{guard.allowanceHours} hours a year included', 'As planned'],
+    ['Motor circuit testing, critical motors', 'Quoted', 'Quoted', 'Once a year', 'As planned'],
+    ['Ultrasound and thermography', 'Quoted', 'Quoted', 'Quoted', 'As planned'],
+    ['Root cause analysis and consulting', false, false, false, true],
+    ['Training at ProTech Institute', false, false, false, true],
+    ['Discount on Ace repair labor', false, '{monitor.repairDiscount}%', '{guard.repairDiscount}%', 'Per agreement'],
+    ['Term (proposed)', 'None', 'Month to month', '12 months', 'Custom']
+  ]
+};
+</script>
+<script>
+(function () {
+  'use strict';
+  const D = ACE_PLANS;
+  const state = { billing: 'monthly' };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  const plan = id => D.plans.find(p => p.id === id);
+  const fieldOf = (p, k) => k === 'repairDiscount' ? (D.repairDiscount || {})[p.id] : p[k];
+  // Fill {key} from the plan, or {planId.key} from any plan.
+  const fill = (text, p) => String(text).replace(/\{(?:(\w+)\.)?(\w+)\}/g, (all, pid, k) => {
+    const src = pid ? plan(pid) : p; const v = src ? fieldOf(src, k) : undefined;
+    return v == null ? all : v;
+  });
+
+  function priceFor(p, billing) {
+    if (p.monthly == null) return { amt: p.priceLabel || 'Custom', per: '', note: 'Priced for your sites after a walk-through.' };
+    if (!p.monthly) return { amt: '$0', per: '', note: 'Free to use. No account needed.' };
+    if (billing === 'annual') {
+      const m = p.monthly * (1 - D.annualDiscount);
+      return { amt: money(m), per: 'per site / month', note: 'Billed ' + money(m * 12) + ' a year.' };
+    }
+    return { amt: money(p.monthly), per: 'per site / month', note: 'Billed monthly. Or ' + money(p.monthly * (1 - D.annualDiscount)) + ' a month paid yearly.' };
+  }
+
+  function mailtoFor(p, billing) {
+    const c = D.contact;
+    const subject = 'Ace Reliability: ' + p.name + ' plan';
+    const body = [
+      'Hi Ace,',
+      '',
+      'I\u2019d like to talk about the ' + p.name + ' plan for our site (' + (billing === 'annual' ? 'annual' : 'monthly') + ' billing).',
+      '',
+      'Company:',
+      'Site city:',
+      'About how many machines:',
+      'Best phone number:',
+      '',
+      'Thanks'
+    ].join('\r\n');
+    return 'mailto:' + c.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  }
+
+  function card(p) {
+    const pr = priceFor(p, state.billing);
+    const items = p.includes.map(t => '<li>' + esc(fill(t, p)) + '</li>').join('');
+    const prop = p.paid && p.monthly != null && D.proposal ? '<span class="prop">Proposed.</span> ' : '';
+    const actions = p.paid
+      ? '<a class="btn btn-block ' + (p.featured ? 'btn-primary' : 'btn-dark') + '" data-plan-cta="' + esc(p.id) + '" href="' + esc(mailtoFor(p, state.billing)) + '">Talk to Ace about this plan</a>' +
+        '<a class="btn btn-block btn-ghost" href="tel:' + esc(D.contact.tel) + '">Call ' + esc(D.contact.phone) + '</a>'
+      : '<a class="btn btn-block" data-plan-cta="' + esc(p.id) + '" href="../app/">Open the free tools</a>' +
+        '<a class="btn btn-block btn-ghost" href="../app/demo/">Try the sample plant</a>';
+    return '<article class="card plan' + (p.featured ? ' featured' : '') + '" data-plan="' + esc(p.id) + '" aria-labelledby="plan-' + esc(p.id) + '">' +
+      (p.flag ? '<span class="flag">' + esc(p.flag) + '</span>' : '') +
+      '<h3 id="plan-' + esc(p.id) + '">' + esc(p.name) + '</h3>' +
+      '<p class="tagline">' + esc(p.tagline) + '</p>' +
+      '<div class="price"><span class="amt" data-price>' + esc(pr.amt) + '</span><span class="per">' + esc(pr.per) + '</span></div>' +
+      '<p class="price-note">' + prop + esc(pr.note) + '</p>' +
+      '<p class="lead-in">' + esc(p.leadIn) + '</p><ul>' + items + '</ul>' +
+      '<div class="actions">' + actions + '</div></article>';
+  }
+
+  function table() {
+    const head = '<caption class="sr-only">Plan comparison</caption><thead><tr><th scope="col">What you get</th>' +
+      D.plans.map(p => {
+        const pr = priceFor(p, state.billing);
+        return '<th scope="col"' + (p.featured ? ' class="col-featured"' : '') + '>' + esc(p.name) +
+          '<div class="small muted" style="font-weight:600">' + esc(pr.amt + (pr.per ? ' ' + pr.per : '')) + '</div></th>';
+      }).join('') + '</tr></thead>';
+    const cell = (v, p) => v === true ? '<span class="yes" aria-hidden="true">\u2713</span><span class="sr-only">Included</span>'
+      : v === false ? '<span class="no" aria-hidden="true">\u2715</span><span class="sr-only">Not included</span>' : esc(fill(v, p));
+    const rows = D.compare.map(r => '<tr><th scope="row">' + esc(r[0]) + '</th>' +
+      D.plans.map((p, i) => '<td' + (p.featured ? ' class="col-featured"' : '') + '>' + cell(r[i + 1], p) + '</td>').join('') + '</tr>').join('');
+    return head + '<tbody>' + rows + '</tbody>';
+  }
+
+  function render() {
+    $('plans').innerHTML = D.plans.map(card).join('');
+    $('compare').innerHTML = table();
+    $('saveTag').textContent = D.annualDiscount > 0 ? (D.proposal ? 'Proposed: save ' : 'Save ') + Math.round(D.annualDiscount * 100) + '% when you pay yearly' : '';
+    document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === state.billing)));
+    $('proposalBanner').hidden = !D.proposal;
+  }
+
+  document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => {
+    state.billing = b.dataset.billing; render();
+    $('billingStatus').textContent = state.billing === 'annual' ? 'Showing prices paid yearly.' : 'Showing prices paid monthly.';
+  }));
+  $('talkGeneral').href = 'mailto:' + D.contact.email + '?subject=' + encodeURIComponent('Ace Reliability: which plan fits our plant?') +
+    '&body=' + encodeURIComponent('Hi Ace,\r\n\r\nWe\u2019d like help choosing a plan.\r\n\r\nCompany:\r\nSite city:\r\nAbout how many machines:\r\nBest phone number:\r\n\r\nThanks');
+  render();
+  window.AcePlans = { data: D, render, mailtoFor, priceFor, setBilling: b => { state.billing = b; render(); } };
+})();
+</script>
+</body>
+</html>

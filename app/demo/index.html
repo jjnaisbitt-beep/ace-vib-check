@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../shared/ace.css"><title>Sample plant | Ace Reliability</title>
+<style>
+  .demo-hero { overflow: hidden; padding: 0; }
+  .demo-hero img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+  .demo-hero .in { padding: 16px; }
+  .demo-list { margin: 0; padding: 0; list-style: none; }
+  .demo-list li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; }
+  .demo-list .lv { flex: none; min-width: 92px; text-align: center; }
+</style>
+</head>
+<body><main class="ace-main">
+  <section class="card demo-hero">
+    <img src="demo-plant.svg" alt="Top-down drawing of the sample plant: processing building, boiler house, engine room, cooling tower, cold storage and tank farm" width="1200" height="800">
+    <div class="in">
+      <h1>Try it with a sample plant</h1>
+      <p>Valley Foods is a made-up food plant with 12 machines and six months of readings from the PM route, the vibration check and the cost calculator.</p>
+      <p class="muted">It sits next to your own sites and never touches them. Remove it any time.</p>
+    </div>
+  </section>
+
+  <section class="card" id="what">
+    <h2>What you will see</h2>
+    <ul class="demo-list">
+      <li><span class="lv lv5">CALL ACE</span><span>A cold storage fan that started shaking hard</span></li>
+      <li><span class="lv lv4">FIX SOON</span><span>A cooling tower fan getting worse every month</span></li>
+      <li><span class="lv lv3">WATCH IT</span><span>A boiler feed pump bearing running warm</span></li>
+      <li><span class="lv lv1">GOOD</span><span>The rest of the plant, plus two machines nobody has checked yet</span></li>
+    </ul>
+  </section>
+
+  <div id="actions" class="stack">
+    <button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Load the sample plant</button>
+  </div>
+  <p class="muted small" id="msg" role="status"></p>
+</main>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="home" data-title="Sample plant"></script>
+<script src="demo.js"></script>
+<script>
+(function () {
+  'use strict';
+  window.__aceHandlesSite = true;   // switching site here only changes the buttons, no reload needed
+  const $ = id => document.getElementById(id);
+  const HUB = '../';
+  const UI = () => window.AceUI;
+  const say = t => { $('msg').textContent = t; };
+
+  function render() {
+    const box = $('actions');
+    if (window.AceDemo.isLoaded()) {
+      box.innerHTML = '<p class="notice">The sample plant is loaded.</p>' +
+        '<button class="btn btn-primary btn-lg btn-block" id="openBtn" type="button">Open it</button>' +
+        '<button class="btn btn-block" id="removeBtn" type="button">Remove sample</button>';
+      $('openBtn').onclick = () => { AceStore.setCurrentSite(AceDemo.SITE_ID); location.href = HUB; };
+      $('removeBtn').onclick = async () => {
+        const ok = UI() ? await UI().confirm('Remove the sample plant?', 'This deletes Valley Foods and its sample readings. Your own sites stay as they are.', 'Remove sample') : true;
+        if (!ok) return;
+        await AceDemo.remove();
+        if (UI()) UI().toast('Sample plant removed');
+        say(''); render();
+      };
+    } else {
+      box.innerHTML = '<button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Load the sample plant</button>';
+      $('loadBtn').onclick = async e => {
+        e.currentTarget.disabled = true; say('Loading the sample plant...');
+        try { await AceDemo.load(); location.href = HUB; }
+        catch (err) { e.currentTarget.disabled = false; say('Could not load the sample: ' + err.message); }
+      };
+    }
+  }
+  window.addEventListener('ace:site', render);
+  render();
+})();
+</script></body></html>

@@ -1,0 +1,414 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="description" content="Ace Reliability: your plant's machines, PM route, vibration checks, site map and running costs in one place, backed by Ace Electric.">
+<script>
+/* Old Vibration Check share links put the site in the hash (#site=...). Send them to the vibration tool. */
+(function () { if (/(^|[#&])site=/.test(location.hash)) { var u = 'vibration/' + location.hash; (window.__aceNav || function (x) { location.replace(x); })(u); } })();
+</script>
+<link rel="stylesheet" href="shared/ace.css"><title>Home | Ace Reliability</title>
+<style>
+  .hello { display: flex; align-items: flex-end; gap: 12px; margin: 4px 2px 14px; }
+  .hello h1 { margin: 0; font-size: 1.45rem; }
+  .hello p { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+  .healthbar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); margin: 4px 0 14px; }
+  .healthbar i { display: block; height: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 380px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+  .stat-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 72px; padding: 8px 4px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; text-align: center; }
+  .stat-btn b { font-size: 1.5rem; line-height: 1.05; }
+  .stat-btn span { display: flex; align-items: center; gap: 5px; font-size: .75rem; font-weight: 800; letter-spacing: .03em; color: var(--ink-2); text-transform: uppercase; }
+  .stat-btn .dot { width: 9px; height: 9px; }
+  .stat-btn.zero b { color: var(--muted); font-weight: 600; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin: 22px 2px 10px; }
+  .sec-head h2 { flex: 1; margin: 0; font-size: 1.15rem; }
+  .att .item { align-items: flex-start; }
+  .att .item .dot { margin-top: 5px; }
+  .att .find { display: block; color: var(--ink-2); font-size: .9rem; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .att .meta { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+  .right small { color: var(--muted); font-size: .78rem; }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tool { display: flex; flex-direction: column; gap: 6px; min-height: 112px; padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink); text-decoration: none; box-shadow: var(--shadow); }
+  .tool svg { width: 28px; height: 28px; color: var(--ace-red); }
+  .tool b { font-size: 1rem; }
+  .tool span { font-size: .84rem; color: var(--muted); line-height: 1.3; }
+  .tool.wide { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 14px; }
+  .tool.wide div { display: flex; flex-direction: column; gap: 2px; }
+  .filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 10px -2px 4px; scrollbar-width: none; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
+  .search input { padding-left: 40px; }
+  .site-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; min-height: 64px; flex-wrap: wrap; }
+  .site-row .grow b { display: block; }
+  .site-row .grow small { color: var(--muted); }
+  .here { display: inline-block; font-size: .75rem; font-weight: 800; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: var(--ink); color: var(--surface); margin-left: 6px; vertical-align: 2px; }
+  .ace-strip { margin-top: 12px; padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); border-left: 6px solid var(--lv3); background: var(--surface); box-shadow: var(--shadow); }
+  .ace-strip.hot { border-left-color: var(--lv5); }
+  .ace-strip p { margin: 0 0 10px; font-weight: 700; }
+  .ace-strip p small { display: block; font-weight: 500; color: var(--muted); margin-top: 2px; }
+  .ace-strip .row { flex-wrap: wrap; }
+  .ace-strip .btn { flex: 1 1 160px; }
+  .quiet { text-align: center; margin: 24px 0 0; color: var(--ink-2); }
+  .quiet a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 6px; font-weight: 700; }
+  .due { display: flex; align-items: center; gap: 10px; min-height: var(--tap); margin-top: 10px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--control-line); color: var(--ink); text-decoration: none; font-weight: 700; }
+  .due.late { border-color: var(--lv4); }
+  .due span { flex: 1; }
+  .due small { color: var(--muted); font-weight: 600; }
+  .hero { text-align: center; padding: 26px 18px; }
+  .hero img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 10px; }
+  .hero h1 { font-size: 1.5rem; }
+  .hero p { color: var(--ink-2); max-width: 30em; margin: 0 auto 18px; }
+  .hero .btn { margin-top: 10px; }
+  .foot { text-align: center; margin: 22px 0 6px; font-size: .85rem; color: var(--muted); }
+  .foot a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 10px; }
+  .ace-main .btn-sm { min-height: var(--tap); }
+  .hello h1, .hello p, .site-row .grow b, .site-row .grow small, .att .find { overflow-wrap: anywhere; }
+</style>
+</head>
+<body><main class="ace-main" id="main">
+  <div class="hello"><div class="grow"><h1 id="hello">Hello</h1><p id="helloSub"></p></div>
+    <a class="btn btn-sm" href="settings/" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></a>
+  </div>
+
+  <section id="welcome" hidden></section>
+
+  <section id="summary" class="card" aria-labelledby="sumH">
+    <h2 id="sumH" class="sr-only">Site summary</h2>
+    <div class="healthbar" id="healthbar" aria-hidden="true"></div>
+    <div class="stats" id="stats"></div>
+    <a class="due" id="routeDue" href="route/" hidden></a>
+  </section>
+
+  <section id="attention" aria-labelledby="attH">
+    <div class="sec-head"><h2 id="attH">Needs attention</h2><small class="muted" id="attCount"></small></div>
+    <div id="attList"></div>
+    <div id="aceStrip"></div>
+  </section>
+
+  <section aria-labelledby="toolsH">
+    <div class="sec-head"><h2 id="toolsH">Tools</h2></div>
+    <div class="tools" id="tools"></div>
+  </section>
+
+  <section id="machines" aria-labelledby="machH">
+    <div class="sec-head"><h2 id="machH">Machines</h2><button class="btn btn-sm btn-primary" type="button" id="addMachine">Add a machine</button></div>
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <label class="sr-only" for="q">Search machines</label><input id="q" type="search" placeholder="Search name, tag or location" autocomplete="off"></div>
+    <div class="filters" id="filters" role="group" aria-label="Filter by condition"></div>
+    <div id="machList"></div>
+    <button class="btn btn-block" type="button" id="csvBtn" style="margin-top:12px">Download a spreadsheet of this site</button>
+  </section>
+
+  <section id="sites" aria-labelledby="sitesH">
+    <div class="sec-head"><h2 id="sitesH">Sites</h2><button class="btn btn-sm" type="button" id="addSite">Add a site</button></div>
+    <p class="muted small" style="margin:0 2px 10px">A site is a plant or customer location. Each one keeps its own machines, map and route.</p>
+    <ul class="list" id="siteList"></ul>
+    <div class="row" style="margin-top:10px"><button class="btn grow" type="button" id="moveMachine">Move a machine to another site</button></div>
+  </section>
+
+  <p class="quiet" id="quiet">Questions? Call Ace, <a href="tel:+12094646428" id="callAceQuiet">(209) 464-6428</a></p>
+
+  <p class="foot"><a href="settings/">Settings and backup</a> · <a href="../accuracy/">What a phone can measure</a></p>
+</main>
+<script src="shared/store.js"></script>
+<script src="shared/shell.js" data-page="home" data-title="Home"></script>
+<script src="settings/site-csv.js"></script>
+<script>
+(function () {
+  'use strict';
+  const S = window.AceStore, UI = window.AceUI, esc = S.esc;
+  const $ = id => document.getElementById(id);
+  const DAY = 864e5, OVERDUE_DAYS = 90;   // used when the site has no route schedule (site.routeSetup.everyDays)
+  const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
+    ['dd_fan', 'Direct-drive fan'], ['belt_fan', 'Belt-driven fan or blower'], ['gear', 'Gearbox drive'], ['comp', 'Air compressor']];
+  const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, 'Machine'])[1];
+  const ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const TOOLS = [
+    ['route/', 'PM route', 'Walk the plant and mark each machine GOOD, WATCH IT or CALL ACE.', '<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/>'],
+    ['vibration/', 'Vibration check', 'A 60 second check with your phone or the Ace sensor.', '<path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/>'],
+    ['sitemap/', 'Site map', 'See every machine on your plant map, colored by condition.', '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>'],
+    ['cost/', 'Running cost', 'What each motor costs you to run every year.', '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/>'],
+    ['report/', 'Report', 'An Ace format condition report for this site, ready to print or save as PDF.', '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>', true]
+  ];
+  let filter = 'all', query = '';
+  window.__aceHandlesSite = true;
+
+  // ---------- helpers ----------
+  function lastReading(m) { let t = 0; (m.log || []).forEach(e => { if (e.level != null && e.t > t) t = e.t; }); return t || null; }
+  const toMs = t => typeof t === 'number' ? t : (t && !isNaN(Date.parse(t)) ? Date.parse(t) : 0);
+  // Route schedule from the PM route page: every N days, counted from the last finished run.
+  function routeInfo(site) {
+    const every = Number(site && site.routeSetup && site.routeSetup.everyDays);
+    if (!(every >= 1 && every <= 400)) return null;
+    const last = Math.max(0, ...(Array.isArray(site.routes) ? site.routes : []).filter(r => r && r.finished).map(r => toMs(r.finished)));
+    const due = last ? last + every * DAY : null, today = new Date(); today.setHours(0, 0, 0, 0);
+    return { every, last: last || null, due, late: !!due && due < today.getTime() };
+  }
+  const odays = site => { const r = routeInfo(site); return r ? r.every : OVERDUE_DAYS; };
+  const isOverdue = m => { const t = lastReading(m); return !!t && Date.now() - t > odays(S.find(m.id).site) * DAY; };
+  const shortDate = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const hasPhotoNote = m => (m.log || []).some(e => e && e.tool === 'hub' && e.data && e.data.photo && Date.now() - (e.t || 0) < 60 * DAY);
+  const when = t => t ? esc(S.ago(t)) : 'never';
+  const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
+  function hour() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+  const machineSub = m => [m.tag, typeLabel(m.type), m.location].filter(Boolean).map(esc).join(' · ');
+
+  // ---------- render ----------
+  function render() {
+    const site = S.currentSite(), ms = site.machines, anyMachines = S.allMachines().length > 0;
+    const who = (S.settings().who || '').trim().split(/\s+/)[0];
+    $('hello').textContent = hour() + (who ? ', ' + who : '');
+    const cust = String(site.customer || '').trim(), same = cust.toLowerCase() === S.siteLabel(site).trim().toLowerCase();
+    $('helloSub').textContent = S.siteLabel(site) + (cust && !same ? ' · ' + cust : '') + ' · ' + new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    document.querySelector('main').dataset.empty = anyMachines ? '0' : '1';
+    $('welcome').hidden = anyMachines;
+    if (!anyMachines) renderWelcome();
+    $('summary').hidden = !anyMachines; $('attention').hidden = !anyMachines;
+    $('machines').hidden = !anyMachines;
+    if (anyMachines) { renderSummary(site); renderAttention(site); renderFilters(site); renderMachines(site); }
+    if (!anyMachines) $('aceStrip').innerHTML = '';
+    renderTools(); renderSites(); paintMail(site);
+  }
+
+  function renderWelcome() {
+    $('welcome').innerHTML = `<div class="card hero"><img src="shared/ace-logo.png" alt="">
+      <h2>Welcome to Ace Reliability</h2>
+      <p>Keep every motor, pump and fan on your plant in one place. Check them with your phone, walk your PM route, and send anything that worries you to Ace in one tap.</p>
+      <button class="btn btn-primary btn-lg btn-block" type="button" id="firstAdd">Add your first machine</button>
+      <a class="btn btn-block" href="demo/" id="tryDemo">Try with sample data</a>
+      <a class="btn btn-block btn-ghost" href="vibration/">Start a vibration check</a></div>`;
+    $('firstAdd').onclick = addMachineSheet;
+  }
+
+  function counts(site) {
+    const c = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, nc: 0, overdue: 0 };
+    site.machines.forEach(m => { const n = S.condition(m).n; if (n) c[n]++; else c.nc++; if (isOverdue(m)) c.overdue++; });
+    return c;
+  }
+
+  function renderSummary(site) {
+    const c = counts(site), total = site.machines.length || 1;
+    $('healthbar').innerHTML = [5, 4, 3, 2, 1].map(n => c[n] ? `<i style="width:${c[n] / total * 100}%;background:${S.LEVELS[n].color}"></i>` : '').join('') +
+      (c.nc ? `<i style="width:${c.nc / total * 100}%;background:var(--lv0);opacity:.5"></i>` : '');
+    const cells = [5, 4, 3, 2, 1].map(n => [String(n), c[n], S.LEVELS[n].label, `<span class="dot lv${n}"></span>`])
+      .concat([['nc', c.nc, 'Not checked', '<span class="dot"></span>']]).concat(c.overdue ? [['overdue', c.overdue, 'Overdue', '']] : []);
+    $('stats').innerHTML = cells.map(([k, v, label, dot]) =>
+      `<button type="button" class="stat-btn${v ? '' : ' zero'}" data-f="${k}" aria-label="${v} ${esc(label)}${k === 'overdue' ? ', no reading in ' + odays(site) + ' days' : ''}"><b>${v}</b><span>${dot}${esc(label)}</span></button>`).join('') +
+      `<button type="button" class="stat-btn" data-f="all" aria-label="${site.machines.length} machines in all"><b>${site.machines.length}</b><span>All</span></button>`;
+    $('stats').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    const ri = routeInfo(site), due = $('routeDue');
+    due.hidden = !ri; due.classList.toggle('late', !!(ri && (ri.late || !ri.last)));
+    if (ri) due.innerHTML = ri.last
+      ? (ri.late ? `<span>Route overdue<br><small>Was due ${esc(shortDate(ri.due))} · every ${ri.every} days</small></span>` : `<span>Route due ${esc(shortDate(ri.due))}<br><small>Every ${ri.every} days · last walked ${esc(shortDate(ri.last))}</small></span>`)
+      : `<span>Route due now<br><small>Every ${ri.every} days · not walked yet</small></span>`;
+    if (ri) due.innerHTML += '<b aria-hidden="true">›</b>';
+  }
+
+  function renderAttention(site) {
+    const all = S.attention(site.id), need = all.filter(x => x.cond.n >= 3), overdue = site.machines.filter(isOverdue);
+    $('attCount').textContent = need.length ? need.length + (need.length === 1 ? ' machine' : ' machines') : '';
+    let h = '';
+    if (need.length) {
+      h += '<ul class="list att" id="attUl">' + need.slice(0, 8).map(x => {
+        const m = x.machine, c = x.cond;
+        return `<li><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}"><span class="dot lv${c.n}"></span>
+          <span class="grow"><b>${esc(m.name)}</b>${c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
+          <span class="right">${UI.level(c)}</span></a></li>`;
+      }).join('') + '</ul>';
+      if (need.length > 8) h += `<button class="btn btn-ghost btn-block" type="button" id="attMore">See all ${need.length}</button>`;
+    } else {
+      const checked = site.machines.some(m => S.condition(m).n);
+      h += `<div class="notice">${checked ? 'Nothing needs attention right now. Every machine with a recent reading is GOOD or OKAY.' : 'No readings at this site yet. Start with a PM route or a vibration check and anything that needs a look will show up here.'}</div>`;
+    }
+    if (overdue.length) h += `<div class="notice warn" style="margin-top:10px">${overdue.length} ${overdue.length === 1 ? 'machine has' : 'machines have'} no reading in ${odays(site)} days. <button class="btn btn-sm btn-ghost" type="button" id="showOverdue">Show</button></div>`;
+    $('attList').innerHTML = h;
+    // Ace shows up where there is trouble: Send at WATCH IT and up, Call from FIX SOON. Nothing pushy when all is well.
+    const hot = need.some(x => x.cond.n >= 4);
+    $('aceStrip').innerHTML = need.length ? `<div class="ace-strip${hot ? ' hot' : ''}" role="group" aria-label="Get help from Ace">
+      <p>${need.length} ${need.length === 1 ? 'machine needs' : 'machines need'} a look<small>${hot ? 'Send the list or call. Ace can look at it today and send a tech if needed.' : 'Send the list and an Ace analyst will look it over.'}</small></p>
+      <div class="row"><a class="btn btn-primary" id="sendAce" href="mailto:">Send these to Ace</a>${hot ? '<a class="btn" id="callAce" href="tel:+12094646428">Call Ace (209) 464-6428</a>' : ''}</div></div>` : '';
+    const more = $('attMore'); if (more) more.onclick = () => { filter = 'watchup'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
+    const so = $('showOverdue'); if (so) so.onclick = () => { filter = 'overdue'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
+  }
+
+  function renderTools() {
+    $('tools').innerHTML = TOOLS.map(([href, name, line, path, wide]) =>
+      `<a class="tool${wide ? ' wide' : ''}" href="${href}">${ic(path)}${wide ? '<div>' : ''}<b>${esc(name)}</b><span>${esc(line)}</span>${wide ? '</div>' : ''}</a>`).join('');
+  }
+
+  const FILTERS = [['all', 'All'], ['5', 'CALL ACE'], ['4', 'FIX SOON'], ['3', 'WATCH IT'], ['2', 'OKAY'], ['1', 'GOOD'], ['nc', 'Not checked'], ['overdue', 'Overdue']];
+  function renderFilters(site) {
+    const extra = filter === 'watchup' ? [['watchup', 'WATCH IT and worse']] : [];
+    $('filters').innerHTML = FILTERS.concat(extra).map(([k, l]) =>
+      `<button type="button" class="chip" data-f="${k}" aria-pressed="${filter === k}">${/^\d$/.test(k) ? `<span class="dot lv${k}"></span>` : ''}${esc(l)}</button>`).join('');
+    $('filters').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; renderFilters(site); renderMachines(site); });
+  }
+
+  function matches(m, c) {
+    if (filter === 'nc' && c.n) return false;
+    if (filter === 'overdue' && !isOverdue(m)) return false;
+    if (filter === 'watchup' && c.n < 3) return false;
+    if (/^\d$/.test(filter) && c.n !== +filter) return false;
+    if (query) { const hay = [m.name, m.tag, m.location, typeLabel(m.type), m.notes].join(' ').toLowerCase(); if (!query.split(/\s+/).every(w => hay.includes(w))) return false; }
+    return true;
+  }
+  function renderMachines(site) {
+    const rows = S.attention(site.id).filter(x => matches(x.machine, x.cond));
+    rows.sort((a, b) => b.cond.n - a.cond.n || String(a.machine.name).localeCompare(String(b.machine.name), undefined, { numeric: true }));
+    if (!site.machines.length) {
+      $('machList').innerHTML = `<div class="card empty"><p>No machines at ${esc(S.siteLabel(site))} yet.</p><button class="btn btn-primary" type="button" id="emptyAdd">Add a machine</button></div>`;
+      $('emptyAdd').onclick = addMachineSheet; return;
+    }
+    if (!rows.length) { $('machList').innerHTML = `<div class="empty">No machines match. <button class="btn btn-sm btn-ghost" type="button" id="clearF">Show all</button></div>`; $('clearF').onclick = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); }; return; }
+    $('machList').innerHTML = `<p class="muted small" style="margin:0 2px 8px">${rows.length} of ${site.machines.length}</p><ul class="list" id="machUl">` + rows.map(({ machine: m, cond: c }) =>
+      `<li><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}"><span class="dot lv${c.n}"></span>
+        <span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small></span>
+        <span class="right">${UI.level(c)}<small>${c.t ? when(c.t) : (isOverdue(m) ? 'overdue' : 'not checked')}</small></span></a></li>`).join('') + '</ul>';
+  }
+
+  function renderSites() {
+    const cur = S.currentSite();
+    $('siteList').innerHTML = S.sites().map(s => {
+      const c = S.attention(s.id).filter(x => x.cond.n >= 3).length;
+      return `<li class="site-row" data-site="${esc(s.id)}"><span class="grow"><b>${esc(S.siteLabel(s))}${s.id === cur.id ? '<span class="here">CURRENT</span>' : ''}</b>
+        <small>${[s.customer, s.machines.length + (s.machines.length === 1 ? ' machine' : ' machines'), c ? c + ' need attention' : ''].filter(Boolean).map(esc).join(' · ')}</small></span>
+        ${s.id === cur.id ? '' : `<button class="btn btn-sm" type="button" data-act="switch">Switch</button>`}
+        <button class="btn btn-sm" type="button" data-act="edit">Edit</button>
+        <button class="btn btn-sm btn-ghost" type="button" data-act="delete" aria-label="Delete ${esc(S.siteLabel(s))}">Delete</button></li>`;
+    }).join('');
+    $('siteList').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+      const id = b.closest('[data-site]').dataset.site, act = b.dataset.act;
+      if (act === 'switch') switchSite(id); else if (act === 'edit') editSite(id); else deleteSite(id);
+    });
+    $('moveMachine').disabled = !S.allMachines().length || S.sites().length < 2;
+  }
+
+  function switchSite(id) {
+    const s = S.setCurrentSite(id); filter = 'all';
+    window.dispatchEvent(new CustomEvent('ace:site', { detail: s }));
+    UI.toast('Now showing ' + S.siteLabel(s)); window.scrollTo && window.scrollTo(0, 0);
+  }
+
+  function siteForm(s) {
+    return `<form id="siteForm"><div class="field"><label for="sName">Site name</label><input id="sName" required value="${esc(s.name || '')}" placeholder="North plant" autocomplete="off"></div>
+      <div class="field"><label for="sCust">Customer or company</label><input id="sCust" value="${esc(s.customer || '')}" autocomplete="organization"></div>
+      <div class="field"><label for="sAddr">Address</label><input id="sAddr" value="${esc(s.address || '')}" autocomplete="street-address"></div>
+      <div class="field"><label for="sNotes">Notes</label><textarea id="sNotes" placeholder="Gate code, contact, shutdown windows">${esc(s.notes || '')}</textarea></div>
+      <button class="btn btn-primary btn-block" type="submit">Save site</button></form>`;
+  }
+  const readSite = sh => ({ name: sh.querySelector('#sName').value.trim(), customer: sh.querySelector('#sCust').value.trim(), address: sh.querySelector('#sAddr').value.trim(), notes: sh.querySelector('#sNotes').value.trim() });
+  function newSite() {
+    const sh = UI.sheet('Add a site', siteForm({}));
+    sh.querySelector('form').onsubmit = e => { e.preventDefault(); const f = readSite(sh); if (!f.name) return; const s = S.addSite(f); UI.close(); switchSite(s.id); UI.toast(S.siteLabel(s) + ' added'); };
+  }
+  function editSite(id) {
+    const s = S.site(id); if (!s) return;
+    const sh = UI.sheet('Edit site', siteForm(s));
+    sh.querySelector('form').onsubmit = e => { e.preventDefault(); const f = readSite(sh); if (!f.name) return; S.updateSite(id, f); UI.close(); render(); UI.toast('Site saved'); };
+  }
+  async function deleteSite(id) {
+    const s = S.site(id); if (!s) return;
+    const n = s.machines.length;
+    const ok = await UI.confirm('Delete ' + S.siteLabel(s) + '?', n ? `This removes the site and its ${n} ${n === 1 ? 'machine' : 'machines'} with all their history from this phone. To keep a machine, move it to another site first.` : 'This removes the site from this phone.', 'Delete site');
+    if (!ok) return;
+    // pictures that belong to the site (map, route photos, photo notes, spot photos) are removed from the phone too
+    const keys = ['map:' + s.id, s.map && s.map.blob].concat((Array.isArray(s.routes) ? s.routes : []).flatMap(r => (r && Array.isArray(r.items) ? r.items : []).flatMap(it => (it && Array.isArray(it.photos) ? it.photos : []))))
+      .concat(s.machines.flatMap(m => (m.log || []).map(e => e && e.data && e.data.photo).concat((Array.isArray(m.spots) ? m.spots : []).map(x => x && x.photoKey))))
+      .filter(k => typeof k === 'string' && /^(map|photo|note|spot):/.test(k));
+    S.removeSite(id); filter = 'all'; render(); UI.toast('Site deleted');
+    keys.forEach(k => { try { Promise.resolve(S.blobs.del(k)).catch(() => {}); } catch (er) {} });
+  }
+
+  function moveSheet(preId) {
+    const sites = S.sites();
+    const opts = sites.map(s => s.machines.length ? `<optgroup label="${esc(S.siteLabel(s))}">${s.machines.map(m => `<option value="${esc(m.id)}"${m.id === preId ? ' selected' : ''}>${esc(m.name)}${m.tag ? ' (' + esc(m.tag) + ')' : ''}</option>`).join('')}</optgroup>` : '').join('');
+    const sh = UI.sheet('Move a machine', `<form><div class="field"><label for="mvM">Machine</label><select id="mvM">${opts}</select></div>
+      <div class="field"><label for="mvS">Move it to</label><select id="mvS"></select></div>
+      <p class="hint">Its history, readings and cost go with it.</p><button class="btn btn-primary btn-block" type="submit">Move</button></form>`);
+    const mSel = sh.querySelector('#mvM'), sSel = sh.querySelector('#mvS');
+    const fillTargets = () => { const from = S.find(mSel.value).site; sSel.innerHTML = sites.filter(s => s !== from).map(s => `<option value="${esc(s.id)}">${esc(S.siteLabel(s))}</option>`).join(''); };
+    mSel.onchange = fillTargets; fillTargets();
+    sh.querySelector('form').onsubmit = e => {
+      e.preventDefault(); if (!mSel.value || !sSel.value) return;
+      const m = S.moveMachine(mSel.value, sSel.value); UI.close(); render();
+      UI.toast((m ? m.name : 'Machine') + ' moved to ' + S.siteLabel(S.site(sSel.value)));
+    };
+  }
+
+  // ---------- add a machine ----------
+  function addMachineSheet() {
+    const site = S.currentSite();
+    const sh = UI.sheet('Add a machine', `<form id="addForm" novalidate>
+      <div class="field"><label for="fName">Name</label><input id="fName" required placeholder="Cooling tower pump 2" autocomplete="off"></div>
+      <div class="grid2"><div class="field"><label for="fTag">Tag or asset number</label><input id="fTag" autocomplete="off"></div>
+        <div class="field"><label for="fType">Type</label><select id="fType">${TYPES.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></div></div>
+      <div class="grid2"><div class="field"><label for="fHp">HP</label><input id="fHp" inputmode="decimal" placeholder="25"></div>
+        <div class="field"><label for="fRpm">RPM</label><input id="fRpm" inputmode="numeric" placeholder="1780"></div></div>
+      <div class="grid2"><div class="field"><label for="fHours">Hours a day</label><input id="fHours" inputmode="decimal" placeholder="24"></div>
+        <div class="field"><label for="fDays">Days a week</label><input id="fDays" inputmode="decimal" placeholder="7"></div></div>
+      <div class="field"><label for="fLoc">Location</label><input id="fLoc" placeholder="Boiler room, east wall" autocomplete="off"></div>
+      <div class="field"><label for="fNotes">Notes</label><textarea id="fNotes" placeholder="Anything a tech should know"></textarea></div>
+      <p class="hint" id="fErr" role="alert" style="color:var(--alert)"></p>
+      <button class="btn btn-primary btn-block" type="submit">Add to ${esc(S.siteLabel(site))}</button></form>`);
+    sh.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      const v = id => sh.querySelector('#' + id).value.trim();
+      if (!v('fName')) { sh.querySelector('#fErr').textContent = 'Give the machine a name.'; sh.querySelector('#fName').focus(); return; }
+      const hours = num(v('fHours')), days = num(v('fDays'));
+      if ((hours != null && (hours < 0 || hours > 24)) || (days != null && (days < 0 || days > 7))) { sh.querySelector('#fErr').textContent = 'Hours a day goes up to 24 and days a week up to 7.'; return; }
+      const m = S.addMachine(site.id, { name: v('fName'), tag: v('fTag'), type: v('fType'), hp: num(v('fHp')), rpm: num(v('fRpm')), hoursPerDay: hours, daysPerWeek: days, location: v('fLoc'), notes: v('fNotes') });
+      UI.close(); filter = 'all'; render();
+      const done = UI.sheet(m.name + ' added', `<p>What next?</p><div class="stack">
+        <a class="btn btn-primary btn-block" href="${UI.toolUrl('vib', m.id)}">Check its vibration now</a>
+        <a class="btn btn-block" href="${UI.machineUrl(m.id)}">Open the machine page</a>
+        <button class="btn btn-block btn-ghost" type="button" id="another">Add another machine</button></div>`);
+      done.querySelector('#another').onclick = addMachineSheet;
+    };
+  }
+
+  // ---------- send to Ace ----------
+  function mailBody(site) {
+    const st = S.settings(), c = counts(site), need = S.attention(site.id).filter(x => x.cond.n >= 3);
+    const L = [`Hi Ace team,`, '', `Here is where things stand at ${S.siteLabel(site)}${site.customer ? ' (' + site.customer + ')' : ''} as of ${new Date().toLocaleDateString()}.`, ''];
+    if (need.length) {
+      L.push('Needs attention:');
+      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}. ${x.text ? String(x.text).replace(/\s+/g, ' ').slice(0, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
+      if (need.length > 12) L.push(`...and ${need.length - 12} more.`);
+    } else L.push('Nothing needs attention right now.');
+    L.push('', `${site.machines.length} machines: ${[5, 4, 3, 2, 1].filter(n => c[n]).map(n => c[n] + ' ' + S.LEVELS[n].label).join(', ') || 'none checked yet'}${c.nc ? ', ' + c.nc + ' not checked' : ''}${c.overdue ? ', ' + c.overdue + ' overdue' : ''}.`);
+    L.push('', need.length ? 'Can someone take a look and call me?' : 'Just keeping you in the loop.', '');
+    [st.who, st.company, st.phone].filter(Boolean).forEach(x => L.push(x));
+    let body = L.join('\r\n'); if (body.length > 1800) body = body.slice(0, 1790) + '...';
+    return body;
+  }
+  function paintMail(site) {
+    const st = S.settings(), need = S.attention(site.id).filter(x => x.cond.n >= 3).length;
+    const subject = `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' attention' : 'machine condition update'}`;
+    const a = $('sendAce'); if (!a) return;
+    a.href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(site))}`;
+  }
+
+  // ---------- wire up ----------
+  $('addMachine').onclick = addMachineSheet;
+  $('addSite').onclick = newSite;
+  $('csvBtn').onclick = () => {
+    const site = S.currentSite();
+    if (!window.AceCSV) { UI.toast('The spreadsheet tool did not load. Open the app once with a signal, then try again.'); return; }
+    window.AceCSV.download(window.AceCSV.fileName(S.siteLabel(site)), window.AceCSV.build([site], S));
+    UI.toast('Spreadsheet saved to your downloads');
+  };
+  $('moveMachine').onclick = () => moveSheet();
+  $('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderMachines(S.currentSite()); });
+  window.addEventListener('ace:site', () => { filter = 'all'; render(); });
+  S.on((d, src) => { if (src === 'remote') render(); });
+  window.AceHub = { render, addMachineSheet, moveSheet, mailBody, routeInfo };
+  render();
+  if (location.hash === '#sites') setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);
+})();
+</script></body></html>

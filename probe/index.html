@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E">
+<title>Ace mic probe | Ace Reliability</title>
+<meta name="description" content="A 3D printable clip-on that carries sound from one spot on a machine into the phone's microphone and blocks room noise.">
+<link rel="stylesheet" href="../app/shared/ace.css">
+<style>
+  .top { display:flex; align-items:center; gap:12px; padding:max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); background:var(--surface); border-bottom:1px solid var(--line); }
+  .top img { width:40px; height:40px; border-radius:8px; }
+  .top a.home { font-weight:700; color:var(--ink); text-decoration:none; flex:1; display:flex; align-items:center; min-height:var(--tap); }
+  .dl .item b { font-family: var(--mono); font-size: .9rem; }
+  ol li, ul li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<header class="top"><img src="../app/shared/ace-logo.png" alt="Ace Electric"><a class="home" href="../">Ace Reliability</a><a class="btn" href="../app/vibration/">Vibration check</a></header>
+<main class="ace-main">
+  <h1>Ace mic probe</h1>
+  <p>A clip-on boot for the bottom edge of the phone. A tube with a small bell at the tip carries sound from the one spot it touches into the phone's microphone, and the boot blocks most room noise. It works like a mechanic's stethoscope, for the phone.</p>
+  <div class="card"><img src="probe-preview.png" alt="Rendered view of the mic probe boot with its tube and bell tip" style="width:100%;border-radius:10px"></div>
+
+  <h2>Print files</h2>
+  <ul class="list dl">
+    <li><a class="item" href="ace-mic-probe-bare-iphone.stl" download><span class="grow"><b>ace-mic-probe-bare-iphone.stl</b><small>iPhone 15 or 16 (and Pro) with no case</small></span><span class="chev">Download</span></a></li>
+    <li><a class="item" href="ace-mic-probe-slim-case.stl" download><span class="grow"><b>ace-mic-probe-slim-case.stl</b><small>Phone in a slim case</small></span><span class="chev">Download</span></a></li>
+    <li><a class="item" href="ace-mic-probe-rugged-case.stl" download><span class="grow"><b>ace-mic-probe-rugged-case.stl</b><small>Phone in a thick, rugged case</small></span><span class="chev">Download</span></a></li>
+    <li><a class="item" href="make_probe.py" download><span class="grow"><b>make_probe.py</b><small>Change the sizes at the top to make a new fit</small></span><span class="chev">Download</span></a></li>
+  </ul>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Printing</h2>
+    <ul>
+      <li><b>Material:</b> PETG first. TPU (95A) seals and grips better once the fit is right.</li>
+      <li><b>Orientation:</b> as the file comes, open pocket on the bed and tip up. No supports.</li>
+      <li><b>Settings:</b> 0.2 mm layers, 4 walls, 30% infill. Four walls keep the tube airtight.</li>
+      <li><b>Seal:</b> a thin strip of foam tape on the floor around the channel, so the phone's edge seals on it.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Using it</h2>
+    <ol>
+      <li>Slide the phone's bottom edge into the boot.</li>
+      <li>Put the small raised dot on the side with the microphone grille. Play music to find the speaker grille, then put the dot on the other side.</li>
+      <li>In the vibration check, switch to Phone mic and tick <b>Ace probe clip is on</b>.</li>
+      <li>Press the bell flat on the spot, keep fingers off the tube, and tap START.</li>
+    </ol>
+    <p class="muted">The check keeps a separate normal for readings with and without the probe and won't compare one with the other.</p>
+  </div>
+
+  <div class="notice">The probe still hears sound, not vibration. Low pitches under about 50 Hz stay weak, so running speed on most motors won't show well. For a true vibration number in in/s, use the Ace USB sensor. <a href="../accuracy/">What a phone can and can't measure</a></div>
+  <p class="small muted" style="margin-top:18px">Ace Electric Motor &amp; Pump Co. · Stockton, CA · <a href="tel:+12094646428">(209) 464-6428</a></p>
+</main>
+</body>
+</html>

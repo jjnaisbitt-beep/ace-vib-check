@@ -1,0 +1,589 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="What does your electric motor cost to run each year? Enter horsepower and hours. Free tool from Ace Electric Motor &amp; Pump Co., Stockton, CA.">
+<link rel="stylesheet" href="../shared/ace.css"><title>Running cost | Ace Reliability</title>
+<style>
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; margin-bottom: 14px; }
+  .seg .chip { min-height: 44px; border: 0; background: transparent; }
+  .seg .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .mbar .label { margin: 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .mbar b { display: block; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbar small { display: block; color: var(--muted); }
+  .bignum { font-size: 1.5rem; font-weight: 700; min-height: 56px; -moz-appearance: textfield; }
+  .bignum::-webkit-outer-spin-button, .bignum::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .chips.tight { margin-top: 10px; }
+  .chips .chip { min-height: var(--tap); min-width: 64px; }
+  .result { background: var(--chart-bg); color: #fff; border: 0; border-left: 6px solid var(--ace-red); }
+  .result .k { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: #bdbdbd; font-weight: 700; }
+  .result .big { font-size: 2.75rem; font-weight: 800; line-height: 1.05; margin: 6px 0 2px; }
+  .result .big small { font-size: 1.1rem; font-weight: 700; color: #bdbdbd; }
+  .rstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .rstat { background: #2a2a2a; border-radius: 8px; padding: 8px; }
+  .rstat b { display: block; font-size: 1.05rem; }
+  .rstat span { font-size: .72rem; color: #bdbdbd; }
+  .result .basis { font-size: .8rem; color: #bdbdbd; margin-top: 12px; line-height: 1.45; }
+  .result .basis button, .result .linkish { font: inherit; color: #ff8a9a; background: none; border: 0; padding: 12px 0; text-decoration: underline; cursor: pointer; min-height: var(--tap); }
+  .result .empty { color: #bdbdbd; font-size: 1rem; padding: 10px 0; text-align: left; }
+  .cmp { margin-top: 12px; padding: 10px; border-radius: 8px; background: #3a1019; font-size: .92rem; line-height: 1.4; }
+  .cmp b { color: #fff; }
+  details.adv { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 14px; }
+  details.adv summary { padding: 0 16px; min-height: 56px; display: flex; align-items: center; font-weight: 700; cursor: pointer; list-style: none; }
+  details.adv summary::-webkit-details-marker { display: none; }
+  details.adv summary::after { content: "+"; margin-left: auto; color: var(--accent-ink); font-size: 1.3rem; }
+  details.adv[open] summary::after { content: "\2212"; }
+  details.adv .in { padding: 0 16px 16px; }
+  .hint button { font: inherit; color: var(--accent-ink); min-height: var(--tap); padding: 12px 0; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+  .tog { display: flex; align-items: center; gap: 12px; min-height: var(--tap); font-weight: 700; color: var(--ink); margin: 0; }
+  .tog input { width: 24px; height: 24px; min-height: 0; accent-color: var(--ace-red); flex: none; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .msg { font-size: .9rem; color: var(--ok-ink); text-align: center; min-height: 20px; margin-top: 8px; }
+  .copybox { display: none; margin-top: 8px; font-size: .85rem; }
+  .src { font-size: .78rem; color: var(--muted); line-height: 1.5; }
+  .src p { margin: 0 0 6px; }
+  .cta { text-align: center; }
+  .cta h2 { color: var(--accent-ink); }
+  .sitebig { font-size: 2.6rem; font-weight: 800; line-height: 1.05; margin: 4px 0; }
+  .sitebig small { font-size: 1.05rem; color: #bdbdbd; font-weight: 700; }
+  .srow .amt { text-align: right; flex: none; }
+  .srow .amt b { display: block; font-size: 1.05rem; }
+  .srow .amt small { color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--ace-red); }
+  .tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--watch) 22%, var(--surface)); color: var(--ink); margin-left: 4px; }
+  .worth { font-size: 1rem; line-height: 1.5; }
+  .worth b { font-size: 1.15rem; }
+  @media print { .seg, .acts, .msg, details.adv, .mbar button, .cta .btn { display: none !important; } .result { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  .ace-main .btn-sm { min-height: var(--tap); }
+</style>
+</head>
+<body><main class="ace-main">
+
+  <div class="seg" role="group" aria-label="View">
+    <button class="chip" type="button" id="vOne" aria-pressed="true">One motor</button>
+    <button class="chip" type="button" id="vSite" aria-pressed="false">Whole site</button>
+  </div>
+
+  <!-- ===== One motor ===== -->
+  <div id="oneView">
+    <section class="card mbar" aria-label="Machine">
+      <div class="row">
+        <div class="grow"><div class="label">Machine</div><b id="mname">None picked</b><small id="msub">Pick one to fill in its details and save the result to it.</small></div>
+        <button class="btn btn-sm" type="button" id="pick">Pick a machine</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="grid2">
+        <div>
+          <label for="hp">Horsepower</label>
+          <input id="hp" class="bignum" type="number" inputmode="decimal" min="0.5" step="any" placeholder="e.g. 50" autocomplete="off">
+        </div>
+        <div>
+          <label for="hpd">Hours a day</label>
+          <input id="hpd" class="bignum" type="number" inputmode="decimal" min="0" max="24" step="any" placeholder="e.g. 24" autocomplete="off">
+        </div>
+      </div>
+      <div class="chips tight" id="hchips" aria-label="Common run hours">
+        <button class="chip" type="button" data-h="8">8 hrs</button>
+        <button class="chip" type="button" data-h="16">16 hrs</button>
+        <button class="chip" type="button" data-h="24">24 hrs</button>
+      </div>
+      <div class="label" style="margin-top:16px">Speed (RPM) <span class="muted" style="font-weight:400">optional</span></div>
+      <div class="chips" id="rchips" aria-label="Motor speed">
+        <button class="chip" type="button" data-r="3600">3600</button><button class="chip on" type="button" data-r="1800">1800</button><button class="chip" type="button" data-r="1200">1200</button><button class="chip" type="button" data-r="900">900</button>
+      </div>
+      <div class="hint">Pick the closest. A 1750 or 1780 RPM nameplate is 1800. Speed changes the typical efficiency.</div>
+    </section>
+
+    <section class="card result">
+      <div class="k">Cost to run per year</div>
+      <div id="out"><div class="empty">Enter horsepower and hours a day.</div></div>
+      <span class="sr-only" role="status" id="outSay"></span>
+    </section>
+
+    <details class="adv" id="advd">
+      <summary>Change the assumptions</summary>
+      <div class="in">
+        <div class="field">
+          <div class="label">Days a week</div>
+          <div class="chips" id="dchips">
+            <button class="chip" type="button" data-d="5">5</button><button class="chip" type="button" data-d="6">6</button><button class="chip on" type="button" data-d="7">7</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="load">Load (% of nameplate horsepower)</label>
+          <input id="load" type="number" inputmode="decimal" min="1" max="125" step="any" value="75">
+          <div class="hint">Most motors run below nameplate. 75% is a common planning figure.</div>
+        </div>
+        <div class="field">
+          <label for="eff">Motor efficiency (%)</label>
+          <input id="eff" type="number" inputmode="decimal" min="50" max="99.5" step="any">
+          <div class="hint" id="effhint">Filled in from the horsepower.</div>
+        </div>
+        <div class="field">
+          <label for="rate">Electricity rate ($ per kWh)</label>
+          <input id="rate" type="number" inputmode="decimal" min="0" step="any">
+          <div class="hint" id="ratehint"></div>
+        </div>
+        <div class="field" style="margin-bottom:6px">
+          <label class="tog"><input type="checkbox" id="cmp"> Compare with an older motor</label>
+        </div>
+        <div class="field" id="oldwrap" style="display:none">
+          <label for="oeff">Older motor efficiency (%)</label>
+          <input id="oeff" type="number" inputmode="decimal" min="50" max="99.5" step="any">
+          <div class="hint" id="oeffhint"></div>
+        </div>
+      </div>
+    </details>
+
+    <button class="btn btn-primary btn-lg btn-block" type="button" id="save">Save to a machine</button>
+    <div class="acts">
+      <button class="btn" type="button" id="share">Share this result</button>
+      <button class="btn" type="button" id="reset">Start over</button>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <input class="copybox" id="copybox" readonly aria-label="Result to copy">
+  </div>
+
+  <!-- ===== Whole site ===== -->
+  <div id="siteView" hidden>
+    <section class="card result" id="siteTop"></section>
+    <div id="siteBody"></div>
+  </div>
+
+  <section class="card cta" style="margin-top:14px">
+    <h2>Want that number lower?</h2>
+    <p>Ace Electric can check how your motors are loaded, what they cost to run and whether a repair, rewind or replacement pays back.</p>
+    <div class="acts">
+      <a class="btn btn-primary" href="tel:+12094646428">Call (209) 464-6428</a>
+      <a class="btn" href="https://www.aceelectricmotor.com" target="_blank" rel="noopener">aceelectricmotor.com</a>
+    </div>
+  </section>
+
+  <div class="src">
+    <p><b>How it's figured:</b> input kW = HP &times; 0.746 &times; load &divide; efficiency. Yearly cost = input kW &times; hours a year &times; rate.</p>
+    <p><b>Efficiency:</b> U.S. DOE minimum (NEMA Premium) full-load efficiency for an enclosed motor of that size and speed, 10 CFR 431.25. Above the largest size listed for a speed, that size&rsquo;s value is used as typical. Older motor: the 1997&ndash;2010 federal minimum (EPAct) for the same size and speed.</p>
+    <p><b>Rate:</b> <span id="ratesrc"></span></p>
+    <p>This is a planning estimate. Your real cost depends on your actual load, your motor and your utility tariff, including demand charges, which are not included here.</p>
+    <p>Ace Electric Motor &amp; Pump Co. &middot; Stockton, CA &middot; (209) 464-6428 &middot; EASA Accredited Service Center</p>
+  </div>
+</main>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="cost" data-title="Running cost"></script>
+<script>
+(function () {
+  'use strict';
+  // Defaults. Update RATE and RATE_SRC when EIA publishes a newer year-to-date figure.
+  var RATE = 0.2148;
+  var RATE_SRC = "California industrial average, January to September 2026 (21.48 cents per kWh), U.S. EIA Electric Power Monthly, Table 5.6.B, released November 24, 2026.";
+  var LOAD = 75, DAYS = 7;
+
+  // 10 CFR 431.25 Table 5: NEMA Premium minimum, enclosed, by synchronous speed (HP: %). Above the last listed size the last value is used as typical.
+  var PREMIUM = {
+    3600: [[1,77.0],[1.5,84.0],[2,85.5],[3,86.5],[5,88.5],[7.5,89.5],[10,90.2],[15,91.0],[20,91.0],[25,91.7],[30,91.7],[40,92.4],[50,93.0],[60,93.6],[75,93.6],[100,94.1],[125,95.0],[150,95.0],[200,95.4],[250,95.8],[300,95.8],[350,95.8],[400,95.8],[450,95.8],[500,95.8]],
+    1800: [[1,85.5],[1.5,86.5],[2,86.5],[3,89.5],[5,89.5],[7.5,91.7],[10,91.7],[15,92.4],[20,93.0],[25,93.6],[30,93.6],[40,94.1],[50,94.5],[60,95.0],[75,95.4],[100,95.4],[125,95.4],[150,95.8],[200,96.2],[250,96.2],[300,96.2],[350,96.2],[400,96.2],[450,96.2],[500,96.2]],
+    1200: [[1,82.5],[1.5,87.5],[2,88.5],[3,89.5],[5,89.5],[7.5,91.0],[10,91.0],[15,91.7],[20,91.7],[25,93.0],[30,93.0],[40,94.1],[50,94.1],[60,94.5],[75,94.5],[100,95.0],[125,95.0],[150,95.8],[200,95.8],[250,95.8],[300,95.8],[350,95.8]],
+    900: [[1,75.5],[1.5,78.5],[2,84.0],[3,85.5],[5,86.5],[7.5,86.5],[10,89.5],[15,89.5],[20,90.2],[25,90.2],[30,91.7],[40,91.7],[50,92.4],[60,92.4],[75,93.6],[100,93.6],[125,94.1],[150,94.1],[200,94.5],[250,95.0]]
+  };
+  // 10 CFR 431.25(a), 1997-2010 federal minimum (EPAct), enclosed. No 900 RPM column existed.
+  var EPACT = {
+    3600: [[1,75.5],[1.5,82.5],[2,84.0],[3,85.5],[5,87.5],[7.5,88.5],[10,89.5],[15,90.2],[20,90.2],[25,91.0],[30,91.0],[40,91.7],[50,92.4],[60,93.0],[75,93.0],[100,93.6],[125,94.5],[150,94.5],[200,95.0]],
+    1800: [[1,82.5],[1.5,84.0],[2,84.0],[3,87.5],[5,87.5],[7.5,89.5],[10,89.5],[15,91.0],[20,91.0],[25,92.4],[30,92.4],[40,93.0],[50,93.0],[60,93.6],[75,94.1],[100,94.5],[125,94.5],[150,95.0],[200,95.0]],
+    1200: [[1,80.0],[1.5,85.5],[2,86.5],[3,87.5],[5,87.5],[7.5,89.5],[10,89.5],[15,90.2],[20,90.2],[25,91.7],[30,91.7],[40,93.0],[50,93.0],[60,93.6],[75,93.6],[100,94.1],[125,94.1],[150,95.0],[200,95.0]]
+  };
+
+  // 431.25(b): a rating between two listed ones goes up at or above the midpoint, down below it.
+  function lookup(tbl, hp) {
+    if (hp <= tbl[0][0]) return tbl[0][1];
+    for (var i = 0; i < tbl.length - 1; i++) {
+      var a = tbl[i], b = tbl[i + 1];
+      if (hp === a[0]) return a[1];
+      if (hp < b[0]) return hp >= (a[0] + b[0]) / 2 ? b[1] : a[1];
+    }
+    return tbl[tbl.length - 1][1];
+  }
+
+  var S = window.AceStore, UI = window.AceUI;
+  var esc = S.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var hpEl = $("hp"), hEl = $("hpd"), loadEl = $("load"), effEl = $("eff"), rateEl = $("rate"), cmpEl = $("cmp"), oeffEl = $("oeff");
+  var RPM = 1800, rpm = RPM, days = DAYS, effAuto = true, oeffAuto = true;
+  var machineId = null, view = 'one';
+  var HOURS_KEY = 'ace-cost-assumed-hours';
+
+  $("ratesrc").textContent = RATE_SRC;
+  rateEl.value = RATE;
+
+  function num(el) { var v = parseFloat(el.value); return isFinite(v) ? v : NaN; }
+  function money(v) { v = Number(v); return Number.isFinite(v) ? "$" + Math.round(v).toLocaleString("en-US") : "$0"; }
+  function round(v, n) { var p = Math.pow(10, n); return Math.round(v * p) / p; }
+  function pos(v) { var n = parseFloat(v); return isFinite(n) && n > 0; }
+
+  function nearestRpm(v) {
+    var best = RPM; [3600, 1800, 1200, 900].forEach(function (r) { if (Math.abs(v - r) < Math.abs(v - best)) best = r; });
+    return v > 0 ? best : RPM;
+  }
+
+  function setRateHint() {
+    var r = num(rateEl);
+    $("ratehint").innerHTML = Math.abs(r - RATE) < 1e-9
+      ? "California industrial average (U.S. EIA, 2026). Use the rate on your power bill for a closer number."
+      : 'Your rate. <button type="button" id="rr">Use the California average</button>';
+    var rr = $("rr"); if (rr) rr.onclick = function () { rateEl.value = RATE; calc(); };
+  }
+
+  function fillEff(hp) {
+    if (!(hp > 0)) return;
+    var hasOld = !!EPACT[rpm];
+    if (effAuto) effEl.value = lookup(PREMIUM[rpm], hp);
+    if (oeffAuto) oeffEl.value = hasOld ? lookup(EPACT[rpm], hp) : "";
+    $("effhint").innerHTML = effAuto
+      ? "NEMA Premium for " + hp + " HP at " + rpm + " RPM. Change it if you know your motor's nameplate efficiency."
+      : 'Your figure. <button type="button" id="er">Use NEMA Premium for ' + hp + ' HP</button>';
+    $("oeffhint").innerHTML = oeffAuto
+      ? (hasOld ? "1997 to 2010 federal minimum for " + hp + " HP at " + rpm + " RPM. An older or rewound motor may be lower."
+                : "There was no federal minimum for " + rpm + " RPM motors before 2016. Enter your older motor's efficiency.")
+      : 'Your figure. <button type="button" id="oer">Use the 1997 to 2010 minimum</button>';
+    var er = $("er"); if (er) er.onclick = function () { effAuto = true; fillEff(num(hpEl)); calc(); };
+    var oer = $("oer"); if (oer) oer.onclick = function () { oeffAuto = true; fillEff(num(hpEl)); calc(); };
+  }
+
+  // Same math as the Ace energy report: input kW = hp x 0.746 x load / eff; cost = kW x hours x rate
+  function compute(p) {
+    var hours = p.hoursPerDay * p.daysPerWeek * 365 / 7;
+    var kw = p.hp * 0.746 * (p.load / 100) / (p.eff / 100);
+    var kwh = kw * hours;
+    var out = { hours: hours, kw: kw, kwh: kwh, cost: kwh * p.rate };
+    if (p.oldEff) {
+      var okw = p.hp * 0.746 * (p.load / 100) / (p.oldEff / 100);
+      out.oldCost = okw * hours * p.rate;
+      out.extra = out.oldCost - out.cost;
+    }
+    return out;
+  }
+
+  var last = null;
+  var sayT = 0;
+  function calc() {
+    var hp = num(hpEl), h = num(hEl);
+    document.querySelectorAll("#hchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.h === h); });
+    document.querySelectorAll("#rchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.r === rpm); });
+    document.querySelectorAll("#dchips .chip").forEach(function (c) { c.classList.toggle("on", +c.dataset.d === days); });
+    if (hp > 0) fillEff(hp);
+    setRateHint();
+    var load = num(loadEl), eff = num(effEl), rate = num(rateEl), oeff = cmpEl.checked ? num(oeffEl) : 0;
+    var fail = function (t) { $("out").innerHTML = '<div class="empty">' + t + '</div>'; last = null; writeUrl(); };
+    if (!(hp > 0) || !(h > 0)) return fail("Enter horsepower and hours a day.");
+    if (h > 24) return fail("Hours a day can be 24 at most.");
+    if (!(load > 0) || !(eff > 0 && eff <= 100) || !(rate >= 0)) return fail("Check the load, efficiency and rate.");
+    var p = { hp: hp, hoursPerDay: h, daysPerWeek: days, load: load, eff: eff, rate: rate, oldEff: oeff > 0 && oeff <= 100 ? oeff : 0 };
+    var r = compute(p);
+    last = { p: p, r: r };
+    var html = '<div class="big" id="annual">' + money(r.cost) + ' <small>a year</small></div>' +
+      '<div class="rstats">' +
+        '<div class="rstat"><b id="monthly">' + money(r.cost / 12) + '</b><span>a month</span></div>' +
+        '<div class="rstat"><b id="kwh">' + Math.round(r.kwh).toLocaleString("en-US") + '</b><span>kWh a year</span></div>' +
+        '<div class="rstat"><b id="kw">' + round(r.kw, 1) + ' kW</b><span>power draw</span></div>' +
+      '</div>';
+    if (p.oldEff) {
+      html += '<div class="cmp">' + (r.extra >= 0
+        ? 'An older motor at ' + p.oldEff + '% would cost about <b>' + money(r.extra) + ' more a year</b> (' + money(r.oldCost) + ').'
+        : 'The older motor figure (' + p.oldEff + '%) is higher than this one, so it would cost about ' + money(-r.extra) + ' less a year.') + '</div>';
+    }
+    html += '<div class="basis">' + hp + ' HP at ' + rpm + ' RPM, ' + h + ' hours a day, ' + days + ' days a week, ' + load + '% load, ' + eff + '% efficiency, $' + rate + ' per kWh. <button type="button" id="chg">Change</button></div>';
+    $("out").innerHTML = html;
+    clearTimeout(sayT); sayT = setTimeout(function () { var sy = $("outSay"); if (sy) sy.textContent = money(r.cost) + " a year"; }, 900);
+    $("chg").onclick = function () { $("advd").open = true; if ($("advd").scrollIntoView) $("advd").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    writeUrl();
+  }
+
+  // ---------- URL: same query as the old page (hp, h, rpm, d, load, eff, rate, old=1), plus m for a machine ----------
+  function params() {
+    if (!last) return "";
+    var p = last.p, q = new URLSearchParams();
+    q.set("hp", p.hp); q.set("h", p.hoursPerDay);
+    if (rpm !== RPM) q.set("rpm", rpm);
+    if (p.daysPerWeek !== DAYS) q.set("d", p.daysPerWeek);
+    if (p.load !== LOAD) q.set("load", p.load);
+    if (!effAuto) q.set("eff", p.eff);
+    if (Math.abs(p.rate - RATE) > 1e-9) q.set("rate", p.rate);
+    if (p.oldEff) q.set("old", oeffAuto ? 1 : p.oldEff);
+    return q.toString();
+  }
+  function canUseUrl() {
+    try { return /^https?:$/.test(location.protocol) && window.self === window.top; } catch (e) { return false; }
+  }
+  function writeUrl() {
+    if (!canUseUrl()) return;
+    var q = params();
+    if (machineId) q = "m=" + encodeURIComponent(machineId) + (q ? "&" + q : "");
+    var hash = view === 'site' ? '#site' : '';
+    try { history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + hash); } catch (e) {}
+  }
+  function readUrl() {
+    var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    if (q.get("m")) {
+      var f = S.find(q.get("m"));
+      if (f.machine) { if (f.site.id !== S.currentSite().id) S.setCurrentSite(f.site.id); useMachine(f.machine); }
+    }
+    if (q.get("hp")) hpEl.value = q.get("hp");
+    if (q.get("h")) hEl.value = q.get("h");
+    if (q.get("rpm")) rpm = nearestRpm(+q.get("rpm"));
+    if (q.get("d")) { var qd = Math.round(+q.get("d")); days = qd >= 1 && qd <= 7 ? qd : DAYS; }
+    if (q.get("load")) loadEl.value = q.get("load");
+    if (q.get("eff")) { effAuto = false; effEl.value = q.get("eff"); }
+    if (q.get("rate")) rateEl.value = q.get("rate");
+    if (q.get("old")) { cmpEl.checked = true; if (q.get("old") !== "1") { oeffAuto = false; oeffEl.value = q.get("old"); } }
+    if (q.get("d") || q.get("load") || q.get("eff") || q.get("rate") || q.get("old")) $("advd").open = true;
+    if (location.hash === '#site') view = 'site';
+  }
+
+  // ---------- machines ----------
+  // What this page saves: m.cost = { annual, monthly, kwh, kw, inputs:{...}, t }. Older or imported records may name the
+  // yearly figure cost or keep the inputs flat on m.cost; read those too so every page shows the same number.
+  function savedAnnual(m) { var c = m && m.cost; if (!c || typeof c !== 'object') return 0; var v = c.annual != null ? c.annual : c.yearly != null ? c.yearly : c.cost; v = +v; return isFinite(v) && v > 0 ? v : 0; }
+  function costInputs(m) { var c = m && m.cost; if (!c || typeof c !== 'object') return {}; return c.inputs && typeof c.inputs === 'object' ? c.inputs : c; }
+  // Fill the calculator from a machine. Fields the machine doesn't have keep what is on screen (the defaults on first load).
+  function useMachine(m) {
+    machineId = m.id;
+    var ci = costInputs(m);
+    if (pos(m.hp)) hpEl.value = +m.hp; else if (pos(ci.hp)) hpEl.value = +ci.hp;
+    if (pos(m.hoursPerDay)) hEl.value = +m.hoursPerDay; else if (pos(ci.hoursPerDay)) hEl.value = +ci.hoursPerDay;
+    if (pos(m.rpm)) rpm = nearestRpm(+m.rpm); else if (pos(ci.rpm)) rpm = nearestRpm(+ci.rpm);
+    if (pos(m.daysPerWeek)) days = +m.daysPerWeek; else if (pos(ci.daysPerWeek)) days = +ci.daysPerWeek;
+    // Assumptions saved with this machine's last cost, otherwise the defaults
+    var adv = false;
+    loadEl.value = LOAD; rateEl.value = RATE; effAuto = true; oeffAuto = true; cmpEl.checked = false;
+    if (pos(ci.load)) { loadEl.value = +ci.load; adv = adv || +ci.load !== LOAD; }
+    if (ci.effAuto === false && pos(ci.eff)) { effAuto = false; effEl.value = +ci.eff; adv = true; } else effAuto = true;
+    if (ci.rate != null && ci.rate !== '' && +ci.rate >= 0) { rateEl.value = +ci.rate; adv = adv || Math.abs(+ci.rate - RATE) > 1e-9; }
+    if (pos(ci.oldEff)) { cmpEl.checked = true; adv = true; if (ci.oldAuto === false) { oeffAuto = false; oeffEl.value = +ci.oldEff; } else oeffAuto = true; }
+    if (adv || days !== DAYS) $("advd").open = true;
+    $("oldwrap").style.display = cmpEl.checked ? "block" : "none";
+    paintMachine();
+  }
+  function curMachine() {
+    if (!machineId) return null;
+    var f = S.find(machineId);
+    return f.machine && f.site && f.site.id === S.currentSite().id ? f.machine : null;
+  }
+  function paintMachine() {
+    var m = curMachine();
+    if (!m) machineId = null;
+    $("mname").textContent = m ? (m.name || 'Machine') + (m.tag ? ' · ' + m.tag : '') : 'None picked';
+    var sub = 'Pick one to fill in its details and save the result to it.';
+    if (m) sub = savedAnnual(m) ? 'Last saved: ' + money(savedAnnual(m)) + ' a year' + (m.cost.t ? ', ' + S.ago(m.cost.t) : '') : 'No running cost saved yet.';
+    $("msub").textContent = sub;
+    $("pick").textContent = m ? 'Change' : 'Pick a machine';
+    $("save").textContent = m ? 'Save to this machine' : 'Save to a machine';
+  }
+  function machineLine(m) {
+    var bits = [];
+    if (pos(m.hp)) bits.push(m.hp + ' HP'); if (pos(m.rpm)) bits.push(m.rpm + ' RPM');
+    if (savedAnnual(m)) bits.push(money(savedAnnual(m)) + ' a year');
+    return bits.join(' · ') || 'No size yet';
+  }
+  // Sheet listing the current site's machines. forSave: picking one also saves the result to it.
+  function pickSheet(forSave) {
+    var site = S.currentSite(), ms = site.machines;
+    var html = (forSave ? '<p class="muted">Which machine is this motor? The result is saved to its history.</p>' : '') +
+      (ms.length ? '<ul class="list">' + ms.map(function (m) {
+        return '<li><button class="item" type="button" data-m="' + esc(m.id) + '"><span class="grow"><b>' + esc(m.name || 'Machine') + (m.tag ? ' · ' + esc(m.tag) : '') +
+          '</b><small>' + esc(machineLine(m)) + '</small></span><span class="chev" aria-hidden="true">›</span></button></li>';
+      }).join('') + '</ul>' : '<div class="empty">No machines on ' + esc(S.siteLabel(site)) + ' yet.</div>') +
+      '<div class="row" style="margin-top:12px"><button class="btn btn-primary grow" type="button" data-add>Add a machine</button>' +
+      (!forSave && machineId ? '<button class="btn" type="button" data-none>No machine</button>' : '') + '</div>';
+    var sh = UI.sheet(forSave ? 'Save to which machine?' : 'Pick a machine', html);
+    sh.querySelectorAll('[data-m]').forEach(function (b) {
+      b.onclick = function () {
+        UI.close(); var m = S.machine(b.dataset.m); if (!m) return;
+        if (forSave) { machineId = m.id; paintMachine(); saveTo(m); } else { useMachine(m); calc(); }
+      };
+    });
+    var none = sh.querySelector('[data-none]');
+    if (none) none.onclick = function () { UI.close(); machineId = null; paintMachine(); writeUrl(); };
+    sh.querySelector('[data-add]').onclick = function () { UI.close(); addMachineFlow(forSave); };
+  }
+  function addMachineFlow(thenSave) {
+    var hp = num(hpEl);
+    UI.prompt('Add a machine', 'Machine name', hp > 0 ? hp + ' HP motor' : '').then(function (name) {
+      if (name == null) return;
+      name = String(name).trim() || (hp > 0 ? hp + ' HP motor' : 'Motor');
+      var f = { name: name, type: 'motor' };
+      var m = S.addMachine(S.currentSite().id, f);
+      machineId = m.id; paintMachine();
+      if (thenSave) saveTo(m); else { calc(); UI.toast('Added ' + name); }
+    });
+  }
+  function emptyField(v) { return !pos(v); }
+  function saveTo(m) {
+    if (!last) { UI.toast('Enter horsepower and hours first.'); return; }
+    var p = last.p, r = last.r;
+    var inputs = { hp: p.hp, rpm: rpm, hoursPerDay: p.hoursPerDay, daysPerWeek: p.daysPerWeek, load: p.load, eff: p.eff, effAuto: effAuto, rate: p.rate };
+    if (p.oldEff) { inputs.oldEff = p.oldEff; inputs.oldAuto = oeffAuto; }
+    var annual = Math.round(r.cost);
+    m.cost = { annual: annual, monthly: Math.round(r.cost / 12), kwh: Math.round(r.kwh), kw: round(r.kw, 2), inputs: inputs, t: Date.now() };
+    if (emptyField(m.hp)) m.hp = p.hp;
+    if (emptyField(m.rpm)) m.rpm = rpm;
+    if (emptyField(m.hoursPerDay)) m.hoursPerDay = p.hoursPerDay;
+    if (emptyField(m.daysPerWeek)) m.daysPerWeek = p.daysPerWeek;
+    S.log(m.id, { tool: 'cost', text: 'Runs about ' + money(annual) + ' a year', data: { annual: annual } }); // saves the store
+    paintMachine(); writeUrl();
+    UI.toast('Saved to ' + (m.name || 'machine') + ': ' + money(annual) + ' a year');
+  }
+  $("pick").onclick = function () { pickSheet(false); };
+  $("save").onclick = function () {
+    if (!last) { UI.toast('Enter horsepower and hours first.'); return; }
+    var m = curMachine();
+    if (m) saveTo(m); else pickSheet(true);
+  };
+
+  // ---------- whole site ----------
+  function assumedHours() { var v = 24; try { v = +localStorage.getItem(HOURS_KEY) || 24; } catch (e) {} return [8, 16, 24].indexOf(v) >= 0 ? v : 24; }
+  // Inputs for one machine: its own size and hours first, then what was saved with its last cost, then the calculator defaults.
+  function machineInputs(m) {
+    var ci = costInputs(m);
+    if (!pos(m.hp)) return null;
+    var hp = +m.hp;
+    var r = pos(m.rpm) ? nearestRpm(+m.rpm) : pos(ci.rpm) ? nearestRpm(+ci.rpm) : RPM;
+    var assumed = false, h;
+    if (pos(m.hoursPerDay)) h = +m.hoursPerDay; else if (pos(ci.hoursPerDay)) h = +ci.hoursPerDay; else { h = assumedHours(); assumed = true; }
+    var d = pos(m.daysPerWeek) ? +m.daysPerWeek : pos(ci.daysPerWeek) ? +ci.daysPerWeek : DAYS;
+    h = Math.min(h, 24); d = Math.min(d, 7);
+    var load = pos(ci.load) ? +ci.load : LOAD;
+    var sameMotor = +ci.hp === hp && nearestRpm(+ci.rpm) === r;
+    var eff = ci.effAuto === false && pos(ci.eff) && +ci.eff <= 100 && sameMotor ? +ci.eff : lookup(PREMIUM[r], hp);
+    var rate = ci.rate != null && ci.rate !== '' && +ci.rate >= 0 ? +ci.rate : RATE;
+    return { hp: hp, rpm: r, hoursPerDay: h, daysPerWeek: d, load: load, eff: eff, rate: rate, oldEff: 0, assumed: assumed };
+  }
+  function siteSummary(site) {
+    var rows = [], noHp = [], total = 0, kwh = 0, onePoint = 0, threePoints = 0, assumed = 0;
+    site.machines.forEach(function (m) {
+      var p = machineInputs(m);
+      if (!p) { noHp.push(m); return; }
+      var r = compute(p);
+      var up1 = compute(Object.assign({}, p, { eff: Math.min(p.eff + 1, 99.5) }));
+      var up3 = compute(Object.assign({}, p, { eff: Math.min(p.eff + 3, 99.5) }));
+      rows.push({ m: m, p: p, cost: r.cost, kwh: r.kwh });
+      total += r.cost; kwh += r.kwh; onePoint += r.cost - up1.cost; threePoints += r.cost - up3.cost;
+      if (p.assumed) assumed++;
+    });
+    rows.sort(function (a, b) { return b.cost - a.cost; });
+    return { rows: rows, noHp: noHp, total: total, kwh: kwh, onePoint: onePoint, threePoints: threePoints, assumed: assumed };
+  }
+  function renderSite() {
+    var site = S.currentSite(), s = siteSummary(site), top = $("siteTop"), body = $("siteBody");
+    var label = esc(S.siteLabel(site));
+    if (!s.rows.length) {
+      top.innerHTML = '<div class="k">Whole site: ' + label + '</div><div class="empty">No machines with horsepower on this site yet.</div>';
+      body.innerHTML = '<div class="card"><p>Work out a motor\'s cost on the One motor tab and save it to a machine. Every machine with a horsepower shows up here, biggest cost first.</p>' +
+        '<button class="btn btn-primary btn-block" type="button" id="goOne">Work out a motor</button></div>' + noHpHtml(s.noHp);
+      $("goOne").onclick = function () { setView('one'); };
+      wireRows(body); return;
+    }
+    top.innerHTML = '<div class="k">Whole site: ' + label + '</div>' +
+      '<div class="sitebig" id="siteTotal">' + money(s.total) + ' <small>a year</small></div>' +
+      '<div class="rstats"><div class="rstat"><b>' + money(s.total / 12) + '</b><span>a month</span></div>' +
+      '<div class="rstat"><b>' + Math.round(s.kwh).toLocaleString('en-US') + '</b><span>kWh a year</span></div>' +
+      '<div class="rstat"><b>' + s.rows.length + '</b><span>motor' + (s.rows.length === 1 ? '' : 's') + '</span></div></div>' +
+      '<div class="basis">Electricity to run these motors, before demand charges.</div>';
+    var max = s.rows[0].cost || 1;
+    var html = '<section class="card"><h2>What a point of efficiency is worth</h2><p class="worth" id="siteWorth">Each point of motor efficiency across these motors is worth about <b>' + money(s.onePoint) + ' a year</b>. ' +
+      'Three points is about <b>' + money(s.threePoints) + ' a year</b>, every year the motors run.</p>' +
+      '<p class="hint">A point is one percent of efficiency, like 93% to 94%. Older, rewound or poorly loaded motors often sit a few points below a new NEMA Premium motor. Ace can tell you where yours stand.</p></section>';
+    if (s.assumed) {
+      var ah = assumedHours();
+      html += '<div class="notice warn" style="margin-bottom:14px"><b>' + s.assumed + ' machine' + (s.assumed === 1 ? ' has' : 's have') + ' no run hours set.</b> ' +
+        (s.assumed === 1 ? 'It is' : 'They are') + ' counted at <span id="ahNow">' + ah + '</span> hours a day, 7 days a week. Change that here, or open the machine and set its hours.' +
+        '<div class="chips" id="ahChips" style="margin-top:10px">' + [8, 16, 24].map(function (v) { return '<button class="chip" type="button" data-ah="' + v + '" aria-pressed="' + (v === ah) + '">' + v + ' hrs</button>'; }).join('') + '</div></div>';
+    }
+    html += '<h2>Biggest cost first</h2><ul class="list" id="siteList">' + s.rows.map(function (x) {
+      var m = x.m, p = x.p, pct = s.total ? Math.round(x.cost / s.total * 100) : 0;
+      return '<li><button class="item srow" type="button" data-m="' + esc(m.id) + '"><span class="grow"><b>' + esc(m.name || 'Machine') + (p.assumed ? '<span class="tag">hours assumed</span>' : '') + '</b>' +
+        '<small>' + p.hp + ' HP · ' + p.rpm + ' RPM · ' + p.hoursPerDay + ' h × ' + p.daysPerWeek + ' d · ' + p.eff + '%</small>' +
+        '<span class="bar" aria-hidden="true"><i style="width:' + Math.max(2, Math.round(x.cost / max * 100)) + '%"></i></span></span>' +
+        '<span class="amt"><b>' + money(x.cost) + '</b><small>' + pct + '%</small></span></button></li>';
+    }).join('') + '</ul>' + noHpHtml(s.noHp) +
+      '<p class="hint" style="margin-top:10px">Figured the same way as One motor: each machine\'s own size, speed and hours, the load, efficiency and rate saved with its last cost, or 75% load, NEMA Premium efficiency and ' + (RATE * 100).toFixed(2) + ' cents per kWh where none was saved. Tap a machine to check or change its numbers.</p>';
+    body.innerHTML = html;
+    wireRows(body);
+    body.querySelectorAll('[data-ah]').forEach(function (b) {
+      b.onclick = function () { try { localStorage.setItem(HOURS_KEY, b.dataset.ah); } catch (e) {} renderSite(); };
+    });
+  }
+  function noHpHtml(list) {
+    if (!list.length) return '';
+    return '<h3 style="margin-top:18px">Not counted yet</h3><p class="hint">' + list.length + ' machine' + (list.length === 1 ? ' has' : 's have') + ' no horsepower. Tap one to add it.</p>' +
+      '<ul class="list">' + list.map(function (m) {
+        return '<li><button class="item" type="button" data-m="' + esc(m.id) + '"><span class="grow"><b>' + esc(m.name || 'Machine') + '</b><small>No horsepower</small></span><span class="chev" aria-hidden="true">›</span></button></li>';
+      }).join('') + '</ul>';
+  }
+  function wireRows(root) {
+    root.querySelectorAll('[data-m]').forEach(function (b) {
+      b.onclick = function () { var m = S.machine(b.dataset.m); if (!m) return; resetInputs(); useMachine(m); setView('one'); calc(); if (window.scrollTo) try { window.scrollTo(0, 0); } catch (e) {} };
+    });
+  }
+
+  function setView(v) {
+    view = v;
+    $("vOne").setAttribute('aria-pressed', v === 'one'); $("vSite").setAttribute('aria-pressed', v === 'site');
+    $("oneView").hidden = v !== 'one'; $("siteView").hidden = v !== 'site';
+    if (v === 'site') renderSite();
+    writeUrl();
+  }
+  $("vOne").onclick = function () { setView('one'); };
+  $("vSite").onclick = function () { setView('site'); };
+
+  // ---------- share, reset ----------
+  function show(msg) { $("msg").textContent = msg; setTimeout(function () { $("msg").textContent = ""; }, 4000); }
+  $("share").onclick = function () {
+    if (!last) { show("Enter horsepower and hours first."); return; }
+    var p = last.p, r = last.r;
+    var text = p.hp + " HP, " + rpm + " RPM motor running " + p.hoursPerDay + " hours a day, " + p.daysPerWeek + " days a week: about " + money(r.cost) + " a year to run (" + p.load + "% load, " + p.eff + "% efficiency, $" + p.rate + "/kWh)." +
+      (p.oldEff && r.extra > 0 ? " An older motor at " + p.oldEff + "% would cost about " + money(r.extra) + " more a year." : "") +
+      " Estimate from Ace Electric Motor & Pump Co., (209) 464-6428.";
+    var url = canUseUrl() ? location.origin + location.pathname + "?" + params() : "";
+    var full = text + (url ? " " + url : "");
+    if (navigator.share) {
+      navigator.share(url ? { title: "Motor running cost", text: text, url: url } : { title: "Motor running cost", text: text })
+        .catch(function (e) { if (e && e.name !== "AbortError") copy(full); });
+    } else copy(full);
+  };
+  function copy(s) {
+    var box = $("copybox");
+    function fallback() { box.style.display = "block"; box.value = s; box.focus(); box.select(); show("Copy the text below."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(function () { show("Copied. Paste it in a text or email."); }, fallback);
+    else fallback();
+  }
+  function resetInputs() {
+    hpEl.value = ""; hEl.value = ""; loadEl.value = LOAD; rateEl.value = RATE; days = DAYS; rpm = RPM; effAuto = true; oeffAuto = true; effEl.value = ""; oeffEl.value = ""; cmpEl.checked = false;
+    $("oldwrap").style.display = "none"; $("advd").open = false;
+    $("copybox").style.display = "none"; $("effhint").textContent = "Filled in from the horsepower."; $("oeffhint").textContent = "";
+  }
+  $("reset").onclick = function () { resetInputs(); calc(); hpEl.focus(); };
+
+  document.querySelectorAll("#hchips .chip").forEach(function (c) { c.onclick = function () { hEl.value = c.dataset.h; calc(); }; });
+  document.querySelectorAll("#rchips .chip").forEach(function (c) { c.onclick = function () { rpm = +c.dataset.r; calc(); }; });
+  document.querySelectorAll("#dchips .chip").forEach(function (c) { c.onclick = function () { days = +c.dataset.d; calc(); }; });
+  [hpEl, hEl, loadEl, rateEl].forEach(function (el) { el.addEventListener("input", calc); });
+  effEl.addEventListener("input", function () { effAuto = false; calc(); });
+  oeffEl.addEventListener("input", function () { oeffAuto = false; calc(); });
+  cmpEl.addEventListener("change", function () { $("oldwrap").style.display = cmpEl.checked ? "block" : "none"; calc(); });
+
+  // Site switch: drop a machine from the old site and redraw.
+  window.__aceHandlesSite = true;
+  window.addEventListener('ace:site', function () { paintMachine(); if (view === 'site') renderSite(); writeUrl(); });
+  S.on(function (d, src) { if (src === 'remote') { paintMachine(); if (view === 'site') renderSite(); } });
+
+  readUrl();
+  $("oldwrap").style.display = cmpEl.checked ? "block" : "none";
+  paintMachine();
+  calc();
+  setView(view);
+
+  window.AceMotorCost = { compute: compute, lookup: lookup, nearestRpm: nearestRpm, PREMIUM: PREMIUM, EPACT: EPACT, RATE: RATE,
+    machineInputs: machineInputs, siteSummary: siteSummary };
+})();
+</script></body></html>

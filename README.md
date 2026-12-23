@@ -1,22 +1,65 @@
-# Ace Vibration Check
+# Ace Reliability
 
-A one-page vibration and sound check for motors, pumps and fans, by Ace Electric Motor & Pump Co.
+Free phone tools for maintenance teams: PM route, vibration check, site map, motor running cost and a condition report, all sharing one list of machines.
+Built by Ace Electric Motor & Pump Co. (Stockton, CA), with Ace analysts, shop and field crews behind every reading.
 
-Live page: https://jjnaisbitt-beep.github.io/ace-vib-check/
+Live site: https://jjnaisbitt-beep.github.io/ace-vib-check/
 
-- Plug a Digiducer USB sensor into the phone, or just use the phone's microphone.
-- Tap START, and the page gives a level from 1 GOOD to 5 CALL ACE, what it hears, a recommendation, its source, and how closely the reading matches known problem patterns.
-- Everything runs on the phone. Nothing is uploaded unless the user taps Send to Ace.
-- Phone mic mode turns off the phone's voice processing and keeps every sample, so knocks and changes from normal come through clean. A phone mic hears sound, not vibration, so it gives no in/s number.
-- The [Ace mic probe](probe/) is a 3D-printable clip-on that carries sound from the spot its tip touches into the phone's mic and blocks room noise.
+## Page map
 
-The recommendations and their sources are listed in [REFERENCES.md](REFERENCES.md).
+| Path | What it is |
+|---|---|
+| `/` | Product page |
+| `plans/` | Plans and proposed pricing (all prices live in one data object at the top of the page script) |
+| `accuracy/` | What a phone can and can't measure |
+| `app/` | Home: sites, machines, needs attention list |
+| `app/route/` | PM route walk-around |
+| `app/vibration/` | Vibration check (USB sensor or phone mic) |
+| `app/sitemap/` | Site map with machine pins |
+| `app/cost/` | Motor running cost calculator |
+| `app/report/` | Printable condition report (site or machine) |
+| `app/machine/?id=...` | One machine, every tool's history |
+| `app/settings/` | Settings, backup and restore |
+| `app/demo/` | Sample plant (made up) |
+| `probe/` | 3D printable mic probe files |
 
-# Ace Motor Running Cost
+## Old addresses that still work
 
-What an electric motor costs to run each year, from horsepower and hours a day.
+- The root with a `#site=` link forwards to `app/vibration/` with the same link.
+- `motor-cost/` forwards to `app/cost/` and keeps `?hp=..&h=..`, so printed QR codes keep working.
+- Vibration check data already on a phone moves over by itself the first time the new tools open. The old data is left in place.
 
-Live page: https://jjnaisbitt-beep.github.io/ace-vib-check/motor-cost/
+## Privacy
 
-- Load (75%), efficiency (NEMA Premium minimum for the size and speed, 10 CFR 431.25) and rate (California industrial average, U.S. EIA) are filled in and can be changed.
-- A link can carry the inputs, for QR codes and quotes: `motor-cost/?hp=50&h=24` (also `rpm`, `d` days a week, `load`, `eff`, `rate`, `old=1` to compare with an older motor).
+- Everything runs on the phone. Sites, machines, readings and photos are stored in the phone's browser.
+- Nothing leaves the phone unless the user taps Send to Ace, Share or Export.
+- No accounts, no analytics, no third-party scripts.
+- Aerial map tiles on the site map come from USGS The National Map (only when the aerial view is open and there is signal).
+
+## Run the tests
+
+Needs Node and jsdom (`NODE_PATH` pointing at a `node_modules` that has jsdom).
+
+```sh
+node tests/run-all.js            # every test file
+node tests/run-all.js landing    # only files whose name contains "landing"
+```
+
+## Publish
+
+1. `node tools/build-sw.mjs` (refreshes the offline file list in `app/sw.js`; `--check` only reports)
+2. Commit and push. GitHub Pages serves the branch as is. There is no build step.
+
+All links are relative, so the site also works from a domain root.
+
+## Third-party code
+
+- [Leaflet](https://leafletjs.com) 1.9.4, BSD-2-Clause, in `app/vendor/leaflet/` (license in `LICENSE.txt`).
+
+## References
+
+Standards and sources behind the vibration levels and findings: [REFERENCES.md](REFERENCES.md).
+
+## Contact
+
+Ace Electric Motor & Pump Co. · (209) 464-6428 · https://aceelectricmotor.com

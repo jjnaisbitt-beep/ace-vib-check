@@ -1,0 +1,305 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../shared/ace.css"><title>Settings | Ace Reliability</title>
+<style>
+  .card h2 { font-size: 1.15rem; }
+  .steps { margin: 0; padding-left: 1.3em; }
+  .steps li { margin: 0 0 6px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .about { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+  .about img { width: 56px; height: 56px; border-radius: 12px; flex: none; }
+  .about b { display: block; }
+  .links a { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; font-weight: 600; border-top: 1px solid var(--line); }
+  .links a:first-child { border-top: 0; }
+  .danger { color: var(--alert-ink); border-color: color-mix(in srgb, var(--alert) 45%, var(--line)); }
+  .tog { display: flex; align-items: center; gap: 12px; min-height: var(--tap); font-weight: 700; margin: 0; cursor: pointer; }
+  .tog input { width: 24px; height: 24px; min-height: 0; flex: none; accent-color: var(--ace-red); }
+  .file-btn { position: relative; overflow: hidden; }
+  .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
+  .meta { font-size: .85rem; color: var(--muted); margin: 0 0 12px; }
+</style>
+</head>
+<body><main class="ace-main">
+
+  <section class="card" aria-labelledby="youH">
+    <h2 id="youH">You</h2>
+    <p class="meta">Goes at the bottom of anything you send to Ace, so they know who to call back.</p>
+    <form id="youForm">
+      <div class="field"><label for="who">Your name</label><input id="who" autocomplete="name"></div>
+      <div class="field"><label for="company">Company or plant</label><input id="company" autocomplete="organization"></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
+      <div class="field"><label for="mail">Send to Ace email</label><input id="mail" type="email" autocomplete="off" inputmode="email">
+        <p class="hint">Where "Send to Ace" goes. Leave it as is unless Ace gave you a different address.</p></div>
+      <button class="btn btn-primary btn-block" type="submit">Save</button>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="bkH">
+    <h2 id="bkH">Backup</h2>
+    <p class="meta" id="bkMeta">Everything lives on this phone only. Save a backup now and then, and before you switch phones.</p>
+    <div class="stack">
+      <label class="tog" for="withPhotos"><input type="checkbox" id="withPhotos"> Include photos and map pictures</label>
+      <p class="hint" style="margin:0" id="photoHint" aria-live="polite">Without this, site map pictures and photos stay on this phone only.</p>
+      <button class="btn btn-block" type="button" id="exportBtn">Download a backup</button>
+      <label class="btn btn-block file-btn" for="importFile" style="margin:0">Restore from a backup file<input id="importFile" type="file" accept="application/json,.json"></label>
+      <button class="btn btn-block" type="button" id="csvBtn">Download a spreadsheet of every machine</button>
+      <p class="hint" style="margin:0">The spreadsheet opens in Excel or Google Sheets: condition, last checks, criticality, running cost and latest readings for each machine.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="demoH">
+    <h2 id="demoH">Sample data</h2>
+    <p class="meta" id="demoMeta">Load a made up plant with machines, readings and a route to see how everything fits together.</p>
+    <a class="btn btn-block" href="../demo/" id="demoLink">Load sample data</a>
+  </section>
+
+  <section class="card" aria-labelledby="instH">
+    <h2 id="instH">Install on your phone</h2>
+    <p class="meta">Put Ace Reliability on your home screen. It opens full screen and works with no signal once you've opened it.</p>
+    <div class="tabs" role="group" aria-label="Phone type"><button class="chip" type="button" data-os="ios" aria-pressed="true">iPhone</button><button class="chip" type="button" data-os="android" aria-pressed="false">Android</button></div>
+    <ol class="steps" id="ios"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Look for the Ace icon on your home screen.</li></ol>
+    <ol class="steps" id="android" hidden><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>three dots</b> menu at the top right.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Tap <b>Install</b>. Look for the Ace icon on your home screen.</li></ol>
+  </section>
+
+  <section class="card" aria-labelledby="abH">
+    <h2 id="abH">About</h2>
+    <div class="about"><img src="../shared/ace-logo.png" alt=""><div><b>Ace Electric Motor &amp; Pump Co.</b><span class="muted small">Stockton, California · EASA accredited · Since 1952</span></div></div>
+    <p>Ace Reliability is a free set of tools for maintenance teams, backed by real people. Ace analysts review readings, write reports and send field service when something needs hands on it.</p>
+    <div class="links">
+      <a href="tel:+12094646428">Call Ace: (209) 464-6428</a>
+      <a href="https://www.aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a>
+      <a href="../../accuracy/">What a phone can and can't measure</a>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="erH">
+    <h2 id="erH">Erase</h2>
+    <p class="meta">Removes every site, machine, reading and picture from this phone. Download a backup first if you might want it back.</p>
+    <button class="btn btn-block danger" type="button" id="eraseBtn">Erase all data on this phone</button>
+  </section>
+
+</main>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="settings" data-title="Settings" data-nosite></script>
+<script src="site-csv.js"></script>
+<script>
+(function () {
+  'use strict';
+  const S = window.AceStore, UI = window.AceUI, esc = S.esc;
+  const $ = id => document.getElementById(id);
+  const FIELDS = ['who', 'company', 'phone', 'mail'];
+
+  function fill() {
+    const st = S.settings(); FIELDS.forEach(k => { $(k).value = st[k] || ''; });
+    const n = S.allMachines().length, sites = S.sites().length, t = S.get().lastBackup;
+    const demo = S.site('demo-valley-foods');
+    $('demoLink').textContent = demo ? 'Open or remove the sample plant' : 'Load sample data';
+    $('demoMeta').textContent = demo ? 'The made up sample plant is on this phone, next to your own sites. Remove it any time.' : 'Load a made up plant with machines, readings and a route to see how everything fits together.';
+    $('bkMeta').textContent = `This phone holds ${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}. Everything lives on this phone only, so save a backup now and then, and before you switch phones.` + (t ? ` Last backup ${S.ago(t)}.` : '');
+  }
+
+  $('youForm').onsubmit = e => {
+    e.preventDefault();
+    const mail = $('mail').value.trim();
+    if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { UI.toast('That email doesn\'t look right'); $('mail').focus(); return; }
+    const patch = {}; FIELDS.forEach(k => { patch[k] = $(k).value.trim(); });
+    if (!patch.mail) patch.mail = 'j.naisbitt@aceelectricmotor.com';
+    S.setSettings(patch); fill(); UI.toast('Saved');
+  };
+
+  // ---------- backup ----------
+  const NOTES_KEY = 'ace-report-notes-v1';
+  const FILE_KEY = /^(map|photo|note|spot):[\w:.-]{1,200}$/;
+  const IMG_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+  function backupName() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `ace-reliability-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`; }
+  function readNotes() { try { const o = JSON.parse(localStorage.getItem(NOTES_KEY)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  // Every picture the records point at: site map pictures, route photos, photo notes and vibration spot photos.
+  function blobKeys(data) {
+    const keys = new Set(), add = k => { if (typeof k === 'string' && FILE_KEY.test(k)) keys.add(k); };
+    (data.sites || []).forEach(s => {
+      if (!s) return;
+      add('map:' + s.id); if (s.map && typeof s.map.blob === 'string') add(s.map.blob);
+      (Array.isArray(s.routes) ? s.routes : []).forEach(r => (r && Array.isArray(r.items) ? r.items : []).forEach(it => (it && Array.isArray(it.photos) ? it.photos : []).forEach(add)));
+      (Array.isArray(s.machines) ? s.machines : []).forEach(m => {
+        (Array.isArray(m.spots) ? m.spots : []).forEach(x => { if (x) { add(x.photoKey); add(x.photo); } });
+        (Array.isArray(m.log) ? m.log : []).forEach(e => { if (e && e.data) add(e.data.photo); });
+      });
+    });
+    return [...keys];
+  }
+  const toDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+  function fromDataURL(u) {
+    const i = u.indexOf(','), mime = u.slice(5, u.indexOf(';')), bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+    return new Blob([a], { type: mime });
+  }
+  async function collectFiles() {
+    const files = {}; let bytes = 0;
+    for (const k of blobKeys(S.get())) {
+      let b; try { b = await S.blobs.get(k); } catch (e) { continue; }
+      if (!b) continue;
+      let u = null;
+      if (typeof b === 'string') u = IMG_URL.test(b) ? b : null;
+      else if (typeof Blob !== 'undefined' && b instanceof Blob) { try { u = await toDataURL(b); } catch (e) { u = null; } }
+      if (u && IMG_URL.test(u)) { files[k] = u; bytes += u.length; }
+    }
+    return { files, bytes };
+  }
+  const mb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+  $('withPhotos').addEventListener('change', async () => {
+    const hint = $('photoHint');
+    if (!$('withPhotos').checked) { hint.textContent = 'Without this, site map pictures and photos stay on this phone only.'; return; }
+    hint.textContent = 'Counting photos...';
+    const { files, bytes } = await collectFiles(), n = Object.keys(files).length;
+    if (!$('withPhotos').checked) return;
+    hint.textContent = n ? `${n} ${n === 1 ? 'picture' : 'pictures'}, about ${mb(bytes)} in all. A big file can take a while to save and is slow to email, so a cloud drive or a cable works best.` : 'No photos or map pictures on this phone yet.';
+  });
+  $('exportBtn').onclick = async () => {
+    const obj = S.exportJSON(), notes = readNotes();
+    if (Object.keys(notes).length) obj.notes = notes;
+    if ($('withPhotos').checked) {
+      UI.toast('Gathering photos...');
+      const { files, bytes } = await collectFiles();
+      if (bytes > 80 * 1048576 && !await UI.confirm('Large backup', `With photos this backup is about ${mb(bytes)}. Save it anyway?`, 'Save it')) return;
+      obj.files = files;
+    }
+    const text = JSON.stringify(obj, null, obj.files ? 0 : 1);
+    const blob = new Blob([text], { type: 'application/json' });
+    const a = document.createElement('a'); a.download = backupName();
+    const useUrl = window.URL && URL.createObjectURL;
+    a.href = useUrl ? URL.createObjectURL(blob) : 'data:application/json;charset=utf-8,' + encodeURIComponent(text);
+    document.body.append(a); a.click(); a.remove();
+    if (useUrl) setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    S.get().lastBackup = Date.now(); S.save(); fill();
+    UI.toast(obj.files ? `Backup with ${Object.keys(obj.files).length} pictures saved to your downloads` : 'Backup saved to your downloads');
+  };
+  $('csvBtn').onclick = () => {
+    if (!window.AceCSV) { UI.toast('The spreadsheet tool did not load. Open the app once with a signal, then try again.'); return; }
+    if (!S.allMachines().length) { UI.toast('No machines on this phone yet'); return; }
+    window.AceCSV.download(window.AceCSV.fileName(S.sites().length === 1 ? S.siteLabel(S.sites()[0]) : 'all-sites'), window.AceCSV.build(S.sites(), S));
+    UI.toast('Spreadsheet saved to your downloads');
+  };
+
+  // Keep only well formed records from a backup file: sites and machines must be objects, history entries too.
+  function clean(obj) {
+    const d = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj;
+    if (!d || typeof d !== 'object' || !Array.isArray(d.sites)) return obj;
+    const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+    d.sites = d.sites.filter(isObj);
+    d.sites.forEach(st => {
+      st.machines = (Array.isArray(st.machines) ? st.machines : []).filter(isObj);
+      st.machines.forEach(m => { m.log = (Array.isArray(m.log) ? m.log : []).filter(isObj); if (m.spots != null && !Array.isArray(m.spots)) delete m.spots; });
+      if (st.routes != null && !Array.isArray(st.routes)) delete st.routes;
+    });
+    if (d.settings != null && !isObj(d.settings)) delete d.settings;
+    return obj;
+  }
+  function readFile(file) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
+  }
+  const MAX_FILE = 150 * 1048576;
+  $('importFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_FILE) { UI.toast('That file is too big to be an Ace Reliability backup'); return; }
+    let obj;
+    try { obj = clean(JSON.parse(await readFile(file), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v)); const d = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj; if (!d || !Array.isArray(d.sites)) throw new Error('bad'); }
+    catch (er) { UI.toast('That file isn\'t an Ace Reliability backup'); return; }
+    const d = obj.schema === 'ace-reliability/1' ? obj.data : obj;
+    const nm = d.sites.reduce((a, s) => a + ((s.machines || []).length), 0);
+    const exp = obj.exported && !isNaN(Date.parse(obj.exported)) ? new Date(obj.exported).toLocaleDateString() : '';
+    const nf = obj.files && typeof obj.files === 'object' ? Object.keys(obj.files).filter(k => FILE_KEY.test(k) && typeof obj.files[k] === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(obj.files[k])).length : 0;
+    const fileMail = d.settings && typeof d.settings.mail === 'string' ? d.settings.mail.trim().slice(0, 200) : '', curMail = S.settings().mail || '';
+    const mailDiff = fileMail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fileMail) && fileMail.toLowerCase() !== curMail.toLowerCase();
+    const sh = UI.sheet('Restore backup', `<p>This backup${exp ? ' from ' + esc(exp) : ''} has ${d.sites.length} ${d.sites.length === 1 ? 'site' : 'sites'} and ${nm} ${nm === 1 ? 'machine' : 'machines'}${nf ? `, plus ${nf} ${nf === 1 ? 'picture' : 'pictures'}` : ''}.</p>
+      ${mailDiff ? `<label class="tog" for="rMail" style="margin-bottom:6px"><input type="checkbox" id="rMail"> Use the Send to Ace email from the backup</label>
+      <p class="hint" style="margin:0 0 12px">Backup: ${esc(fileMail)}. This phone now: ${esc(curMail || 'not set')}. Leave it off unless you know that address.</p>` : ''}
+      <div class="stack"><button class="btn btn-primary btn-block" type="button" id="rMerge">Add to what's on this phone</button>
+      <p class="hint" style="margin:0">Keeps everything here and adds the machines, readings and pictures from the file.</p>
+      <button class="btn btn-block danger" type="button" id="rReplace">Replace everything on this phone</button></div>`);
+    const useMail = () => { const c = sh.querySelector('#rMail'); return !!(c && c.checked); };
+    sh.querySelector('#rMerge').onclick = () => restore(obj, 'merge', useMail() ? fileMail : curMail);
+    sh.querySelector('#rReplace').onclick = async () => {
+      const mail = useMail() ? fileMail : curMail;
+      UI.close();
+      const ok = await UI.confirm('Replace everything?', 'Everything now on this phone is removed and swapped for the backup. This can\'t be undone.', 'Replace');
+      if (ok) restore(obj, 'replace', mail);
+    };
+  });
+  // Pictures come back under their own keys. When adding to a phone, a picture already on the phone is kept.
+  async function restoreFiles(obj, mode) {
+    const files = obj.files && typeof obj.files === 'object' && !Array.isArray(obj.files) ? obj.files : null;
+    if (!files) return 0;
+    let n = 0;
+    for (const k of Object.keys(files)) {
+      const u = files[k];
+      if (!FILE_KEY.test(k) || typeof u !== 'string' || u.length > 30e6 || !IMG_URL.test(u)) continue;
+      if (mode !== 'replace') { try { if (await S.blobs.get(k)) continue; } catch (er) { /* no file store: try to write */ } }
+      try { await S.blobs.put(k, fromDataURL(u)); n++; } catch (er) { /* skip this one */ }
+    }
+    return n;
+  }
+  function restoreNotes(obj, mode) {
+    const inc = obj.notes && typeof obj.notes === 'object' && !Array.isArray(obj.notes) ? obj.notes : null;
+    if (!inc) return;
+    const cur = mode === 'replace' ? {} : readNotes();
+    Object.keys(inc).forEach(k => { if (typeof inc[k] === 'string' && k.length < 200 && (mode === 'replace' || !cur[k])) cur[k] = inc[k].slice(0, 5000); });
+    try { localStorage.setItem(NOTES_KEY, JSON.stringify(cur)); } catch (er) {}
+  }
+  async function restore(obj, mode, mail) {
+    try { S.importJSON(obj, mode); } catch (er) { UI.close(); UI.toast(er.message || 'Could not restore that file'); return; }
+    if (mail && S.settings().mail !== mail) S.setSettings({ mail });
+    restoreNotes(obj, mode);
+    UI.close(); fill();
+    const n = await restoreFiles(obj, mode);
+    UI.toast((mode === 'replace' ? 'Backup restored' : 'Backup added') + (n ? `, with ${n} ${n === 1 ? 'picture' : 'pictures'}` : ''));
+  }
+
+  // ---------- erase ----------
+  function deleteFiles() {
+    return new Promise(res => {
+      if (!window.indexedDB) return res('done');
+      let r; try { r = indexedDB.deleteDatabase('ace-reliability-files'); } catch (er) { return res('done'); }
+      const t = setTimeout(() => res('blocked'), 4000);
+      r.onsuccess = () => { clearTimeout(t); res('done'); };
+      r.onerror = () => { clearTimeout(t); res('done'); };
+      r.onblocked = () => { clearTimeout(t); res('blocked'); };
+    });
+  }
+  async function eraseAll() {
+    if (!await UI.confirm('Erase all data?', 'Every site, machine, reading and picture on this phone will be removed.', 'Erase')) return false;
+    if (!await UI.confirm('Are you sure?', 'This is your last chance. Without a backup file there is no way to get it back.', 'Yes, erase everything')) return false;
+    try {
+      const ls = window.localStorage, keys = [];
+      for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && /^ace[-_]/.test(k)) keys.push(k); }
+      keys.forEach(k => ls.removeItem(k));
+    } catch (er) {}
+    const files = await deleteFiles();
+    S.load(); fill();
+    UI.toast(files === 'blocked' ? 'Records erased. Close any other Ace tabs or windows so the pictures can finish erasing.' : 'All data erased from this phone', 7000);
+    return true;
+  }
+  $('eraseBtn').onclick = eraseAll;
+
+  // Ask the browser to keep Ace data even when the phone is low on space, and show how much is used.
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (er) {}
+  function showUsage() {
+    try {
+      if (!navigator.storage || !navigator.storage.estimate) return;
+      navigator.storage.estimate().then(e => { if (e && e.usage > 0) { const el = $('bkMeta'); if (el && !/storage/.test(el.textContent)) el.textContent += ` Ace uses about ${mb(e.usage)} of phone storage.`; } }).catch(() => {});
+    } catch (er) {}
+  }
+
+  // ---------- install steps ----------
+  document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('ios').hidden = b.dataset.os !== 'ios'; $('android').hidden = b.dataset.os !== 'android';
+  });
+  if (/android/i.test(navigator.userAgent)) document.querySelector('[data-os="android"]').click();
+
+  window.AceSettings = { fill, eraseAll, blobKeys, collectFiles, restoreFiles };
+  fill(); showUsage();
+})();
+</script></body></html>

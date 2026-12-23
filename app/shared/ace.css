@@ -1,0 +1,172 @@
+/* Ace Reliability design system. Mobile first: techs use phones on the plant floor, often in sun and with gloves.
+   Colors use plain custom properties (no light-dark()) so canvas code can read them with getComputedStyle.
+   Contrast (checked by tests/a11y.test.js, WCAG AA): every text token passes 4.5:1 on --bg, --surface and --surface-2 in light
+   and dark; white text passes on --ace-red, --lv0, --lv1, --lv4, --lv5, --ok, --alert, --nc; dark text (#10240f, #2b1d00) on --lv2, --lv3, --watch.
+   Fills vs text: --ace-red, --ok, --alert, --watch, --lv* are FILLS (backgrounds, bars, pins). For colored TEXT use the -ink
+   tokens: --accent-ink (red links and labels), --ok-ink, --watch-ink, --alert-ink. In dark mode a red that is bright enough
+   to read as text on a dark card is too light for white text on it, so the two jobs need two tokens.
+   --control-line is the 3:1 outline for inputs, chips and plain buttons (WCAG 1.4.11); --line and --line-2 stay decorative. */
+:root {
+  --ace-red: #BF1E2E; --ace-red-dark: #961522; --ace-gray: #58585A; --ace-gray-2: #818285;
+  --bg: #F3F3F4; --surface: #FFFFFF; --surface-2: #F7F7F8; --ink: #17181A; --ink-2: #45474B; --muted: #5F6166;
+  --line: #E1E2E5; --line-2: #CDCFD3; --control-line: #858890; --focus: #1A73E8;
+  --lv0: #6B6D70; --lv1: #2E7D32; --lv2: #7CB342; --lv3: #E8A100; --lv4: #C64500; --lv5: #BF1E2E;
+  --ok: #2E7D32; --watch: #E8A100; --alert: #BF1E2E; --nc: #6B6D70;
+  --accent-ink: #BF1E2E; --ok-ink: #2E7D32; --watch-ink: #8A5A00; --alert-ink: #BF1E2E;
+  --chart-bg: #121212; --chart-ink: #FFFFFF; --chart-trace: #FF3B4E; --chart-grid: #333333;
+  --radius: 14px; --radius-sm: 10px; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06);
+  --tap: 48px; --header-h: calc(32px + 1.5rem); --nav-h: calc(40px + 1.5rem); /* 56 and 64 px at default text size, grow with text zoom */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0F1011; --surface: #1B1C1E; --surface-2: #232427; --ink: #F2F2F3; --ink-2: #C9CACD; --muted: #9A9CA1;
+    --line: #2E3033; --line-2: #3B3D41; --control-line: #70737A; --shadow: none; --focus: #4C9AFF;
+    --ace-red: #DE2E3D; --lv5: #DE2E3D; --alert: #DE2E3D;
+    --accent-ink: #FF6B76; --ok-ink: #66BB6A; --watch-ink: #E8A100; --alert-ink: #FF6B76; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+img, svg, canvas { max-width: 100%; }
+a { color: var(--accent-ink); }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; letter-spacing: -.01em; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.05rem; }
+p { margin: 0 0 .8em; }
+small, .small { font-size: .85rem; } .muted { color: var(--muted); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: fixed; z-index: 120; top: calc(8px + env(safe-area-inset-top)); left: 8px; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: var(--surface);
+  font-weight: 700; text-decoration: none; transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
+.ok-ink { color: var(--ok-ink); } .watch-ink { color: var(--watch-ink); } .alert-ink { color: var(--alert-ink); } .accent-ink { color: var(--accent-ink); }
+
+/* ---------- app shell ---------- */
+.ace-app { padding-top: calc(var(--header-h) + env(safe-area-inset-top)); padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); min-height: 100vh; }
+.ace-header { position: fixed; inset: 0 0 auto 0; z-index: 50; height: calc(var(--header-h) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ace-header .logo { display: flex; align-items: center; height: 40px; flex: none; }
+.ace-header .logo img { height: 40px; width: 40px; border-radius: 8px; }
+.ace-header .title { margin: 0; line-height: 1.25; font-weight: 700; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.ace-header .title small { display: block; font-weight: 500; color: var(--muted); font-size: .75rem; }
+.site-chip { flex: none; max-width: 45vw; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--control-line); background: var(--surface-2); color: var(--ink); font: 600 .85rem var(--font); cursor: pointer; }
+.site-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ace-nav { position: fixed; inset: auto 0 0 0; z-index: 50; height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); }
+.ace-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--tap); min-width: 0; text-decoration: none;
+  color: var(--muted); font-size: .75rem; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.ace-nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ace-nav a:focus-visible { outline-offset: -4px; }
+.ace-nav a svg { width: 24px; height: 24px; }
+.ace-nav a[aria-current="page"] { color: var(--accent-ink); box-shadow: inset 0 3px 0 var(--accent-ink); }
+.ace-main { max-width: 760px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
+.ace-main:focus { outline: none; }
+.ace-main.wide { max-width: 1100px; }
+@media (min-width: 900px) {
+  .ace-nav { inset: calc(var(--header-h) + env(safe-area-inset-top)) auto 0 0; width: 92px; height: auto; grid-template-columns: 1fr; grid-auto-rows: 76px; border-top: 0; border-right: 1px solid var(--line); padding-top: 8px; }
+  .ace-nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent-ink); }
+  .ace-app { padding-left: calc(92px + env(safe-area-inset-left)); padding-bottom: 24px; }
+}
+
+/* ---------- building blocks ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
+.card > h2:first-child, .card > h3:first-child { margin-top: 0; }
+.stack > * + * { margin-top: 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 380px) { .grid3 { grid-template-columns: 1fr 1fr; } }
+.divider { height: 1px; background: var(--line); margin: 14px 0; border: 0; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 18px; border-radius: 12px;
+  border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font: 600 1rem var(--font); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--ace-red); border-color: var(--ace-red); color: #fff; }
+.btn-primary:hover { background: var(--ace-red-dark); }
+.btn-dark { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--accent-ink); }
+.btn-block { display: flex; width: 100%; }
+.btn-lg { min-height: 60px; font-size: 1.15rem; border-radius: 16px; }
+.btn-sm { min-height: 48px; padding: 0 12px; font-size: .9rem; border-radius: 10px; }
+.btn-sm.btn-primary, .btn-sm.btn-dark { min-height: var(--tap); } /* small buttons used as the main action keep the full 48 px */
+.btn[disabled] { opacity: .5; pointer-events: none; }
+
+label, .label { display: block; font-weight: 600; font-size: .9rem; margin: 0 0 6px; color: var(--ink-2); }
+input, select, textarea { width: 100%; min-height: var(--tap); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--control-line); background: var(--surface);
+  color: var(--ink); font: 16px var(--font); } /* 16 px or iOS zooms the page on focus */
+input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: var(--ace-red); }
+input[type="range"] { padding: 0; border: 0; background: none; accent-color: var(--ace-red); }
+::placeholder { color: var(--muted); opacity: 1; }
+textarea { min-height: 90px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--focus); }
+.field { margin-bottom: 14px; }
+.hint { font-size: .82rem; color: var(--muted); margin-top: 4px; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { min-height: var(--tap); padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font: 600 .95rem var(--font); cursor: pointer; }
+.chip[aria-pressed="true"], .chip.on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+
+/* condition levels: shared 1-5 scale (AceStore.LEVELS). White text on lv0, lv1, lv4, lv5; dark text on lv2, lv3 (all 4.5:1 or better). */
+.lv { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 800 .72rem/1.4 var(--font); letter-spacing: .04em; color: #fff; background: var(--lv0); white-space: nowrap; }
+.lv1 { background: var(--lv1); } .lv2 { background: var(--lv2); color: #10240f; } .lv3 { background: var(--lv3); color: #2b1d00; } .lv4 { background: var(--lv4); } .lv5 { background: var(--lv5); }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--lv0); flex: none; display: inline-block; }
+.dot.lv1 { background: var(--lv1); } .dot.lv2 { background: var(--lv2); } .dot.lv3 { background: var(--lv3); } .dot.lv4 { background: var(--lv4); } .dot.lv5 { background: var(--lv5); }
+
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.list > li + li { border-top: 1px solid var(--line); }
+.list .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 60px; color: inherit; text-decoration: none; width: 100%; background: none; border: 0; text-align: left; font: inherit; cursor: pointer; }
+.list .item .grow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .item .grow small { color: var(--muted); }
+.chev { color: var(--muted); flex: none; }
+
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; text-align: center; }
+.stat b { display: block; font-size: 1.6rem; line-height: 1.1; }
+.stat span { font-size: .78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+
+.notice { border-radius: var(--radius-sm); padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); font-size: .92rem; }
+.notice.warn { background: color-mix(in srgb, var(--watch) 14%, var(--surface)); border-color: color-mix(in srgb, var(--watch) 45%, var(--line)); }
+.notice.bad { background: color-mix(in srgb, var(--alert) 10%, var(--surface)); border-color: color-mix(in srgb, var(--alert) 40%, var(--line)); }
+.empty { text-align: center; padding: 28px 16px; color: var(--muted); }
+
+/* sheet (bottom modal) and toast, made by AceUI in shell.js */
+.ace-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
+/* the scrim is sized to the visual viewport by shell.js while open, so the sheet stays above the iPhone keyboard */
+.ace-sheet { width: 100%; max-width: 560px; max-height: calc(100% - max(16px, env(safe-area-inset-top))); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: var(--surface); color: var(--ink); border-radius: 20px 20px 0 0;
+  padding: 18px max(16px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.ace-sheet:focus { outline: none; }
+html.ace-lock, html.ace-lock body { overflow: hidden; }
+@media (min-width: 700px) { .ace-scrim { align-items: center; } .ace-sheet { border-radius: 20px; } }
+.ace-sheet .sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ace-sheet .sheet-head h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ace-sheet .sheet-head [data-close] { min-height: var(--tap); min-width: var(--tap); flex: none; }
+.ace-toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 100; background: var(--ink); color: var(--surface);
+  padding: 12px 18px; border-radius: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 90vw; width: max-content; text-align: center; pointer-events: none; }
+@media (min-width: 900px) { .ace-toast { bottom: calc(24px + env(safe-area-inset-bottom)); } }
+.chart { background: var(--chart-bg); border-radius: var(--radius-sm); }
+
+/* people who ask for less motion get none */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .btn:active { transform: none; }
+}
+/* people who ask for more contrast (and bright sun with the phone's setting on) get darker gray text and lines */
+@media (prefers-contrast: more) {
+  :root { --muted: var(--ink-2); --line: var(--line-2); --line-2: var(--control-line); }
+}
+/* Windows high contrast: keep badges, chips and buttons outlined when backgrounds are dropped */
+@media (forced-colors: active) {
+  .lv, .chip, .btn, .site-chip, .dot { border: 1px solid CanvasText; forced-color-adjust: auto; }
+  .ace-nav a[aria-current="page"] { text-decoration: underline; }
+}
+
+@media print {
+  .ace-header, .ace-nav, .no-print { display: none !important; }
+  .ace-app { padding: 0 !important; } body { background: #fff; color: #000; }
+  .card { box-shadow: none; break-inside: avoid; }
+}

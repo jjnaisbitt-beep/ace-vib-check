@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E">
+<meta name="description" content="What the phone microphone and the Ace USB vibration sensor can and can't measure, how the five Ace Reliability levels line up with ISO 10816-1, and what a result means.">
+<link rel="apple-touch-icon" href="../app/icons/icon-180.png">
+<link rel="icon" href="../app/icons/icon-192.png">
+<link rel="stylesheet" href="../app/shared/ace.css">
+<title>What a phone can and can't measure | Ace Reliability</title>
+<style>
+  /* Marketing page chrome (shared look with /plans/). */
+  .mk-top { position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .mk-top .in { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 16px; min-height: 60px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .mk-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.05rem; flex: 1; min-width: 0; }
+  .mk-brand img { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+  .mk-brand small { display: block; font-weight: 600; color: var(--muted); font-size: .72rem; }
+  .mk-links { display: none; gap: 4px; }
+  .mk-links a { color: var(--ink-2); text-decoration: none; font-weight: 600; padding: 10px 12px; border-radius: 10px; }
+  .mk-links a[aria-current="page"] { color: var(--accent-ink); }
+  @media (min-width: 760px) { .mk-links { display: flex; } }
+  .mk-wrap { max-width: 860px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+  .mk-hero h1 { font-size: 2rem; margin-bottom: .35em; }
+  .mk-hero p { font-size: 1.08rem; color: var(--ink-2); }
+  @media (min-width: 760px) { .mk-hero h1 { font-size: 2.4rem; } }
+  .mk-foot { border-top: 1px solid var(--line); background: var(--surface); }
+  .mk-foot .in { max-width: 1100px; margin: 0 auto; padding: 22px 16px calc(28px + env(safe-area-inset-bottom)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); font-size: .9rem; color: var(--muted); }
+  .mk-foot nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
+  .mk-foot a { font-weight: 600; display: inline-flex; align-items: center; min-height: var(--tap); }
+  section { margin-top: 36px; scroll-margin-top: 76px; }
+  section > p, section li { color: var(--ink-2); }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .toc a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9rem; }
+
+  /* Two ways to check, at a glance */
+  .glance { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .glance { grid-template-columns: repeat(2, 1fr); } }
+  .glance .card { margin: 0; }
+  .glance h3 { display: flex; align-items: center; gap: 8px; }
+  .glance dl { margin: 10px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; font-size: .9rem; }
+  .glance dt { color: var(--muted); font-weight: 600; }
+  .glance dd { margin: 0; font-weight: 600; }
+  .tag { display: inline-block; font: 800 .7rem/1 var(--font); letter-spacing: .05em; text-transform: uppercase; padding: 5px 8px; border-radius: 999px; }
+  .tag.screen { background: color-mix(in srgb, var(--watch) 22%, var(--surface)); color: var(--ink); }
+  .tag.measure { background: var(--ok); color: #fff; }
+
+  .cando { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 12px; }
+  @media (min-width: 640px) { .cando { grid-template-columns: 1fr 1fr; } }
+  .cando > div { border-radius: var(--radius-sm); padding: 12px 14px; border: 1px solid var(--line); background: var(--surface); }
+  .cando h3 { font-size: .95rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .cando .can h3 { color: var(--ok-ink); } .cando .cant h3 { color: var(--alert-ink); }
+  .cando ul { margin: 0; padding-left: 20px; }
+  .cando li { margin: 4px 0; }
+
+  table.levels { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: .93rem; }
+  table.levels th, table.levels td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.levels thead th { background: var(--surface-2); font-size: .85rem; color: var(--ink-2); }
+  table.levels tr:last-child td, table.levels tr:last-child th { border-bottom: 0; }
+  table.levels td.num { font-family: var(--mono); white-space: nowrap; }
+  @media (max-width: 560px) { table.levels .zone-col { display: none; } }
+  .scale { display: flex; height: 14px; border-radius: 999px; overflow: hidden; margin: 14px 0 4px; }
+  .scale span { flex: 1; }
+  .scale-labels { position: relative; height: 1.3em; font: 600 .75rem var(--mono); color: var(--muted); margin-bottom: 10px; }
+  .scale-labels span { position: absolute; top: 0; transform: translateX(-50%); }
+  .callout { border-left: 4px solid var(--ace-red); background: var(--surface); padding: 12px 14px; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin: 14px 0; color: var(--ink); }
+  .sources li { margin: 8px 0; }
+  .cta-band { background: var(--ink); color: var(--surface); border-radius: var(--radius); padding: 22px 18px; }
+  .cta-band h2, .cta-band p { color: inherit; }
+  .cta-band p { opacity: .85; }
+  .cta-band .btn:not(.btn-primary) { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--surface) 40%, transparent); }
+</style>
+</head>
+<body>
+<header class="mk-top">
+  <div class="in">
+    <a class="mk-brand" href="../"><img src="../app/shared/ace-logo.png" alt=""><span>Ace Reliability<small>by Ace Electric Motor &amp; Pump Co.</small></span></a>
+    <nav class="mk-links" aria-label="Main">
+      <a href="../">Home</a>
+      <a href="../app/">Tools</a>
+      <a href="../plans/">Plans</a>
+      <a href="../accuracy/" aria-current="page">Accuracy</a>
+    </nav>
+    <a class="btn btn-sm btn-primary" href="../app/">Open tools</a>
+  </div>
+</header>
+
+<main class="mk-wrap">
+  <div class="mk-hero">
+    <h1>What a phone can and can't measure</h1>
+    <p>Straight answers about your tools. The vibration check works two ways: with the Ace USB sensor or with the phone's microphone. Here is what each one can tell you, how the five levels are set, and when you need Ace and a full analysis.</p>
+    <ul class="toc" aria-label="On this page">
+      <li><a href="#glance">At a glance</a></li>
+      <li><a href="#mic">Phone mic</a></li>
+      <li><a href="#sensor">Ace USB sensor</a></li>
+      <li><a href="#levels">The five levels</a></li>
+      <li><a href="#meaning">What a result means</a></li>
+      <li><a href="#limits">What it doesn't do</a></li>
+      <li><a href="#privacy">Privacy</a></li>
+      <li><a href="#sources">Sources</a></li>
+    </ul>
+  </div>
+
+  <section id="glance" aria-labelledby="h-glance">
+    <h2 id="h-glance">At a glance</h2>
+    <div class="glance">
+      <div class="card">
+        <h3>Phone microphone</h3>
+        <span class="tag screen">Screening</span>
+        <dl>
+          <dt>Hears</dt><dd>Sound in the air</dd>
+          <dt>Number in in/s</dt><dd>No</dd>
+          <dt>Good for</dt><dd>Knocks, rubs, whines, change from normal</dd>
+          <dt>Needs</dt><dd>Just the phone</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>Ace USB sensor</h3>
+        <span class="tag measure">True measurement</span>
+        <dl>
+          <dt>Measures</dt><dd>Vibration on the metal</dd>
+          <dt>Number in in/s</dt><dd>Yes, rms velocity</dd>
+          <dt>Good for</dt><dd>Levels, trends, spectrum</dd>
+          <dt>Needs</dt><dd>The sensor plugged into the phone</dd>
+        </dl>
+      </div>
+    </div>
+    <p class="small muted" style="margin-top:12px">Why not the phone's built-in motion sensor? A web page gets its readings only about 60 times a second, too slow to see the running speed of most motors. So the vibration check doesn't use it.</p>
+  </section>
+
+  <section id="mic" aria-labelledby="h-mic">
+    <h2 id="h-mic">Phone microphone</h2>
+    <p>A phone microphone hears sound traveling through the air. That makes it a useful ear on the plant floor, and it records more steadily than a person can remember. When you use the phone mic, the vibration check asks the phone to turn off its voice processing so knocks and tones come through as they are, and tells you if the phone keeps it on.</p>
+    <div class="cando">
+      <div class="can">
+        <h3>It can</h3>
+        <ul>
+          <li>Pick up knocks, clicks and rubs, the sharp repeating impacts that often come with bearing damage or loose parts</li>
+          <li>Find a steady whine or tone and its pitch</li>
+          <li>Tell you a spot sounds different from its own normal, measured in dB of change</li>
+        </ul>
+      </div>
+      <div class="cant">
+        <h3>It can't</h3>
+        <ul>
+          <li>Give a vibration number in in/s. Sound is not vibration</li>
+          <li>Hear much below about 50 Hz. Most phones filter out low sound, which is where running speed lives</li>
+          <li>Ignore the room. Nearby machines, air leaks and people talking all reach the mic</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:14px">Because the sound level is relative, the check compares each spot with itself. The first good check at a spot is saved as that spot's normal, and later checks are scored on knocks and on how much louder they are than normal. Hold the phone the same way, at the same spot, every time.</p>
+    <p class="callout"><b>Cut the room noise with the Ace mic probe.</b> The probe is a 3D-printable clip for your phone. Its tip touches the machine and carries sound from that spot to the mic, and it blocks most of the room. <a href="../probe/">Get the probe files</a>.</p>
+  </section>
+
+  <section id="sensor" aria-labelledby="h-sensor">
+    <h2 id="h-sensor">Ace USB sensor</h2>
+    <p>The Ace USB sensor is a Digiducer USB accelerometer that plugs into the phone and sits on the machine with a magnet. It measures vibration of the metal itself, not sound in the air. Its maker rates it flat from 2 Hz to 8,000 Hz, so it sees running speed, its multiples and higher tones.</p>
+    <div class="cando">
+      <div class="can">
+        <h3>It can</h3>
+        <ul>
+          <li>Give overall vibration as velocity in in/s rms, over 10 to 1,000 Hz, the band the ISO vibration zones use</li>
+          <li>Show a spectrum, with running speed (1x) and 2x marked when you enter rpm, and call out a 120 Hz electrical buzz in the result</li>
+          <li>Trend each spot over time so you see a problem growing, not just a single number</li>
+        </ul>
+      </div>
+      <div class="cant">
+        <h3>It can't</h3>
+        <ul>
+          <li>Replace a full route analyzer for bearing defect frequencies, phase or detailed diagnostics</li>
+          <li>Read well through paint, guards or loose mounting. Put it on bare metal near the bearing</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:14px">Placement matters more than anything else. Use the same marked spot, the same direction (horizontal, vertical or axial) and a clean flat surface every time, so a change in the number means a change in the machine.</p>
+    <p>In the proposed <a href="../plans/">paid plans</a>, Ace places the sensor with you and trains your team on where to put it.</p>
+  </section>
+
+  <section id="levels" aria-labelledby="h-levels">
+    <h2 id="h-levels">The five levels</h2>
+    <p>Every tool in Ace Reliability uses the same five levels, so a reading means the same thing on a route, a vibration check or a report. With the USB sensor, the level comes from overall velocity, split along the zones in ISO 10816-1 for small machines.</p>
+    <div class="scale" aria-hidden="true">
+      <span style="background:var(--lv1)"></span><span style="background:var(--lv2)"></span><span style="background:var(--lv3)"></span><span style="background:var(--lv4)"></span><span style="background:var(--lv5)"></span>
+    </div>
+    <div class="scale-labels" aria-hidden="true"><span style="left:20%">0.03</span><span style="left:40%">0.07</span><span style="left:60%">0.11</span><span style="left:80%">0.18</span></div>
+    <table class="levels">
+      <caption class="sr-only">Five condition levels and their vibration limits</caption>
+      <thead><tr><th scope="col">Level</th><th scope="col">USB sensor, in/s rms</th><th scope="col" class="zone-col">ISO 10816-1 zone</th><th scope="col">What to do</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><span class="lv lv1">1 GOOD</span></th><td class="num">under 0.03</td><td class="zone-col">A, like a new machine</td><td>Nothing. Check again on schedule.</td></tr>
+        <tr><th scope="row"><span class="lv lv2">2 OKAY</span></th><td class="num">0.03 to 0.07</td><td class="zone-col">B, fine for long running</td><td>Nothing. Keep trending.</td></tr>
+        <tr><th scope="row"><span class="lv lv3">3 WATCH IT</span></th><td class="num">0.07 to 0.11</td><td class="zone-col">C, lower part</td><td>Check again sooner and look for the cause.</td></tr>
+        <tr><th scope="row"><span class="lv lv4">4 FIX SOON</span></th><td class="num">0.11 to 0.18</td><td class="zone-col">C, upper part</td><td>Plan a fix at the next window.</td></tr>
+        <tr><th scope="row"><span class="lv lv5">5 CALL ACE</span></th><td class="num">over 0.18</td><td class="zone-col">D, damage likely</td><td>Call Ace for a full analysis now.</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted" style="margin-top:10px">In metric: 0.03, 0.07, 0.11 and 0.18 in/s are about 0.7, 1.8, 2.8 and 4.5 mm/s rms. ISO 10816-1 starts zone B at 0.71 mm/s, C at 1.8 and D at 4.5; Ace splits zone C at 2.8 mm/s into WATCH IT and FIX SOON. A strong peak at twice running speed counts as at least WATCH IT, whatever the overall number.</p>
+    <p>These limits are for small machines and are on the careful side for large machines on stiff foundations. For any machine, the trend at the same spot tells you more than one reading against a chart.</p>
+    <p>With the phone mic there is no in/s number, so the level comes from the knock score and the change from that spot's normal, and the worse of the two counts. A phone mic level is a flag to look closer, not a measurement.</p>
+  </section>
+
+  <section id="meaning" aria-labelledby="h-meaning">
+    <h2 id="h-meaning">What a result means</h2>
+    <p>A result is a screening. It tells you which machines look fine and which deserve a closer look, so your team spends time where it matters. It is not a diagnosis.</p>
+    <ul>
+      <li><b>GOOD and OKAY</b> mean the reading is in the normal range. Keep checking on schedule.</li>
+      <li><b>WATCH IT and up</b> show the likely causes, matched against common vibration patterns, with the source for each recommendation. The match percentage is a rule-based score, not a proven probability.</li>
+      <li><b>Before anyone pulls a motor or orders parts,</b> Ace confirms with a full analysis: more measurement points, a proper analyzer, and a look at the machine in person.</li>
+    </ul>
+    <p>Tap Send to Ace on any reading for a second look. That is what Ace analysts are for.</p>
+  </section>
+
+  <section id="limits" aria-labelledby="h-limits">
+    <h2 id="h-limits">What it doesn't do</h2>
+    <ul>
+      <li><b>No bearing defect frequencies without a proper sensor.</b> Bearing tones need a contact sensor, the bearing numbers and a trained analyst. The phone mic can hint at impacts, nothing more.</li>
+      <li><b>No motor electrical testing.</b> Insulation, winding and motor circuit tests need test equipment on the motor leads. Ace field service does those.</li>
+      <li><b>No temperature readings.</b> Thermography takes an infrared camera, and Ace brings one.</li>
+      <li><b>Not a safety device.</b> It doesn't protect or shut down machines, and it doesn't replace online monitoring on critical equipment. Keep guards on, stay clear of moving parts, and follow your site's lockout and safety rules when you take a reading.</li>
+    </ul>
+  </section>
+
+  <section id="privacy" aria-labelledby="h-privacy">
+    <h2 id="h-privacy">Your data stays on your phone</h2>
+    <p>All analysis runs on the phone, in the browser. Recordings are analyzed on the spot and readings are saved on the phone. Nothing is uploaded, and there is no account. Data leaves the phone only when you tap Send to Ace, share or export.</p>
+    <p>The microphone is only on while you are taking a reading. Because readings live on the phone, clearing the browser's data erases them, so make a backup from <a href="../app/settings/">Settings</a> now and then.</p>
+  </section>
+
+  <section id="sources" aria-labelledby="h-sources" class="sources">
+    <h2 id="h-sources">Sources</h2>
+    <p>The tools cite these sources by name. Ace does not copy their text, and EASA publications stay in Ace's own files for EASA members.</p>
+    <ul>
+      <li><b>ISO 10816-1</b>, mechanical vibration evaluation by measurements on non-rotating parts, general guidelines, with zones for small machines. Since revised as ISO 20816-1.</li>
+      <li><b>ANSI/EASA AR100-2025</b>, Recommended Practice for the Repair of Rotating Electrical Apparatus, sections on mechanical repair and testing. <a href="https://easa.com/resources/resource-library/ansieasa-standard-ar100-2025-recommended-practice-for-the-repair-of-rotating-electrical-apparatus" rel="noopener">EASA resource library</a></li>
+      <li><b>EASA, Motor vibration: Is it electrical or is it mechanical?</b> On running speed and 120 Hz vibration in motors. <a href="https://easa.com/resources/resource-library/motor-vibration-is-it-electrical-or-is-it-mechanical-1" rel="noopener">EASA resource library</a></li>
+      <li><b>EASA, Vibration and Alignment</b> webinar series. On bases, foundations and motors on vertical pumps. <a href="https://easa.com/ansi/vibration-and-alignment" rel="noopener">EASA</a></li>
+      <li><b>EASA Technical Manual</b> (Mechanical) and <b>Mechanical Repair Fundamentals of Electric Motors</b> (Vibration and Motor Geometry).</li>
+      <li><b>Digiducer 333D06</b> USB accelerometer, maker's specifications for frequency range and full scale.</li>
+      <li><b>Common vibration analysis patterns</b>, standard field rules: strong 2x running speed for misalignment, soft foot or looseness; many running speed harmonics for looseness; sharp repeating impacts for bearing damage or loose parts; a tone at a whole multiple of running speed for vane pass, blade pass or gear mesh.</li>
+    </ul>
+  </section>
+
+  <section class="cta-band" aria-labelledby="h-next">
+    <h2 id="h-next">Screen it free. Confirm it with Ace.</h2>
+    <p>Use the free tools to find the machines that need attention. When one does, Ace is a phone call away with analysts, field techs and a motor shop behind them.</p>
+    <div class="row">
+      <a class="btn btn-primary" href="../app/vibration/">Run a vibration check</a>
+      <a class="btn" href="../plans/">See plans</a>
+      <a class="btn" href="tel:+12094646428">Call (209) 464-6428</a>
+    </div>
+  </section>
+</main>
+
+<footer class="mk-foot">
+  <div class="in">
+    <nav aria-label="Footer">
+      <a href="../">Home</a>
+      <a href="../app/">Free tools</a>
+      <a href="../plans/">Plans</a>
+      <a href="../accuracy/">What a phone can measure</a>
+      <a href="../probe/">Ace mic probe</a>
+    </nav>
+    <p>Ace Electric Motor &amp; Pump Co. · Stockton, California · EASA-accredited motor repair and field service since 1952<br>
+    <a href="tel:+12094646428">(209) 464-6428</a> · <a href="https://aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a></p>
+  </div>
+</footer>
+</body>
+</html>

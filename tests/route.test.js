@@ -1,0 +1,443 @@
+/* Tests for app/route (PM route walk-around).
+ * Run: NODE_PATH=path/to/node_modules node tests/route.test.js
+ * jsdom has no IndexedDB, Web Crypto subtle or TextEncoder in the page, so the test stubs AceStore.blobs with a Map
+ * and gives the page Node's webcrypto and TextEncoder (real browsers have all of these).
+ */
+'use strict';
+const fs = require('fs'), path = require('path'), util = require('util');
+const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
+const ROOT = path.resolve(__dirname, '..');
+const ORIGIN = 'https://ace.test/';
+let pass = 0, fail = 0;
+const ok = (c, msg) => { if (c) { pass++; console.log('  ok  ' + msg); } else { fail++; console.log('  FAIL ' + msg); } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+class Loader extends ResourceLoader {
+  fetch(url) {
+    if (url.startsWith(ORIGIN)) {
+      const p = path.join(ROOT, decodeURIComponent(new URL(url).pathname));
+      if (fs.existsSync(p) && fs.statSync(p).isFile()) return Promise.resolve(fs.readFileSync(p));
+      return Promise.reject(new Error('404 ' + url));
+    }
+    return Promise.reject(new Error('blocked ' + url));
+  }
+}
+
+function seed() {
+  const m = (id, name, tag, rpm, crit, spare) => ({ id, name, tag, type: 'motor', hp: 25, rpm, location: 'Building 2', log: [], route: { crit, spare } });
+  return { v: 1, sites: [{ id: 's1', name: 'Demo Plant', machines: [m('m1', 'Supply fan motor', 'MTR-01', 1780, 'A', 'no'), m('m2', 'Cooling water pump', 'PMP-02', 3550, 'B', 'yes'), m('m3', 'Exhaust fan', 'FAN-03', null, 'C', 'unknown')] }],
+    current: { site: 's1' }, settings: { mail: 'x@example.com', who: 'Demo Tech', company: '', phone: '' } };
+}
+
+const errors = [];
+async function open(query, store, blobMap, opts) {
+  opts = opts || {};
+  const vc = new VirtualConsole();
+  vc.on('error', e => errors.push(String(e && e.stack || e)));
+  vc.on('jsdomError', e => errors.push('jsdom: ' + (e && e.message || e)));
+  vc.on('warn', e => errors.push('warn: ' + e));
+  const html = fs.readFileSync(path.join(ROOT, 'app/route/index.html'), 'utf8');
+  const dom = new JSDOM(html, {
+    url: ORIGIN + 'app/route/' + (query || ''), runScripts: 'dangerously', resources: new Loader(), virtualConsole: vc, pretendToBeVisual: true,
+    beforeParse(w) {
+      Object.defineProperty(w, 'crypto', { value: require('crypto').webcrypto, configurable: true });
+      w.TextEncoder = util.TextEncoder; w.TextDecoder = util.TextDecoder;
+      w.scrollTo = () => {};   // not implemented in jsdom
+      if (opts.deny) w.AudioContext = class { close() { return Promise.resolve(); } };
+      if (opts.deny) Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { const e = new Error('Permission denied'); e.name = opts.deny; throw e; } } });
+      if (opts.signal) {
+        // A plugged-in USB sensor: getUserMedia gives a track named like the Digiducer, the fake AudioContext plays opts.signal.
+        Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async c => { w.__gumAsk = c; return {
+          getAudioTracks: () => [{ label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }) }],
+          getTracks: () => [{ stop() {} }] }; } } });
+        const sig = opts.signal;
+        w.AudioContext = class { constructor() { this.sampleRate = sig.sr; this.destination = {}; } resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
+          createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+          createScriptProcessor(size) { return { size, onaudioprocess: null, connect() {}, disconnect() {} }; }
+          createMediaStreamSource() { return { connect(node) { setTimeout(() => { let o = 0; while (node.onaudioprocess && o < sig.x.length) { const c = Float32Array.from(sig.x.subarray(o, o + node.size)); o += node.size; node.onaudioprocess({ inputBuffer: { getChannelData: () => c } }); } }, 0); }, disconnect() {} }; } };
+      }
+      if (store) w.localStorage.setItem('ace-reliability-v1', typeof store === 'string' ? store : JSON.stringify(store));
+      // Stub file store: installed as soon as store.js defines AceStore.
+      let real;
+      Object.defineProperty(w, 'AceStore', { configurable: true, get: () => real, set: v => {
+        real = v; const map = blobMap || new Map();
+        v.blobs = { put: async (k, b) => { map.set(k, b); }, get: async k => map.get(k), del: async k => { map.delete(k); }, map };
+      } });
+    }
+  });
+  await new Promise(r => dom.window.addEventListener('load', r));
+  await sleep(30);
+  return dom.window;
+}
+const $ = (w, sel) => w.document.querySelector(sel);
+const click = (w, sel) => { const e = typeof sel === 'string' ? $(w, sel) : sel; if (!e) throw new Error('no element ' + sel); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
+const setVal = (w, sel, v) => { const e = $(w, sel); if (!e) throw new Error('no field ' + sel); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
+const submit = (w, sel) => { const f = $(w, sel); f.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
+const machineOnScreen = w => ($(w, '.rt-machine') || {}).dataset && $(w, '.rt-machine').dataset.mid;
+const dataOf = w => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
+
+// Synthetic vibration WAV: 16-bit PCM mono, 8 kHz, 12 s, 1x at 1780 RPM plus a 2x component and noise.
+function makeWav() {
+  const sr = 8000, n = sr * 12, buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  const f1 = 1780 / 60;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, x = 0.00025 * Math.sin(2 * Math.PI * f1 * t) + 0.0001 * Math.sin(2 * Math.PI * 2 * f1 * t + 0.3) + 0.00005 * Math.sin(2 * Math.PI * 120 * t) + 0.00005 * rnd();
+    buf.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(x * 32768))), 44 + i * 2);
+  }
+  return buf;
+}
+
+(async () => {
+  console.log('PM route tests');
+  // ---------- 1. vib.js matches the original ----------
+  const ORIG_VIB = path.join(ROOT, '../sources/pm-route/report/vib.js');
+  const mine = require(path.join(ROOT, 'app/route/vib.js'));
+  const wav = makeWav(), ab = wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength);
+  const wm0 = mine.parseWav(ab), ro = mine.analyze(wm0.x, wm0.sr, { rpm: 1780, fsG: 115.6 });
+  if (!fs.existsSync(ORIG_VIB)) console.log('SKIPPED  vib.js comparison with the original (original not here; runs in the build workspace)');
+  else {
+  const orig = require(ORIG_VIB);
+  const wo = orig.parseWav(ab), wm = mine.parseWav(ab);
+  const roO = orig.analyze(wo.x, wo.sr, { rpm: 1780, fsG: 115.6 }), rm = mine.analyze(wm.x, wm.sr, { rpm: 1780, fsG: 115.6 });
+  ok(JSON.stringify(roO) === JSON.stringify(rm), 'vib.js gives the same result as the original on a synthetic WAV: ' + JSON.stringify(rm));
+  const rB = mine.analyze(wm.x, wm.sr, { rpm: 1780, fsG: 58.1 }), rBo = orig.analyze(wo.x, wo.sr, { rpm: 1780, fsG: 58.1 });
+  ok(JSON.stringify(rB) === JSON.stringify(rBo), 'channel B scale matches the original too');
+  ok(orig.hint(roO) === mine.hint(rm), 'hint text matches');
+  }
+
+  // ---------- 2. walk a route through the page ----------
+  const blobs1 = new Map();
+  let w = await open('', seed(), blobs1);
+  ok(/Start route/.test($(w, '#routeMain').textContent), 'home shows Start route for a site with machines');
+  ok($(w, '.ace-header') && $(w, '.ace-nav a[aria-current="page"]') && /Route/.test($(w, '.ace-nav a[aria-current="page"]').textContent), 'shared shell header and nav with Route active');
+  ok(!fs.existsSync(path.join(ROOT, 'app/route/sw.js')) && !fs.existsSync(path.join(ROOT, 'app/route/manifest.webmanifest')), 'no service worker or manifest in app/route');
+  click(w, '[data-act="start"]');
+  ok($(w, '.ace-sheet') && /Start the route/.test($(w, '.ace-sheet').textContent), 'start sheet opens');
+  setVal(w, '#srName', 'December walk');
+  submit(w, '.ace-sheet form');
+  ok(machineOnScreen(w) === 'm1', 'walk opens on the first machine');
+  ok(/Machine 1 of 3/.test($(w, '.rt-top').textContent), 'progress shows Machine 1 of 3');
+  click(w, '[data-act="status"][data-s="OK"]');
+  ok($(w, '[data-act="status"][data-s="OK"]').getAttribute('aria-pressed') === 'true', 'OK button shows pressed');
+  setVal(w, '[data-rd="Temperature"]', '150');
+  setVal(w, '#rtNotes', 'Runs quiet.');
+  // vibration recording through the page (channel A, RPM from the machine record)
+  click(w, '[data-act="vib"]');
+  ok(/Vibration reading/.test($(w, '.ace-sheet').textContent) && $(w, '[data-fs="115.6"]').getAttribute('aria-pressed') === 'true', 'vibration sheet opens with channel A chosen');
+  click(w, '[data-pick]');
+  const wavIn = $(w, '#rtWav');
+  Object.defineProperty(wavIn, 'files', { value: [new w.File([new Uint8Array(wav)], 'mtr01.wav', { type: 'audio/wav' })], configurable: true });
+  wavIn.dispatchEvent(new w.Event('change'));
+  await sleep(400);
+  let d = dataOf(w), run = d.sites[0].routes[0], it1 = run.items.find(i => i.machineId === 'm1');
+  ok(it1.vib && it1.vib.overall === ro.overall && it1.vib.peakHz === ro.peakHz && it1.vib.rpm === 1780, 'page vibration result equals the original analysis (' + (it1.vib && it1.vib.overall) + ' in/s)');
+  ok(it1.readings.Vibration === ro.overall.toFixed(3), 'vibration reading stored with the route item');
+  ok(ro.level === 'OK' && it1.status === 'OK', 'a calm recording keeps the OK status (' + ro.level + ')');
+  ok(!/check balance|soft foot|ISO/i.test($(w, '.rt-vib').textContent) && /Nothing stands out/.test($(w, '.rt-vib').textContent), 'calm reading shows no causes or standards');
+  const fakeRun = { checks: [{ label: 'Vibration', type: 'number', warn: '0.07', alert: '0.18', dir: 'high' }] };
+  ok(w.AceRoute.autoStatus(fakeRun, { readings: { Vibration: '0.25' } }) === 'ALERT' && w.AceRoute.autoStatus(fakeRun, { readings: { Vibration: '0.1' } }) === 'WATCH', 'readings past the limits flag WATCH and ALERT');
+  // a photo (jsdom has no canvas, so the original file is kept)
+  click(w, '[data-act="photo"]');
+  const pIn = $(w, '#rtPhoto');
+  Object.defineProperty(pIn, 'files', { value: [new w.File([new Uint8Array([255, 216, 255, 217])], 'p.jpg', { type: 'image/jpeg' })], configurable: true });
+  pIn.dispatchEvent(new w.Event('change'));
+  await sleep(100);
+  d = dataOf(w); run = d.sites[0].routes[0]; it1 = run.items.find(i => i.machineId === 'm1');
+  ok(it1.photos.length === 1 && it1.photos[0] === `photo:${run.id}:m1:1` && blobs1.has(it1.photos[0]), 'photo saved in AceStore.blobs under photo:<run>:<machine>:1');
+  click(w, '[data-act="next"]');
+  ok(machineOnScreen(w) === 'm2', 'Next machine goes to machine 2');
+  click(w, '[data-act="status"][data-s="WATCH"]');
+  setVal(w, '#rtNotes', 'Seal weeping.');
+  setVal(w, '#rtAction', 'Replace the mechanical seal.');
+  await sleep(500);
+  const midWalk = w.localStorage.getItem('ace-reliability-v1');   // saved for the resume test
+
+  // ---------- 3. resume after reload ----------
+  let w2 = await open('', midWalk, new Map(blobs1));
+  ok(/Resume route/.test($(w2, '#routeMain').textContent) && /2 of 3 machines done/.test($(w2, '#routeMain').textContent), 'after reload the open route shows Resume with 2 of 3 done');
+  click(w2, '[data-act="resume"]');
+  ok(machineOnScreen(w2) === 'm2', 'Resume opens on the machine you were at (machine 2)');
+  ok($(w2, '#rtNotes').value === 'Seal weeping.', 'notes kept after reload');
+  click(w2, '[data-act="next"]');
+  ok(machineOnScreen(w2) === 'm3', 'then machine 3');
+  w2.close();
+
+  // ---------- 4. finish ----------
+  click(w, '[data-act="next"]');
+  click(w, '[data-act="status"][data-s="NC"]');
+  ok(!$(w, '[data-nc]').hidden, 'Not checked shows the reason picker');
+  setVal(w, '#rtNc', 'No access');
+  click(w, '.rt-bar [data-act="review"]');
+  ok(/Finish route/.test($(w, '#routeMain').textContent), 'review screen shows Finish route');
+  setVal(w, '#rtSummary', 'One machine on WATCH.');
+  click(w, '[data-act="finish"]');
+  await sleep(50);
+  d = dataOf(w); const site = d.sites[0]; run = site.routes[0];
+  ok(Array.isArray(site.routes) && site.routes.length === 1 && run.finished && run.name === 'December walk' && run.by === 'Demo Tech' && run.summary === 'One machine on WATCH.', 'site.routes has the finished run with name, by and summary');
+  const byM = id => run.items.find(i => i.machineId === id);
+  ok(byM('m1').status === 'OK', 'item m1 marked OK');
+  ok(byM('m1').readings.Temperature === '150' && byM('m1').notes === 'Runs quiet.', 'm1 readings and notes stored');
+  ok(byM('m2').status === 'WATCH' && byM('m2').action === 'Replace the mechanical seal.', 'm2 WATCH with action');
+  ok(byM('m3').status === 'NC' && byM('m3').ncReason === 'No access', 'm3 NC with reason');
+  ok(run.items.every(i => i.t > 0), 'every item has a time');
+  const logs = id => site.machines.find(m => m.id === id).log.filter(e => e.tool === 'route');
+  ok(logs('m1').length === 1 && logs('m2').length === 1 && logs('m3').length === 1, 'one route log entry per machine');
+  ok(logs('m2')[0].status === 'WATCH' && logs('m2')[0].level === 3 && logs('m2')[0].data.runId === run.id, 'm2 log: WATCH, level 3, runId');
+  ok(logs('m3')[0].status === 'NC' && logs('m3')[0].level == null, 'm3 log: NC with no level');
+  const S = w.AceStore;
+  const cond = id => S.condition(S.machine(id));
+  ok(cond('m2').n === 3 && cond('m2').label === 'WATCH IT', 'AceStore.condition(m2) is WATCH IT');
+  ok(cond('m3').n === 0, 'AceStore.condition(m3) is NOT CHECKED');
+  const m1lv = w.AceRoute.vibLevel(ro.overall, ro.twoXoverOneX);
+  ok(cond('m1').n === m1lv && logs('m1')[0].level === m1lv && m1lv >= 1, 'm1 marked GOOD, logged at its vibration grade (' + S.LEVELS[m1lv].label + ' at ' + ro.overall + ' in/s)');
+  const rep = $(w, '[data-report]');
+  ok(rep && rep.getAttribute('href') === `../report/?site=s1&run=${encodeURIComponent(run.id)}`, 'finished run links to ../report/?site=&run=');
+  ok(!/\bdocx\b|\bWord\b/.test($(w, '#routeMain').textContent), 'no Word export offered');
+
+  // ---------- 5. encrypted export, then import ----------
+  let saved = null;
+  w.__aceRouteSaveFile = (blob, name) => { saved = { blob, name }; };
+  click(w, '[data-act="export"]');
+  setVal(w, '#pw1', 'short'); setVal(w, '#pw2', 'short'); submit(w, '.ace-sheet form');
+  ok(/at least 8/.test($(w, '[data-err]').textContent), 'export refuses a password under 8 characters');
+  setVal(w, '#pw1', 'correct horse'); setVal(w, '#pw2', 'correct horse'); submit(w, '.ace-sheet form');
+  for (let i = 0; i < 100 && !saved; i++) await sleep(50);
+  ok(saved && /\.ace-route\.json$/.test(saved.name), 'protected route file saved (' + (saved && saved.name) + ')');
+  const text = await new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(saved.blob); });
+  const file = JSON.parse(text);
+  ok(file.schema === 'pm-route-encrypted/1' && file.cipher === 'AES-256-GCM' && !/Supply fan|Seal weeping/.test(text), 'file is encrypted, no readable route data');
+  const w3 = await open('', null, new Map());
+  let wrong = null; try { await w3.AceRoute.importObject(file, async () => 'wrong password'); } catch (e) { wrong = e.message; }
+  ok(/Wrong password/.test(wrong || ''), 'wrong password is refused');
+  let slow = null; try { await w3.AceRoute.importObject(Object.assign({}, file, { kdf: Object.assign({}, file.kdf, { iterations: 2e9 }) }), async () => 'correct horse'); } catch (e) { slow = e.message; }
+  ok(/does not accept/.test(slow || ''), 'a file asking for 2 billion key rounds is refused, not run');
+  const imp = await w3.AceRoute.importObject(file, async () => 'correct horse');
+  const d3 = dataOf(w3), s3 = d3.sites.find(s => s.id === 's1');
+  ok(s3 && s3.machines.length === 3 && s3.routes.length === 1 && s3.routes[0].id === run.id, 'import brings back the site, its 3 machines and the run');
+  ok(JSON.stringify(s3.routes[0].items) === JSON.stringify(run.items), 'imported items match exactly');
+  ok(s3.machines.find(m => m.id === 'm2').log.some(e => e.tool === 'route' && e.data.runId === run.id && e.level === 3), 'import adds the route log entries');
+  ok(w3.AceStore.blobs.map.has(`photo:${run.id}:m1:1`), 'import restores the photo into the file store');
+  ok(imp && imp.id === run.id, 'importObject returns the run');
+  w3.close();
+
+  // old PM Route app files (pm-route/1), encrypted
+  const w7 = await open('', null, new Map());
+  const legacy = { schema: 'pm-route/1', route: { customer: 'DEMO', site: 'Old Plant', date: '2026-11-20', tech: 'Tech', runLabel: 'November route' },
+    checks: [{ id: 'c1', label: 'Temperature', type: 'number', unit: '°F', warn: '160', alert: '185', dir: 'high' }],
+    assets: [{ id: 'a1', tag: 'MTR-9', name: 'Old motor', type: 'Motor', criticality: 'A', spare: 'no', nameplate: { rpm: '1780', hp: '40' }, result: { status: 'WATCH', values: { c1: '165' }, notes: 'Hot', photos: [] } },
+      { id: 'a2', tag: 'PMP-9', name: 'Old pump', type: 'Pump', criticality: 'C', result: { status: '', values: {} } }], summary: 'Old summary' };
+  const encLegacy = await w7.RouteCrypto.encryptFile(legacy, 'old password 1');
+  const lr = await w7.AceRoute.importObject(encLegacy, async () => 'old password 1');
+  const d7 = dataOf(w7), s7 = d7.sites.find(s => s.name === 'Old Plant'), m9 = s7 && s7.machines.find(m => m.tag === 'MTR-9');
+  ok(s7 && s7.machines.length === 2 && m9.rpm === 1780 && m9.route.crit === 'A' && lr.items.length === 1 && lr.items[0].readings.Temperature === '165' && lr.items[0].status === 'WATCH'
+    && m9.log.some(e => e.tool === 'route' && e.level === 3), 'old PM Route file (encrypted) imports as machines, a run and logs');
+  w7.close();
+
+  // ---------- 6. ?m= jumps to a machine ----------
+  const w4 = await open('?m=m3', w.localStorage.getItem('ace-reliability-v1'), new Map());
+  ok(!dataOf(w4).sites[0].routes.some(r => !r.finished) && !machineOnScreen(w4), '?m=m3 with no open route starts nothing on its own');
+  ok($(w4, '.ace-sheet') && /Start today's route at Exhaust fan\?/.test($(w4, '.ace-sheet h2').textContent) && $(w4, '[data-start-here]') && /Just show the route/.test($(w4, '[data-just-show]').textContent), 'it asks: Start today\'s route at Exhaust fan? with Start route and Just show the route');
+  click(w4, '[data-just-show]'); await sleep(10);
+  ok(!$(w4, '.ace-sheet') && !dataOf(w4).sites[0].routes.some(r => !r.finished) && /Start route/.test($(w4, '#routeMain').textContent), 'Just show the route closes the question and leaves no open route');
+  w4.close();
+  const w4b = await open('?m=m3', w.localStorage.getItem('ace-reliability-v1'), new Map());
+  click(w4b, '[data-start-here]'); await sleep(10);
+  const open4 = dataOf(w4b).sites[0].routes.find(r => !r.finished);
+  ok(open4 && machineOnScreen(w4b) === 'm3', 'Start route opens a new run on machine 3');
+  w4b.close();
+  const w5 = await open('?m=m3', midWalk, new Map());
+  const d5 = dataOf(w5);
+  ok(d5.sites[0].routes.length === 1 && machineOnScreen(w5) === 'm3' && d5.sites[0].routes[0].items.find(i => i.machineId === 'm2').status === 'WATCH', '?m=m3 with an open run jumps inside that same run');
+  w5.close();
+
+  // ---------- 7. add a machine from the route ----------
+  const w6 = await open('', seed(), new Map());
+  click(w6, '[data-act="add-machine"]');
+  setVal(w6, '#mfName', 'Air compressor 1'); setVal(w6, '#mfTag', 'CMP-04'); setVal(w6, '#mfType', 'comp'); setVal(w6, '#mfHp', '50'); setVal(w6, '#mfRpm', '1775'); setVal(w6, '#mfLoc', 'Compressor room'); setVal(w6, '#mfCrit', 'A');
+  submit(w6, '.ace-sheet form');
+  const nm = dataOf(w6).sites[0].machines.find(m => m.tag === 'CMP-04');
+  await sleep(30);
+  ok(nm && nm.type === 'comp' && nm.hp === 50 && nm.rpm === 1775 && nm.location === 'Compressor room' && nm.route.crit === 'A' && Array.isArray(nm.log), 'Add a machine creates a shared machine with route fields');
+  w6.close();
+
+  // ---------- 8. first visit, all four statuses, an ALERT recording, site switch and a deleted machine ----------
+  const w8 = await open('', null, new Map());
+  ok(/No machines here yet/.test($(w8, '#routeMain').textContent) && $(w8, '[data-act="add-machine"]'), 'first visit with no data offers Add a machine');
+  for (const [n, tag, rpm] of [['Fan A', 'FA-1', '1780'], ['Pump B', 'PB-1', '3550'], ['Comp C', 'CC-1', ''], ['Mixer D', 'MD-1', '1750']]) {
+    click(w8, '[data-act="add-machine"]'); setVal(w8, '#mfName', n); setVal(w8, '#mfTag', tag); setVal(w8, '#mfRpm', rpm); submit(w8, '.ace-sheet form'); await sleep(10);
+  }
+  click(w8, '[data-act="start"]'); submit(w8, '.ace-sheet form');
+  ok(w8.document.querySelector('main + .rt-bar'), 'Back / Next bar sits right after the machine card in the focus order');
+  const css8 = fs.readFileSync(path.join(ROOT, 'app/route/index.html'), 'utf8');
+  ok(/#routeMain \.btn-sm, \.ace-sheet \.btn-sm \{ min-height: var\(--tap, 48px\); \}/.test(css8) && /\.thumb \.x \{[^}]*width: 48px; height: 48px/.test(css8), 'small buttons keep 48 px touch targets');
+  ok([...w8.document.querySelectorAll('.rt-readings input')].every(i => i.getAttribute('inputmode') === 'decimal' && w8.document.querySelector(`label[for="${i.id}"]`)), 'number readings use the decimal keypad and have labels');
+  const sts = ['OK', 'WATCH', 'ALERT', 'NC'];
+  for (let i = 0; i < 4; i++) {
+    click(w8, `[data-act="status"][data-s="${sts[i]}"]`);
+    if (i === 2) {
+      click(w8, '[data-act="vib"]'); click(w8, '[data-pick]');
+      const big = makeWav(); for (let k = 44; k < big.length; k += 2) big.writeInt16LE(Math.max(-32768, Math.min(32767, big.readInt16LE(k) * 12)), k);
+      const inp = $(w8, '#rtWav'); Object.defineProperty(inp, 'files', { value: [new w8.File([new Uint8Array(big)], 'cc1.wav', { type: 'audio/wav' })], configurable: true });
+      inp.dispatchEvent(new w8.Event('change')); await sleep(400);
+      ok(/CALL ACE/.test($(w8, '.rt-vib').textContent) && /check/i.test($(w8, '.rt-vib .hint').textContent) && !/Nothing stands out/.test($(w8, '.rt-vib').textContent), 'an ALERT recording shows what to check (causes start at WATCH)');
+    }
+    if (i < 3) click(w8, '.rt-bar [data-act="next"]');
+  }
+  let d8 = dataOf(w8), s8 = d8.sites[0], r8 = s8.routes[0];
+  ok(sts.every(x => r8.items.some(i => i.status === x)), 'all four statuses saved on the run');
+  // switch site in the header mid-route, then back: the run is kept
+  const S8 = w8.AceStore, other = S8.addSite({ name: 'Second plant' });
+  S8.setCurrentSite(other.id); w8.dispatchEvent(new w8.Event('ace:site')); await sleep(20);
+  ok(!w8.document.querySelector('.rt-bar') && /Second plant/.test($(w8, '#routeMain').textContent), 'switching site mid-route shows the other site, with no walk bar left over');
+  S8.setCurrentSite(s8.id); w8.dispatchEvent(new w8.Event('ace:site')); await sleep(20);
+  ok(/Resume route/.test($(w8, '#routeMain').textContent) && /4 of 4 machines done/.test($(w8, '#routeMain').textContent), 'switching back offers Resume with nothing lost');
+  // a machine deleted in the hub while the run references it
+  const gone = s8.machines[1].id; S8.removeMachine(gone);
+  const w9 = await open('', w8.localStorage.getItem('ace-reliability-v1'), new Map());
+  ok(/3 of 3 machines done/.test($(w9, '#routeMain').textContent), 'deleted machine drops off the walk without a crash');
+  click(w9, '[data-act="resume"]'); ok(machineOnScreen(w9) && machineOnScreen(w9) !== gone, 'resume skips the deleted machine');
+  click(w9, '.rt-top [data-act="review"]');
+  ok(/no longer saved/.test($(w9, '#routeMain').textContent), 'review notes the entry for a deleted machine');
+  click(w9, '[data-act="finish"]'); await sleep(30);
+  ok($(w9, '[data-report]') && dataOf(w9).sites.find(x => x.id === s8.id).routes[0].finished, 'the run still finishes and links to the report');
+  w9.close(); w8.close();
+
+  // ---------- 9. the sample plant's runs open in the route page ----------
+  {
+    const bare = new JSDOM('<!doctype html><body></body>', { url: ORIGIN + 'app/demo/', runScripts: 'dangerously' });
+    bare.window.eval(fs.readFileSync(path.join(ROOT, 'app/shared/store.js'), 'utf8'));
+    bare.window.eval(fs.readFileSync(path.join(ROOT, 'app/demo/demo.js'), 'utf8'));
+    const demoSite = bare.window.AceDemo.buildSite();
+    const w10 = await open('', { v: 1, sites: [JSON.parse(JSON.stringify(demoSite))], current: { site: demoSite.id }, settings: {} }, new Map());
+    const past = w10.document.querySelectorAll('[data-act="open-run"]');
+    ok(past.length === 7 && /11 machines on this route/.test($(w10, '#routeMain').textContent), 'sample plant: 7 past runs listed, 11 machines on the route');
+    click(w10, past[0]);
+    const txt = $(w10, '#routeMain').textContent;
+    ok(/1\s*CALL ACE/.test(txt) && /Critical machines \(\d+\)/.test(txt) && /Cooling tower fan/.test(txt) && /No access/.test(txt), 'sample plant: the latest run opens with counts, critical machines and the not checked reason');
+    ok($(w10, '[data-report]').getAttribute('href') === '../report/?site=demo-valley-foods&run=demo-run-7', 'sample plant: report link for the latest run');
+    click(w10, '[data-act="home"]'); click(w10, '[data-act="start"]'); submit(w10, '.ace-sheet form');
+    ok(/Last: 98 °F/.test($(w10, '.rt-machine').textContent) && /Last: 19\.6 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
+    w10.close();
+  }
+
+  // ---------- 10. third round: words, grading, taps, walk screen, schedule, Ace step, live sensor ----------
+  {
+    const R = w.AceRoute;
+    // the vibration check's own cut points
+    const cuts = [[0.029, null, 1], [0.03, null, 2], [0.069, null, 2], [0.07, null, 3], [0.109, null, 3], [0.11, null, 4], [0.18, null, 4], [0.181, null, 5], [0.05, 3.5, 3], [0.2, 3.5, 5], ['', null, 0], ['abc', null, 0]];
+    ok(cuts.every(([v, r, n]) => R.vibLevel(v, r) === n), 'route grades in/s with the vibration check cut points (0.03, 0.07, 0.11, 0.18; strong 2x at least WATCH IT)');
+    // same cut points as the vibration page's sensorLevel, read from its source
+    const vsrc = fs.readFileSync(path.join(ROOT, 'app/vibration/index.html'), 'utf8');
+    ok(/r\.overall < 0\.03 \? 1 : r\.overall < 0\.07 \? 2 : r\.overall < 0\.11 \? 3 : r\.overall <= 0\.18 \? 4 : 5/.test(vsrc), 'the vibration page still uses the same cut points');
+    ok(R.LABEL.OK === 'GOOD' && R.LABEL.WATCH === 'WATCH IT' && R.LABEL.ALERT === 'CALL ACE' && R.LABEL.NC === 'Not checked', 'route words: GOOD, WATCH IT, CALL ACE, Not checked');
+
+    const wa = await open('', seed(), new Map());
+    ok(!$(wa, '#routeMain').hasAttribute('aria-live'), 'the page is not one big live region');
+    click(wa, '[data-act="start"]'); submit(wa, '.ace-sheet form');
+    ok(wa.document.body.classList.contains('rt-walking'), 'walking marks the body so the bottom nav hides');
+    const css = fs.readFileSync(path.join(ROOT, 'app/route/index.html'), 'utf8');
+    ok(/body\.rt-walking \.ace-nav \{ display: none; \}/.test(css) && /body\.rt-walking \.rt-bar \{ bottom: 0; padding-bottom: max\(8px, env\(safe-area-inset-bottom\)\)/.test(css), 'walk CSS hides the nav and keeps the bar above the home indicator');
+    const topBtns = [...wa.document.querySelectorAll('.rt-top .btn')];
+    ok(topBtns.length === 2 && topBtns.every(b => !b.classList.contains('btn-sm')) && /List/.test(topBtns[0].textContent) && /Review/.test(topBtns[1].textContent) && /\.rt-top \.btn \{ min-height: var\(--tap, 48px\)/.test(css), 'List and Review are full 48 px buttons');
+    const words = [...wa.document.querySelectorAll('[data-act="status"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
+    ok(JSON.stringify(words) === JSON.stringify(['GOOD', 'WATCH IT', 'CALL ACE', 'Notchecked']) || JSON.stringify(words) === JSON.stringify(['GOOD', 'WATCH IT', 'CALL ACE', 'Not checked']), 'status buttons read GOOD, WATCH IT, CALL ACE, Not checked (' + words.join(' / ') + ')');
+    click(wa, '[data-act="status"][data-s="OK"]'); click(wa, '[data-act="status"][data-s="OK"]');
+    let da = dataOf(wa), ra = da.sites[0].routes[0];
+    ok(ra.items.find(i => i.machineId === 'm1').status === 'OK' && $(wa, '[data-act="status"][data-s="OK"]').getAttribute('aria-pressed') === 'true' && /GOOD/.test($(wa, '[data-tag]').textContent), 'a double tap on GOOD keeps it set (stored as OK)');
+    click(wa, '[data-act="status"][data-s="NC"]');
+    ok(dataOf(wa).sites[0].routes[0].items.find(i => i.machineId === 'm1').status === 'NC', 'tapping another status changes it');
+    click(wa, '[data-act="status"][data-s="OK"]');
+    // typed sensor reading 0.12 in/s: FIX SOON in the vibration check, so FIX SOON here too
+    setVal(wa, '[data-rd="Vibration"]', '0.12');
+    await sleep(20);
+    da = dataOf(wa); ra = da.sites[0].routes[0];
+    const ita = ra.items.find(i => i.machineId === 'm1'), la = da.sites[0].machines[0].log.find(e => e.tool === 'route');
+    ok(ita.status === 'WATCH' && la.level === 4 && /FIX SOON/.test(la.text) && /FIX SOON/.test($(wa, '[data-last="Vibration"]').textContent), '0.12 in/s flags WATCH IT, shows FIX SOON and logs level 4 (' + la.text + ')');
+    ok(wa.AceStore.condition(wa.AceStore.machine('m1')).label === 'FIX SOON', 'machine condition agrees with the vibration check');
+    setVal(wa, '[data-rd="Vibration"]', '0.05'); await sleep(20);
+    ok(/OKAY/.test($(wa, '[data-last="Vibration"]').textContent), '0.05 in/s reads OKAY, as in the vibration check');
+    // a machine the vibration check flagged shows that on the walk card
+    wa.AceStore.log('m2', { tool: 'vib', level: 4, text: 'Motor at 0.142 in/s with strong 2x.' });
+    click(wa, '.rt-bar [data-act="next"]');
+    ok($(wa, '.rt-cond') && /Vibration check/.test($(wa, '.rt-cond').textContent) && /FIX SOON/.test($(wa, '.rt-cond .lv').textContent) && /0\.142/.test($(wa, '.rt-cond').textContent), 'walk card shows "Vibration check, ...: FIX SOON" from the other tool');
+    click(wa, '.rt-bar [data-act="next"]');
+    ok(!$(wa, '.rt-cond'), 'no condition note on a machine with nothing from other tools');
+    // finish with a WATCH IT and a CALL ACE, then the Ace step
+    click(wa, '[data-act="status"][data-s="ALERT"]'); setVal(wa, '#rtNotes', 'Bearing screaming.'); setVal(wa, '#rtAction', 'Shut it down and call Ace');
+    click(wa, '.rt-bar [data-act="review"]'); click(wa, '[data-act="finish"]'); await sleep(10);
+    if ($(wa, '.ace-sheet [data-yes]')) { click(wa, '.ace-sheet [data-yes]'); await sleep(30); }
+    const mail = $(wa, '[data-ace-mail]'), call = $(wa, '[data-ace-call]');
+    const href = mail && decodeURIComponent(mail.getAttribute('href'));
+    ok(mail && /^mailto:x@example\.com\?subject=/.test(mail.getAttribute('href')) && /Send flagged machines to Ace/.test(mail.textContent), 'finished route offers Send flagged machines to Ace, to the Send to Ace address');
+    ok(href && /Supply fan motor \(MTR-01\), Building 2: WATCH IT\./.test(href) && /Exhaust fan \(FAN-03\), Building 2: CALL ACE\./.test(href) && /Notes: Bearing screaming\./.test(href) && /Recommended action: Shut it down and call Ace\./.test(href) && !/Cooling water pump/.test(href), 'the email lists each flagged machine with status, notes and action, and nothing else');
+    ok(href.indexOf('Exhaust fan') < href.indexOf('Supply fan motor'), 'CALL ACE machines come first');
+    ok(call && call.getAttribute('href') === 'tel:+12094646428' && /Call Ace/.test(call.textContent), 'Call Ace shows when anything is CALL ACE');
+    ok(!$(wa, '[data-report]').classList.contains('btn-primary'), 'the Ace step leads; the report button steps back');
+    // CSV words
+    let csv = null; wa.__aceRouteSaveFile = async b => { csv = await new Promise(r => { const fr = new wa.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(b); }); };
+    click(wa, '[data-act="csv"]'); await sleep(10); click(wa, '.ace-sheet [data-yes]'); await sleep(60);
+    ok(csv && /,WATCH IT,/.test(csv) && /,CALL ACE,/.test(csv) && /,Not checked,Not reached,/.test(csv) && !/,(WATCH|ALERT|OK),/.test(csv), 'spreadsheet uses WATCH IT, CALL ACE and Not checked, not the stored keys');
+    // schedule
+    click(wa, '[data-act="home"]');
+    const sel = $(wa, '#rtEvery');
+    ok(sel && [...sel.options].map(o => o.value).join(',') === ',7,14,30,60,90,182,365' && !/Next route due/.test($(wa, '#routeMain').textContent), 'schedule picker on the route home, no due date until one is set');
+    setVal(wa, '#rtEvery', '30'); await sleep(10);
+    da = dataOf(wa); const fin = da.sites[0].routes[0].finished, due = new Date(fin + 30 * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    ok(da.sites[0].routeSetup.everyDays === 30 && $(wa, '.rt-due') && $(wa, '.rt-due').textContent === 'Next route due ' + due, 'every month stores routeSetup.everyDays = 30 and shows "Next route due ' + due + '"');
+    ok(wa.AceRoute.nextDue(wa.AceStore.currentSite()).t === fin + 30 * 864e5, 'nextDue counts from the last finished route');
+    setVal(wa, '#rtEvery', ''); await sleep(10);
+    ok(dataOf(wa).sites[0].routeSetup.everyDays == null && !$(wa, '.rt-due'), 'No set schedule clears it');
+    wa.close();
+
+    // an old route on a weekly schedule is overdue
+    const old = seed(); old.sites[0].routeSetup = { checks: [], everyDays: 7 }; old.sites[0].routes = [{ id: 'old1', name: 'Old', started: Date.now() - 20 * 864e5, finished: Date.now() - 20 * 864e5, by: '', summary: '', checks: [], items: [] }];
+    const wo = await open('', old, new Map());
+    ok(/overdue/.test($(wo, '.rt-due').textContent) && $(wo, '.rt-due').classList.contains('late'), 'a weekly route last walked 20 days ago shows as overdue');
+    wo.close();
+
+    // live sensor: 10 seconds from the plugged-in sensor, same analysis as vib.js
+    const sr = 8000, n = Math.round(10.5 * sr), x = new Float64Array(n), f1 = 1780 / 60;
+    for (let i = 0; i < n; i++) x[i] = 0.004 * Math.sin(2 * Math.PI * f1 * i / sr) + 0.0012 * Math.sin(2 * Math.PI * 2 * f1 * i / sr);
+    const wl = await open('', seed(), new Map(), { signal: { sr, x } });
+    click(wl, '[data-act="start"]'); submit(wl, '.ace-sheet form');
+    click(wl, '[data-act="vib"]');
+    ok($(wl, '[data-rec]') && /Record 10 seconds/.test($(wl, '[data-rec]').textContent) && $(wl, '[data-pick]'), 'vibration sheet offers Record 10 seconds, with Pick a WAV file kept');
+    click(wl, '[data-rec]');
+    for (let i = 0; i < 100 && !(dataOf(wl).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
+    const ask = wl.__gumAsk && wl.__gumAsk.audio;
+    ok(ask && ask.echoCancellation === false && ask.noiseSuppression === false && ask.autoGainControl === false, 'the sensor is opened with voice processing off');
+    const iv = (dataOf(wl).sites[0].routes[0].items[0] || {}).vib, want = mine.analyze(x.subarray(Math.round(0.5 * sr)), sr, { rpm: 1780, fsG: 115.6 });
+    ok(iv && iv.live && iv.overall === want.overall && iv.peakHz === want.peakHz && iv.twoXoverOneX === want.twoXoverOneX, 'live reading equals vib.js on the same 10 seconds (' + (iv && iv.overall) + ' in/s)');
+    ok(/Live from the sensor/.test($(wl, '.rt-vib').textContent) && $(wl, '.rt-vib .lv') && $(wl, '.rt-vib .lv').textContent === wl.AceStore.LEVELS[mine && wl.AceRoute.vibLevel(want.overall, want.twoXoverOneX)].label, 'the walk shows the live reading and its grade');
+    wl.close();
+    // a phone mic instead of the sensor gets a warning
+    const wm2 = await open('', seed(), new Map(), { signal: { sr, x }, label: 'iPhone Microphone' });
+    click(wm2, '[data-act="start"]'); submit(wm2, '.ace-sheet form'); click(wm2, '[data-act="vib"]'); click(wm2, '[data-rec]');
+    for (let i = 0; i < 100 && !(dataOf(wm2).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
+    ok(/phone's own microphone/.test($(wm2, '.rt-vib').textContent), 'a reading from the phone microphone is flagged as not the sensor');
+    wm2.close();
+    // microphone denied: a clear message, the WAV pick still works, the walk goes on
+    const wd = await open('', seed(), new Map(), { deny: 'NotAllowedError' });
+    click(wd, '[data-act="start"]'); submit(wd, '.ace-sheet form'); click(wd, '[data-act="vib"]'); click(wd, '[data-rec]'); await sleep(50);
+    ok(/Microphone access is off/.test($(wd, '[data-recmsg]').textContent) && !$(wd, '[data-pick]').disabled && !$(wd, '[data-rec]').disabled, 'mic denied: says why, Record and Pick stay usable');
+    wd.AceUI.close(); click(wd, '[data-act="status"][data-s="OK"]'); click(wd, '.rt-bar [data-act="next"]');
+    ok(machineOnScreen(wd) === 'm2', 'the walk carries on after a denied microphone');
+    wd.close();
+    // no microphone API at all: only the WAV pick, as the main button
+    const wn = await open('', seed(), new Map());
+    click(wn, '[data-act="start"]'); submit(wn, '.ace-sheet form'); click(wn, '[data-act="vib"]');
+    ok(!$(wn, '[data-rec]') && $(wn, '[data-pick]').classList.contains('btn-primary'), 'no microphone in this browser: Pick a WAV file is the main button');
+    wn.close();
+  }
+
+  w.close();
+  await sleep(50);
+  const real = errors;
+  ok(real.length === 0, 'no console errors' + (real.length ? ':\n' + real.join('\n') : ''));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

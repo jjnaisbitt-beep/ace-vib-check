@@ -1,0 +1,489 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../shared/ace.css"><title>Report | Ace Reliability</title>
+<style>
+  /* Toolbar and notes box (screen only) */
+  .rp-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .rp-tools .btn-primary { flex: 1 1 200px; }
+  .rp-help { font-size: .85rem; color: var(--muted); margin: -4px 0 12px; }
+  .rp-notes-edit textarea { min-height: 110px; }
+  .rp-runs { margin: -4px 0 12px; font-size: .9rem; }
+  .rp-runs b { display: block; margin-bottom: 4px; }
+  .rp-runs a { display: flex; align-items: center; min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 6px; text-decoration: none; font-weight: 600; }
+
+  /* The report itself: always looks like paper, in light or dark mode */
+  .paper { --r-red: #C41230; --r-dkred: #9B0E27; --r-ink: #4D4D4D; --r-dark: #1F1F1F; --r-line: #D5D5D7; --r-soft: #F6F6F7;
+    background: #fff; color: var(--r-ink); font: 10.5pt/1.45 Arial, Helvetica, sans-serif; border-radius: var(--radius); border: 1px solid var(--line);
+    box-shadow: var(--shadow); padding: 22px 18px 26px; overflow-wrap: anywhere; }
+  .paper h1, .paper h2, .paper h3 { font-family: Arial, Helvetica, sans-serif; letter-spacing: 0; }
+  .paper a { color: var(--r-red); }
+  .rp-head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; border-bottom: 3px solid var(--r-red); }
+  .rp-head img { width: 84px; height: auto; flex: none; }
+  .rp-head .t { flex: 1; min-width: 0; text-align: right; }
+  .rp-head h1 { color: var(--r-dark); font-size: 17pt; margin: 0 0 2px; }
+  .rp-head .sub { color: var(--r-red); font-weight: 700; font-size: 10pt; }
+  .rp-info { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 12px 0 4px; border: 1px solid var(--r-line); border-radius: 6px; overflow: hidden; }
+  .rp-info div { padding: 7px 10px; border-bottom: 1px solid var(--r-line); font-size: 9.5pt; color: var(--r-dark); }
+  .rp-info div:nth-child(odd) { border-right: 1px solid var(--r-line); }
+  .rp-info b { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; color: var(--r-ink); }
+  .rp-sec { margin-top: 20px; }
+  .rp-sec > h2 { color: var(--r-red); font-size: 13pt; margin: 0 0 10px; padding-bottom: 4px; border-bottom: 2px solid var(--r-red); break-after: avoid; }
+  .rp-sec > h2 .n::after { content: ". "; }
+  .rp-sec h3 { color: var(--r-dark); font-size: 11pt; margin: 0 0 6px; }
+  .rp-sec p { margin: 0 0 7px; }
+  .rp-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 12px; }
+  .rp-counts div { border: 1px solid var(--r-line); border-radius: 6px; padding: 6px 4px; text-align: center; border-top: 4px solid var(--c, #808080); }
+  .rp-counts b { display: block; font-size: 15pt; color: var(--r-dark); line-height: 1.1; }
+  .rp-counts span { font-size: 7.5pt; font-weight: 700; letter-spacing: .04em; }
+  .rp-table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .rp-table th { background: var(--r-dkred); color: #fff; text-align: left; padding: 6px 7px; font-weight: 700; }
+  .rp-table td { padding: 6px 7px; border-bottom: 1px solid var(--r-line); vertical-align: top; color: var(--r-dark); }
+  .rp-table tr:nth-child(even) td { background: var(--r-soft); }
+  .rp-table td small { display: block; color: var(--r-ink); font-size: 8pt; }
+  .rp-table .num { text-align: right; white-space: nowrap; }
+  .rp-table tfoot td { font-weight: 700; background: #fff !important; border-top: 2px solid var(--r-ink); }
+  .rp-wrap { overflow-x: auto; }
+  .rb { display: inline-block; padding: 2px 7px; border-radius: 4px; font: 700 7.5pt/1.4 Arial, sans-serif; letter-spacing: .03em; color: #fff; background: #808080; white-space: nowrap; }
+  .rb1 { background: #2E7D32; } .rb2 { background: #7CB342; color: #10240f; } .rb3 { background: #E6A100; color: #2b1d00; } .rb4 { background: #E65100; } .rb5 { background: #C41230; }
+  .rp-m { border: 1px solid var(--r-line); border-left: 5px solid var(--c, #808080); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; break-inside: avoid; }
+  .rp-m .hd { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+  .rp-m .hd h3 { margin: 0; }
+  .rp-m .meta { font-size: 8.5pt; color: var(--r-ink); margin-bottom: 6px; }
+  .rp-m dl { margin: 6px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 9.5pt; }
+  .rp-m dt { font-weight: 700; color: var(--r-dark); }
+  .rp-m dd { margin: 0; }
+  .rp-calm { columns: 2; column-gap: 18px; padding-left: 18px; margin: 0; font-size: 9.5pt; }
+  .rp-calm li { break-inside: avoid; margin-bottom: 3px; }
+  .rp-recs { padding-left: 18px; margin: 0 0 8px; }
+  .rp-recs li { margin-bottom: 5px; }
+  .rp-recs li::marker { color: var(--r-red); }
+  .rp-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .rp-photos figure { margin: 0; break-inside: avoid; }
+  .rp-photos img { width: 100%; height: 170px; object-fit: cover; border-radius: 4px; border: 1px solid var(--r-line); display: block; }
+  .rp-photos figcaption { font-size: 8pt; margin-top: 3px; }
+  .rp-photos .miss { height: 70px; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--r-soft); border: 1px dashed var(--r-line); border-radius: 4px; font-size: 8.5pt; padding: 6px; }
+  .rp-notes { white-space: pre-wrap; border-left: 4px solid var(--r-red); background: var(--r-soft); padding: 8px 12px; color: var(--r-dark); }
+  .rp-sign { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--r-line); break-inside: avoid; }
+  .rp-sign .lines { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 26px 0 12px; font-size: 8.5pt; }
+  .rp-sign .lines div { border-top: 1px solid var(--r-ink); padding-top: 3px; }
+  .rp-contact { font-size: 8.5pt; color: var(--r-ink); }
+  .rp-foot-note { font-size: 8pt; color: var(--r-ink); margin-top: 6px; }
+  .rp-msg { text-align: center; padding: 36px 12px; }
+  .rp-msg h2 { color: var(--r-red); }
+  @media (min-width: 640px) { .paper { padding: 34px 36px 36px; } .rp-counts { grid-template-columns: repeat(6, 1fr); } .rp-head img { width: 110px; } }
+  @media (max-width: 420px) { .rp-info { grid-template-columns: 1fr; } .rp-info div:nth-child(odd) { border-right: 0; } .rp-calm { columns: 1; } .rp-photos img { height: 130px; } }
+
+  @media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { background: #fff !important; }
+    .ace-main { max-width: none; padding: 0; margin: 0; }
+    .paper { border: 0; border-radius: 0; box-shadow: none; padding: 0; font-size: 10pt; }
+    .rp-counts { grid-template-columns: repeat(6, 1fr); }
+    .rp-info { grid-template-columns: 1fr 1fr; } .rp-info div:nth-child(odd) { border-right: 1px solid var(--r-line); }
+    .rp-calm { columns: 2; }
+    .rp-head img { width: 110px; }
+    .rp-wrap { overflow: visible; }
+    .pb { break-before: page; }
+    .rp-table tr, .rp-m, .rp-sign, .rp-photos figure { break-inside: avoid; }
+    .rp-table thead { display: table-header-group; }
+    .rp-photos img { height: 2.3in; }
+  }
+</style>
+<style id="rp-page">
+  /* Print page box with page numbers. Kept in its own block: older CSS parsers that don't know margin boxes skip only this. */
+  @page { size: letter; margin: 0.55in 0.6in 0.7in;
+    @bottom-left { content: "Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
+</style>
+</head>
+<body><main class="ace-main">
+  <div class="rp-tools no-print">
+    <a class="btn" id="back" href="../">Back</a>
+    <button class="btn btn-primary" id="print" type="button">Print / Save as PDF</button>
+    <button class="btn" id="share" type="button">Share</button>
+  </div>
+  <p class="rp-help no-print" id="help">Tap Print, then choose Save as PDF to keep or send the report.</p>
+  <nav class="rp-runs no-print" id="runLinks" aria-label="PM route reports" hidden></nav>
+  <div class="card rp-notes-edit no-print" id="notesCard">
+    <label for="notes">Notes</label>
+    <textarea id="notes" placeholder="Anything you want the customer to read, in plain words. This prints on the report."></textarea>
+    <div class="hint">Prints on the report. Saved on this phone only.</div>
+  </div>
+  <article class="paper" id="report"></article>
+</main>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="report" data-title="Report"></script>
+<script>
+(function () {
+  'use strict';
+  window.__aceHandlesSite = true;
+  const S = window.AceStore, UI = window.AceUI, esc = S.esc, $ = id => document.getElementById(id);
+  const ACE = { company: 'Ace Electric Motor & Pump Co.', address: '529 North Orange Street, Stockton, CA 95203', phone: '(209) 464-6428', tel: '+12094646428', web: 'aceelectricmotor.com' };
+  const TYPES = { motor: 'Motor', cc_pump: 'Close-coupled pump', frame_pump: 'Frame-mounted pump', vert_pump: 'Vertical pump motor', dd_fan: 'Direct-drive fan',
+    belt_fan: 'Belt-driven fan or blower', gear: 'Gearbox drive', comp: 'Air compressor' };
+  const ORDER = [5, 4, 3, 2, 1, 0];
+  const LV = n => (n && S.LEVELS[n]) || { n: 0, label: 'NOT CHECKED', color: '#808080' };
+  // Route statuses are stored as OK, WATCH, ALERT and NC; on paper they use the same words as every other screen.
+  const ROUTE = { ALERT: { n: 5, label: 'CALL ACE', rank: 3 }, WATCH: { n: 3, label: 'WATCH IT', rank: 2 }, OK: { n: 1, label: 'GOOD', rank: 1 }, NC: { n: 0, label: 'NOT CHECKED', rank: 0 } };
+  const CALM = { 1: 'Running normally at the last check.', 2: 'Fine at the last check. Keep it on the normal schedule.' };
+  const CHECK = {
+    vib: 'Confirm the reading with a full vibration survey at each bearing (overall level, spectrum and waveform) before planning work.',
+    route: 'Review the route notes and photos, then repeat the check to confirm the finding.',
+    map: 'Inspect the machine on site and confirm the finding.', hub: 'Inspect the machine on site and confirm the finding.', cost: 'Confirm run hours, load and nameplate data on site.'
+  };
+  const NEXT = {
+    3: 'Recheck within 30 days and trend the result; Ace can confirm it with a full vibration survey.',
+    4: 'Plan an inspection and repair at the next planned outage; Ace field service can inspect and quote it.',
+    5: 'Call Ace at ' + ACE.phone + ' to schedule an on-site inspection now.'
+  };
+  const q = new URLSearchParams(location.search);
+  const NOTES_KEY = 'ace-report-notes-v1';
+  let mode = null, ctx = {}, shareText = '', fileName = 'Ace_Report', urls = [];
+
+  // ---------- small helpers ----------
+  const toMs = t => t == null || t === '' ? null : typeof t === 'number' ? t : (isNaN(Date.parse(t)) ? null : Date.parse(t));
+  const fmtDate = t => { const m = toMs(t); return m ? new Date(m).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not recorded'; };
+  const fmtShort = t => { const m = toMs(t); return m ? new Date(m).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Never'; };
+  const fmtTime = t => { const m = toMs(t); return m ? new Date(m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''; };
+  const localDay = t => { const d = new Date(t || Date.now()); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const isoDay = () => localDay();
+  const typeLabel = t => TYPES[t] || (t ? String(t).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : 'Machine');
+  const badge = n => `<span class="rb rb${n || 0}">${esc(LV(n).label)}</span>`;
+  const rbadge = s => `<span class="rb rb${(ROUTE[s] || ROUTE.NC).n}">${esc((ROUTE[s] || ROUTE.NC).label)}</span>`;
+  const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));
+  const money = v => '$' + Math.round(v).toLocaleString('en-US');
+  const num = v => { const x = typeof v === 'string' ? parseFloat(v.replace(/[$,]/g, '')) : v; return typeof x === 'number' && isFinite(x) ? x : null; };
+  const safeName = s => String(s || '').replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const lvOf = v => typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ROUTE[v] ? ROUTE[v].n : 0;
+  const mName = m => String((m && (m.name || m.tag)) || 'Machine');
+  const mSub = m => [m.tag && m.tag !== m.name ? m.tag : '', m.location].filter(Boolean).join(' · ');
+  const nameplate = m => [m.hp && m.hp + ' HP', m.rpm && m.rpm + ' RPM', m.volts && m.volts + ' V'].filter(Boolean).join(' · ');
+
+  const prepBy = () => { const set = S.settings(); return [set.who, set.company].map(x => String(x || '').trim()).filter(Boolean).join(', '); };
+  function readNotes() { try { return JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { return {}; } }
+  function saveNote(key, text) { try { const all = readNotes(); if (text.trim()) all[key] = text; else delete all[key]; localStorage.setItem(NOTES_KEY, JSON.stringify(all)); } catch (e) {} }
+
+  // Latest leveled reading per tool within a year.
+  function latestByTool(m) {
+    // Same rule as AceStore.condition: a "Mark as fixed" entry starts the count again.
+    let fixedAt = 0; (m.log || []).forEach(e => { if (e && e.fixed && e.t > fixedAt) fixedAt = e.t; });
+    const cutoff = Math.max(Date.now() - 365 * 864e5, fixedAt), out = {};
+    (m.log || []).forEach(e => { if (e.level && e.t >= cutoff && (!out[e.tool] || e.t >= out[e.tool].t)) out[e.tool] = e; });
+    return Object.values(out).sort((a, b) => b.level - a.level || b.t - a.t);
+  }
+
+  // Running cost as the cost tool saves it: m.cost = { annual, monthly, kwh, kw, inputs:{ hp, rpm, hoursPerDay, daysPerWeek, load, eff, rate, oldEff }, t }.
+  // Older or imported records may name the yearly figure cost or yearly, or keep the inputs flat; read those too.
+  // Falls back to the latest cost entry in the history. Same reading on the machine page and the report, so they agree.
+  function costOf(m) {
+    const n = v => { const x = typeof v === 'string' && v.trim() ? Number(v.replace(/[$,]/g, '')) : v; return typeof x === 'number' && isFinite(x) ? x : null; };
+    const first = (o, ks) => { if (!o || typeof o !== 'object') return null; for (const k of ks) { const v = n(o[k]); if (v != null) return v; } return null; };
+    const YEAR = ['annual', 'yearly', 'perYear', 'cost'];
+    let base = m && m.cost && typeof m.cost === 'object' ? m.cost : null, annual = first(base, YEAR), t = base && base.t;
+    if (!(annual > 0)) {
+      const e = ((m && m.log) || []).filter(x => x && x.tool === 'cost' && x.data).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
+      base = e ? e.data : null; annual = first(base, YEAR); t = e && e.t;
+      if (!(annual > 0)) return null;
+    }
+    const inp = base.inputs && typeof base.inputs === 'object' ? base.inputs : base;
+    const eff = first(inp, ['eff']), oldEff = first(inp, ['oldEff']);
+    let extra = first(base, ['extra']);
+    if (extra == null && eff > 0 && oldEff > 0 && oldEff < eff) extra = annual * (eff / oldEff - 1);
+    const hp = first(inp, ['hp']) || n(m.hp), hpd = first(inp, ['hoursPerDay']) || n(m.hoursPerDay), dpw = first(inp, ['daysPerWeek']) || n(m.daysPerWeek) || 7;
+    return { annual, yearly: annual, monthly: first(base, ['monthly']) || annual / 12, kwh: first(base, ['kwh', 'kwhYear']), kw: first(base, ['kw']),
+      rate: first(inp, ['rate']), hp, hpd, dpw, eff, extra: extra > 0 ? extra : null, t: t || null };
+  }
+
+  function vibText(v) {
+    if (v == null || v === '') return '';
+    if (typeof v === 'number') return v.toFixed(3) + ' in/s rms overall';
+    if (typeof v === 'object') {
+      if (v.mode === 'mic') return 'Phone mic screening (hears sound, not vibration)';
+      const parts = [];
+      const ov = num(v.overall) != null ? num(v.overall) : num(v.value);
+      if (ov != null) parts.push(ov.toFixed(3) + ' in/s rms overall');
+      if (num(v.peakHz) != null) parts.push('largest peak about ' + num(v.peakHz) + ' Hz');
+      return parts.join(', ');
+    }
+    return String(v);
+  }
+  // Route readings: the route app keys them by check label, with units on the run's own copy of the checks (run.checks).
+  const READ_ALIAS = { temp: ['Temperature', '°F'], temperature: ['Temperature', '°F'], amps: ['Amps', 'A'], current: ['Amps', 'A'], vibration: ['Vibration', 'in/s'], ultrasonic: ['Ultrasonic', 'dB'] };
+  function runReadings(it, run, site) {
+    let r = it && it.readings;
+    if (Array.isArray(r)) return r.filter(x => x != null).map(x => typeof x === 'object' ? [x.label || x.name || 'Reading', [x.value, x.unit].filter(v => v !== '' && v != null).join(' ')] : ['Reading', String(x)]).filter(p => p[1] !== '');
+    if (!r || typeof r !== 'object') return [];
+    const checks = (Array.isArray(run.checks) && run.checks.length ? run.checks : (site && site.routeSetup && Array.isArray(site.routeSetup.checks) ? site.routeSetup.checks : [])).filter(c => c && c.label);
+    const byLabel = new Map(checks.map(c => [String(c.label).toLowerCase(), c]));
+    const has = v => v !== '' && v != null;
+    const show = (k, v) => {
+      const c = byLabel.get(String(k).toLowerCase()), a = READ_ALIAS[String(k).toLowerCase()];
+      if (v && typeof v === 'object') return [c ? c.label : k, [v.value, v.unit].filter(has).join(' ')];
+      if (c && c.type === 'pass') return [c.label, v === 'pass' ? 'pass' : v === 'fail' ? 'fail' : String(v)];
+      const unit = c ? c.unit : a ? a[1] : '';
+      const name = c ? c.label : a ? a[0] : /^[a-z]+[A-Z]/.test(k) ? String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, x => x.toUpperCase()) : k;
+      return [name, String(v) + (unit ? ' ' + unit : '')];
+    };
+    const keys = checks.map(c => c.label).filter(k => k in r).concat(Object.keys(r).filter(k => !byLabel.has(String(k).toLowerCase())));
+    return keys.filter(k => has(r[k]) && !(it.vib && String(k).toLowerCase() === 'vibration')).map(k => show(k, r[k])).filter(p => p[1] !== '');
+  }
+  function ncText(it, live) {
+    const why = String(it.ncReason || it.reason || '').trim(), note = String(it.notes || '').trim();
+    if (/^not reached$/i.test(why)) return 'Not reached on this run.' + (note ? ' ' + firstSentence(note) : '');
+    if (why) return 'Not checked: ' + why + '.' + (note ? ' ' + firstSentence(note) : '');
+    if (note) return 'Not checked: ' + firstSentence(note);
+    return live ? 'Not checked yet.' : 'Not checked this run.';
+  }
+
+  // ---------- shared blocks ----------
+  function head(title, sub, rows) {
+    const set = S.settings();
+    return `<header class="rp-head"><img src="../shared/ace-logo.png" alt="Ace Electric Motor and Pump"><div class="t"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></header>
+      <div class="rp-info">${rows.concat(prepBy() ? [['Prepared by', prepBy()]] : []).concat([['Ace contact', ACE.phone + ' · ' + ACE.web]])
+        .map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v || 'Not recorded')}</div>`).join('')}</div>`;
+  }
+  const sec = (title, body, cls, id) => `<section class="rp-sec ${cls || ''}"${id ? ` id="${id}"` : ''}><h2><span class="n"></span>${esc(title)}</h2>${body}</section>`;
+  function notesSec() { return `<section class="rp-sec" id="notesSec" hidden><h2><span class="n"></span>Notes</h2><div class="rp-notes" id="notesOut"></div></section>`; }
+  function signoff(recs) {
+    const set = S.settings();
+    return sec('Recommended actions', `<ul class="rp-recs">${recs.map(r => `<li>${r}</li>`).join('')}</ul>
+      <div class="rp-sign">${prepBy() ? `<p><b>Prepared by:</b> ${esc(prepBy())}${set.phone ? ' · ' + esc(set.phone) : ''}</p>` : ''}
+      <div class="lines"><div>Reviewed by</div><div>Date</div></div>
+      <div class="rp-contact"><b>${esc(ACE.company)}</b> · ${esc(ACE.address)} · ${esc(ACE.phone)} · www.${esc(ACE.web)}</div>
+      <p class="rp-foot-note">Readings are screening checks taken on site. They point to where a closer look is needed and are not a diagnosis. Ace analysts can review any result and confirm it with calibrated equipment.</p></div>`);
+  }
+  function countsBlock(counts) {
+    return `<div class="rp-counts">${ORDER.map(n => `<div style="--c:${LV(n).color}"><b>${counts[n] || 0}</b><span>${esc(LV(n).label)}</span></div>`).join('')}</div>`;
+  }
+  function spotsTable(m) {
+    const spots = (m.spots || []).filter(Boolean);
+    if (!spots.length) return '';
+    return `<div class="rp-wrap"><table class="rp-table"><thead><tr><th>Spot</th><th>Condition</th><th>Reading</th><th>Last checked</th></tr></thead><tbody>${spots.map(s => {
+      const l = s.last || null, n = l ? lvOf(l.level) : 0;
+      const rd = !l ? 'Not checked yet' : num(l.val) != null ? num(l.val).toFixed(3) + ' in/s rms' : l.mode === 'mic' ? 'Phone mic screening' : 'Phone screening';
+      return `<tr><td>${esc(s.name || 'Spot')}</td><td>${badge(n)}</td><td>${esc(rd)}</td><td>${esc(l ? fmtShort(l.t) : 'Never')}</td></tr>`;
+    }).join('')}</tbody></table></div><p class="rp-foot-note">Sensor readings are overall velocity in in/s rms. Phone mic readings compare each spot to its own normal sound and are not a vibration level.</p>`;
+  }
+  // Detail for one machine at WATCH IT or worse: finding, what to check, next step.
+  function machineDetail(m, cond) {
+    const bad = latestByTool(m).filter(e => e.level >= 3);
+    const findings = bad.map(e => `<p><b>${esc(S.TOOL_NAMES[e.tool] || 'Check')}, ${esc(fmtShort(e.t))}:</b> ${esc(e.text || 'Result at ' + LV(e.level).label + '.')}</p>`).join('');
+    const checks = [...new Set(bad.map(e => CHECK[e.tool] || CHECK.hub))];
+    const mic = bad.some(e => e.tool === 'vib' && e.data && e.data.mode === 'mic');
+    return `<div class="rp-m" style="--c:${cond.color}"><div class="hd"><h3>${esc(mName(m))}</h3>${badge(cond.n)}</div>
+      <div class="meta">${esc([typeLabel(m.type), mSub(m), nameplate(m)].filter(Boolean).join(' · '))}</div>
+      <p>The latest checks put this machine at <b>${esc(cond.label)}</b>.</p>${findings}
+      <dl><dt>What to check</dt><dd>${esc(checks.join(' '))}${mic ? ' This result came from a phone mic screening, which hears sound, not vibration.' : ''}</dd>
+      <dt>Next step</dt><dd>${esc(NEXT[cond.n] || NEXT[3])}</dd></dl>
+      ${(m.spots || []).some(s => s && s.last) ? '<div style="margin-top:8px">' + spotsTable(m) + '</div>' : ''}</div>`;
+  }
+  function costSec(list) {
+    const rows = list.map(m => ({ m, c: costOf(m) })).filter(x => x.c).sort((a, b) => b.c.annual - a.c.annual);
+    if (!rows.length) return '';
+    const total = rows.reduce((a, x) => a + x.c.annual, 0), anyExtra = rows.some(x => x.c.extra > 0);
+    return sec('Running cost', `<p>Estimated yearly electricity cost for ${plural(rows.length, 'machine')} with run data: <b>${money(total)}</b> a year.</p>
+      <div class="rp-wrap"><table class="rp-table"><thead><tr><th>Machine</th><th class="num">HP</th><th class="num">Hours a week</th><th class="num">kWh a year</th><th class="num">Cost a year</th>${anyExtra ? '<th class="num">Premium motor savings</th>' : ''}</tr></thead><tbody>
+      ${rows.map(({ m, c }) => `<tr><td>${esc(mName(m))}</td><td class="num">${c.hp ? esc(c.hp) : ''}</td><td class="num">${c.hpd ? Math.round(c.hpd * c.dpw) : ''}</td><td class="num">${c.kwh ? Math.round(c.kwh).toLocaleString('en-US') : ''}</td><td class="num">${money(c.annual)}</td>${anyExtra ? `<td class="num">${c.extra > 0 ? money(c.extra) : ''}</td>` : ''}</tr>`).join('')}
+      </tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${money(total)}</td>${anyExtra ? '<td></td>' : ''}</tr></tfoot></table></div>
+      <p class="rp-foot-note">Estimates use nameplate horsepower, run hours, load, efficiency and the power rate entered for each motor. Your power bill rate gives the closest figure.</p>`, 'rp-cost');
+  }
+  function message(title, text) {
+    mode = 'none';
+    $('report').innerHTML = `<div class="rp-msg"><h2>${esc(title)}</h2><p>${esc(text)}</p><p><a class="btn" href="../">Go to Home</a></p></div>`;
+    $('print').disabled = true; $('share').disabled = true; $('notesCard').hidden = true; $('help').hidden = true;
+    document.title = 'Report | Ace Reliability';
+  }
+
+  // ---------- site condition report ----------
+  function renderSite(site) {
+    mode = 'site'; ctx = { key: 'site:' + site.id, site };
+    const list = site.machines.map(m => ({ m, cond: S.condition(m), last: S.lastChecked(m) }))
+      .sort((a, b) => b.cond.n - a.cond.n || (b.cond.n ? (b.cond.t || 0) - (a.cond.t || 0) : 0) || mName(a.m).localeCompare(mName(b.m)));
+    const counts = {}; list.forEach(x => counts[x.cond.n] = (counts[x.cond.n] || 0) + 1);
+    const name = S.siteLabel(site), checked = list.filter(x => x.cond.n).length;
+    const attn = list.filter(x => x.cond.n >= 3), calm = list.filter(x => x.cond.n === 1 || x.cond.n === 2), notChecked = list.filter(x => !x.cond.n);
+    let summary;
+    if (!list.length) summary = `<p>No machines are saved for ${esc(name)} yet. Add machines and check them, then come back for the report.</p>`;
+    else {
+      const parts = [5, 4, 3, 2, 1].filter(n => counts[n]).map(n => `${counts[n]} ${esc(LV(n).label)}`);
+      summary = `<p>${checked} of ${plural(list.length, 'machine')} at ${esc(name)} ${checked === 1 ? 'has' : 'have'} a check from the last year${parts.length ? ': ' + parts.join(', ') : ''}.${notChecked.length ? ` ${plural(notChecked.length, 'machine')} ${notChecked.length === 1 ? 'has' : 'have'} no recent check.` : ''}</p>` +
+        (attn.length ? `<p><b>Needs attention:</b> ${attn.map(x => `${esc(mName(x.m))} (${esc(x.cond.label)})`).join(', ')}.</p>`
+          : checked ? '<p>Every machine checked is running normally. No action is needed right now.</p>' : '');
+    }
+    const table = list.length ? sec('Condition of each machine', `<div class="rp-wrap"><table class="rp-table" id="condTable"><thead><tr><th>Machine</th><th>Type</th><th>Condition</th><th>Last checked</th><th>Finding</th></tr></thead><tbody>
+      ${list.map(x => `<tr data-id="${esc(x.m.id)}" data-level="${x.cond.n}"><td><b>${esc(mName(x.m))}</b>${mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(typeLabel(x.m.type))}</td><td>${badge(x.cond.n)}</td><td>${esc(fmtShort(x.last))}</td>
+        <td class="finding">${esc(x.cond.n >= 3 ? (x.cond.text || 'See details below.') : x.cond.n ? CALM[x.cond.n] : x.last ? 'No check in the last year.' : 'Not checked yet.')}</td></tr>`).join('')}</tbody></table></div>`) : '';
+    const detail = attn.length ? sec('Machines that need attention', attn.map(x => machineDetail(x.m, x.cond)).join(''), 'pb', 'detailSec') : '';
+    const calmSec = calm.length || notChecked.length ? sec('Running normally', (calm.length ? `<p>These machines were fine at their last check. Keep them on the normal schedule.</p><ul class="rp-calm" id="calmList">${calm.map(x => `<li>${esc(mName(x.m))} · ${esc(x.cond.label)}</li>`).join('')}</ul>` : '<p>No machine has a normal check on record yet.</p>') +
+      (notChecked.length ? `<p style="margin-top:8px"><b>Not checked recently:</b> ${notChecked.map(x => esc(mName(x.m))).join(', ')}.</p>` : '')) : '';
+    const recs = attn.map(x => `<b>${esc(mName(x.m))}:</b> ${esc(NEXT[x.cond.n])}`);
+    if (notChecked.length) recs.push(`Check ${notChecked.length === 1 ? 'this machine' : 'these machines'} on the next round: ${esc(notChecked.map(x => mName(x.m)).join(', '))}.`);
+    if (!recs.length) recs.push('No action needed. Keep checking on the normal schedule.');
+    const custRows = [['Customer', site.customer || name], ['Site', name], ['Address', site.address], ['Report date', fmtDate(Date.now())]];
+    $('report').innerHTML = head('Machine Condition Report', name, custRows) + sec('Summary', summary + (list.length ? countsBlock(counts) : '')) + notesSec() + table + detail + calmSec + costSec(site.machines) + signoff(recs);
+    fileName = `ACE_${safeName(site.customer || name) || 'Site'}_Condition_Report_${isoDay()}`;
+    shareText = `Machine condition report: ${name}, ${fmtDate(Date.now())}.\n` + (attn.length ? 'Needs attention:\n' + attn.map(x => `- ${mName(x.m)}: ${x.cond.label}`).join('\n') : 'Every machine checked is running normally.') +
+      `\n${checked} of ${list.length} machines checked in the last year.`;
+    $('back').href = '../';
+    const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && r.finished && Array.isArray(r.items)).sort((a, b) => toMs(b.finished) - toMs(a.finished)).slice(0, 3);
+    const nav = $('runLinks');
+    nav.hidden = !runs.length;
+    nav.innerHTML = runs.length ? '<b>PM route reports</b>' + runs.map(r => `<a href="?site=${encodeURIComponent(site.id)}&amp;run=${encodeURIComponent(r.id)}">${esc(r.name || 'PM route')} · ${esc(fmtShort(r.finished))}</a>`).join('') : '';
+  }
+
+  // ---------- PM route run report ----------
+  function findRun(id, siteId) {
+    const pool = siteId && S.site(siteId) ? [S.site(siteId)].concat(S.sites().filter(s => s.id !== siteId)) : S.sites();
+    for (const s of pool) for (const r of (Array.isArray(s.routes) ? s.routes : [])) {
+      if (!r) continue;
+      if (r.id === id && Array.isArray(r.items)) return { run: r, route: r, site: s };
+      for (const x of (Array.isArray(r.runs) ? r.runs : [])) if (x && x.id === id) return { run: x, route: r, site: s };
+    }
+    return null;
+  }
+  function renderRun(found) {
+    const { run, route, site } = found;
+    mode = 'run'; ctx = { key: 'run:' + run.id, site, run };
+    const items = (run.items || []).map((it, i) => {
+      const m = S.find(it.machineId).machine, st = ROUTE[it.status] ? it.status : 'NC';
+      return { it, m, st, i, name: m ? mName(m) : (it.name || 'Machine no longer saved'), rd: runReadings(it, run, site) };
+    }).sort((a, b) => ROUTE[b.st].rank - ROUTE[a.st].rank || a.i - b.i);
+    const n = { OK: 0, WATCH: 0, ALERT: 0, NC: 0 }; items.forEach(x => n[x.st]++);
+    const done = items.length - n.NC, title = run.name || route.name || 'PM route', name = S.siteLabel(site);
+    const t0 = toMs(run.started), t1 = toMs(run.finished), mins = t0 && t1 && t1 > t0 ? Math.round((t1 - t0) / 60000) : null;
+    const flagged = items.filter(x => x.st === 'ALERT' || x.st === 'WATCH');
+    let summary = `<p>${done} of ${plural(items.length, 'machine')} on the ${esc(title)} route ${done === 1 ? 'was' : 'were'} checked on ${esc(fmtDate(run.started || run.finished))}${run.by ? ' by ' + esc(run.by) : ''}${mins ? `, in ${plural(mins, 'minute')}` : ''}.</p>`;
+    summary += flagged.length ? `<p><b>Needs attention:</b> ${flagged.map(x => `${esc(x.name)} (${esc(ROUTE[x.st].label)})`).join(', ')}.</p>`
+      : done ? '<p>Every machine checked on this run was fine. No action is needed right now.</p>' : '';
+    if (String(run.summary || '').trim()) summary += `<p>${esc(String(run.summary).trim())}</p>`;
+    if (!t1) summary += '<p>This run is still open. Machines not reached yet show as not checked.</p>';
+    const counts = `<div class="rp-counts">${['ALERT', 'WATCH', 'OK', 'NC'].map(s => `<div style="--c:${LV(ROUTE[s].n).color}"><b>${n[s]}</b><span>${esc(ROUTE[s].label)}</span></div>`).join('')}</div>`;
+    const table = items.length ? sec('Results', `<div class="rp-wrap"><table class="rp-table" id="runTable"><thead><tr><th>Machine</th><th>Type</th><th>Result</th><th>Time</th><th>Finding</th></tr></thead><tbody>
+      ${items.map(x => `<tr data-status="${x.st}"><td><b>${esc(x.name)}</b>${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${rbadge(x.st)}</td><td>${esc(fmtTime(x.it.t))}</td>
+        <td class="finding">${esc(x.st === 'OK' ? 'No issues found.' : x.st === 'NC' ? ncText(x.it, !t1) : firstSentence(x.it.notes) || 'See details below.')}${x.st !== 'NC' && x.rd.length ? `<small>${esc(x.rd.map(([k, v]) => k + ' ' + v).join(' · '))}</small>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>`) : sec('Results', '<p>This run has no machines on it.</p>');
+    let fig = 0;
+    const detail = flagged.length ? sec('Findings', flagged.map(x => {
+      const it = x.it, rd = x.rd, vt = vibText(it.vib), lv = ROUTE[x.st].n, caps = it.captions && typeof it.captions === 'object' ? it.captions : {};
+      const photos = (Array.isArray(it.photos) ? it.photos : []).filter(Boolean);
+      return `<div class="rp-m" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}</h3>${rbadge(x.st)}</div>
+        <div class="meta">${esc([x.m && typeLabel(x.m.type), x.m && mSub(x.m), x.m && nameplate(x.m), fmtTime(it.t)].filter(Boolean).join(' · '))}</div>
+        <dl>${rd.length ? `<dt>Readings</dt><dd>${rd.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</dd>` : ''}${vt ? `<dt>Vibration</dt><dd>${esc(vt)}</dd>` : ''}
+        ${(it.notes || '').trim() ? `<dt>Field note</dt><dd>${esc(it.notes.trim())}</dd>` : ''}${String(it.action || '').trim() ? `<dt>Action noted</dt><dd>${esc(String(it.action).trim())}</dd>` : ''}
+        <dt>What to check</dt><dd>${esc(CHECK.route)}</dd><dt>Next step</dt><dd>${esc(NEXT[lv])}</dd></dl>
+        ${photos.length ? `<div class="rp-photos">${photos.map(k => `<figure><div class="miss" data-blob="${esc(typeof k === 'string' ? k : k.key || '')}" data-cap="Figure ${++fig}. ${esc(x.name)}">Loading photo</div><figcaption>Figure ${fig}. ${esc(x.name)}${caps[typeof k === 'string' ? k : k.key] ? ': ' + esc(caps[typeof k === 'string' ? k : k.key]) : ''}</figcaption></figure>`).join('')}</div>` : ''}</div>`;
+    }).join(''), 'pb', 'detailSec') : '';
+    const recs = flagged.map(x => `<b>${esc(x.name)}:</b> ${esc(NEXT[ROUTE[x.st].n])}`);
+    const nc = items.filter(x => x.st === 'NC');
+    if (nc.length) recs.push(`Check on the next run: ${esc(nc.map(x => x.name).join(', '))}.`);
+    if (!recs.length) recs.push('No action needed. Run the route again on its normal schedule.');
+    $('report').innerHTML = head('PM Route Report', title, [['Customer', site.customer || name], ['Site', name], ['Run date', fmtDate(run.started || run.finished)], ['Walked by', run.by]]) +
+      sec('Summary', summary + counts) + notesSec() + table + detail + signoff(recs);
+    loadPhotos();
+    fileName = `ACE_${safeName(site.customer || name) || 'Site'}_PM_Route_${safeName(title)}_${localDay(t0)}`;
+    shareText = `PM route report: ${title}, ${name}, ${fmtDate(run.started || run.finished)}.\n${done} of ${items.length} checked. ${n.ALERT} CALL ACE, ${n.WATCH} WATCH IT, ${n.OK} GOOD, ${n.NC} not checked.` +
+      (flagged.length ? '\nNeeds attention:\n' + flagged.map(x => `- ${x.name}: ${ROUTE[x.st].label}`).join('\n') : '');
+    $('back').href = '../route/';
+  }
+  function firstSentence(t) { t = String(t || '').trim(); if (!t) return ''; const m = t.match(/^.*?[.!?](\s|$)/); const s = (m ? m[0] : t).trim(); return s.length > 140 ? s.slice(0, 137) + '...' : s; }
+  function loadPhotos() {
+    document.querySelectorAll('#report [data-blob]').forEach(el => {
+      const key = el.dataset.blob, miss = () => { el.textContent = 'Photo not saved on this phone'; };
+      if (!key) return miss();
+      let p; try { p = Promise.resolve(S.blobs.get(key)); } catch (e) { return miss(); }
+      p.then(v => {
+        let src = null;
+        const B = typeof Blob !== 'undefined' ? Blob : null;
+        if (B && v instanceof B) { src = URL.createObjectURL(v); urls.push(src); }
+        else if (typeof v === 'string' && /^(data:image\/|blob:)/.test(v)) src = v;
+        else if (v && typeof v === 'object') { if (B && v.blob instanceof B) { src = URL.createObjectURL(v.blob); urls.push(src); } else if (typeof v.data === 'string' && /^data:image\//.test(v.data)) src = v.data; }
+        if (!src) return miss();
+        const img = document.createElement('img'); img.src = src; img.alt = el.dataset.cap || 'Route photo'; img.onerror = miss;
+        el.replaceWith(img);
+      }).catch(miss);
+    });
+  }
+
+  // ---------- single machine report ----------
+  function renderMachine(m, site) {
+    mode = 'machine'; ctx = { key: 'm:' + m.id, site, m };
+    const cond = S.condition(m), last = S.lastChecked(m), name = mName(m);
+    let summary = `<p><b>${esc(name)}</b> is at ${badge(cond.n)} ${cond.n ? 'from its latest checks' : last ? 'because it has no check in the last year' : 'because it has not been checked yet'}. Last checked: ${esc(fmtDate(last))}.</p>`;
+    summary += cond.n >= 3 ? `<p><b>Next step:</b> ${esc(NEXT[cond.n])}</p>` : cond.n ? `<p>${esc(CALM[cond.n])}</p>` : '<p>Check this machine on the next round to set its starting point.</p>';
+    const facts = [['Type', typeLabel(m.type)], ['Tag', m.tag], ['Location', m.location], ['Horsepower', m.hp && m.hp + ' HP'], ['Speed', m.rpm && m.rpm + ' RPM'], ['Voltage', m.volts && m.volts + ' V'],
+      ['Run hours', m.hoursPerDay && `${m.hoursPerDay} h a day, ${m.daysPerWeek || 7} days a week`]].filter(r => r[1]);
+    const details = sec('Machine details', `<div class="rp-wrap"><table class="rp-table"><tbody>${facts.map(([k, v]) => `<tr><td style="width:34%"><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>`);
+    const detail = cond.n >= 3 ? sec('Findings', machineDetail(m, cond)) : '';
+    const spots = (m.spots || []).length && cond.n < 3 ? sec('Vibration spots', spotsTable(m)) : '';
+    const log = (m.log || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+    const hist = sec('History', log.length ? `<div class="rp-wrap"><table class="rp-table" id="histTable"><thead><tr><th>Date</th><th>Tool</th><th>Result</th><th>Note</th></tr></thead><tbody>${log.map(e => {
+      const lvl = e.level ? lvOf(e.level) : 0;
+      let note = e.text || '';
+      const ovr = e.data ? (num(e.data.overall) != null ? num(e.data.overall) : e.tool === 'vib' ? num(e.data.value) : null) : null;
+      if (lvl === 1 || lvl === 2) note = CALM[lvl] + (ovr != null ? ` Overall ${ovr.toFixed(3)} in/s rms.` : '');
+      return `<tr data-level="${lvl}"><td>${esc(fmtShort(e.t))}</td><td>${esc(S.TOOL_NAMES[e.tool] || 'Note')}</td><td>${lvl ? badge(lvl) : e.fixed ? '<span class="rb rb1">FIXED</span>' : e.status === 'NC' ? rbadge('NC') : ''}</td><td class="finding">${esc(note)}</td></tr>`;
+    }).join('')}</tbody></table></div>` : '<p>No history yet.</p>', 'pb', 'histSec');
+    const recs = cond.n >= 3 ? [`<b>${esc(name)}:</b> ${esc(NEXT[cond.n])}`] : cond.n ? ['No action needed. Keep checking on the normal schedule.'] : [`Check ${esc(name)} on the next round.`];
+    $('report').innerHTML = head('Machine Report', name, [['Customer', site.customer || S.siteLabel(site)], ['Site', S.siteLabel(site)], ['Machine', [name, m.tag && m.tag !== name ? m.tag : ''].filter(Boolean).join(' · ')], ['Report date', fmtDate(Date.now())]]) +
+      sec('Summary', summary) + notesSec() + details + detail + spots + costSec([m]) + hist + signoff(recs);
+    fileName = `ACE_${safeName(site.customer || S.siteLabel(site)) || 'Site'}_${safeName(name)}_Machine_Report_${isoDay()}`;
+    shareText = `Machine report: ${name} (${S.siteLabel(site)}), ${fmtDate(Date.now())}.\nCondition: ${cond.label}. Last checked: ${fmtDate(last)}.` + (cond.n >= 3 ? `\nNext step: ${NEXT[cond.n]}` : '');
+    $('back').href = UI.machineUrl(m.id);
+  }
+
+  // ---------- notes, numbering, toolbar ----------
+  function renumber() {
+    let i = 0; document.querySelectorAll('#report .rp-sec').forEach(s => { const n = s.querySelector('h2 .n'); if (n) n.textContent = s.hidden ? '' : ++i; });
+  }
+  function paintNotes() {
+    const t = $('notes').value, sec = $('notesSec'), out = $('notesOut');
+    if (!sec) return;
+    out.textContent = t.trim(); sec.hidden = !t.trim(); renumber();
+  }
+  function render() {
+    urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); urls = [];
+    $('print').disabled = false; $('share').disabled = false; $('notesCard').hidden = false; $('help').hidden = false; $('runLinks').hidden = true;
+    const mid = q.get('m'), rid = q.get('run'), sid = q.get('site');
+    if (mid) {
+      const f = S.find(mid);
+      if (!f.machine) return message('Machine not found', 'This machine is not saved on this phone. It may have been deleted, or the link came from another phone.');
+      renderMachine(f.machine, f.site);
+    } else if (rid) {
+      const f = findRun(rid, sid);
+      if (!f) return message('Route run not found', 'This route run is not saved on this phone. It may have been deleted, or the link came from another phone.');
+      renderRun(f);
+    } else {
+      const site = sid ? S.site(sid) : S.currentSite();
+      if (!site) return message('Site not found', 'This site is not saved on this phone. It may have been deleted, or the link came from another phone.');
+      renderSite(site);
+    }
+    $('notes').value = readNotes()[ctx.key] || '';
+    paintNotes();
+    document.title = (mode === 'run' ? 'PM route report' : mode === 'machine' ? 'Machine report' : 'Condition report') + ' | Ace Reliability';
+  }
+
+  $('notes').addEventListener('input', () => { saveNote(ctx.key, $('notes').value); paintNotes(); });
+  $('print').addEventListener('click', () => { if (typeof window.print === 'function') window.print(); });
+  let prevTitle = '';
+  window.addEventListener('beforeprint', () => { prevTitle = document.title; document.title = fileName; });
+  window.addEventListener('afterprint', () => { if (prevTitle) document.title = prevTitle; });
+  $('share').addEventListener('click', async () => {
+    const data = { title: document.title, text: shareText };
+    try {
+      if (navigator.share) { await navigator.share(data); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareText); UI.toast('Summary copied. Paste it in a text or email.'); return; }
+      UI.toast('Sharing is not available here. Use Print / Save as PDF.');
+    } catch (e) { if (e && e.name !== 'AbortError') UI.toast('Could not share. Use Print / Save as PDF.'); }
+  });
+  // Switching site from the header shows that site's condition report, whatever report was open.
+  window.addEventListener('ace:site', () => {
+    ['site', 'm', 'run'].forEach(k => q.delete(k));
+    try { history.replaceState(null, '', location.pathname); } catch (er) {}
+    render();
+  });
+  render();
+  window.AceReportPage = { render, costOf, findRun };
+})();
+</script></body></html>

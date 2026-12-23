@@ -1,0 +1,451 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../shared/ace.css"><title>Machine | Ace Reliability</title>
+<style>
+  .mhead { border-left: 6px solid var(--lv0); }
+  .mhead.c1 { border-left-color: var(--lv1); } .mhead.c2 { border-left-color: var(--lv2); } .mhead.c3 { border-left-color: var(--lv3); }
+  .mhead.c4 { border-left-color: var(--lv4); } .mhead.c5 { border-left-color: var(--lv5); }
+  .mhead h1 { margin: 0 0 2px; font-size: 1.45rem; overflow-wrap: anywhere; }
+  .mhead .sub { color: var(--muted); font-size: .92rem; margin: 0 0 12px; }
+  .finding { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .finding p { flex: 1 1 200px; margin: 0; color: var(--ink-2); }
+  .finding small { display: block; color: var(--muted); margin-top: 2px; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .acts .btn { min-height: 56px; justify-content: flex-start; padding: 0 14px; }
+  .acts .btn svg { width: 22px; height: 22px; color: var(--ace-red); flex: none; }
+  .acts .btn-primary svg { color: #fff; }
+  .acts .full { grid-column: 1 / -1; }
+  .np { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 10px; }
+  .np .field { margin: 0; }
+  .np .full { grid-column: 1 / -1; }
+  .np input.saved, .np textarea.saved, .np select.saved { border-color: var(--ok); }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .sec-head h2 { flex: 1; margin: 0; font-size: 1.15rem; }
+  .tl { list-style: none; margin: 0; padding: 0; }
+  .tl li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .tl li:first-child { border-top: 0; padding-top: 2px; }
+  .tl .ticon { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; color: var(--ink-2); }
+  .tl .ticon svg { width: 20px; height: 20px; }
+  .tl .tbody { flex: 1; min-width: 0; }
+  .tl .ttop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--muted); font-weight: 600; }
+  .tl .ttext { margin: 3px 0 0; overflow-wrap: anywhere; }
+  .spots .item { min-height: 56px; cursor: default; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kv div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .kv b { display: block; font-size: 1.2rem; }
+  .kv span { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .danger { color: var(--alert-ink); }
+  .acebox { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .acebox .row { flex-wrap: wrap; margin-bottom: 10px; }
+  .acebox .row .btn { flex: 1 1 150px; }
+  .acebox .btn svg { width: 22px; height: 22px; flex: none; }
+  .fixednote { margin: 10px 0 0; font-size: .9rem; color: var(--ink-2); }
+  .tl .tphoto { display: block; margin-top: 8px; max-width: min(100%, 280px); max-height: 220px; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
+  .spark { display: block; width: 100%; height: auto; color: var(--ink); margin: 6px 0 2px; overflow: visible; }
+  .spark .sl { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .spark .sp { fill: currentColor; }
+  .spark .lim { stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .spark .lim.w { stroke: var(--watch-ink); } .spark .lim.a { stroke: var(--alert-ink); }
+  .spark text { font: 800 10px var(--font); letter-spacing: .03em; }
+  .spark text.w { fill: var(--watch-ink); } .spark text.a { fill: var(--alert-ink); }
+  .sparkcap { font-size: .85rem; color: var(--ink-2); margin: 0 0 4px; }
+  .trend { padding: 10px 0; border-top: 1px solid var(--line); }
+  .trend:first-child { border-top: 0; padding-top: 0; }
+  .trend h3 { margin: 0; font-size: 1rem; }
+  .spots li { display: block; }
+  .spots .sparkwrap { padding: 0 14px 10px; }
+  .photo-pick { display: flex; flex-direction: column; gap: 8px; }
+  .photo-pick img { max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain; align-self: flex-start; }
+</style>
+</head>
+<body><main class="ace-main" id="main"><p class="muted">Loading machine...</p></main>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="machine" data-title="Machine"></script>
+<script>
+(function () {
+  'use strict';
+  const S = window.AceStore, UI = window.AceUI, esc = S.esc;
+  const main = document.getElementById('main');
+  const id = new URLSearchParams(location.search).get('id') || '';
+  const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
+    ['dd_fan', 'Direct-drive fan'], ['belt_fan', 'Belt-driven fan or blower'], ['gear', 'Gearbox drive'], ['comp', 'Air compressor']];
+  const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, 'Machine'])[1];
+  const P = {
+    vib: '<path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/>',
+    route: '<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/>',
+    map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>',
+    cost: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/>',
+    report: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>',
+    hub: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    fixed: '<path d="M20 6 9 17l-5-5"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
+  };
+  const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.hub}</svg>`;
+  const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'NOT CHECKED' };
+  const VIB_LIM = { warn: 0.07, alert: 0.18 };   // in/s rms, the vibration check's WATCH IT and CALL ACE points
+  let photoUrls = [];
+  const lvOf = v => typeof v === 'number' ? v : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0;
+  const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
+  const money = v => '$' + Math.round(v).toLocaleString('en-US');
+  // "3 days ago, Dec 20" so the date shows on a phone too (no hover needed).
+  const when = t => { const a = S.ago(t), d = new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); return /ago|now/.test(a) && Date.now() - t > 36e5 * 20 ? a + ', ' + d : a; };
+  let showAll = false;
+  window.__aceHandlesSite = true;
+  // Switching site from the header: stay if this machine is at that site, otherwise go to that site's machine list.
+  window.addEventListener('ace:site', e => {
+    const f = S.find(id), to = e.detail || S.currentSite();
+    if (f.site && to && f.site.id === to.id) return;
+    (window.__aceNav || (u => location.assign(u)))('../');
+  });
+
+  function render() {
+    const { machine: m, site } = S.find(id);
+    if (!m) {
+      document.title = 'Machine not found | Ace Reliability';
+      main.innerHTML = `<div class="card empty" id="notFound"><h1>Machine not found</h1>
+        <p>This machine isn't on this phone. It may have been deleted, or the link came from another phone.</p>
+        <a class="btn btn-primary" href="../">Go to Home</a></div>`;
+      return;
+    }
+    document.title = m.name + ' | Ace Reliability';
+    const c = S.condition(m), fx = lastFixed(m);
+    const lead = c.n >= 3 && c.text ? esc(c.text) : c.n ? (c.text ? esc(c.text) : 'Latest reading looks fine.')
+      : fx ? 'Marked fixed. The next check sets its condition.' : 'No readings yet. Run a vibration check or mark it on your PM route.';
+    const aceBox = c.n >= 3 ? `<div class="acebox" id="aceBox">
+          <div class="row"><a class="btn btn-primary" id="mailOne" href="#">${ic('mail')}Send to Ace</a>${c.n >= 4 ? `<a class="btn" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>` : ''}</div>
+          <button class="btn btn-block" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button></div>` : '';
+    main.innerHTML = `
+      <section class="card mhead c${c.n}" id="head">
+        <h1 id="mName">${esc(m.name)}</h1>
+        <p class="sub">${[typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site)].filter(Boolean).map(esc).join(' · ')}</p>
+        <div class="finding">${UI.level(c)}<p>${lead}${c.t ? `<small>${esc(S.TOOL_NAMES[c.tool] || '')} · ${esc(S.ago(c.t))}</small>` : fx ? `<small>${esc(S.ago(fx.t))}</small>` : ''}</p></div>
+        ${aceBox}
+      </section>
+
+      <div class="acts" id="acts">
+        <a class="btn btn-primary" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}Vibration check</a>
+        <a class="btn" href="${UI.toolUrl('route', m.id)}">${ic('route')}PM route</a>
+        <a class="btn" href="${UI.toolUrl('cost', m.id)}">${ic('cost')}Running cost</a>
+        <a class="btn" href="${UI.toolUrl('map', m.id)}">${ic('map')}Site map</a>
+        <a class="btn" href="../report/?m=${encodeURIComponent(m.id)}">${ic('report')}Report</a>
+        <button class="btn" type="button" id="noteBtn">${ic('camera')}Photo note</button>
+      </div>
+
+      <section class="card" aria-labelledby="hH"><div class="sec-head"><h2 id="hH">History</h2><small class="muted">${m.log.length} ${m.log.length === 1 ? 'entry' : 'entries'}</small></div>
+        <div id="timeline"></div></section>
+
+      <section class="card" aria-labelledby="vH"><div class="sec-head"><h2 id="vH">Vibration spots</h2></div><div id="spots"></div></section>
+
+      <section class="card" aria-labelledby="rH" id="routeTrends" hidden><div class="sec-head"><h2 id="rH">Route readings</h2></div><div id="rtList"></div></section>
+
+      <section class="card" aria-labelledby="cH"><div class="sec-head"><h2 id="cH">Running cost</h2></div><div id="cost"></div></section>
+
+      <section class="card" aria-labelledby="nH"><div class="sec-head"><h2 id="nH">Nameplate and details</h2><small class="muted">Saves as you type</small></div>
+        <form class="np" id="np" onsubmit="return false">
+          ${fld('name', 'Name', m.name, 'full', '')}
+          <div class="field full"><label for="f_type">Type</label><select id="f_type" data-k="type">${TYPES.map(([k, l]) => `<option value="${k}"${k === m.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}${TYPES.find(t => t[0] === m.type) ? '' : `<option value="${esc(m.type)}" selected>${esc(m.type)}</option>`}</select></div>
+          ${fld('tag', 'Tag or asset number', m.tag)}${fld('location', 'Location', m.location)}
+          ${fld('hp', 'HP', m.hp, '', 'decimal')}${fld('rpm', 'RPM', m.rpm, '', 'numeric')}
+          ${fld('volts', 'Volts', m.volts, '', 'numeric')}${fld('hoursPerDay', 'Hours a day', m.hoursPerDay, '', 'decimal')}
+          ${fld('daysPerWeek', 'Days a week', m.daysPerWeek, '', 'decimal')}<div></div>
+          <div class="field full"><label for="f_notes">Notes</label><textarea id="f_notes" data-k="notes">${esc(m.notes || '')}</textarea></div>
+        </form></section>
+
+      <section class="card" aria-labelledby="mH"><div class="sec-head"><h2 id="mH">Manage</h2></div>
+        <div class="stack">${c.n >= 3 ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Share with Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
+        <button class="btn btn-block btn-ghost danger" type="button" id="delBtn">Delete this machine</button></div></section>`;
+    renderTimeline(m); renderSpots(m); renderRouteTrends(m, site); renderCost(m); paintMail(m, site, c); wire(m);
+  }
+
+  function fld(k, label, v, cls, mode) {
+    const numeric = !!mode;
+    return `<div class="field ${cls || ''}"><label for="f_${k}">${esc(label)}</label><input id="f_${k}" data-k="${k}"${numeric ? ` data-num="1" inputmode="${mode}"` : ''} value="${esc(v == null ? '' : v)}" autocomplete="off"></div>`;
+  }
+
+  function badgeFor(e) {
+    if (e.fixed) return '<span class="lv lv1">FIXED</span>';
+    if (S.LEVELS[e.level]) return UI.level(e.level);
+    if (e.status && ROUTE_WORD[e.status]) return `<span class="lv lv0">${ROUTE_WORD[e.status]}</span>`;
+    return '';
+  }
+  const lastFixed = m => (m.log || []).filter(e => e && e.fixed).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || null;
+  const photoKey = e => e && e.data && typeof e.data.photo === 'string' && /^note:/.test(e.data.photo) ? e.data.photo : '';
+  const iconFor = e => e.fixed ? 'fixed' : photoKey(e) ? 'camera' : e.tool;
+  function loadPhotos(root) {
+    root.querySelectorAll('img[data-photo]').forEach(img => {
+      const miss = () => { const s = document.createElement('small'); s.className = 'muted'; s.textContent = 'Photo not on this phone'; img.replaceWith(s); };
+      let p; try { p = Promise.resolve(S.blobs.get(img.dataset.photo)); } catch (er) { return miss(); }
+      p.then(b => {
+        if (typeof Blob !== 'undefined' && b instanceof Blob && /^image\/(jpeg|png|webp)$/.test(b.type || 'image/jpeg')) { const u = URL.createObjectURL(b); photoUrls.push(u); img.src = u; }
+        else miss();
+      }).catch(miss);
+    });
+  }
+  function renderTimeline(m) {
+    const el = document.getElementById('timeline');
+    const list = m.log.slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+    if (!list.length) { el.innerHTML = '<p class="muted" style="margin:0">Nothing yet. Every reading, route mark and cost from any tool shows up here.</p>'; return; }
+    const shown = showAll ? list : list.slice(0, 25);
+    photoUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (er) {} }); photoUrls = [];
+    el.innerHTML = '<ul class="tl" id="tlUl">' + shown.map(e => {
+      const who = e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || 'Note';
+      return `<li data-tool="${esc(e.tool || '')}"${e.fixed ? ' data-fixed="1"' : ''}><span class="ticon" title="${esc(who)}">${ic(iconFor(e))}</span><div class="tbody">
+        <div class="ttop">${badgeFor(e)}<span>${esc(who)}</span><span>${e.t ? esc(when(e.t)) : ''}</span></div>
+        ${e.text ? `<p class="ttext">${esc(e.text)}</p>` : ''}${photoKey(e) ? `<img class="tphoto" data-photo="${esc(photoKey(e))}" alt="${esc('Photo note' + (e.text ? ': ' + String(e.text).slice(0, 80) : ''))}">` : ''}</div></li>`;
+    }).join('') + '</ul>' +
+      (list.length > shown.length ? `<button class="btn btn-ghost btn-block" type="button" id="tlMore">Show all ${list.length}</button>` : '');
+    const more = document.getElementById('tlMore'); if (more) more.onclick = () => { showAll = true; renderTimeline(m); };
+    loadPhotos(el);
+  }
+
+  function renderSpots(m) {
+    const el = document.getElementById('spots'), spots = Array.isArray(m.spots) ? m.spots : [];
+    if (!spots.length) { el.innerHTML = `<p class="muted">No vibration spots yet. The first check sets them up from the machine type.</p><a class="btn btn-block" href="${UI.toolUrl('vib', m.id)}">Start a vibration check</a>`; return; }
+    el.innerHTML = '<ul class="list spots">' + spots.map(s => {
+      const last = s.last || null, lv = last ? lvOf(last.level) : 0;
+      const val = last && typeof last.val === 'number' ? last.val.toFixed(3) + ' in/s' : last && last.mode === 'mic' ? 'phone mic' : last && last.mode === 'accel' ? 'phone motion sensor' : '';
+      const pts = (Array.isArray(s.hist) ? s.hist : []).filter(h => h && num(h.val) != null && num(h.t)).map(h => ({ t: num(h.t), v: num(h.val) }));
+      return `<li><div class="item"><span class="dot lv${lv}"></span><span class="grow"><b>${esc(s.name || 'Spot')}</b>
+        <small>${last ? [val, last.t ? S.ago(last.t) : ''].filter(Boolean).map(esc).join(' · ') : 'not checked yet'} · ${s.base ? 'normal saved' : 'no normal yet'}</small></span>
+        ${UI.level(lv)}</div>${pts.length >= 2 ? `<div class="sparkwrap">${spark({ pts, warn: VIB_LIM.warn, alert: VIB_LIM.alert, unit: 'in/s', digits: 3, name: (s.name || 'Spot') + ' vibration' })}</div>` : ''}</li>`;
+    }).join('') + '</ul>';
+  }
+
+  // ---------- trends ----------
+  // A small line of the last readings with the WATCH IT and CALL ACE limits drawn where they are known.
+  function spark(o) {
+    const pts = o.pts.slice().sort((a, b) => a.t - b.t).slice(-24), vals = pts.map(p => p.v);
+    const W = 320, H = 76, L = 4, R = 64, T = 8, B = 8;
+    const lims = [['w', 'WATCH IT', num(o.warn)], ['a', 'CALL ACE', num(o.alert)]].filter(x => x[2] != null);
+    let lo = Math.min(...vals, ...lims.map(x => x[2])), hi = Math.max(...vals, ...lims.map(x => x[2]));
+    if (o.zero !== false && lo > 0 && lo < hi * 0.6) lo = 0;
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.08; hi += pad; lo = Math.max(lo === 0 ? 0 : -Infinity, lo - pad);
+    const x = i => L + (pts.length < 2 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1)), y = v => T + (hi - v) * (H - T - B) / (hi - lo);
+    const f = v => v.toFixed(o.digits != null ? o.digits : (Math.abs(v) < 10 ? 1 : 0));
+    let svg = '';
+    lims.forEach(([k, lab, v]) => { const yy = y(v).toFixed(1); svg += `<line class="lim ${k}" x1="${L}" x2="${W - R + 4}" y1="${yy}" y2="${yy}"/><text class="${k}" x="${W - R + 8}" y="${(+yy + 3.5).toFixed(1)}">${lab}</text>`; });
+    svg += `<polyline class="sl" points="${pts.map((p, i) => x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ')}"/>`;
+    const li = pts.length - 1; svg += `<circle class="sp" cx="${x(li).toFixed(1)}" cy="${y(pts[li].v).toFixed(1)}" r="4.5"/>`;
+    const u = o.unit ? ' ' + o.unit : '', first = pts[0], lastP = pts[li];
+    const cap = `Last ${f(lastP.v)}${u}${pts.length > 1 ? `, was ${f(first.v)}${u} on ${new Date(first.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}. ${pts.length} ${pts.length === 1 ? 'reading' : 'readings'}.`;
+    const limCap = lims.length ? ' Limits: ' + lims.map(([, lab, v]) => `${lab} at ${f(v)}${u}`).join(', ') + '.' : '';
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.name + '. ' + cap + limCap)}">${svg}</svg><p class="sparkcap">${esc(cap)}</p>`;
+  }
+  // Numbers from the PM route runs at this site (temperature, amps, ultrasonic, vibration), keyed by check label.
+  function routeSeries(m, site) {
+    const series = new Map(), runs = (site && Array.isArray(site.routes) ? site.routes : []).filter(r => r && Array.isArray(r.items));
+    const setup = site && site.routeSetup && Array.isArray(site.routeSetup.checks) ? site.routeSetup.checks : [];
+    const add = (label, t, v, c) => {
+      const k = String(label); if (!series.has(k)) series.set(k, { label: k, pts: [], check: null });
+      const s = series.get(k); s.pts.push({ t, v }); if (c && (!s.check || t >= s.checkT)) { s.check = c; s.checkT = t; }
+    };
+    runs.forEach(r => {
+      const it = r.items.find(i => i && i.machineId === m.id); if (!it) return;
+      const t = num(it.t) || num(r.finished) || num(r.started); if (!t) return;
+      const checks = (Array.isArray(r.checks) && r.checks.length ? r.checks : setup).filter(c => c && c.label);
+      const rd = it.readings && typeof it.readings === 'object' && !Array.isArray(it.readings) ? it.readings : {};
+      Object.keys(rd).forEach(k => {
+        const c = checks.find(x => String(x.label).toLowerCase() === String(k).toLowerCase());
+        if (c && c.type && c.type !== 'number') return;
+        const v = num(rd[k]); if (v != null) add(c ? c.label : k, t, v, c);
+      });
+      if (it.vib && num(it.vib.overall) != null && !Object.keys(rd).some(k => /^vibration$/i.test(k) && num(rd[k]) != null))
+        add('Vibration', t, num(it.vib.overall), checks.find(x => /^vibration$/i.test(x.label)) || { label: 'Vibration', unit: 'in/s', warn: VIB_LIM.warn, alert: VIB_LIM.alert });
+    });
+    series.forEach(s => { if (!s.check) s.check = setup.find(c => c && String(c.label).toLowerCase() === s.label.toLowerCase()) || null; });
+    return [...series.values()].filter(s => s.pts.length);
+  }
+  function renderRouteTrends(m, site) {
+    const box = document.getElementById('routeTrends'), list = routeSeries(m, site);
+    box.hidden = !list.length; if (!list.length) return;
+    document.getElementById('rtList').innerHTML = list.map(s => {
+      const c = s.check || {}, unit = c.unit || (/^vibration$/i.test(s.label) ? 'in/s' : '');
+      const body = s.pts.length >= 2 ? spark({ pts: s.pts, warn: c.warn, alert: c.alert, unit, digits: /^vibration$/i.test(s.label) ? 3 : null, zero: /^vibration$/i.test(s.label), name: s.label })
+        : `<p class="sparkcap">${esc(s.pts[0].v + (unit ? ' ' + unit : ''))} on ${esc(new Date(s.pts[0].t).toLocaleDateString())}. The trend shows after the next route.</p>`;
+      return `<div class="trend" data-label="${esc(s.label)}"><h3>${esc(s.label)}</h3>${body}</div>`;
+    }).join('');
+  }
+
+  // Running cost as the cost tool saves it: m.cost = { annual, monthly, kwh, kw, inputs:{ hp, rpm, hoursPerDay, daysPerWeek, load, eff, rate, oldEff }, t }.
+  // Older or imported records may name the yearly figure cost or yearly, or keep the inputs flat; read those too.
+  // Falls back to the latest cost entry in the history. Same reading on the machine page and the report, so they agree.
+  function costOf(m) {
+    const n = v => { const x = typeof v === 'string' && v.trim() ? Number(v.replace(/[$,]/g, '')) : v; return typeof x === 'number' && isFinite(x) ? x : null; };
+    const first = (o, ks) => { if (!o || typeof o !== 'object') return null; for (const k of ks) { const v = n(o[k]); if (v != null) return v; } return null; };
+    const YEAR = ['annual', 'yearly', 'perYear', 'cost'];
+    let base = m && m.cost && typeof m.cost === 'object' ? m.cost : null, annual = first(base, YEAR), t = base && base.t;
+    if (!(annual > 0)) {
+      const e = ((m && m.log) || []).filter(x => x && x.tool === 'cost' && x.data).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
+      base = e ? e.data : null; annual = first(base, YEAR); t = e && e.t;
+      if (!(annual > 0)) return null;
+    }
+    const inp = base.inputs && typeof base.inputs === 'object' ? base.inputs : base;
+    const eff = first(inp, ['eff']), oldEff = first(inp, ['oldEff']);
+    let extra = first(base, ['extra']);
+    if (extra == null && eff > 0 && oldEff > 0 && oldEff < eff) extra = annual * (eff / oldEff - 1);
+    const hp = first(inp, ['hp']) || n(m.hp), hpd = first(inp, ['hoursPerDay']) || n(m.hoursPerDay), dpw = first(inp, ['daysPerWeek']) || n(m.daysPerWeek) || 7;
+    return { annual, yearly: annual, monthly: first(base, ['monthly']) || annual / 12, kwh: first(base, ['kwh', 'kwhYear']), kw: first(base, ['kw']),
+      rate: first(inp, ['rate']), hp, hpd, dpw, eff, extra: extra > 0 ? extra : null, t: t || null };
+  }
+
+  function renderCost(m) {
+    const el = document.getElementById('cost'), c = costOf(m);
+    if (!c) { el.innerHTML = `<p class="muted">Not worked out yet. It takes about a minute with the nameplate.</p><a class="btn btn-block" href="${UI.toolUrl('cost', m.id)}">Work out the running cost</a>`; return; }
+    const cells = [[money(c.annual), 'a year'], [money(c.monthly), 'a month']];
+    if (c.kwh != null) cells.push([Math.round(c.kwh).toLocaleString('en-US'), 'kWh a year']);
+    if (c.rate != null) cells.push(['$' + c.rate.toFixed(c.rate < 1 ? 3 : 2), 'per kWh']);
+    const basis = [c.hp ? c.hp + ' HP' : '', c.hpd ? `${c.hpd} h a day, ${c.dpw} days a week` : ''].filter(Boolean).join(', ');
+    el.innerHTML = `<div class="kv">${cells.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('')}</div>` +
+      `<p class="muted small" style="margin:10px 0 0">${esc(basis ? 'Based on ' + basis + '.' : 'Saved from the running cost tool.')}${c.t ? ' Worked out ' + esc(S.ago(c.t)) + '.' : ''}</p>` +
+      (c.extra ? `<p class="small" style="margin:6px 0 0">An older motor at the efficiency entered would cost about <b>${esc(money(c.extra))}</b> more a year.</p>` : '') +
+      `<a class="btn btn-block" style="margin-top:12px" href="${UI.toolUrl('cost', m.id)}">Open running cost</a>`;
+  }
+
+  function paintMail(m, site, c) {
+    const st = S.settings();
+    const recent = m.log.slice().sort((a, b) => b.t - a.t).filter(e => e.text).slice(0, 5);
+    const L = ['Hi Ace team,', '', `Can you take a look at this machine?`, '',
+      `${m.name}${m.tag ? ' (tag ' + m.tag + ')' : ''}`, `${typeLabel(m.type)} at ${S.siteLabel(site)}${site.customer ? ', ' + site.customer : ''}${m.location ? ', ' + m.location : ''}`,
+      [m.hp ? m.hp + ' HP' : '', m.rpm ? m.rpm + ' RPM' : '', m.volts ? m.volts + ' V' : ''].filter(Boolean).join(', '),
+      '', `Condition: ${c.label}${c.text ? '. ' + String(c.text).replace(/\s+/g, ' ') : ''}${c.t ? ' (' + (S.TOOL_NAMES[c.tool] || '') + ', ' + S.ago(c.t) + ')' : ''}`];
+    if (recent.length) { L.push('', 'Recent history:'); recent.forEach(e => L.push(`- ${new Date(e.t).toLocaleDateString()} ${e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || ''}: ${S.LEVELS[e.level] ? S.LEVELS[e.level].label + '. ' : ROUTE_WORD[e.status] ? ROUTE_WORD[e.status] + '. ' : ''}${String(e.text).replace(/\s+/g, ' ').slice(0, 140)}${photoKey(e) ? ' (photo on the phone)' : ''}`)); }
+    const photos = m.log.filter(e => photoKey(e) && !e.text).length;
+    if (photos) L.push('', `${photos} more ${photos === 1 ? 'photo' : 'photos'} on the phone. Ask me and I'll send ${photos === 1 ? 'it' : 'them'}.`);
+    if (m.notes) L.push('', 'Notes: ' + String(m.notes).replace(/\s+/g, ' ').slice(0, 300));
+    L.push('', 'Thanks,'); [st.who, st.company, st.phone].filter(Boolean).forEach(x => L.push(x));
+    let body = L.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\r\n'); if (body.length > 1800) body = body.slice(0, 1790) + '...';
+    const subject = c.n >= 3 ? `${m.name}: ${c.label}` : `${m.name}: condition update`;
+    document.getElementById('mailOne').href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  function wire(m) {
+    const form = document.getElementById('np');
+    form.querySelectorAll('[data-k]').forEach(inp => {
+      const save = () => {
+        const k = inp.dataset.k; let v = inp.value.trim();
+        if (inp.dataset.num) { v = num(v); if (v == null && inp.value.trim()) { inp.setCustomValidity('Numbers only'); inp.reportValidity && inp.reportValidity(); return; } inp.setCustomValidity(''); }
+        if (k === 'name' && !v) { inp.value = m.name; return; }
+        if (k === 'hoursPerDay' && v != null && (v < 0 || v > 24)) { UI.toast('Hours a day goes up to 24'); return; }
+        if (k === 'daysPerWeek' && v != null && (v < 0 || v > 7)) { UI.toast('Days a week goes up to 7'); return; }
+        if (m[k] === v || (m[k] == null && (v === '' || v == null))) return;
+        S.updateMachine(m.id, { [k]: v });
+        inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 1200);
+        if (k === 'name') { document.getElementById('mName').textContent = v; document.title = v + ' | Ace Reliability'; }
+        if (k === 'name' || k === 'type' || k === 'tag') { const sub = document.querySelector('.mhead .sub'); const { site } = S.find(m.id); sub.textContent = [typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site)].filter(Boolean).join(' · '); }
+        const { site } = S.find(m.id); paintMail(m, site, S.condition(m));
+      };
+      inp.addEventListener('change', save);
+      if (inp.tagName !== 'SELECT') { let tm; inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(save, 700); }); }
+    });
+    document.getElementById('delBtn').onclick = async () => {
+      const ok = await UI.confirm('Delete ' + m.name + '?', 'This removes the machine and all of its history from this phone. It can\'t be undone unless you have a backup.', 'Delete machine');
+      if (!ok) return;
+      // its photo notes and spot photos go too, so pictures don't pile up on the phone
+      const keys = m.log.map(photoKey).concat((Array.isArray(m.spots) ? m.spots : []).map(x => x && x.photoKey)).filter(k => typeof k === 'string' && /^(note|spot):/.test(k));
+      S.removeMachine(m.id); UI.toast('Machine deleted');
+      keys.forEach(k => { try { Promise.resolve(S.blobs.del(k)).catch(() => {}); } catch (er) {} });
+      main.innerHTML = `<div class="card empty" id="deleted"><h1>Deleted</h1><p>${esc(m.name)} is gone from this phone.</p><a class="btn btn-primary" href="../">Back to Home</a></div>`;
+      (window.__aceNav || (u => location.replace(u)))('../');
+    };
+    const fb = document.getElementById('fixedBtn'); if (fb) fb.onclick = () => fixedSheet(m);
+    document.getElementById('noteBtn').onclick = () => noteSheet(m);
+    document.getElementById('moveBtn').onclick = () => {
+      const from = S.find(m.id).site;
+      const sh = UI.sheet('Move ' + m.name, `<form><div class="field"><label for="mvS">Move it to</label><select id="mvS">${S.sites().filter(s => s !== from).map(s => `<option value="${esc(s.id)}">${esc(S.siteLabel(s))}</option>`).join('')}</select></div>
+        <p class="hint">Its history, readings and cost go with it.</p><button class="btn btn-primary btn-block" type="submit">Move</button></form>`);
+      sh.querySelector('form').onsubmit = e => { e.preventDefault(); const to = sh.querySelector('#mvS').value; S.moveMachine(m.id, to); UI.close(); render(); UI.toast('Moved to ' + S.siteLabel(S.site(to))); };
+    };
+  }
+
+  // ---------- close the loop: Mark as fixed ----------
+  function fixedSheet(m) {
+    const st = S.settings();
+    const sh = UI.sheet('Mark as fixed', `<form id="fixForm" novalidate>
+      <p class="muted" style="margin-top:0">This clears ${esc(m.name)} from Needs attention. The next check sets its condition again.</p>
+      <div class="field"><label for="fxWhat">What was done</label><textarea id="fxWhat" required placeholder="Replaced both bearings and realigned the coupling"></textarea></div>
+      <div class="field"><label for="fxWho">Who did it</label><input id="fxWho" value="${esc(st.who || '')}" autocomplete="name"></div>
+      <div class="field"><label for="fxJob">Ace job number (if Ace did the work)</label><input id="fxJob" autocomplete="off" inputmode="text"></div>
+      <p class="hint" id="fxErr" role="alert" style="color:var(--alert-ink)"></p>
+      <button class="btn btn-primary btn-block" type="submit">Mark as fixed</button></form>`);
+    sh.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      const v = k => sh.querySelector('#' + k).value.trim().replace(/\s+/g, ' ').slice(0, 400);
+      const what = v('fxWhat'), who = v('fxWho').slice(0, 80), job = v('fxJob').slice(0, 40);
+      if (!what) { sh.querySelector('#fxErr').textContent = 'Say what was done, in a few words.'; sh.querySelector('#fxWhat').focus(); return; }
+      const text = 'Marked fixed: ' + what.replace(/[.\s]+$/, '') + '.' + (who ? ' By ' + who + '.' : '') + (job ? ' Ace job ' + job + '.' : '');
+      S.log(m.id, { tool: 'hub', fixed: true, text, data: { what, who, job } });
+      UI.close(); render(); UI.toast(m.name + ' marked fixed');
+    };
+  }
+
+  // ---------- photo note ----------
+  const PHOTO_MAX = 1600;
+  // Downscale to about 1600 px on the long side as a JPEG. Falls back to the original picture if this phone can't redraw it.
+  function shrink(file) {
+    return new Promise(res => {
+      const keep = () => res(/^image\/(jpeg|png|webp)$/.test(file.type) && file.size < 12 * 1024 * 1024 ? file : null);
+      let probe = null; try { const pc = document.createElement('canvas'); probe = pc.toBlob && pc.getContext && pc.getContext('2d'); } catch (er) { probe = null; }
+      if (!probe) return keep();
+      let url; try { url = URL.createObjectURL(file); } catch (er) { return keep(); }
+      const img = new Image(), to = setTimeout(() => { img.onload = img.onerror = null; try { URL.revokeObjectURL(url); } catch (er) {} keep(); }, 8000);
+      img.onload = () => {
+        clearTimeout(to);
+        try {
+          const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) { URL.revokeObjectURL(url); return keep(); }
+          const k = Math.min(1, PHOTO_MAX / Math.max(w, h)), c = document.createElement('canvas');
+          c.width = Math.round(w * k); c.height = Math.round(h * k);
+          const g = c.getContext && c.getContext('2d'); if (!g || !c.toBlob) { URL.revokeObjectURL(url); return keep(); }
+          g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          c.toBlob(b => b ? res(b) : keep(), 'image/jpeg', 0.82);
+        } catch (er) { try { URL.revokeObjectURL(url); } catch (e2) {} keep(); }
+      };
+      img.onerror = () => { clearTimeout(to); URL.revokeObjectURL(url); keep(); };
+      img.src = url;
+    });
+  }
+  function noteSheet(m) {
+    let file = null, preview = null;
+    const sh = UI.sheet('Photo note', `<form id="noteForm" novalidate>
+      <div class="field photo-pick"><label class="btn btn-block" for="ntPhoto">Take or pick a photo</label>
+        <input id="ntPhoto" type="file" accept="image/*" capture="environment" class="sr-only"><img id="ntPrev" alt="Photo to save" hidden></div>
+      <div class="field"><label for="ntText">Note</label><textarea id="ntText" placeholder="Oil on the floor under the pump, about a cup a day"></textarea></div>
+      <p class="hint">Keep passwords, screens and faces out of photos. The photo stays on this phone.</p>
+      <p class="hint" id="ntErr" role="alert" style="color:var(--alert-ink)"></p>
+      <button class="btn btn-primary btn-block" type="submit">Save to history</button></form>`);
+    const inp = sh.querySelector('#ntPhoto'), prev = sh.querySelector('#ntPrev');
+    inp.onchange = () => {
+      file = inp.files && inp.files[0] || null;
+      if (preview) { try { URL.revokeObjectURL(preview); } catch (er) {} preview = null; }
+      if (file && !/^image\//.test(file.type)) { file = null; sh.querySelector('#ntErr').textContent = 'That file is not a photo.'; return; }
+      sh.querySelector('#ntErr').textContent = '';
+      if (file) { try { preview = URL.createObjectURL(file); prev.src = preview; prev.hidden = false; } catch (er) {} }
+    };
+    sh.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const text = sh.querySelector('#ntText').value.trim().slice(0, 1000), err = sh.querySelector('#ntErr');
+      if (!file && !text) { err.textContent = 'Add a photo or a note.'; return; }
+      const btn = sh.querySelector('button[type="submit"]'); btn.disabled = true;
+      let key = '';
+      if (file) {
+        const blob = await shrink(file);
+        if (!blob) { err.textContent = 'This photo could not be saved. Try a JPEG or PNG.'; btn.disabled = false; return; }
+        key = 'note:' + m.id + ':' + S.uid();
+        try { await S.blobs.put(key, blob); }
+        catch (er) { err.textContent = 'This phone could not store the photo. Free up some space and try again.'; btn.disabled = false; return; }
+      }
+      if (preview) { try { URL.revokeObjectURL(preview); } catch (er) {} }
+      S.log(m.id, Object.assign({ tool: 'hub', text }, key ? { data: { photo: key } } : {}));
+      UI.close(); render(); UI.toast(key ? 'Photo note saved' : 'Note saved');
+    };
+  }
+
+  S.on((d, src) => { if (src === 'remote') render(); });
+  window.AceMachine = { render, spark, routeSeries };
+  render();
+})();
+</script></body></html>

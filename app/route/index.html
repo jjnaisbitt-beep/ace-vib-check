@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="../shared/ace.css"><title>PM route | Ace Reliability</title>
+<style>
+  /* PM route page. Built on the shared Ace look (../shared/ace.css). */
+  .rt-hero { text-align: left; }
+  .rt-hero h1 { margin-bottom: 4px; }
+  .rt-prog { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; margin: 10px 0 6px; }
+  .rt-prog div { height: 100%; background: var(--ace-red); transition: width .3s; }
+  .rt-top { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top)); z-index: 20; background: var(--bg); margin: -16px -16px 12px; padding: 10px 16px 8px; border-bottom: 1px solid var(--line); }
+  .rt-top .row { flex-wrap: nowrap; }
+  .rt-top b { font-size: 1.05rem; }
+  .rt-top .btn { min-height: var(--tap, 48px); padding: 0 14px; flex: none; }
+  .rt-machine h2 { margin: 0; font-size: 1.45rem; }
+  .rt-meta { color: var(--muted); font-size: .92rem; margin-top: 2px; }
+  .rt-last { font-size: .88rem; color: var(--muted); margin-top: 6px; }
+  .crit { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 999px; border: 2px solid var(--accent-ink); color: var(--accent-ink); font-weight: 800; font-size: .8rem; flex: none; }
+  .crit.c-B { border-color: var(--ink-2); color: var(--ink-2); } .crit.c-C { border-color: var(--control-line); color: var(--muted); }
+  .rt-due { margin: 0 0 10px; font-weight: 700; }
+  .rt-due.late { color: var(--watch-ink); }
+  .rt-cond { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 4px solid var(--lv3); font-size: .92rem; font-weight: 600; }
+  .rt-cond .hint { font-weight: 400; margin: 2px 0 0; }
+  .rt-warn { color: var(--watch-ink); font-weight: 600; }
+  .rt-ace h2 { margin-top: 0; }
+  .rt-status { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 6px; }
+  .rt-status button { min-height: 64px; padding: 4px 2px; border-radius: 14px; border: 2px solid var(--control-line); background: var(--surface); color: var(--ink); font: 800 .95rem/1.15 var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rt-status button[aria-pressed="true"].s-OK { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .rt-status button[aria-pressed="true"].s-WATCH { background: var(--watch); border-color: var(--watch); color: #2b1d00; }
+  .rt-status button[aria-pressed="true"].s-ALERT { background: var(--alert); border-color: var(--alert); color: #fff; }
+  .rt-status button[aria-pressed="true"].s-NC { background: var(--nc); border-color: var(--nc); color: #fff; }
+  .st { display: inline-block; padding: 3px 10px; border-radius: 999px; font: 800 .72rem/1.4 var(--font); letter-spacing: .04em; color: #fff; background: var(--line-2); white-space: nowrap; }
+  .st.s-OK { background: var(--ok); } .st.s-WATCH { background: var(--watch); color: #2b1d00; } .st.s-ALERT { background: var(--alert); } .st.s-NC { background: var(--nc); }
+  .st.s-todo { background: transparent; color: var(--muted); border: 1px solid var(--control-line); }
+  .rt-hint { color: var(--watch-ink); font-weight: 600; font-size: .9rem; margin: 4px 0 8px; }
+  .rt-readings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  @media (max-width: 360px) { .rt-readings { grid-template-columns: 1fr; } }
+  .rt-readings .field { margin-bottom: 10px; }
+  .rt-readings label small { font-weight: 500; color: var(--muted); }
+  .up { color: var(--alert-ink); font-weight: 800; } .down { color: var(--ok-ink); font-weight: 800; }
+  .rt-vib { border: 1px dashed var(--control-line); border-radius: var(--radius-sm); padding: 12px; margin: 6px 0 14px; }
+  .rt-vib .big { font-size: 1.5rem; font-weight: 800; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
+  .thumb { position: relative; }
+  .thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); display: block; background: var(--surface-2); }
+  .thumb input { min-height: 48px; padding: 6px 8px; margin-top: 4px; }
+  .thumb .x { position: absolute; top: 4px; right: 4px; width: 48px; height: 48px; border-radius: 24px; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 1.1rem; cursor: pointer; }
+  .rt-bar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 40; display: grid; grid-template-columns: 1fr 2fr; gap: 10px;
+    padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--line); }
+  .rt-bar .btn { min-height: 56px; font-size: 1.05rem; }
+  body.rt-walking .ace-main { padding-bottom: 96px; }
+  /* On the walk the Back / Next bar gets the bottom of the screen: no app nav one slip below Next machine. */
+  @media (max-width: 899px) {
+    body.rt-walking .ace-nav { display: none; }
+    body.rt-walking .rt-bar { bottom: 0; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    body.rt-walking.ace-app, body.rt-walking .ace-app { padding-bottom: env(safe-area-inset-bottom); }
+  }
+  @media (min-width: 900px) { .rt-bar { left: 92px; bottom: 0; } }
+  .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+  .counts div { border-radius: 12px; padding: 10px 2px; color: #fff; font-weight: 700; font-size: .78rem; }
+  .counts b { display: block; font-size: 1.6rem; line-height: 1.1; }
+  .c-OK { background: var(--ok); } .c-WATCH { background: var(--watch); color: #2b1d00 !important; } .c-ALERT { background: var(--alert); } .c-NC { background: var(--nc); }
+  .mini { display: inline-flex; gap: 4px; flex: none; }
+  .mini span { min-width: 24px; height: 24px; border-radius: 12px; font: 800 .75rem/24px var(--font); text-align: center; color: #fff; padding: 0 6px; }
+  .order-btn { min-width: 48px; }
+  .rt-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 22px 0 8px; }
+  .rt-section-head h2 { margin: 0; }
+  details > summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; }
+  /* Gloved thumbs: every small button on this page keeps the full 48 px touch target. */
+  #routeMain .btn-sm, .ace-sheet .btn-sm { min-height: var(--tap, 48px); }
+  .check-row { display: flex; align-items: center; gap: 10px; }
+  .check-row .grow small { display: block; color: var(--muted); }
+</style>
+</head>
+<body><main class="ace-main" id="routeMain"><p class="empty">Loading your route…</p></main>
+<input id="rtPhoto" type="file" accept="image/*" multiple hidden>
+<input id="rtWav" type="file" accept=".wav,audio/wav,audio/x-wav,audio/*" hidden>
+<input id="rtImport" type="file" accept=".json,application/json" hidden>
+<script src="../shared/store.js"></script>
+<script src="../shared/shell.js" data-page="route" data-title="PM route"></script>
+<script src="vib.js"></script>
+<script src="route-crypto.js"></script>
+<script src="route.js"></script>
+</body></html>

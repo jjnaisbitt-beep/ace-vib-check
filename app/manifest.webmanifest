@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Ace Reliability",
+  "short_name": "Ace",
+  "description": "Maintenance tools from Ace Electric Motor & Pump Co.: vibration check, PM route, site map and motor running cost. Works without signal on the plant floor.",
+  "lang": "en-US",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#BF1E2E",
+  "background_color": "#F3F3F4",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Vibration check", "short_name": "Vibration", "description": "Check a machine's vibration", "url": "vibration/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "PM route", "short_name": "Route", "description": "Walk the PM route", "url": "route/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Site map", "short_name": "Site map", "description": "See machines on the site map", "url": "sitemap/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Running cost", "short_name": "Cost", "description": "Yearly cost to run a motor", "url": "cost/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

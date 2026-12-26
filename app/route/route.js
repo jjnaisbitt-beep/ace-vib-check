@@ -764,7 +764,7 @@
       : `<div class="rt-res none"><span class="band"></span><div class="grow"><div class="k">${esc(sp.name !== 'Machine' ? sp.name : 'This machine')}</div><div class="why">No sensor reading here yet.</div><div class="rt-side" data-side>${sideHtml(pt)}</div></div>${canListen() ? `<button class="btn btn-sm" type="button" data-act="rec-again" aria-label="Record 10 seconds of vibration on ${esc(mName(m) + (multi ? ', ' + sp.name : ''))}">Record</button>` : ''}</div>`;
     // Sensor beside meter, big, as the number is keyed in (tablet only: the side-by-side JJ compares against the Betavib).
     const sv = v && graded(v) && isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '';
-    const cmp = sv ? `<div class="rt-cmp" aria-hidden="true"><div><small>Sensor, in/s rms</small><b>${esc(sv)}</b></div><div><small>${esc(tool)}, in/s</small><b data-cmpm>${has(mt.val) ? esc(mt.val) : '–'}</b></div></div>` : '';
+    const cmp = sv ? `<div class="rt-cmp" aria-hidden="true"><div><small>${isSample(v) ? 'SAMPLE (made up), in/s rms' : 'Sensor, in/s rms'}</small><b>${esc(sv)}</b></div><div><small>${esc(tool)}, in/s</small><b data-cmpm>${has(mt.val) ? esc(mt.val) : '–'}</b></div></div>` : '';
     return `<div class="rt-vib">${tile}</div>${cmp}
       <div class="rt-meter" data-mid="${esc(m.id)}" data-spot="${esc(sp.id)}">
         <div class="rt-mlab"><label for="rtMeter">${multi || sp.name !== 'Machine' ? 'Meter at ' + esc(sp.name) : 'Meter reading'}<span class="sr"> (in/s) from the handheld meter, kept apart from the sensor</span></label>
@@ -849,6 +849,13 @@
   }
   const hasVibCheck = run => (run.checks || []).some(c => c.label === 'Vibration');
   const warnBox = t => `<div class="notice warn rt-warn" role="note">${esc(t)}</div>`;
+  // Made-up readings (the claude.ai preview's sample sensor, vib.sample) are marked wherever they show or leave the phone.
+  const isSample = v => !!(v && typeof v === 'object' && v.sample === true);
+  const itemSample = (it, m) => !!it && (isSample(it.vib) || (m ? ptsOf(it, m) : (Array.isArray(it.points) ? it.points : [])).some(p => p && isSample(p.vib)));
+  const runSample = run => !!run && (run.items || []).some(it => itemSample(it));
+  const SAMPLE_TAG = '<span class="rt-sample" title="Sample reading: made up, not measured">SAMPLE</span>';
+  // What goes in front of anything that leaves the phone: the sample plant's note (store.sampleNote), else a note when the run holds made-up readings.
+  const sampleNote = (s, ms, run) => (S.sampleNote ? S.sampleNote(s, ms) : s && s.demo ? 'SAMPLE, made-up data. ' : '') || (runSample(run) ? 'Some readings are SAMPLE readings (made up, not measured). ' : '');
   const pointText = v => [v.dir ? { H: 'horizontal', V: 'vertical', A: 'axial' }[v.dir] : '', v.mount].filter(Boolean).join(', ');
   // The handheld meter's number beside the sensor's: what makes the side-by-side work.
   function sideHtml(pt) {
@@ -858,7 +865,7 @@
   // The machine's spots as big chips: tap one, then Record 10 s and the meter box are for that spot. Each chip says what it has.
   // A phone-mic reading shows "not graded" with no check mark: that spot still needs a sensor reading.
   const chipLine = (m, p) => { const v = p && p.vib, mt = p && p.meter;
-    return [v ? (graded(v) ? Number(v.overall).toFixed(3) + ' ' + WORD[vibLevel(v.overall, v.twoXoverOneX, m)] : NOT_SENSOR[v.ungraded] ? 'not graded, record again' : 'not graded') : 'to do', mt && has(mt.val) ? 'meter ' + esc(mt.val) : ''].filter(Boolean).join(' · '); };
+    return [v ? (isSample(v) ? 'SAMPLE ' : '') + (graded(v) ? Number(v.overall).toFixed(3) + ' ' + WORD[vibLevel(v.overall, v.twoXoverOneX, m)] : NOT_SENSOR[v.ungraded] ? 'not graded, record again' : 'not graded') : 'to do', mt && has(mt.val) ? 'meter ' + esc(mt.val) : ''].filter(Boolean).join(' · '); };
   // What Record 10 s will do: record the picked spot, or, right after a reading there, move on and record the next one.
   function recSpot(run, m, it) {
     const sp = selSpot(it, m);
@@ -874,7 +881,7 @@
     const v = pt && pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
     if (!v) return '';
     const where = pointText(v), taken = hhmm(v.t || it.t);
-    const k = `${sp ? esc(sp.name) + ': sensor' : 'Sensor reading'}${taken ? ' · taken ' + esc(taken) + (where ? ', ' + esc(where) : '') : ''}`;
+    const k = `${isSample(v) ? SAMPLE_TAG + ' ' : ''}${sp ? esc(sp.name) + (isSample(v) ? ': sample reading' : ': sensor') : isSample(v) ? 'Sample reading, made up' : 'Sensor reading'}${taken ? ' · taken ' + esc(taken) + (where ? ', ' + esc(where) : '') : ''}`;
     const warns = (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
     const again = `<div class="rt-again">${inSpot ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again" aria-label="Record again: 10 seconds of vibration on ${esc(mName(m) + (sp ? ', ' + sp.name : ''))}">Record again</button>`}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
     const num = isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '0.000';
@@ -975,11 +982,12 @@
   }
   // Email to Ace (settings.mail) listing each flagged machine with its status, notes and recommended action.
   function mailBody(s, run, flagged) {
-    const n = counts(run), L = ['Hi Ace team,', '',
+    const note = sampleNote(s, flagged.map(x => x.m), run).trim();
+    const n = counts(run), L = ['Hi Ace team,', '', ...(note ? [note, ''] : []),
       `These machines were flagged on the PM route "${run.name}" at ${S.siteLabel(s)}${run.finished ? ' on ' + fmtDate(run.finished) : ''}${run.by ? ' (walked by ' + run.by + ')' : ''}:`, ''];
     flagged.forEach(({ m, it, ov }) => {
       const lv = itemVibLevel(it), rd = readingText(run, it);
-      L.push(`- ${m.name || 'Machine'}${m.tag ? ' (' + m.tag + ')' : ''}${m.location ? ', ' + m.location : ''}: ${LABEL[it.status]}${ov ? ' (marked by the tech). Readings: ' + RG.overWords(ov) : ''}.`
+      L.push(`- ${m.name || 'Machine'}${m.tag ? ' (' + m.tag + ')' : ''}${m.location ? ', ' + m.location : ''}${itemSample(it, m) ? ' [SAMPLE reading, made up]' : ''}: ${LABEL[it.status]}${ov ? ' (marked by the tech). Readings: ' + RG.overWords(ov) : ''}.`
         + (rd ? ' ' + rd + '.' : lv ? ' Vibration ' + WORD[lv] + '.' : '')
         + (it.notes ? ' Notes: ' + String(it.notes).replace(/\s+/g, ' ').slice(0, 300) + (/[.!?]$/.test(it.notes.trim()) ? '' : '.') : '')
         + (it.action ? ' Recommended action: ' + String(it.action).replace(/\s+/g, ' ').slice(0, 200) + (/[.!?]$/.test(it.action.trim()) ? '' : '.') : ''));
@@ -991,7 +999,7 @@
   }
   function mailHref(s, run, flagged) {
     const to = String(S.settings().mail || 'j.naisbitt@aceelectricmotor.com').trim();
-    const subject = `${S.siteLabel(s)}: ${flagged.length} machine${flagged.length > 1 ? 's' : ''} flagged on the PM route`;
+    const subject = sampleNote(s, flagged.map(x => x.m), run) + `${S.siteLabel(s)}: ${flagged.length} machine${flagged.length > 1 ? 's' : ''} flagged on the PM route`;
     return `mailto:${encodeURIComponent(to).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(s, run, flagged))}`;
   }
   // Six count tiles: CALL ACE, FIX SOON, WATCH IT, OKAY, GOOD, Not checked. A zero is an outline, so the real ones stand out.
@@ -1014,10 +1022,10 @@
     const flagged = rows.filter(x => x.it.status === 'WATCH' || x.it.status === 'ALERT' || x.ov).sort(sev), anyAlert = flagged.some(x => x.it.status === 'ALERT' || (x.ov && x.ov.n >= 5));
     const done = list.filter(m => (item(run, m.id) || {}).status).length;
     const flagRow = x => { const why = critReasons(x.m, x.it), g = grade5(x.it, x.m);
-      return `<li><button class="item rt-row" data-act="goto" data-id="${esc(x.m.id)}"><span class="grow"><b>${esc(x.m.name)}</b>
+      return `<li><button class="item rt-row" data-act="goto" data-id="${esc(x.m.id)}"><span class="grow"><b>${esc(x.m.name)}</b>${itemSample(x.it, x.m) ? ' ' + SAMPLE_TAG : ''}
         <small>${[why.length ? why.join('; ') : '', x.ov ? 'Readings: ' + RG.overWords(x.ov) : '', x.it.status === 'NC' && x.it.ncReason ? x.it.ncReason : '', x.it.action ? 'Action: ' + x.it.action : ''].filter(Boolean).map(esc).join(' · ') || esc([x.m.tag, x.m.location].filter(Boolean).join(' · '))}</small></span>
         ${g != null && g > 0 ? U.level(g) : stTag(x.it.status)}</button></li>`; };
-    const notes = `${gone ? `<p class="hint" style="margin-top:10px">${gone} ${gone > 1 ? 'entries are for machines' : 'entry is for a machine'} no longer saved on this phone. ${gone > 1 ? 'They stay' : 'It stays'} in the counts and the report.</p>` : ''}
+    const notes = `${runSample(run) ? '<p class="hint" data-sample-note style="margin-top:10px">' + SAMPLE_TAG + ' readings on this route are made up (the preview has no mic). They are marked in the report and every export.</p>' : ''}${gone ? `<p class="hint" style="margin-top:10px">${gone} ${gone > 1 ? 'entries are for machines' : 'entry is for a machine'} no longer saved on this phone. ${gone > 1 ? 'They stay' : 'It stays'} in the counts and the report.</p>` : ''}
         ${overs.length ? `<div class="notice warn rt-over" data-over>Readings above the status you gave: ${overs.map(x => `<b>${esc(x.m.name || x.m.tag || 'Machine')}</b> (you marked ${esc(LABEL[x.it.status])}; readings: ${esc(RG.overWords(x.ov))})`).join('; ')}. ${overs.length > 1 ? 'They go' : 'It goes'} to Ace with the flagged machines.</div>` : ''}`;
     if (!run.finished) {
       // Still to do: one row per machine with what is missing, each a tap away. Spots left out first, then machines not walked yet.
@@ -1261,7 +1269,7 @@
         ctl.done = true; stopLive(); document.removeEventListener('visibilitychange', onVis);
         if (document.body.contains(sh)) U.close();
         active = null;
-        await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings });
+        await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, sample: r.sample });
       } catch (e) {
         stopLive(); ready(); document.removeEventListener('visibilitychange', onVis);
         const open = document.body.contains(sh), off = ctl.hidden || document.hidden;
@@ -1342,7 +1350,7 @@
       // While the phone works the reading out, the walk already shows the spot's result step: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id };
       if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }
-      try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, pre }); }
+      try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, sample: r.sample, pre }); }
       finally { if (st.busy) { st.busy = null; if (st.view === 'walk' && st.mId === m.id && !(st.rec && !st.rec.done)) { st.flash = sp.id; render(); } } }
     } catch (e) {
       stopLive(); if (mine()) st.rec = null; st.busy = null; document.removeEventListener('visibilitychange', onVis);
@@ -1452,6 +1460,7 @@
       if (ctx.resume) await ctx.resume();
     } catch (e) { try { ctx.close(); } catch (_) { /* already closed */ } throw e; }
     const track = stream.getAudioTracks()[0], label = (track && track.label) || '', settings = (track && track.getSettings && track.getSettings()) || {};
+    const sample = !!(track && track.aceSample);   // the artifact preview's made-up sensor (tools/artifact/artifact-mode.js), never a real input
     if (ctl && ctl.onInput) { try { ctl.onInput(label); } catch (e) { /* only for the live view */ } }
     const src = ctx.createMediaStreamSource(stream), skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate);
     const x = new Float64Array(need), x2 = new Float64Array(need), two = (settings.channelCount || 2) > 1;
@@ -1475,7 +1484,7 @@
         if (d2) got2 = true;
         for (let i = 0; i < d.length && n < need; i++, n++) if (n >= 0) { x[n] = d[i]; x2[n] = d2 ? d2[i] : d[i]; }
         tick(Math.max(0, n) / need);
-        if (n >= need) { clearTimeout(guard); stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings }); }
+        if (n >= need) { clearTimeout(guard); stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings, sample }); }
       };
       if (worklet) node.port.onmessage = e => Array.isArray(e.data) ? take(e.data[0], e.data[1]) : take(e.data);
       else node.onaudioprocess = e => { const b = e.inputBuffer; take(b.getChannelData(0), b.numberOfChannels > 1 ? b.getChannelData(1) : null); };
@@ -1657,6 +1666,7 @@
     const set = setup(s); if (!set.checks.some(c => c.label === 'Vibration')) set.checks.push(mkCheck(VIB));
     if (p.rpmTyped && p.rpm > 0) m.rpm = p.rpm;   // typed in the recording sheet: kept on the machine
     const extra = src.live ? { live: true, file: 'Live, ' + out.seconds + ' s' } : { file: src.file || 'recording.wav' };
+    if (src.sample) extra.sample = true;   // a made-up reading (artifact preview): kept, and labelled SAMPLE wherever it shows or leaves the phone
     if (micWarn) extra.micWarn = micWarn;
     else if (src.live) {
       const ts = src.settings || {};
@@ -1682,6 +1692,7 @@
       scale: out.scale, rpm: out.rpm || null, rpmSource: out.rpmSource || 'none', overall: out.overall, units: 'sample x fsG = acceleration in g',
       input: extra.input, dir: extra.dir || null, mount: extra.mount || null, notRunning: !!extra.notRunning };
     if (extra.ungraded) meta.ungraded = extra.ungraded;
+    if (extra.sample) meta.sample = true;
     askPersist();
     let saved = false;
     try { await S.blobs.put(key, new Blob([AceVib.toWav(pick.x, Math.round(sr), meta)], { type: 'audio/wav' })); extra.wav = key; saved = true; }
@@ -1740,7 +1751,7 @@
       st.step = notRunning ? 'status' : null; st.animate = true; st.busy = null;
       refresh();
     }
-    const lv = pt.vib.level5, where = multi ? sp.name + ': ' : '';
+    const lv = pt.vib.level5, where = (isSample(pt.vib) ? 'Sample reading (made up). ' : '') + (multi ? sp.name + ': ' : '');
     // On the walk the next step itself is the confirmation; a toast only says what the screen doesn't (an error, a moved value,
     // a reading saved after the walk moved elsewhere).
     const then = here && next && goNow ? ' Next: ' + next.name + '.' : '';
@@ -1776,7 +1787,7 @@
     const wavs = new Set(); run.items.forEach(i => [i.vib].concat(Array.isArray(i.points) ? i.points.map(p => p && p.vib) : []).forEach(v => { if (v && typeof v.wav === 'string' && v.wav) wavs.add(v.wav); }));
     for (const k of wavs) { try { const b = await S.blobs.get(k); if (b) recordings[k] = await toDataURL(b); } catch (e) { /* missing recording: skip */ } }
     return { schema: 'ace-route-run/1', recordings, exported: new Date().toISOString(),
-      site: { id: s.id, name: s.name || '', customer: s.customer || '', address: s.address || '' },
+      site: { id: s.id, name: s.name || '', customer: s.customer || '', address: s.address || '', ...(s.demo ? { demo: true } : {}) },
       machines: s.machines.filter(m => ids.has(m.id)).map(m => { const c = clone(m); delete c.log; delete c.spots; delete c.map; delete c.cost; return c; }),
       run: clone(run), photos };
   }
@@ -1798,7 +1809,7 @@
   }
   async function importBundle(b) {
     let s = S.site(b.site.id);
-    if (!s) s = S.addSite({ id: b.site.id, name: b.site.name || 'Imported site', customer: b.site.customer || '', address: b.site.address || '' });
+    if (!s) s = S.addSite({ id: b.site.id, name: b.site.name || 'Imported site', customer: b.site.customer || '', address: b.site.address || '', ...(b.site.demo === true ? { demo: true } : {}) });
     else S.setCurrentSite(s.id);
     (b.machines || []).forEach(bm => { if (!S.machine(bm.id)) { const m = clone(bm); m.log = []; S.addMachine(s.id, m); } });
     ensureRuns(s);
@@ -1904,11 +1915,12 @@
     const pts = list.flatMap(m => ptsOf(item(run, m.id), m));
     const checks = run.checks || [], anyVib = pts.some(p => p.vib), anyMeter = pts.some(p => p.meter && has(p.meter.val)), anySpot = list.some(m => multiOf(m, item(run, m.id)));
     // Sensor and handheld meter side by side: the sensor's overall, then the meter's, each in its own columns.
-    const VIBH = ['Vibration grade', 'Sensor overall (in/s rms)', 'Sensor taken at (UTC)', 'Sensor direction', 'Sensor mounting', 'Sensor channel used', 'Vibration largest peak (Hz)', 'Vibration 1x (Hz)', 'Vibration 2x / 1x', 'Vibration recording'];
+    const anySample = pts.some(p => isSample(p.vib));
+    const VIBH = ['Vibration grade', 'Sensor overall (in/s rms)', 'Sensor taken at (UTC)', 'Sensor direction', 'Sensor mounting', 'Sensor channel used', 'Vibration largest peak (Hz)', 'Vibration 1x (Hz)', 'Vibration 2x / 1x', 'Vibration recording', ...(anySample ? ['SAMPLE reading (made up)'] : [])];
     const head = ['Machine', 'Tag', 'Type', 'Location', 'Criticality', 'Spare', 'Status', 'Not checked reason', ...checks.map(c => c.label + (c.unit ? ` (${c.unit})` : '')), 'Notes', 'Recommended action',
       ...(anySpot ? ['Spot'] : []), ...(anyVib ? VIBH : []), ...(anyMeter ? ['Meter reading (in/s)', 'Meter', 'Meter point'] : [])];
     const vibCols = (v, m) => [v.notRunning ? 'Not graded (not running)' : !graded(v) ? 'Not graded' : WORD[vibLevel(v.overall, v.twoXoverOneX, m)] || '', v.overall, v.t ? new Date(v.t).toISOString() : '', v.dir || '', v.mount || '',
-      v.input ? v.input.used : (v.scale || ''), v.peakHz, v.oneXHz, v.twoXoverOneX, v.file];
+      v.input ? v.input.used : (v.scale || ''), v.peakHz, v.oneXHz, v.twoXoverOneX, v.file, ...(anySample ? [isSample(v) ? 'SAMPLE, made up' : ''] : [])];
     const rows = list.flatMap(m => {
       const it = item(run, m.id) || { readings: {} }, r = rinfo(m), multi = multiOf(m, it);
       const each = multi ? ptsOf(it, m) : [{ spot: '', vib: it.vib, meter: it.meter }];
@@ -1921,7 +1933,7 @@
       });
     });
     const csv = '\ufeff' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
-    return saveFile(new Blob([csv], { type: 'text/csv' }), `${slug(S.siteLabel(s))}_${dayStr(run.finished || run.started)}_readings.csv`);
+    return saveFile(new Blob([csv], { type: 'text/csv' }), `${s.demo || anySample ? 'SAMPLE_' : ''}${slug(S.siteLabel(s))}_${dayStr(run.finished || run.started)}_readings.csv`);
   }
 
   // ---------- events ----------

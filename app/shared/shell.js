@@ -67,9 +67,9 @@
   function paintChip() {
     const chip = document.querySelector('.site-chip'), c = chip && chip.querySelector('span');
     if (!c || !S) return;
-    const full = S.siteLabel(S.currentSite());
-    c.textContent = shortName(full); chip.title = full;
-    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !/\(sample/i.test(full);
+    const st = S.currentSite(), full = S.siteLabel(st);   // the SAMPLE tag follows site.demo (and any older copy named "(sample ...)")
+    c.textContent = shortName(full); chip.title = full + (st && st.demo ? ' (sample, made-up data)' : '');
+    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !(st && st.demo) && !/\(sample/i.test(full);
     fitChip();
   }
   function fitChip() {

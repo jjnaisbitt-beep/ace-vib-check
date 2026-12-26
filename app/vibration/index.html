@@ -1117,7 +1117,9 @@ $('sampleBtn').onclick = async () => {
   catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
   liveHold = !!live; unlockCheck(); if($('check').hidden || cur.id !== m.id || spot.id !== sp.id){ liveStop(); if(!$('check').hidden) renderCheck(); return; }   // left the screen while it ran
   const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; V().mode = 'sensor'; V().probe = false;   // not saved: put back right after
-  try{ finish(rec, null, null, { t:Date.now(), who:'', sample:true }); } finally { V().mode = keep.mode; V().fsG = keep.fsG; V().probe = keep.probe; }
+  // On the sample plant the made-up reading replays the machine's last check, so its own earlier checks are what it is compared with (the trend).
+  const past = m.demo && S.currentSite().demo ? (sp.hist || []).filter(p => p.mode === 'sensor' && p.val != null).slice(0, -1) : null;
+  try{ finish(rec, null, null, { t:Date.now(), who:'', sample:true, past }); } finally { V().mode = keep.mode; V().fsG = keep.fsG; V().probe = keep.probe; }
 };
 $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   try{ const buf = await f.arrayBuffer(); let w = AceVib.parseWav(buf);
@@ -1378,8 +1380,8 @@ function finish(w, micLabel, file, rv, rec, running){
     if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; } }
   catch(e){ liveStop(); renderCheck(); stateCard(e.message); return; }
   w.input = inputOf(w, micLabel, rec, r);
-  const t = rv ? rv.t : Date.now(), prev = sample ? null : spot.last;
-  const histBefore = sample ? [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
+  const t = rv ? rv.t : Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : spot.last;
+  const histBefore = sample ? rv.past || [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
   if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
   if(r.ungraded) pt.ungraded = r.ungraded;
   if(!rv && r.ungraded){ spot.hist = histBefore.concat(pt); save(); }   // kept in the history (with its recording), but the spot's last grade stays
@@ -1411,7 +1413,7 @@ function finish(w, micLabel, file, rv, rec, running){
   $('rWhyBox').open = false; $('rWhyBox').hidden = !(ins.why || ins.ref || M.length); $('rWhySum').textContent = calm ? 'More about this reading' : 'Why we think so';
   // The pattern: "Looks most like" (or "Could be" when the fit is loose) and at most one "Also possible". The fit is kept as data-pct for Ace's tools, never shown.
   $('rMatch').innerHTML = M.length ? '<h3>Pattern</h3>' + M.slice(0, 2).map((x, i) => `<div class="mrow" data-pct="${x.pct}"><em>${i ? 'Also possible' : x.pct >= 50 ? 'Looks most like' : 'Could be'}</em> <span>${esc(x.name)}</span></div>`).join('') + '<p>A pattern, not a diagnosis. Ace can confirm it.</p>' : '';
-  last.match = M; last.ins = ins; last.trend = sample ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
+  last.match = M; last.ins = ins; last.trend = sample && !rv.past ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   last.sample = sample;
   $('rWhere').textContent = (sample ? SAMPLE + ' · ' : '') + cur.name + ' · ' + spot.name;
   if(r.ungraded){
@@ -1423,7 +1425,7 @@ function finish(w, micLabel, file, rv, rec, running){
       + (r.scale === 'none' ? ' · scale not confirmed (one channel)' : '') + ` · ${r.seconds} s`;
   } else {
     $('rNum').textContent = 'Phone mic';
-    $('rSay').textContent = DO[r.status] + (r.first && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
+    $('rSay').textContent = DO[r.status] + (r.first && !sample && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
     $('rDetail').textContent = `Phone mic · knock score ${r.impact} (smooth is about 3)` + (r.sImp > 1 ? `, level ${r.sImp}` : '') + (r.change != null ? ` · ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` : r.probeMismatch ? ` · normal was saved ${r.probeMismatch} the probe, not compared` : ' · no normal saved yet') + ` · sound level ${r.level} dB (relative) · ${r.seconds} s at ${Math.round(w.sr / 100) / 10} kHz` + (r.probe ? ' · probe on' : '') + '. A phone mic hears sound in the air, not vibration, so it flags knocks, tones and changes from normal, not an in/s number.';
   }
   const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel) || (r.scale === 'A' || r.scale === 'B'), q = signalQuality(w.x), st = (rec && rec.settings) || {};

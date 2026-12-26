@@ -346,6 +346,7 @@
   }
 
   function paintMail(m, site, c) {
+    if (site.demo && !m.demo) site = { name: 'My machines', customer: '' };   // a real machine added while the sample plant was open
     const st = S.settings();
     const recent = m.log.slice().sort((a, b) => b.t - a.t).filter(e => e.text).slice(0, 5);
     const L = ['Hi Ace team,', '', `Can you take a look at this machine?`, '',
@@ -359,7 +360,7 @@
     if (m.notes) L.push('', 'Notes: ' + String(m.notes).replace(/\s+/g, ' ').slice(0, 300));
     L.push('', 'Thanks,'); [st.who, st.company, st.phone].filter(Boolean).forEach(x => L.push(x));
     let body = L.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\r\n'); if (body.length > 1800) body = body.slice(0, 1790) + '...';
-    const subject = c.n >= 3 ? `${m.name}: ${c.label}` : c.over ? `${m.name}: readings say ${c.over.label}` : `${m.name}: condition update`;
+    const subject = (S.sampleNote ? S.sampleNote(site, [m]) : '') + (c.n >= 3 ? `${m.name}: ${c.label}` : c.over ? `${m.name}: readings say ${c.over.label}` : `${m.name}: condition update`);
     document.getElementById('mailOne').href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 

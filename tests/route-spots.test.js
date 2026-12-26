@@ -58,7 +58,7 @@ async function load(query, opts) {
       Object.defineProperty(w.navigator, 'wakeLock', { configurable: true, value: { request: async () => { calls.wake++; return { release: async () => {}, addEventListener() {} }; } } });
       if (opts.noMic) return;
       Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({
-        getAudioTracks: () => [{ label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) }],
+        getAudioTracks: () => [{ label: opts.label || 'Digiducer 333D06 USB', aceSample: !!opts.aceSample, getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) }],
         getTracks: () => [{ stop() {} }] }) } });
       class FakeAC {
         constructor() { this.sig = state.next; this.sampleRate = this.sig ? this.sig.sr : 48000; this.destination = {}; }
@@ -402,6 +402,38 @@ test('F10, F11, C12, F13: screen kept on while walking, storage warning, storage
   const css = fs.readFileSync(path.join(SITE, 'app/route/index.html'), 'utf8');
   assert.match(css, /html\.rt-bright \{ color-scheme: light; --bg: #F3F3F4; --surface: #FFFFFF;/);
   P.w.close();
+});
+
+// ---------- build 2, MUST-FIX B: the preview's made-up sensor is never saved as real ----------
+test('Sample sensor (artifact preview, track.aceSample): the reading is kept as vib.sample and marked on the walk, review, mail and WAV', async () => {
+  const P = await load('', { aceSample: true, label: 'Sample sensor (made up)' });
+  P.start();
+  const a = await P.record(sig(4), 'm1', 'a');
+  assert.equal(a.vib.sample, true, 'vib.sample kept on the route point');
+  assert.match(P.q('.rt-spot[data-spot="a"] small').textContent.trim(), /^SAMPLE /, 'the spot chip says SAMPLE');
+  assert.match(P.toast() + P.q('.rt-vib').textContent, /Sample reading/i, 'the walk says sample reading');
+  assert.ok(P.q('.rt-vib .rt-sample'), 'the reading tile has the SAMPLE tag');
+  const b = await P.w.AceStore.blobs.get(a.vib.wav), ab = await new Promise(r => { const fr = new P.w.FileReader(); fr.onload = () => r(fr.result); fr.readAsArrayBuffer(b); }), meta = AceVib.readMeta(ab) || {};
+  assert.equal(meta.sample, true, 'the WAV notes say sample');
+  const run = P.runNow(), s = P.data().sites[0], m = s.machines.find(x => x.id === 'm1'), it = P.itemOf('m1');
+  const body = P.w.AceRoute.mailBody(s, run, [{ m, it, ov: null }]);
+  assert.match(body, /SAMPLE readings? \(made up|SAMPLE, made-up data/, 'Send to Ace says sample up top');
+  assert.match(body, /\[SAMPLE reading, made up\]/, 'and on the machine line');
+  P.click('.rt-top [data-act="review"]');
+  assert.ok(P.q('[data-sample-note]'), 'review says the route has made-up readings');
+  P.click('[data-act="finish"]'); await sleep(20); if (P.q('.ace-sheet [data-yes]')) { P.click('.ace-sheet [data-yes]'); await sleep(20); }
+  let csv = null, name = ''; P.w.__aceRouteSaveFile = async (bl, n) => { name = n || ''; csv = await new Promise(r => { const fr = new P.w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(bl); }); };
+  P.click('[data-act="csv"]'); await sleep(10); if (P.q('.ace-sheet [data-yes]')) P.click('.ace-sheet [data-yes]'); await waitFor(() => csv, 3000, 'csv');
+  assert.match(csv.split('\r\n')[0], /SAMPLE reading \(made up\)/, 'the readings CSV has a SAMPLE column');
+  assert.match(csv, /SAMPLE, made up/, 'and the made-up row says so');
+  P.w.close();
+  // a real sensor: no sample flag anywhere
+  const R = await load('');
+  R.start();
+  const r = await R.record(sig(1), 'm1', 'a');
+  assert.ok(!r.vib.sample, 'a real reading is not a sample');
+  assert.doesNotMatch(R.q('.rt-spot[data-spot="a"] small').textContent, /SAMPLE/);
+  R.w.close();
 });
 
 run();

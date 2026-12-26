@@ -31,8 +31,9 @@
 
   // ---------- numbers ----------
   // In-place radix-2 FFT on re/im arrays of length 2^k (as in AceVib). The butterflies and their twiddles (a running product, stage by stage) are
-  // the plain textbook ones, bit for bit; only the order they are worked in is quicker: short stages in blocks that fit the
+  // the plain textbook ones, number for number; only the order they are worked in is quicker: short stages in blocks that fit the
   // processor's cache, two stages in one pass, and each stage's twiddles kept for the next call.
+  // real true: im is all zeros coming in, so it needs no sorting and the first two stages are a few additions.
   const TW = {}, BLOCK = 1 << 12;
   function twid(len) {
     if (TW[len]) return TW[len];
@@ -62,14 +63,21 @@
       re[d] = br - tr; im[d] = bi - ti; re[b] = br + tr; im[b] = bi + ti;
     }
   }
+  function first4(re, im, from, to) {   // the stages 2 and 4, with nothing in im yet
+    const B = twid(4), vr = B.c[1], vi = B.s[1];
+    for (let i = from; i < to; i += 4) {
+      const a = re[i], b = re[i + 1], c = re[i + 2], d = re[i + 3], ar = a + b, br = a - b, er = c + d, fr = c - d, tr = fr * vr, ti = fr * vi;
+      re[i] = ar + er; re[i + 2] = ar - er; re[i + 1] = br + tr; im[i + 1] = ti; re[i + 3] = br - tr; im[i + 3] = -ti;
+    }
+  }
   function stages(re, im, from, to, len, top) { for (; len * 2 <= top; len <<= 2) stage2(re, im, from, to, len); if (len <= top) stage1(re, im, from, to, len); }
-  function fft(re, im) {
-    const n = re.length, m = Math.min(n, BLOCK);
+  function fft(re, im, real) {
+    const n = re.length, m = Math.min(n, BLOCK), quick = real === true && n >= 4;
     for (let i = 1, j = 0; i < n; i++) {
       let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
-      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; if (!quick) { t = im[i]; im[i] = im[j]; im[j] = t; } }
     }
-    for (let i = 0; i < n; i += m) stages(re, im, i, i + m, 2, m);
+    for (let i = 0; i < n; i += m) { if (quick) first4(re, im, i, i + m); stages(re, im, i, i + m, quick ? 8 : 2, m); }
     stages(re, im, 0, n, m << 1, n);
   }
   const pow2floor = n => { let p = 1; while (p * 2 <= n) p *= 2; return p; };
@@ -99,7 +107,7 @@
       const { w, s } = flat ? flattop(nf) : hann(nf); this.s = s;
       let mean = 0; for (let i = 0; i < nf; i++) mean += x[st + i]; mean /= nf;
       for (let i = 0; i < nf; i++) { re[i] = (x[st + i] - mean) * w[i]; im[i] = 0; }
-      fft(re, im);
+      fft(re, im, true);
       for (let k = 0; k <= nf / 2; k++) P[k] += re[k] * re[k] + im[k] * im[k];
       segs++; st += nf >> 1; return false;
     }, s: 0, out: null };
@@ -135,7 +143,7 @@
       const { w } = hann(ln);
       let mean = 0; for (let i = 0; i < ln; i++) mean += x[st + i]; mean /= ln;
       for (let i = 0; i < ln; i++) { re[i] = (x[st + i] - mean) * w[i]; im[i] = 0; }
-      fft(re, im);
+      fft(re, im, true);
       const c = new Float32Array(all + 1);
       for (let k = 1; k <= all; k++) { const p = re[k] * re[k] + im[k] * im[k], f = k * df; c[k] = mic ? 10 * Math.log10(p + 1e-20) : (f < F_LO ? -400 : 10 * Math.log10(p / (f * f) + 1e-30)); }
       cols.push(c); st += hop; return false;
@@ -337,7 +345,7 @@
     const out = {}, info = {};
     const only = Array.isArray(o.only) && o.only.length ? o.only : null;
     [['wave', waveform], ['spec', spectrum], ['tf', timeFreq]].filter(([name]) => !only || only.includes(name)).forEach(([name, fn]) => {
-      const c = mk(Math.round(W * sc), Math.round(H * sc)), g = c.getContext('2d');
+      const c = mk(Math.round(W * sc), Math.round(H * sc)), g = c.getContext('2d', { willReadFrequently: true });   // read back below: drawn in memory at once
       if (!g) throw new Error('No canvas');
       g.setTransform(sc, 0, 0, sc, 0, 0);
       info[name] = fn(g, W, H, x, sr, fsG, { rpm: o.rpm, scale: sc, fmax: o.fmax });

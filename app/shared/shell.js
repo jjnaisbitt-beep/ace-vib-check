@@ -36,7 +36,7 @@
     const tag = document.querySelector('main h1') ? 'div' : 'h1';
     h.innerHTML = `<a class="logo" href="${APP}" aria-label="Ace Reliability home"><img src="${APP}shared/ace-logo.png" alt="" width="40" height="40"></a>
       <${tag} class="title">${esc(title)}<small>Ace Reliability</small></${tag}>
-      ${me.hasAttribute('data-nosite') || !S ? '' : '<button class="site-chip" type="button" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span></span><span class="sr-only">, switch site</span></button>'}`;
+      ${me.hasAttribute('data-nosite') || !S ? '' : '<button class="site-chip" type="button" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span></span><em class="tag" hidden>SAMPLE</em><span class="sr-only">, switch site</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'}`;
     document.body.prepend(h);
     // skip link: first thing a keyboard or switch user reaches; moves focus to the page content without touching the URL hash
     const main = document.querySelector('main');
@@ -53,9 +53,31 @@
     n.innerHTML = NAV.map(([k, label, href]) => `<a href="${APP}${href}"${k === page ? ' aria-current="page"' : ''}>${svg(k)}<span>${label}</span></a>`).join('');
     document.body.append(n);
     const chip = h.querySelector('.site-chip');
-    if (chip) { paintChip(); chip.onclick = siteSheet; S.on(paintChip); }
+    if (chip) {
+      paintChip(); chip.onclick = siteSheet; S.on(paintChip);
+      // The title never truncates; the chip gives way. When its name would show only a few letters, it becomes a pin.
+      if (window.ResizeObserver) try { new ResizeObserver(fitChip).observe(h); } catch (e) { /* old browsers keep the ellipsis */ }
+      window.addEventListener('resize', fitChip);
+    }
   }
-  function paintChip() { const c = document.querySelector('.site-chip span'); if (c && S) c.textContent = S.siteLabel(S.currentSite()); }
+  // The chip shows the short site name: "Valley Foods (sample plant)" shows "Valley Foods" (plus a SAMPLE tag on wider screens).
+  // The full name stays in the site sheet and the chip's tooltip.
+  const shortName = n => { const t = String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || String(n || ''); };
+  function paintChip() {
+    const chip = document.querySelector('.site-chip'), c = chip && chip.querySelector('span');
+    if (!c || !S) return;
+    const full = S.siteLabel(S.currentSite());
+    c.textContent = shortName(full); chip.title = full;
+    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !/\(sample/i.test(full);
+    fitChip();
+  }
+  function fitChip() {
+    const chip = document.querySelector('.site-chip'), c = chip && chip.querySelector('span');
+    if (!c) return;
+    chip.classList.remove('icon-only');
+    // under about 4 letters showing (or the text is cut and very narrow): pin only
+    if (c.clientWidth && c.clientWidth < 44 && c.scrollWidth > c.clientWidth) chip.classList.add('icon-only');
+  }
 
   function siteSheet() {
     const cur = S.currentSite();

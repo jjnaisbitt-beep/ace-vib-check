@@ -410,7 +410,8 @@
     else { const n = sr * secs, a = new Float32Array(n), b = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; a[i] = 0.0012 * Math.sin(2 * Math.PI * 29.67 * t) + 0.0004 * Math.sin(2 * Math.PI * 59.3 * t) + 0.0002 * (Math.random() - 0.5); b[i] = a[i] * 1.99; } chs = [a, b]; }
     const n = chs[0].length, buf = ctx.createBuffer(2, n, sr);
     buf.getChannelData(0).set(Float32Array.from(chs[0])); buf.getChannelData(1).set(Float32Array.from(chs[1] || chs[0]));
-    const src = ctx.createBufferSource(); src.buffer = buf;
+    // Looped from the end of the set-down: a slow phone that takes longer to collect its 10 seconds never runs out of signal.
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = Math.min(0.5, (n / sr) / 4); src.loopEnd = n / sr;
     const dest = ctx.createMediaStreamDestination(); dest.channelCount = 2; dest.channelCountMode = 'explicit'; dest.channelInterpretation = 'discrete';
     src.connect(dest); src.start();
     const stream = dest.stream, tr = stream.getAudioTracks()[0];

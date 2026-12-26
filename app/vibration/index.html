@@ -156,13 +156,15 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   #check>.topbar{grid-area:top}#check>.mhead{grid-area:head}#check>#spotBar{grid-area:bar}#check>#spots{grid-area:spots;flex-wrap:wrap;overflow:visible;margin:0;padding:2px 0}#check>#spotForm{grid-area:form}
   #check>#inRow{grid-area:in}#check>#micLine{grid-area:mic}#check>#howSide{grid-area:fig;display:block;margin-top:var(--s6);padding:var(--s4) var(--s5);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
   #check>#howSide .howlist{margin:var(--s2) 0 0}#check>#howSide .howlist li{font-size:var(--t-md)}
-  #check.busy{display:block;max-width:820px;margin:0 auto}#check>#stage{grid-area:stage;align-self:stretch}#check>#live{grid-area:stage}
+  #check.busy{display:block;max-width:680px;margin:0 auto}
+  #live .acevl-wbox{height:clamp(92px,17vh,150px)}#live .acevl-sp{height:clamp(120px,24vh,210px)}#check>#stage{grid-area:stage;align-self:stretch}#check>#live{grid-area:stage}
   #res{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:start}
   #res>.resL{grid-column:1}#res>.resR{grid-column:2;position:sticky;top:calc(var(--header-h) + 16px)}
 }
 #res>.resL,#res>.resR{min-width:0}
 /* short phones (360x740 and under): tighten the top so START and its note clear the nav */
-@media (max-height:760px){.spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
+@media (max-height:760px){:root{--go-size:clamp(168px,min(56vw,28vh),240px)}#check.busy>.topbar{display:none}#live .acevl-wbox{height:84px}#live .acevl-sp{height:116px}
+  .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.gowrap::before{animation:none}}
 </style>
 </head>
@@ -886,7 +888,8 @@ function renderCheck(){
   const b = $('goBtn'); b.disabled = !!busy; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
   b.dataset.sub = micBlocked ? 'A RECORDING' : '10 SECONDS';
   $('goNote').textContent = micBlocked ? 'Pick a recording saved from the sensor.' : mic ? 'Hold the phone an inch from the spot.' : 'Sensor on the spot, then hold still.';
-  $('sampleBtn').hidden = !(sampleOn || micBlocked) || !window.AceVibLive; $('sampleBtn').disabled = false;
+  // A sample reading is offered with ?sample=1, where this browser can't listen, and where listening didn't start (refused, or no input: some apps block the mic).
+  $('sampleBtn').hidden = !(sampleOn || micBlocked || (micErr && !/^(StalledError|HiddenError)$/.test(micErr))) || !window.AceVibLive; $('sampleBtn').disabled = false;
   const why = micBlocked || micErr ? micWhy() : checkMsg;
   $('noMic').hidden = !why; $('noMic').textContent = why;
   $('pickLink').hidden = micBlocked || !micErr; }

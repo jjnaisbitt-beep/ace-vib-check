@@ -161,7 +161,7 @@
     if (DESKTOP() || !p.offsetHeight || !sum) { root.style.removeProperty('--sm-peek'); return; }
     const end = el => el.offsetTop + el.offsetHeight, m = (st.site && st.site.map) || {}, ratio = +m.w > 0 && +m.h > 0 ? m.h / m.w : .75;
     const need = 74 + ($('fabs').offsetHeight || 52) + 24 + (st.kind ? Math.min(z.w - 24, 900) * ratio * .92 : 220);
-    const head = body.querySelector('.sm-sum b') || sum, px = tiles && end(tiles) + 14 + need <= z.h ? end(tiles) + 14 : end(sum) + 16 + need <= z.h ? end(sum) + 16 : end(head) + 12;
+    const head = body.querySelector('.sm-sum b') || sum, px = tiles && end(tiles) + 14 + need <= z.h ? end(tiles) + 14 : end(sum) + 16 + need <= z.h ? end(sum) + 16 : Math.max(end(head), end(body.querySelector('.sm-sum .big') || head)) + 12;
     root.style.setProperty('--sm-peek', Math.round(px) + 'px');
   }
   function setPanel(state) {

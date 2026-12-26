@@ -67,7 +67,7 @@
 /* ---------- 2. portrait: held in one arm, the sensor in the other hand ---------- */
 @media screen and (min-width: 600px) and (min-height: 480px) and (orientation: portrait) {
   .ace-app .check:not(.busy) { min-height: calc(var(--tb-view) - 44px); }
-  .ace-app #check:not(.stopped, .busy) > .stage { justify-content: flex-end; padding-bottom: clamp(8px, 3vh, 44px); }   /* START low, between the thumbs */
+  .ace-app #check:not(.stopped, .busy) > .stage { justify-content: flex-end; padding-bottom: clamp(8px, 3vh, 44px); position: sticky; bottom: var(--tb-foot); z-index: 1; background: var(--bg); }   /* START low, between the thumbs, and in view even when long names or large text fill the page */
   .ace-app .ace-scrim { align-items: flex-end; }
   .ace-app .ace-sheet { border-radius: 24px 24px 0 0; max-width: 760px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
 }

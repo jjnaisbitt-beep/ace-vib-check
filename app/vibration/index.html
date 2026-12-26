@@ -50,7 +50,7 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 .mlist .mcard .lv{flex:none}
 .searchbar{margin:0 0 var(--s3)}.searchbar input{margin:0!important;min-height:48px;border-radius:14px;padding-left:42px;background:var(--surface) no-repeat 14px 50%/18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")}
 .homeacts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s2) 0}.homeacts .plain{margin:0;min-height:52px}
-.homeacts .plain:only-child,.homeacts .plain:first-child:nth-last-child(1){grid-column:1/-1}
+.homeacts .plain:only-child,.homeacts .plain:first-child:nth-last-child(1){grid-column:1/-1}.homeacts:has(#ovrBtn[hidden]) #addBtn{grid-column:1/-1}
 @media (min-width:700px){.mlist.mcards{grid-template-columns:1fr 1fr}#home .vh1{font-size:2rem}}
 @media (min-width:1200px){.mlist.mcards{grid-template-columns:1fr 1fr 1fr}}
 /* check screen: Back and "..." on top, machine, spot step and chips, input chip, then START as the hero in the space left */
@@ -1472,7 +1472,7 @@ function layoutActions(lv, o){ const top = lv >= 3 && !o.review, host = $(top ? 
   else { P = done; R = [again, send]; }
   [send, done, again, call, next].forEach(b => { b.className = b === P ? 'big' : b === call ? (inCard ? 'lvcall' : 'plain call') : 'plain'; });
   if(inCard) $('rBox').append(call); else row.append(call);
-  host.append(...(P ? [P] : []), row, quiet, $('sendNote'), $('sendHelp'));
+  host.append(...(P ? [P] : []), row, $('sendNote'), $('sendHelp'), quiet);   // where it goes sits with the buttons; quiet links last
   if(P === send) P.before($('whoRow')); else row.after($('whoRow'));   // the name field sits with Send
   R.forEach(b => row.append(b)); Q.forEach(b => quiet.append(b));
   [send, done, again, next].concat(inCard ? [] : [call]).filter(b => b !== P && !R.includes(b) && !Q.includes(b)).forEach(b => quiet.append(b));   // hidden ones wait here

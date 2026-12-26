@@ -15,6 +15,7 @@ const fs = require('fs'), path = require('path'), util = require('util');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const { test, run, assert } = require('./lib/harness');
 const { createFakeIndexedDB } = require('./lib/fake-idb');
+const { stepFind, startWalk } = require('./lib/route-steps');
 
 const SITE = path.resolve(__dirname, '..');
 const BASE = 'https://ace.test/ace-vib-check/';
@@ -78,14 +79,14 @@ async function load(query, opts) {
     } });
   await new Promise(res => { if (dom.window.document.readyState === 'complete') res(); else dom.window.addEventListener('load', res); });
   await sleep(30);
-  const w = dom.window, q = s => w.document.querySelector(s), qa = s => [...w.document.querySelectorAll(s)];
+  const w = dom.window, q = s => stepFind(w, s), qa = s => [...w.document.querySelectorAll(s)];
   const click = s => { const e = typeof s === 'string' ? q(s) : s; if (!e) throw new Error('no element ' + s); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const setVal = (s, v) => { const e = q(s); if (!e) throw new Error('no field ' + s); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
   const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
-  const start = () => { click('[data-act="start"]'); q('.ace-sheet form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
+  const start = () => startWalk(w);
   const picked = () => (q('.rt-spot[aria-pressed="true"]') || {}).dataset;
   const toast = () => { const t = [...w.document.querySelectorAll('.ace-toast')].pop(); return t ? t.textContent : ''; };
   // Record 10 s from the bar and wait until the reading on that spot is saved.
@@ -312,7 +313,7 @@ test('4: a meter value typed while a reading saves stays on its own spot; the st
   P.click('[data-act="status"][data-s="OK"]'); await sleep(30);
   P.state.next = sig(4); const t0 = Date.now();
   P.click('.rt-bar [data-act="rec10"]');
-  await waitFor(() => !P.q('.ace-sheet'), 20000, 'recording sheet closed');
+  await waitFor(() => P.q('.rt-res.busy'), 20000, 'recorded; the reading is being worked out and saved');
   const box = typeIn(P, '#rtMeter', '0.4');
   assert.equal(box.closest('.rt-meter').dataset.spot, 'a');
   await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && p.vib.t >= t0; }, 20000, 'saved');
@@ -341,7 +342,7 @@ test('4: the "Machine stopped?" question also waits for the meter box', async ()
   P.click('[data-act="status"][data-s="NC"]'); await sleep(30);
   P.state.next = ambient(9); const t0 = Date.now();
   P.click('.rt-bar [data-act="rec10"]');
-  await waitFor(() => !P.q('.ace-sheet'), 20000, 'recording sheet closed');
+  await waitFor(() => P.q('.rt-res.busy'), 20000, 'recorded; the reading is being worked out and saved');
   const box = typeIn(P, '#rtMeter', '0.02');
   await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && p.vib.t >= t0; }, 20000, 'saved');
   await sleep(150);

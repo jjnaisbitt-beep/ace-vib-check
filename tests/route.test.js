@@ -71,7 +71,8 @@ async function open(query, store, blobMap, opts) {
 }
 // Seeded white noise (mulberry32), so a "stopped machine" reading is the same every run.
 const noise = (seed, amp) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return amp * ((((t ^ (t >>> 14)) >>> 0) / 4294967296) - 0.5); }; };
-const $ = (w, sel) => w.document.querySelector(sel);
+const { stepFind, startWalk } = require('./lib/route-steps');
+const $ = (w, sel) => stepFind(w, sel);
 const click = (w, sel) => { const e = typeof sel === 'string' ? $(w, sel) : sel; if (!e) throw new Error('no element ' + sel); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
 const setVal = (w, sel, v) => { const e = $(w, sel); if (!e) throw new Error('no field ' + sel); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
 const submit = (w, sel) => { const f = $(w, sel); f.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
@@ -118,9 +119,9 @@ function makeWav() {
   ok($(w, '.ace-header') && $(w, '.ace-nav a[aria-current="page"]') && /Route/.test($(w, '.ace-nav a[aria-current="page"]').textContent), 'shared shell header and nav with Route active');
   ok(!fs.existsSync(path.join(ROOT, 'app/route/sw.js')) && !fs.existsSync(path.join(ROOT, 'app/route/manifest.webmanifest')), 'no service worker or manifest in app/route');
   click(w, '[data-act="start"]');
-  ok($(w, '.ace-sheet') && /Start the route/.test($(w, '.ace-sheet').textContent), 'start sheet opens');
-  setVal(w, '#srName', 'December walk');
-  submit(w, '.ace-sheet form');
+  ok(!$(w, '.ace-sheet') && machineOnScreen(w) === 'm1', 'a phone that knows who walks it starts at once, on the first machine');
+  // the route's name is set on Review (it defaults to today's date)
+  click(w, '.rt-top [data-act="review"]'); setVal(w, '#rtName', 'December walk'); click(w, '.rt-top [data-act="resume"]');
   ok(machineOnScreen(w) === 'm1', 'walk opens on the first machine');
   ok(/Machine 1 of 3/.test($(w, '.rt-top').textContent), 'progress shows Machine 1 of 3');
   click(w, '[data-act="status"][data-s="OK"]');
@@ -173,7 +174,7 @@ function makeWav() {
   ok(!$(w, '[data-nc]').hidden, 'Not checked shows the reason picker');
   setVal(w, '#rtNc', 'No access');
   click(w, '.rt-bar [data-act="review"]');
-  ok(/Finish route/.test($(w, '#routeMain').textContent), 'review screen shows Finish route');
+  ok(/Finish route/.test($(w, '.rt-bar [data-act="finish"]').textContent), 'review screen shows Finish route');
   setVal(w, '#rtSummary', 'One machine on WATCH.');
   click(w, '[data-act="finish"]');
   await sleep(50);
@@ -271,7 +272,7 @@ function makeWav() {
   for (const [n, tag, rpm] of [['Fan A', 'FA-1', '1780'], ['Pump B', 'PB-1', '3550'], ['Comp C', 'CC-1', ''], ['Mixer D', 'MD-1', '1750']]) {
     click(w8, '[data-act="add-machine"]'); setVal(w8, '#mfName', n); setVal(w8, '#mfTag', tag); setVal(w8, '#mfRpm', rpm); submit(w8, '.ace-sheet form'); await sleep(10);
   }
-  click(w8, '[data-act="start"]'); submit(w8, '.ace-sheet form');
+  startWalk(w8);
   ok(w8.document.querySelector('main + .rt-bar'), 'Back / Next bar sits right after the machine card in the focus order');
   const css8 = fs.readFileSync(path.join(ROOT, 'app/route/index.html'), 'utf8');
   ok(/#routeMain \.btn-sm, \.ace-sheet \.btn-sm \{ min-height: var\(--tap, 48px\); \}/.test(css8) && /\.thumb \.x \{[^}]*width: 48px; height: 48px/.test(css8), 'small buttons keep 48 px touch targets');
@@ -317,9 +318,9 @@ function makeWav() {
     ok(past.length === 7 && /11 machines on this route/.test($(w10, '#routeMain').textContent), 'sample plant: 7 past runs listed, 11 machines on the route');
     click(w10, past[0]);
     const txt = $(w10, '#routeMain').textContent;
-    ok(/1\s*CALL ACE/.test(txt) && /Critical machines \(\d+\)/.test(txt) && /Cooling tower fan/.test(txt) && /No access/.test(txt), 'sample plant: the latest run opens with counts, critical machines and the not checked reason');
+    ok(/1\s*CALL ACE/.test(txt) && /Flagged \(\d+\)/.test(txt) && /Cooling tower fan/.test(txt) && /No access/.test(txt), 'sample plant: the latest run opens with counts, critical machines and the not checked reason');
     ok($(w10, '[data-report]').getAttribute('href') === '../report/?site=demo-valley-foods&run=demo-run-7', 'sample plant: report link for the latest run');
-    click(w10, '[data-act="home"]'); click(w10, '[data-act="start"]'); submit(w10, '.ace-sheet form');
+    click(w10, '[data-act="home"]'); startWalk(w10);
     ok(/Last: 98 °F/.test($(w10, '.rt-machine').textContent) && /Last: 19\.6 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
     w10.close();
   }
@@ -350,12 +351,13 @@ function makeWav() {
 
     const wa = await open('', seed(), new Map());
     ok(!$(wa, '#routeMain').hasAttribute('aria-live'), 'the page is not one big live region');
-    click(wa, '[data-act="start"]'); submit(wa, '.ace-sheet form');
+    startWalk(wa);
     ok(wa.document.body.classList.contains('rt-walking'), 'walking marks the body so the bottom nav hides');
     const css = fs.readFileSync(path.join(ROOT, 'app/route/index.html'), 'utf8');
-    ok(/body\.rt-walking \.ace-nav \{ display: none; \}/.test(css) && /body\.rt-walking \.rt-bar \{ bottom: 0; padding-bottom: max\(8px, env\(safe-area-inset-bottom\)\)/.test(css), 'walk CSS hides the nav and keeps the bar above the home indicator');
-    const topBtns = [...wa.document.querySelectorAll('.rt-top .btn')];
-    ok(topBtns.length === 2 && topBtns.every(b => !b.classList.contains('btn-sm')) && /List/.test(topBtns[0].textContent) && /Review/.test(topBtns[1].textContent) && /\.rt-top \.btn \{ min-height: var\(--tap, 48px\)/.test(css), 'List and Review are full 48 px buttons');
+    ok(/body\.rt-walking \.ace-nav, body\.rt-review \.ace-nav \{ display: none; \}/.test(css) && /body\.rt-walking \.rt-bar, body\.rt-review \.rt-bar \{ bottom: 0; padding-bottom: max\(10px, env\(safe-area-inset-bottom\)\)/.test(css), 'walk CSS hides the nav and keeps the bar above the home indicator');
+    const list = wa.document.querySelector('.rt-top [data-act="list"]'), rev = wa.document.querySelector('.rt-top [data-act="review"]');
+    ok(list && rev && /All machines/.test(list.getAttribute('aria-label')) && /Review/.test(rev.textContent) && /\.rt-ibtn \{ width: 48px; height: 48px;/.test(css) && /\.rt-rev \{ flex: none; min-height: 48px;/.test(css), 'List and Review are full 48 px buttons');
+    click(wa, '.rt-rail [data-step="status"]');
     const words = [...wa.document.querySelectorAll('[data-act="status"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     ok(JSON.stringify(words) === JSON.stringify(['GOOD', 'WATCH IT', 'CALL ACE', 'Notchecked']) || JSON.stringify(words) === JSON.stringify(['GOOD', 'WATCH IT', 'CALL ACE', 'Not checked']), 'status buttons read GOOD, WATCH IT, CALL ACE, Not checked (' + words.join(' / ') + ')');
     click(wa, '[data-act="status"][data-s="OK"]'); click(wa, '[data-act="status"][data-s="OK"]');
@@ -388,11 +390,11 @@ function makeWav() {
     if ($(wa, '.ace-sheet [data-yes]')) { click(wa, '.ace-sheet [data-yes]'); await sleep(30); }
     const mail = $(wa, '[data-ace-mail]'), call = $(wa, '[data-ace-call]');
     const href = mail && decodeURIComponent(mail.getAttribute('href'));
-    ok(mail && /^mailto:x@example\.com\?subject=/.test(mail.getAttribute('href')) && /Send flagged machines to Ace/.test(mail.textContent), 'finished route offers Send flagged machines to Ace, to the Send to Ace address');
+    ok(mail && /^mailto:x@example\.com\?subject=/.test(mail.getAttribute('href')) && /Send \d+ flagged machines? to Ace/.test(mail.textContent), 'finished route offers Send flagged machines to Ace, to the Send to Ace address');
     ok(href && /Supply fan motor \(MTR-01\), Building 2: WATCH IT\./.test(href) && /Exhaust fan \(FAN-03\), Building 2: CALL ACE\./.test(href) && /Notes: Bearing screaming\./.test(href) && /Recommended action: Shut it down and call Ace\./.test(href) && !/Cooling water pump/.test(href), 'the email lists each flagged machine with status, notes and action, and nothing else');
     ok(href.indexOf('Exhaust fan') < href.indexOf('Supply fan motor'), 'CALL ACE machines come first');
     ok(call && call.getAttribute('href') === 'tel:+12094646428' && /Call Ace/.test(call.textContent), 'Call Ace shows when anything is CALL ACE');
-    ok(!$(wa, '[data-report]').classList.contains('btn-primary'), 'the Ace step leads; the report button steps back');
+    ok($(wa, '[data-report]').classList.contains('btn-primary') && !mail.classList.contains('btn-primary') && ($(wa, '[data-report]').compareDocumentPosition(mail) & 4), 'the report leads; Send to Ace comes right after it');
     // CSV words
     let csv = null; wa.__aceRouteSaveFile = async b => { csv = await new Promise(r => { const fr = new wa.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(b); }); };
     click(wa, '[data-act="csv"]'); await sleep(10); click(wa, '.ace-sheet [data-yes]'); await sleep(60);
@@ -419,7 +421,7 @@ function makeWav() {
     const sr = 8000, n = Math.round(10.5 * sr), x = new Float64Array(n), f1 = 1780 / 60;
     for (let i = 0; i < n; i++) x[i] = 0.004 * Math.sin(2 * Math.PI * f1 * i / sr) + 0.0012 * Math.sin(2 * Math.PI * 2 * f1 * i / sr);
     const wl = await open('', seed(), new Map(), { signal: { sr, x } });
-    click(wl, '[data-act="start"]'); submit(wl, '.ace-sheet form');
+    startWalk(wl);
     click(wl, '[data-act="vib"]');
     ok($(wl, '[data-rec]') && /Record 10 seconds/.test($(wl, '[data-rec]').textContent) && $(wl, '[data-pick]'), 'vibration sheet offers Record 10 seconds, with Pick a WAV file kept');
     click(wl, '[data-rec]');
@@ -441,7 +443,7 @@ function makeWav() {
     // both sensor channels: the page tells A from B by size and uses B, so nothing needs picking
     const xB = Float64Array.from(x, v => v * (115.6 / 58.1));
     const ws = await open('', seed(), new Map(), { signal: { sr, x, x2: xB } });
-    click(ws, '[data-act="start"]'); submit(ws, '.ace-sheet form'); click(ws, '[data-act="vib"]'); click(ws, '[data-rec]');
+    startWalk(ws); click(ws, '[data-act="vib"]'); click(ws, '[data-rec]');
     for (let i = 0; i < 100 && !(dataOf(ws).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
     const vs = (dataOf(ws).sites[0].routes[0].items[0] || {}).vib, wantB = mine.analyze(xB.subarray(Math.round(0.5 * sr)), sr, { rpm: 1780, fsG: 58.1 });
     ok(vs && vs.scale === 'B' && vs.fsG === 58.1 && vs.overall === wantB.overall && Math.abs(vs.overall - want.overall) <= 0.001, 'two channels: channel B found by itself, same in/s as channel A (' + (vs && vs.overall) + ' vs ' + want.overall + ')');
@@ -451,7 +453,7 @@ function makeWav() {
     ws.close();
     // swapped order (B first): still found
     const ws2 = await open('', seed(), new Map(), { signal: { sr, x: xB, x2: x } });
-    click(ws2, '[data-act="start"]'); submit(ws2, '.ace-sheet form'); click(ws2, '[data-act="vib"]'); click(ws2, '[data-rec]');
+    startWalk(ws2); click(ws2, '[data-act="vib"]'); click(ws2, '[data-rec]');
     for (let i = 0; i < 100 && !(dataOf(ws2).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
     const vs2 = (dataOf(ws2).sites[0].routes[0].items[0] || {}).vib;
     ok(vs2 && vs2.scale === 'B' && vs2.overall === wantB.overall, 'two channels in the other order: channel B still found');
@@ -459,7 +461,7 @@ function makeWav() {
     // a stopped machine: asked first, and marked Not checked (Not running) instead of GOOD
     const sx = Float64Array.from({ length: Math.round(10.5 * sr) }, noise(11, 0.0005));
     const wst = await open('', seed(), new Map(), { signal: { sr, x: sx } });
-    click(wst, '[data-act="start"]'); submit(wst, '.ace-sheet form'); click(wst, '[data-act="vib"]'); click(wst, '[data-rec]');
+    startWalk(wst); click(wst, '[data-act="vib"]'); click(wst, '[data-rec]');
     for (let i = 0; i < 100 && !/Is the machine running/.test(($(wst, '.ace-sheet') || {}).textContent || ''); i++) await sleep(30);
     ok(/Is the machine running/.test(($(wst, '.ace-sheet') || {}).textContent || ''), 'a reading with no running-speed peak asks whether the machine is running');
     ok($(wst, '.ace-sheet [data-no]').textContent === "It's stopped" && $(wst, '.ace-sheet [data-yes]').textContent === "It's running" && /Almost no vibration and no running-speed peak/.test($(wst, '.ace-sheet').textContent), 'stopped question: "It\'s stopped" / "It\'s running", in plain words');
@@ -477,20 +479,22 @@ function makeWav() {
     wst.close();
     // a phone mic instead of the sensor gets a warning
     const wm2 = await open('', seed(), new Map(), { signal: { sr, x }, label: 'iPhone Microphone' });
-    click(wm2, '[data-act="start"]'); submit(wm2, '.ace-sheet form'); click(wm2, '[data-act="vib"]'); click(wm2, '[data-rec]');
+    startWalk(wm2); click(wm2, '[data-act="vib"]'); click(wm2, '[data-rec]');
     for (let i = 0; i < 100 && !(dataOf(wm2).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
     ok(/phone's own microphone/.test($(wm2, '.rt-vib').textContent), 'a reading from the phone microphone is flagged as not the sensor');
     wm2.close();
     // microphone denied: a clear message, the WAV pick still works, the walk goes on
     const wd = await open('', seed(), new Map(), { deny: 'NotAllowedError' });
-    click(wd, '[data-act="start"]'); submit(wd, '.ace-sheet form'); click(wd, '[data-act="vib"]'); click(wd, '[data-rec]'); await sleep(50);
-    ok(/Microphone access is off/.test($(wd, '[data-recmsg]').textContent) && !$(wd, '[data-pick]').disabled && !$(wd, '[data-rec]').disabled, 'mic denied: says why, Record and Pick stay usable');
+    startWalk(wd); click(wd, '.rt-bar [data-act="rec10"]'); await sleep(50);
+    ok(/Microphone access is off/.test($(wd, '.rt-step [data-recmsg]').textContent) && !$(wd, '.rt-bar [data-act="rec10"]').disabled && $(wd, '.rt-step [data-act="vib"]'), 'mic denied on the walk: says why, Record and the WAV file stay usable');
+    click(wd, '[data-act="vib"]'); click(wd, '.ace-sheet [data-rec]'); await sleep(50);
+    ok(/Microphone access is off/.test($(wd, '.ace-sheet [data-recmsg]').textContent) && !$(wd, '[data-pick]').disabled && !$(wd, '.ace-sheet [data-rec]').disabled, 'mic denied: says why, Record and Pick stay usable');
     wd.AceUI.close(); click(wd, '[data-act="status"][data-s="OK"]'); click(wd, '.rt-bar [data-act="next"]');
     ok(machineOnScreen(wd) === 'm2', 'the walk carries on after a denied microphone');
     wd.close();
     // no microphone API at all: only the WAV pick, as the main button
     const wn = await open('', seed(), new Map());
-    click(wn, '[data-act="start"]'); submit(wn, '.ace-sheet form'); click(wn, '[data-act="vib"]');
+    startWalk(wn); click(wn, '[data-act="vib"]');
     ok(!$(wn, '[data-rec]') && $(wn, '[data-pick]').classList.contains('btn-primary'), 'no microphone in this browser: Pick a WAV file is the main button');
     wn.close();
   }

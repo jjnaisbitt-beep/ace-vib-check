@@ -14,6 +14,7 @@ const fs = require('fs'), path = require('path'), util = require('util');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const { test, run, assert } = require('./lib/harness');
 const { createFakeIndexedDB } = require('./lib/fake-idb');
+const { stepFind, startWalk } = require('./lib/route-steps');
 
 const SITE = path.resolve(__dirname, '..');
 const BASE = 'https://ace.test/ace-vib-check/';
@@ -77,14 +78,14 @@ async function load(query, opts) {
     } });
   await new Promise(res => { if (dom.window.document.readyState === 'complete') res(); else dom.window.addEventListener('load', res); });
   await sleep(30);
-  const w = dom.window, q = s => w.document.querySelector(s), qa = s => [...w.document.querySelectorAll(s)];
+  const w = dom.window, q = s => stepFind(w, s), qa = s => [...w.document.querySelectorAll(s)];
   const click = s => { const e = typeof s === 'string' ? q(s) : s; if (!e) throw new Error('no element ' + s); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const setVal = (s, v) => { const e = q(s); if (!e) throw new Error('no field ' + s); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
   const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
-  const start = () => { click('[data-act="start"]'); q('.ace-sheet form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
+  const start = () => startWalk(w);
   const picked = () => (q('.rt-spot[aria-pressed="true"]') || {}).dataset;
   const toast = () => { const t = [...w.document.querySelectorAll('.ace-toast')].pop(); return t ? t.textContent : ''; };
   // Record 10 s from the bar and wait until the reading on that spot is saved.
@@ -117,7 +118,7 @@ test('R1: sensor first, then the meter: the walk stays on the spot until its met
   assert.equal(P.picked().spot, 'a', 'stays on A');
   assert.match(P.q('label[for="rtMeter"]').textContent, /Meter at SAMPLE Motor DE/);
   assert.doesNotMatch(P.toast(), /Next:/);
-  assert.match(P.q('.rt-bar [data-act="rec10"]').getAttribute('aria-label'), /SAMPLE Motor NDE/, 'Record 10 s now names the next spot');
+  assert.match(P.q('.rt-bar [data-act="meter-save"]').textContent, /Next: SAMPLE Motor NDE/, 'Save now names the next spot');
   P.setVal('#rtMeter', '0.081'); await sleep(20);
   assert.equal(pt(P, 'm1', 'a').meter.val, 0.081, 'the meter value is on A, the spot it was typed for');
   assert.ok(!pt(P, 'm1', 'b'), 'nothing on B');
@@ -185,7 +186,7 @@ test('R2: typing in the meter box while a reading saves: the box is not redrawn,
   const put0 = P.w.AceStore.blobs.put.bind(P.w.AceStore.blobs);
   P.w.AceStore.blobs.put = async (k, v) => { if (/^vib:/.test(k)) await gate; return put0(k, v); };
   P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]');
-  await waitFor(() => !P.q('.ace-sheet'), 20000, 'sheet closed');
+  await waitFor(() => P.q('.rt-res.busy'), 20000, 'recorded; the reading is being worked out and saved');
   const box = typeIn(P, '#rtMeter', '0.');
   assert.ok(!pt(P, 'm1', 'a'), '"0." is not saved');
   release();
@@ -320,7 +321,8 @@ test('R5: a phone-mic reading is not recorded: no check mark, stays picked, says
   const chip = P.q('.rt-spot[data-spot="a"]');
   assert.doesNotMatch(chip.textContent, /✓/); assert.match(chip.textContent, /not graded, record again/);
   assert.match(P.q('#rtSpH').textContent, /0 of 3 recorded/);
-  assert.match(P.toast(), /Not graded: phone mic\. Plug in the sensor and record again\./); assert.doesNotMatch(P.toast(), /Next/);
+  // said on the spot's own step (no toast over it): not graded, phone mic, record again
+  assert.equal(P.q('.rt-machine').dataset.step, 'spot'); assert.match(P.q('.rt-vib .rt-warn').textContent, /phone's own microphone.*record again/); assert.match(P.q('.rt-bar [data-act="rec10"]').textContent, /again/);
   P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]'); await sleep(20);
   assert.ok(!/Replace/.test((P.q('.ace-sheet h2') || {}).textContent || ''), 'no Replace question for a phone-mic reading');
   await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && !p.vib.ungraded; }, 20000, 'sensor reading on A');
@@ -356,7 +358,7 @@ test('R7: an RPM typed in the recording sheet while it records is used and kept 
   const seed = SEED(); delete seed.sites[0].machines[1].rpm;
   const P = await load('', { store: seed });
   P.start(); P.click('.rt-bar [data-act="next"]');
-  P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]');
+  P.state.next = sig(1); P.click('[data-act="vib"]'); P.click('.ace-sheet [data-rec]');   // the recording sheet (Use a WAV file) has the RPM box
   const box = P.q('#vbRpm'); box.value = '1780';
   await waitFor(() => { const p = pt(P, 'm2', 'main'); return p && p.vib; }, 20000, 'reading'); await sleep(50);
   assert.equal(pt(P, 'm2', 'main').vib.rpm, 1780); assert.equal(pt(P, 'm2', 'main').vib.rpmSource, 'record');

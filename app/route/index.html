@@ -276,6 +276,8 @@
     body.rt-walking { --rt-max: 980px; }
     .rt-machine[data-step="meter"] .rt-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; align-items: start; }
     .rt-machine[data-step="meter"] .rt-meter { margin-top: 0; }
+    .rt-machine[data-step="meter"] .rt-step > .rt-meter { grid-column: 2; grid-row: 1 / span 4; }
+    .rt-machine[data-step="meter"] .rt-step > .rt-vib, .rt-machine[data-step="meter"] .rt-step > .rt-cmp { grid-column: 1; }
     .rt-keys { --rt-key: 66px !important; }
     .rt-slot.idle { min-height: 200px; }
   }
@@ -354,6 +356,9 @@
   .rt-slot.live .acevl-val { font-size: clamp(2rem, 10vw, 2.6rem); }
   .rt-slot.live .acevl-tag { font-size: .95rem; }
   .rt-rail { position: relative; }
+  .rt-rail.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .rt-rail.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
+  .rt-rail.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
   @media (max-width: 699px) {
     /* the machine's name is the one thing to see: two lines rather than cut */
     .rt-where b { font-size: 1.02rem; }
@@ -380,6 +385,15 @@
   .rt-lrow.here .num { color: var(--accent-ink); }
   .rt-here { color: var(--accent-ink); font-weight: 800; }
   .rt-lrow .lv, .rt-lrow .st { flex: none; }
+  /* sensor beside meter while the meter value is keyed in: tablets only (a phone keeps the keypad in reach instead) */
+  .rt-cmp { display: none; }
+  @media (min-width: 700px) {
+    .rt-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .rt-cmp > div { border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); padding: 10px 14px; }
+    .rt-cmp small { display: block; color: var(--muted); font-weight: 700; font-size: .8rem; }
+    .rt-cmp b { font: 800 2rem/1.15 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  }
+  @media (min-width: 700px) and (min-height: 921px) { .rt-cmp { display: none; } }
   /* the tick on a spot pops once when its reading or meter value is saved */
   .rt-pill.pop .n { animation: rtPop .42s cubic-bezier(.2, 1.5, .4, 1); }
   @keyframes rtPop { 0% { transform: scale(.4); } 70% { transform: scale(1.18); } 100% { transform: none; } }
@@ -424,6 +438,7 @@
     /* review: still to do and flagged side by side */
     body.rt-review { --rt-max: 980px; }
     .rt-rcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
+    .rt-rcol > .rt-section-head { min-height: 48px; align-items: center; }
     /* route home: the start card on the left, the walk order beside it */
     body:not(.rt-walking):not(.rt-review) .ace-main:has(> .rt-hero) { max-width: 1120px; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); column-gap: 28px; align-content: start; }
     body:not(.rt-walking):not(.rt-review) .ace-main:has(> .rt-hero) > * { grid-column: 2; min-width: 0; }

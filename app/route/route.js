@@ -664,6 +664,10 @@
     // (sideways only: scrollIntoView would also nudge the page under the sticky top bar)
     const on = main.querySelector('.rt-rail .on'), rail = on && on.parentNode;
     if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = Math.max(0, on.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2);
+    // a rail wider than the screen fades at the edge that has more steps behind it
+    const railEl = main.querySelector('.rt-rail');
+    if (railEl) { const edge = () => { const more = railEl.scrollWidth - railEl.clientWidth > 2; railEl.classList.toggle('more-l', more && railEl.scrollLeft > 2); railEl.classList.toggle('more-r', more && railEl.scrollLeft + railEl.clientWidth < railEl.scrollWidth - 2); };
+      edge(); railEl.addEventListener('scroll', edge, { passive: true }); }
   }
 
   // The rail: one pill per spot, then Checks, then Status. Done pills carry a tick on the grade colour; a pill that needs another
@@ -758,7 +762,10 @@
     const tile = busy ? `<div class="rt-res busy"><span class="band"></span><div class="grow"><div class="k">${esc(multi ? sp.name + ': sensor' : 'Sensor reading')}</div><div class="v rt-work">Working out the reading…</div></div></div>`
       : v ? vibHtml(m, it, pt, multi ? sp : null)
       : `<div class="rt-res none"><span class="band"></span><div class="grow"><div class="k">${esc(sp.name !== 'Machine' ? sp.name : 'This machine')}</div><div class="why">No sensor reading here yet.</div><div class="rt-side" data-side>${sideHtml(pt)}</div></div>${canListen() ? `<button class="btn btn-sm" type="button" data-act="rec-again" aria-label="Record 10 seconds of vibration on ${esc(mName(m) + (multi ? ', ' + sp.name : ''))}">Record</button>` : ''}</div>`;
-    return `<div class="rt-vib">${tile}</div>
+    // Sensor beside meter, big, as the number is keyed in (tablet only: the side-by-side JJ compares against the Betavib).
+    const sv = v && graded(v) && isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '';
+    const cmp = sv ? `<div class="rt-cmp" aria-hidden="true"><div><small>Sensor, in/s rms</small><b>${esc(sv)}</b></div><div><small>${esc(tool)}, in/s</small><b data-cmpm>${has(mt.val) ? esc(mt.val) : '–'}</b></div></div>` : '';
+    return `<div class="rt-vib">${tile}</div>${cmp}
       <div class="rt-meter" data-mid="${esc(m.id)}" data-spot="${esc(sp.id)}">
         <div class="rt-mlab"><label for="rtMeter">${multi || sp.name !== 'Machine' ? 'Meter at ' + esc(sp.name) : 'Meter reading'}<span class="sr"> (in/s) from the handheld meter, kept apart from the sensor</span></label>
           <details class="rt-mtool"><summary>${esc(tool)}${point ? ' · ' + esc(point) : ''} <span aria-hidden="true">✎</span><span class="sr"> Change meter or point</span></summary>
@@ -999,7 +1006,8 @@
     // A status the tech gave that holds less than a spot's FIX SOON or CALL ACE reading: kept as the tech's call, and still flagged.
     rows.forEach(x => { x.ov = x.it.status ? RG.overOf(x.it, x.m) : null; });
     const overs = rows.filter(x => x.ov);
-    const onPath = rows.filter(x => critReasons(x.m, x.it).length).sort(sev);
+    // A machine marked GOOD (readings not above it) isn't flagged only because it has no spare (FINDINGS M24).
+    const onPath = rows.filter(x => critReasons(x.m, x.it).length && !(x.it.status === 'OK' && !x.ov)).sort(sev);
     const others = rows.filter(x => !onPath.includes(x) && (RANK[x.it.status] > 0 || x.it.status === 'NC' || x.ov)).sort(sev);
     const flagRows = onPath.concat(others);
     const reportUrl = `../report/?site=${encodeURIComponent(s.id)}&run=${encodeURIComponent(run.id)}`;
@@ -1391,6 +1399,8 @@
   main.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('[data-kp]')) e.preventDefault(); });
   main.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('[data-kp]')) e.preventDefault(); });
   main.addEventListener('click', e => { const k = e.target.closest && e.target.closest('[data-kp]'); if (k) pressKey(k.dataset.kp); });
+  const paintCmp = () => { const b = main.querySelector('[data-cmpm]'), box = main.querySelector('#rtMeter'); if (b && box) b.textContent = box.value || '–'; };
+  main.addEventListener('input', e => { if (e.target && e.target.id === 'rtMeter') paintCmp(); });
   function pressKey(k) {
     const box = main.querySelector('#rtMeter'); if (!box) return;
     if (document.activeElement !== box) { try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); } }
@@ -1399,7 +1409,7 @@
     else if (k === '.') { if (!/[.,]/.test(v)) v = (v || '0') + '.'; }
     else if (v.replace(/[.,]/, '').length < 6) v = v === '0' ? k : v + k;
     if (v === box.value) return;
-    box.value = v; box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); paintCmp();
     if (navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { /* no buzz */ } }
   }
   // A reading that looks stopped: two plain answers. Closing the question (Close, Back, a tap outside) asks again, so a reading is

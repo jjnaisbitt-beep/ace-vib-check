@@ -366,8 +366,80 @@
     }
     return out;
   }
+  // ---------- dropped audio ----------
+  // A stalled input (a busy phone, a loose plug) hands over buffers of exact zeros, or holds the last sample, for a while. Real
+  // vibration never repeats one 24-bit (or 16-bit) value for 2 ms, so a run of identical samples that long is a gap, not a reading.
+  // Runs at full scale are clipping, not gaps (the page warns about clipping on its own).
+  // -> { gaps: [[from, to)] sample ranges, missing: fraction of the recording in gaps, inner: interior gap samples, edge: at the start or end }
+  function dropouts(x, sr) {
+    const n = x.length, minRun = Math.max(32, Math.round(0.002 * sr)), gaps = [];
+    let i = 0;
+    while (i < n) {
+      let j = i + 1; const v = x[i];
+      while (j < n && x[j] === v) j++;
+      if (j - i >= minRun && Math.abs(v) < 0.98) gaps.push([i, j]);
+      i = j;
+    }
+    let miss = 0, inner = 0; gaps.forEach(([a, b]) => { miss += b - a; if (a > 0 && b < n) inner += b - a; });
+    return { gaps, missing: n ? miss / n : 0, inner: n ? inner / n : 0, edge: gaps.some(([a, b]) => a === 0 || b === n) };
+  }
+  // The stretches between gaps, each trimmed by 5 ms either side (a filter rings after a step), longest first: [[from, to)].
+  function cleanParts(x, sr, d) {
+    const pad = Math.round(0.005 * sr), out = []; let at = 0;
+    (d || dropouts(x, sr)).gaps.concat([[x.length, x.length]]).forEach(([a, b]) => {
+      const s = at === 0 ? 0 : at + pad, e = a === x.length ? a : a - pad;
+      if (e - s > 0) out.push([s, e]); at = b;
+    });
+    return out.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
+  }
+  // Knock score: kurtosis of the signal above 1 kHz in quarter-second blocks, the median of them (so one bump doesn't count);
+  // about 3 for a smooth machine, higher with sharp impacts (worn bearings, loose parts). Gaps are left out: each clean stretch
+  // is filtered on its own and only whole blocks of clean samples count, so a dropout's edges never read as impacts.
+  // -> { score, blocks, missing, incomplete }. incomplete: under 1 s of clean blocks, or over 30% of the recording missing:
+  // the score then says nothing (3), and the reading should not be diagnosed from it.
+  function knock(x, sr) {
+    const d = dropouts(x, sr), fc = Math.min(1000, sr / 4), w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), a = Math.sin(w0) / Math.SQRT2;
+    const b0 = (1 + c) / 2, b1 = -(1 + c), a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, n = Math.round(sr / 4), ks = [];
+    const parts = d.gaps.length ? cleanParts(x, sr, d).sort((p, q) => p[0] - q[0]) : [[0, x.length]];
+    parts.forEach(([s0, e0]) => {
+      const y = new Float64Array(e0 - s0); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = s0; i < e0; i++) { const v = (b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i - s0] = v; }
+      // a part that starts after a gap: the filter's own start-up is left out too
+      const skip = s0 > 0 ? Math.min(y.length, Math.round(0.005 * sr)) : 0;
+      for (let s = skip; s + n <= y.length; s += n) {
+        let m = 0; for (let i = s; i < s + n; i++) m += y[i]; m /= n;
+        let m2 = 0, m4 = 0; for (let i = s; i < s + n; i++) { const dd = y[i] - m, d2 = dd * dd; m2 += d2; m4 += d2 * d2; } m2 /= n; m4 /= n;
+        ks.push(m2 > 0 ? m4 / (m2 * m2) : 3);
+      }
+    });
+    ks.sort((p, q) => p - q);
+    const incomplete = d.gaps.length > 0 && (ks.length < 4 || d.missing > 0.3) && d.missing < 0.95;
+    return { score: !incomplete && ks.length ? ks[ks.length >> 1] : 3, blocks: ks.length, missing: d.missing, incomplete };
+  }
+  const impactScore = (x, sr) => knock(x, sr).score;
+
+  // Gaps inside the recording (not at its start or end, which the steadiness check below already handles): the reading is
+  // taken from the longest clean stretch (used: [from, to] seconds), and dropout says how much was missing (under 1% missing: the
+  // whole recording, the gap only noted). Under 3 s clean, or over
+  // 30% missing: incomplete true, and the reading is not graded or diagnosed (the page shows "incomplete, record again").
+  // A recording with no gaps inside is read exactly as before.
   function analyzeAuto(x, sr, o) {
     o = o || {};
+    const d = sr >= 1000 ? dropouts(x, sr) : null;
+    if (d && d.inner > 0 && d.missing < 0.95) {
+      // Under 1% missing (a buffer or two lost): the whole recording is read, the gap only noted.
+      if (d.missing <= 0.01) return Object.assign(analyzeAutoClean(x, sr, o), { dropout: { missing: Math.round(d.missing * 1000) / 1000, gaps: d.gaps.length, seconds: Math.round(d.missing * x.length / sr * 100) / 100 } });
+      const [a, b] = cleanParts(x, sr, d)[0] || [0, x.length], clean = b - a, cut = x.subarray ? x.subarray(a, b) : x.slice(a, b);
+      const incomplete = clean < 3 * sr || d.missing > 0.3;
+      const r = analyzeAutoClean(clean >= sr ? cut : x, sr, o);   // under 1 s clean: numbers from the whole recording, only so the fields exist
+      if (clean >= sr) r.used = r.used ? [Math.round((a / sr + r.used[0]) * 10) / 10, Math.round((a / sr + r.used[1]) * 10) / 10] : [Math.round(a / sr * 10) / 10, Math.round(b / sr * 10) / 10];
+      r.dropout = { missing: Math.round(d.missing * 1000) / 1000, gaps: d.gaps.length, seconds: Math.round(d.missing * x.length / sr * 100) / 100 };
+      if (incomplete) r.incomplete = true;
+      return r;
+    }
+    return analyzeAutoClean(x, sr, o);
+  }
+  function analyzeAutoClean(x, sr, o) {
     const fsG = Number(o.fsG) > 0 ? Number(o.fsG) : 115.6, lv = sr >= 1000 ? blockLevels(x, sr, fsG) : null;
     let st = null;
     if (lv) {
@@ -393,5 +465,5 @@
     return lowLines(x, sr).prominence < 6;
   }
 
-  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft };
+  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore };
 });

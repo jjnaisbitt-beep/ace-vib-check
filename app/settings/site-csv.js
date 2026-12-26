@@ -1,6 +1,9 @@
 /* Ace Reliability site spreadsheet (CSV): one row per machine with its condition, last check from each tool,
  * criticality, running cost and latest readings. Used by the hub (one site) and Settings (every site).
  *   AceCSV.build(sites, AceStore) -> CSV text      AceCSV.download(fileName, text)      AceCSV.cell(value)
+ * Vibration: the spot whose latest sensor reading sets the machine's vibration grade (worst level, then newest), its in/s, level and
+ * date, and every spot's latest reading ("Motor 0.051 GOOD; Fan end 0.620 CALL ACE"), from the vibration check and the PM route alike.
+ * Phone-mic readings are sound, not in/s, so they are not in these columns.
  * Cells that start with = + - @ (or a tab or return) get a leading ' so a spreadsheet never runs them as a formula.
  */
 (function (root, factory) {
@@ -13,7 +16,7 @@
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'Not checked' };
   const TOOLS = [['vib', 'Last vibration check'], ['route', 'Last PM route'], ['cost', 'Last running cost'], ['map', 'Last site map'], ['hub', 'Last note']];
   const HEAD = ['Site', 'Customer', 'Machine', 'Tag', 'Type', 'Location', 'HP', 'RPM', 'Criticality', 'Condition', 'Condition from', 'Condition date', 'Finding']
-    .concat(TOOLS.map(t => t[1])).concat(['Running cost a year ($)', 'Last vibration (in/s rms)', 'Last route readings']);
+    .concat(TOOLS.map(t => t[1])).concat(['Running cost a year ($)', 'Vibration spot', 'Vibration (in/s rms)', 'Vibration level', 'Vibration date', 'Each spot (in/s rms)', 'Last route readings']);
 
   const isNum = v => typeof v === 'number' && isFinite(v);
   const num = v => { const x = typeof v === 'string' && v.trim() ? Number(v.replace(/[$,]/g, '')) : v; return isNum(x) ? x : null; };
@@ -31,16 +34,33 @@
     const v = e && (num(e.data.annual) || num(e.data.yearly));
     return v > 0 ? Math.round(v) : '';
   }
-  function lastVib(m) {
-    let best = null;
-    (Array.isArray(m.spots) ? m.spots : []).forEach(s => { const l = s && s.last; if (l && num(l.val) != null && (!best || (l.t || 0) > best.t)) best = { t: l.t || 0, v: num(l.val) }; });
+  // Each spot's latest graded sensor reading, from the vibration check (log lines, spot history) and the PM route (spot points, or an
+  // older whole-machine reading). Readings before "Mark as fixed" don't count. -> [{ spot, v, n, t }] in the machine's spot order.
+  const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
+  const lvOf = v => typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0;
+  function spotVib(m, site) {
+    const spots = (Array.isArray(m.spots) ? m.spots : []).filter(x => x && typeof x === 'object'), name = id => { const x = spots.find(s => s.id === id); return x ? x.name || 'Spot' : ''; };
+    let fixedAt = 0; (m.log || []).forEach(e => { if (e && e.fixed && (e.t || 0) > fixedAt) fixedAt = e.t || 0; });
+    const by = new Map(), put = (id, nm, v, n, t) => { if (v == null || !(t >= fixedAt)) return; const k = String(id == null || id === '' ? 'main' : id), o = by.get(k);
+      if (!o || t >= o.t) by.set(k, { id: k, spot: name(k) || nm || (k === 'main' ? 'Machine' : 'Spot'), v, n: lvOf(n), t }); };
+    spots.forEach(x => (Array.isArray(x.hist) ? x.hist : x.last ? [x.last] : []).forEach(h => {
+      if (h && typeof h === 'object' && h.mode !== 'mic' && h.mode !== 'accel' && !h.ungraded && !h.notRunning) put(x.id, x.name, num(h.val), h.level, h.t || 0); }));
     (m.log || []).forEach(e => {
-      if (!e || e.tool !== 'vib' || !e.data || e.data.mode === 'mic' || e.data.mode === 'accel') return;
-      const v = num(e.data.overall) != null ? num(e.data.overall) : num(e.data.value);
-      if (v != null && (!best || (e.t || 0) > best.t)) best = { t: e.t || 0, v };
+      if (!e || e.tool !== 'vib' || !e.data || e.data.summary || e.data.ungraded || e.data.mode === 'mic' || e.data.mode === 'accel' || (e.data.unit && e.data.unit !== 'in/s')) return;
+      put(e.data.spot, e.data.spotName, num(e.data.overall) != null ? num(e.data.overall) : num(e.data.value), e.level, e.t || 0);
     });
-    return best ? best.v.toFixed(3) : '';
+    const ok = v => v && typeof v === 'object' && !v.notRunning && !v.ungraded && v.mode !== 'mic' && num(v.overall) != null;
+    (site && Array.isArray(site.routes) ? site.routes : []).forEach(r => (r && Array.isArray(r.items) ? r.items : []).forEach(it => {
+      if (!it || it.machineId !== m.id) return;
+      if (Array.isArray(it.points) && it.points.length) it.points.forEach(p => { if (p && ok(p.vib)) put(p.spotId, p.spot, num(p.vib.overall), p.vib.level5, num(p.vib.t) || it.t || r.started || 0); });
+      else if (ok(it.vib)) put(spots.length === 1 ? spots[0].id : 'route', spots.length === 1 ? spots[0].name : 'Machine (older reading)', num(it.vib.overall), it.vib.level5, num(it.vib.t) || it.t || r.started || 0);
+    }));
+    const order = k => { const i = spots.findIndex(x => String(x.id) === k); return i < 0 ? 1e6 : i; };
+    return [...by.values()].sort((a, b) => order(a.id) - order(b.id) || a.t - b.t);
   }
+  // The reading that sets the grade: worst level, then newest.
+  const gradeSpot = list => list.slice().sort((a, b) => b.n - a.n || b.t - a.t)[0] || null;
+  const fmtV = v => v.toFixed(3);
   function lastRoute(m, site) {
     const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && Array.isArray(r.items)).sort((a, b) => (b.finished || b.started || 0) - (a.finished || a.started || 0));
     for (const r of runs) {
@@ -57,15 +77,24 @@
     return '';
   }
 
+  function vibCols(m, site) {
+    const list = spotVib(m, site), g = gradeSpot(list);
+    if (!g) return ['', '', '', '', ''];
+    return [g.spot, fmtV(g.v), WORD[g.n] || '', day(g.t), list.map(x => x.spot + ' ' + fmtV(x.v) + (WORD[x.n] ? ' ' + WORD[x.n] : '') + ' (' + day(x.t) + ')').join('; ')];
+  }
+
   function build(sites, S) {
     const rows = [HEAD];
+    // Made-up machines are marked in the site column, and left out of a file of several sites that holds real ones too.
+    const made = (s, m) => !!(s.demo && m.demo), skip = (sites || []).length > 1 && sites.some(s => (s.machines || []).some(m => !made(s, m)));
     (sites || []).forEach(site => (site.machines || []).forEach(m => {
+      if (skip && made(site, m)) return;
       const c = S.condition(m), last = {};
       (m.log || []).forEach(e => { if (e && e.tool && (!last[e.tool] || (e.t || 0) > last[e.tool])) last[e.tool] = e.t || 0; });
       const crit = m.route && /^[ABC]$/.test(m.route.crit) ? m.route.crit : '';
-      rows.push([S.siteLabel(site), site.customer || '', m.name || '', m.tag || '', TYPES[m.type] || m.type || '', m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
+      rows.push([S.siteLabel(site) + (made(site, m) ? ' (SAMPLE, made-up data)' : ''), site.demo && !m.demo ? '' : site.customer || '', m.name || '', m.tag || '', TYPES[m.type] || m.type || '', m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
         c.n ? c.label : 'Not checked', c.tool ? (S.TOOL_NAMES[c.tool] || '') : '', day(c.t), c.n >= 3 ? String(c.text || '').replace(/\s+/g, ' ') : '']
-        .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m), lastVib(m), lastRoute(m, site)]));
+        .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m)]).concat(vibCols(m, site)).concat([lastRoute(m, site)]));
     }));
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
   }
@@ -77,5 +106,5 @@
     if (useUrl) setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
   const fileName = label => 'ace-' + (String(label || 'machines').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'machines') + '-' + day(Date.now()) + '.csv';
-  return { build, download, cell, fileName, HEAD };
+  return { build, download, cell, fileName, HEAD, spotVib };
 });

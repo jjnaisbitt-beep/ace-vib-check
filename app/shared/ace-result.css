@@ -1,0 +1,121 @@
+/* Ace Reliability: the result moment (window.AceResult, ace-result.js). Tokens come from shared/ace.css. Prefixes rs- (the answer) and rd- (the details under it).
+   The still screen is the default state: with no animation support, or reduced motion, this is simply what shows. */
+.rs { position: relative; display: flex; flex-direction: column; min-height: var(--rs-h, 640px); color: var(--ink); }
+.rs:focus { outline: none; }
+.rs-machine { margin: 0; font-size: min(1.25rem, 8vw); line-height: 1.2; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.rs-spot { margin: 2px 0 0; font-size: 1rem; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+.rs-sample { margin: 8px 0 0; padding: 5px 12px; border: 2px dashed var(--control-line); border-radius: 10px; font-size: .95rem; line-height: 1.3; font-weight: 800; }
+
+/* the ladder: CALL ACE at the top, GOOD at the bottom, and the level you got is the rung that opened. The others are only
+   named: no boxes, so they read as a scale and not as buttons. */
+.rs, .rd { --s1: var(--lv1); --s2: color-mix(in srgb, var(--lv2) 60%, var(--ink)); --s3: var(--watch-ink, #8A5A00); --s4: var(--lv4); --s5: var(--lv5); }
+.rs-ladder { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; gap: 2px; margin: 10px 0 0; padding: 0; }
+.rs-rung { flex: 1 0 auto; max-height: 32px; display: flex; align-items: center; gap: 12px; min-height: 26px; padding: 0 16px 0 20px; color: var(--muted); font-size: .875rem; line-height: 1.3; font-weight: 700; letter-spacing: .01em; }
+.rs-rung svg { width: 18px; height: 18px; flex: none; }
+.rs-rung[data-lv="1"] svg { color: var(--s1); } .rs-rung[data-lv="2"] svg { color: var(--s2); } .rs-rung[data-lv="3"] svg { color: var(--s3); } .rs-rung[data-lv="4"] svg { color: var(--s4); } .rs-rung[data-lv="5"] svg { color: var(--s5); }
+.rs-rung.rs-was { color: var(--ink); }
+.rs-tag { margin-left: auto; }
+.rs-field { position: relative; flex: 14 0 150px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 14px 16px 16px; color: #fff; }
+.rs-field[data-lv="2"] { color: #10240f; } .rs-field[data-lv="3"] { color: #2b1d00; }
+.rs-bg { position: absolute; inset: 0; border-radius: 14px; background: var(--lv0); }
+[data-lv="1"] > .rs-bg { background: var(--lv1); } [data-lv="2"] > .rs-bg { background: var(--lv2); } [data-lv="3"] > .rs-bg { background: var(--lv3); }
+[data-lv="4"] > .rs-bg { background: var(--lv4); } [data-lv="5"] > .rs-bg { background: var(--lv5); }
+.rs-top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; font-size: min(1.0625rem, 6.4vw); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rs-pos { display: inline-flex; align-items: center; gap: 8px; } .rs-pos svg { width: 26px; height: 26px; flex: none; }
+.rs-val b { font-size: min(1.5rem, 8vw); font-weight: 800; letter-spacing: -.01em; }
+.rs-word { position: relative; margin: 0; font-size: var(--rs-fs, 84px); line-height: .86; font-weight: 800; letter-spacing: -.035em; }
+.rs-word span { display: block; width: max-content; }
+.rs-word.rs-one { white-space: nowrap; } .rs-word.rs-one span { display: inline-block; } .rs-one span + span { margin-left: .05em; }
+.rs-end { position: relative; }
+.rs-hits { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 5px 12px 5px 10px; border-radius: 999px; background: #17181A; color: #fff; font-size: min(1rem, 6vw); line-height: 1.3; font-weight: 700; }
+.rs-hits svg { width: 22px; height: 22px; flex: none; }
+.rs-call { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #fff; color: #A31422;
+  font: 800 min(1.2rem, 6.4vw)/1.2 var(--font); font-variant-numeric: tabular-nums; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-fast, 120ms); }
+.rs-call svg { width: 24px; height: 24px; flex: none; } .rs-call span { min-width: 0; } .rs-call i { font-style: normal; white-space: nowrap; }
+.rs-call:active { transform: scale(.98); } .rs-call:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* no reading: gray and quiet, no ladder, because there is no level to place */
+.rs-none .rs-ladder { flex: 10 0 150px; max-height: 330px; } .rs-none .rs-field { flex: 1 0 auto; } .rs-none .rs-text { flex: 1 0 auto; }
+/* the whole machine: one row a spot under the card, the worst one first in ink */
+.rs-all .rs-field { flex: 8 0 150px; }
+.rs-spots { list-style: none; margin: 10px 0 0; padding: 0 14px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.rs-spots li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 54px; padding: 7px 0; } .rs-spots li + li { border-top: 1px solid var(--line); }
+.rs-spots b { flex: 1 1 4.6em; min-width: 0; font-size: 1.0625rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; } .rs-worst b { font-weight: 800; }
+.rs-spots span { flex: none; margin-left: auto; text-align: right; line-height: 1.25; } .rs-spots em { display: block; font-style: normal; font-weight: 800; font-size: .95rem; } .rs-spots small { display: block; font-size: .875rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rs-chip { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--lv0); color: #fff; } .rs-chip svg { width: 20px; height: 20px; }
+.rs-chip[data-lv="1"] { background: var(--lv1); } .rs-chip[data-lv="2"] { background: var(--lv2); color: #10240f; } .rs-chip[data-lv="3"] { background: var(--lv3); color: #2b1d00; } .rs-chip[data-lv="4"] { background: var(--lv4); } .rs-chip[data-lv="5"] { background: var(--lv5); }
+
+.rs-line { margin: 14px 0 0; font-size: 1.25rem; line-height: 1.3; font-weight: 700; }
+.rs-line span { display: inline-block; text-wrap: balance; }  /* each sentence keeps together when there is room */
+.rs-todo { margin: 6px 0 0; font-size: 1.0625rem; line-height: 1.4; color: var(--ink-2); }
+.rs-change { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 0; font-size: 1rem; line-height: 1.35; color: var(--ink-2); }
+.rs-change svg { width: 18px; height: 18px; margin-top: .12em; flex: none; }
+.rs-note { margin: 8px 0 0; padding-left: 12px; border-left: 4px solid var(--watch); font-size: 1rem; line-height: 1.35; color: var(--ink); }
+/* the action stays in thumb reach: at the bottom of the first screen, and stuck there when big text makes the screen longer */
+.rs-act { position: sticky; z-index: 2; bottom: var(--rs-bottom, 0px); margin-top: 14px; padding: 0 0 8px; background: var(--bg); }
+.rs-go { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 8px 16px; border: 0; border-radius: 16px; background: var(--ace-red); color: #fff;
+  font: 700 1.2rem/1.2 var(--font); overflow-wrap: anywhere; text-wrap: balance; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-fast, 120ms); }
+.rs-alt { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 6px 16px; border: 1px solid var(--control-line); border-radius: 14px; background: var(--surface); color: var(--ink);
+  font: 600 1.05rem/1.2 var(--font); overflow-wrap: anywhere; text-wrap: balance; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-fast, 120ms); }
+.rs-go:active, .rs-alt:active { transform: scale(.98); }
+/* CALL ACE: the card is the red thing and Call is the white button in it. Send and Next spot sit under it, outlined, side by side. */
+ .rs-hot .rs-act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .rs-hot .rs-go:only-child { grid-column: 1 / -1; }
+.rs-hot .rs-go { border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font-size: 1.05rem; } .rs-hot .rs-alt { min-height: 60px; margin: 0; }
+/* not enough room: the other levels' names step aside ("2 of 5" still says where it is), and the spot rows get lower */
+.rs-tight .rs-rung { display: none; } .rs-tight .rs-spots li { min-height: 40px; padding: 4px 0; } .rs-tight .rs-chip { width: 28px; height: 28px; }
+/* very large text, or a phone on its side: only the main button stays stuck, the second one waits below it */
+@media (min-height: 501px), (orientation: portrait) {
+  .rs-loose .rs-act { display: contents !important; }
+  .rs-loose .rs-go { position: sticky; z-index: 2; bottom: calc(var(--rs-bottom, 0px) + 8px); margin: 14px 0 8px !important; box-shadow: 0 0 0 8px var(--bg); }
+  .rs-loose .rs-alt { margin: 8px 0 !important; }
+}
+.rs-why { margin: 12px 0 0; font-size: 1rem; line-height: 1.45; color: var(--ink-2); }
+.rs-wave { position: absolute; left: 0; top: 0; width: 100%; height: 96px; pointer-events: none; opacity: 0; will-change: transform; }
+.rs-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 700px) {
+  .rs-none .rs-ladder { max-height: 520px; }
+  .rs-machine { font-size: 1.6rem; } .rs-spot, .rs-change, .rs-note { font-size: 1.125rem; } .rs-line { font-size: 1.5rem; }
+  .rs-rung { min-height: 34px; max-height: 44px; font-size: 1.0625rem; padding: 0 20px 0 26px; gap: 14px; } .rs-rung svg { width: 22px; height: 22px; } .rs-todo { font-size: 1.125rem; }
+  .rs-spots { padding: 0 20px; } .rs-spots li { min-height: 64px; } .rs-spots b { font-size: 1.2rem; } .rs-spots em { font-size: 1.0625rem; } .rs-spots small { font-size: 1rem; } .rs-call { font-size: 1.35rem; min-height: 68px; }
+  .rs-field { padding: 20px 20px 22px; } .rs-top { font-size: 1.375rem; } .rs-val b { font-size: 2.125rem; } .rs-pos svg { width: 36px; height: 36px; }
+}
+/* short phones: thinner rungs, so the word keeps its size */
+@media (max-height: 700px) { .rs-rung { min-height: 21px; padding: 0 14px 0 16px; } .rs-rung svg { width: 16px; height: 16px; } .rs-ladder { gap: 0; margin-top: 8px; } .rs-rung + .rs-field { margin-top: 4px; } .rs-field + .rs-rung { margin-top: 4px; } .rs-call { min-height: 52px; margin-top: 6px; } .rs-spots li { min-height: 48px; padding: 5px 0; } .rs-field { padding: 10px 14px 12px; } .rs-line { margin-top: 10px; font-size: 1.125rem; } .rs-change { margin-top: 4px; } .rs-act { margin-top: 10px; }
+  .rs-act:has(.rs-alt) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .rs-act:has(.rs-alt) button { margin: 0; min-height: 60px; padding: 6px 10px; } .rs-alt { font-size: 1rem; } }
+/* a phone on its side: the ladder on the left, the words and the button on the right */
+@media (max-height: 500px) and (orientation: landscape) {
+  .rs { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr auto; column-gap: 20px; }
+  .rs-ladder { grid-column: 1; grid-row: 1 / 4; align-self: start; height: var(--rs-h); margin: 0; } .rs-head, .rs-text, .rs-act { grid-column: 2; } .rs-head { grid-row: 1; } .rs-text { grid-row: 2; padding-bottom: 84px; } .rs-why { grid-row: 4; } .rs-act { grid-row: 1 / 4; align-self: end; margin: 0; } .rs-why { grid-column: 1 / 3; }
+  .rs-rung { min-height: 20px; } .rs-field { flex-basis: 128px; padding: 8px 12px 10px; } .rs-spot { margin: 0; } .rs-line { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .rs-go, .rs-alt, .rs-call, .rd-data summary svg { transition: none; } :is(.rs-go, .rs-alt, .rs-call):active { transform: none; } }
+@media (forced-colors: active) { .rs-bg, .rs-go, .rs-call, .rs-chip { border: 1px solid CanvasText; } }
+@media print { .rs-act, .rs-wave { display: none; } .rs { min-height: 0; } }
+
+/* ---------- under the fold: what it found, the trend, the data ---------- */
+.rd { margin: 26px 0 0; color: var(--ink); } .rd section { margin: 0 0 28px; }
+.rd h2 { margin: 0 0 8px; font-size: 1.25rem; line-height: 1.25; font-weight: 800; letter-spacing: -.01em; }
+.rd p { margin: 0 0 8px; font-size: 1.0625rem; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
+.rd-looks { margin: 12px 0; padding: 14px 16px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.rd .rd-like { font-size: 1.125rem; line-height: 1.35; } .rd-like b { font-weight: 800; } .rd .rd-also { color: var(--ink-2); } .rd-also b { font-weight: 600; color: var(--ink); }
+.rd .rd-cap { text-wrap: balance; } .rd-care span, .rd-safe span { display: inline-block; }
+.rd .rd-care { margin: 0; color: var(--ink-2); font-size: .95rem; }
+.rd .rd-safe { font-weight: 700; } .rd .rd-check { color: var(--ink-2); }
+.rd .rd-cap { margin: 8px 0 0; font-size: .95rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* the chart is the page's own drawing; the band names stand beside it, in the same dark panel */
+.rd-plot { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; padding: 10px 12px 8px 6px; border-radius: 14px; background: var(--chart-bg, #121212); }
+.rd-plot .rd-cv { display: block; width: 100%; height: 190px; margin: 0; background: none; border-radius: 0; }
+.rd-names { position: relative; width: calc(min(.875rem, 4.6vw) * 5 + 40px); font-size: min(.875rem, 4.6vw); line-height: 1.25; color: #BDBDBD; }
+.rd-names > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.rd-names span { position: absolute; left: 15px; right: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; } .rd-names b { font-weight: 600; } .rd-names span svg { width: 16px; height: 16px; flex: none; }
+.rd-names .rd-now { color: #fff; } .rd-names .rd-now b { font-weight: 800; }
+.rd-names [data-lv="1"] svg { color: #66BB6A; } .rd-names [data-lv="2"] svg { color: #7CB342; } .rd-names [data-lv="3"] svg { color: #E8A100; } .rd-names [data-lv="4"] svg { color: #F26B21; } .rd-names [data-lv="5"] svg { color: #FF5A67; }
+#vib details.rd-data, .rd-data { margin: 0 0 16px; padding: 0; border: 0; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+#vib details.rd-data > summary, .rd-data > summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px; list-style: none; font-size: 1.0625rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rd-data > summary::-webkit-details-marker { display: none; } .rd-data > summary > span { flex: 1; min-width: 0; } .rd-data > summary b { display: block; font-weight: 700; } .rd-data > summary small { display: block; margin-top: 1px; font-size: .9rem; line-height: 1.3; font-weight: 400; color: var(--ink-2); }
+.rd-data > summary svg { width: 22px; height: 22px; flex: none; color: var(--ink-2); transition: transform var(--m-base, 200ms) var(--m-ease, ease); } .rd-data[open] > summary svg { transform: scaleY(-1); }
+#vib details.rd-data[open], .rd-data[open] { padding: 0 16px 12px; } #vib details.rd-data[open] > summary, .rd-data[open] > summary { margin: 0 -16px; }
+.rd-data > .note { margin-top: 0; font-size: .95rem; color: var(--ink-2); } .rd-data .cap { font-size: .9rem; }
+@media (min-width: 700px) { .rd-plot .rd-cv { height: 260px; } .rd-names { font-size: 1rem; width: calc(5rem + 48px); } .rd h2 { font-size: 1.4rem; } .rd p { font-size: 1.125rem; } .rd-looks { padding: 18px 20px; } .rd .rd-like { font-size: 1.3rem; } .rd .rd-care, .rd .rd-cap { font-size: 1rem; } }
+/* with 10-tablet's two columns (tablet on its side): the answer stays left, what is under the fold goes right */
+@media screen and (min-width: 900px) and (min-height: 480px) and (orientation: landscape) { .ace-app #res > #rInfo, .ace-app #sum > #sInfo { grid-column: 2; grid-row: 1 / -1; } .ace-app #res > #rInfo > .rd, .ace-app #sum > #sInfo > .rd { margin-top: 0; } }
+#rAct .plain, #actHome .plain { text-align: center; }

@@ -265,7 +265,7 @@
     $('machines').hidden = !anyMachines;
     if (anyMachines) { renderSummary(site); renderAttention(site); renderRecent(site); renderFilters(site); renderMachines(site); }
     if (!anyMachines) $('aceStrip').innerHTML = '';
-    renderTools(); renderSites(); paintMail(site);
+    renderTools(anyMachines); renderSites(); paintMail(site);
   }
 
   function renderWelcome() {
@@ -362,9 +362,9 @@
     const so = $('showOverdue'); if (so) so.onclick = () => { filter = 'overdue'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
   }
 
-  function renderTools() {
+  function renderTools(anyMachines) {   // with no machines yet the welcome card holds the one red button
     $('tools').innerHTML = TOOLS.map(([href, name, line, path, kind]) => kind
-      ? `<a class="tool hero press${kind === 'go' ? ' go' : ''}" href="${href}"><span class="ico">${ic(path)}</span><b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`
+      ? `<a class="tool hero press${kind === 'go' && anyMachines ? ' go' : ''}" href="${href}"><span class="ico">${ic(path)}</span><b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`
       : `<a class="tool press" href="${href}">${ic(path)}<b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`).join('');
   }
 

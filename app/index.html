@@ -111,6 +111,8 @@
   .mico { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--ink-2);
     background: var(--surface-2); border: 1px solid var(--line); }
   .mico svg { display: block; }
+  .cards .item .grow b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  @media (max-width: 400px) { .mico { width: 38px; height: 38px; border-radius: 10px; } .mico svg { width: 26px; height: 26px; } .cards .item { gap: 10px; } }
   .mico.l5 { color: var(--lv5-ink, var(--alert-ink)); background: color-mix(in srgb, var(--lv5) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv5) 35%, var(--line)); }
   .mico.l4 { color: var(--lv4-ink, var(--lv4)); background: color-mix(in srgb, var(--lv4) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv4) 35%, var(--line)); }
   .mico.l3 { color: var(--lv3-ink, var(--watch-ink)); background: color-mix(in srgb, var(--lv3) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv3) 35%, var(--line)); }

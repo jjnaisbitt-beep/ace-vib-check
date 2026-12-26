@@ -11,7 +11,33 @@
   .rp-notes-edit textarea { min-height: 110px; }
   .rp-runs { margin: -4px 0 12px; font-size: .9rem; }
   .rp-runs b { display: block; margin-bottom: 4px; }
-  .rp-runs a { display: flex; align-items: center; min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 6px; text-decoration: none; font-weight: 600; }
+  .rp-runs a { display: flex; color: var(--ink); align-items: center; min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 6px; text-decoration: none; font-weight: 600; }
+
+  /* showcase finish (screen only): one clear main button, quiet secondary ones, the paper sooner */
+  .rp-tools { gap: 8px; }
+  .rp-tools .btn { min-height: 52px; border-radius: 14px; white-space: nowrap; padding: 0 14px; font-size: .95rem; }
+  .rp-tools #print { min-height: 58px; font-size: 1.08rem; font-weight: 800; border-radius: 16px; box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 30%, transparent); }
+  .rp-tools #back { flex: 0 0 auto; }
+  .rp-tools #back::before { content: "\2039"; font-size: 1.4rem; line-height: 1; margin-right: 2px; }
+  .rp-tools #data { flex: 1.7 1 0; }
+  .rp-tools .btn { transition: transform var(--dur-tap, 120ms) var(--ease-out, ease); }
+  .rp-tools .btn:active { transform: scale(.97); }
+  .rp-runs b { font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 2px 8px; }
+  .rp-runs a { min-height: 52px; border-radius: 14px; padding: 0 14px; gap: 10px; }
+  .rp-runs a::after { content: "\203A"; margin-left: auto; color: var(--muted); font-size: 1.3rem; }
+  @media screen and (max-width: 640px) { .rp-tools #data { order: -1; flex: 1 0 100%; } }
+  @media screen and (min-width: 641px) { .rp-tools #print { min-height: 52px; } }
+  .rp-runs a { font-size: .92rem; }
+  details.rp-notes-edit { padding: 0; border-radius: 18px; }
+  details.rp-notes-edit > summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px; font-weight: 700; cursor: pointer; list-style: none; }
+  details.rp-notes-edit > summary::-webkit-details-marker { display: none; }
+  details.rp-notes-edit > summary small { color: var(--muted); font-weight: 500; }
+  details.rp-notes-edit > summary::after { content: "+"; margin-left: auto; color: var(--accent-ink); font-size: 1.3rem; }
+  details.rp-notes-edit[open] > summary::after { content: "\2212"; }
+  details.rp-notes-edit > :not(summary) { margin-left: 16px; margin-right: 16px; }
+  details.rp-notes-edit[open] { padding-bottom: 16px; }
+  @media screen { .paper { border-radius: 16px; } }
+  @media (prefers-reduced-motion: reduce) { .rp-tools .btn:active { transform: none; } }
 
   /* The report itself: always looks like paper, in light or dark mode */
   .paper { --r-red: #C41230; --r-dkred: #9B0E27; --r-ink: #4D4D4D; --r-dark: #1F1F1F; --r-line: #D5D5D7; --r-soft: #F6F6F7;
@@ -168,14 +194,15 @@
   <p class="rp-help no-print" id="help">Tap Print, then choose Save as PDF to keep or send the report.</p>
   <p class="rp-help no-print" id="chartStatus" role="status" hidden></p>
   <nav class="rp-runs no-print" id="runLinks" aria-label="PM route reports" hidden></nav>
-  <div class="card rp-notes-edit no-print" id="notesCard">
+  <details class="card rp-notes-edit no-print" id="notesCard">
+    <summary>Job number and notes <small>optional</small></summary>
     <label for="job">Job number (optional)</label>
     <input id="job" type="text" inputmode="text" autocomplete="off" maxlength="30" placeholder="Leave blank if there is none">
     <div class="hint" style="margin-bottom:12px">Prints at the top and in the footer of every page.</div>
     <label for="notes">Notes</label>
     <textarea id="notes" placeholder="Anything you want the customer to read, in plain words. This prints on the report."></textarea>
     <div class="hint">Prints on the report. Saved on this phone only.</div>
-  </div>
+  </details>
   <article class="paper" id="report"></article>
 </main>
 <script src="../shared/store.js"></script>
@@ -1032,6 +1059,7 @@
     $('notes').value = readNotes()[ctx.key] || '';
     $('job').value = readJobs()[ctx.key] || '';
     paintNotes(); paintJob();
+    if ($('notes').value.trim() || $('job').value.trim()) $('notesCard').open = true;   // what will print is never hidden away
     drawCharts();
     paintDataBtn();
     document.title = (mode === 'run' ? 'PM route report' : mode === 'machine' ? 'Machine report' : 'Condition report') + ' | Ace Reliability';

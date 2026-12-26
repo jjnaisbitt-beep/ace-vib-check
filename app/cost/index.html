@@ -56,6 +56,30 @@
   .worth b { font-size: 1.15rem; }
   @media print { .seg, .acts, .msg, details.adv, .mbar button, .cta .btn { display: none !important; } .result { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   .ace-main .btn-sm { min-height: var(--tap); }
+  /* showcase finish: same cards, spacing and motion as Home (tokens from ace.css, with fallbacks) */
+  .ace-main > .card, #oneView > .card, #siteView > .card { border-radius: 18px; }
+  .seg { padding: 4px; gap: 4px; background: var(--surface-3, var(--surface-2)); border-color: transparent; margin-bottom: 16px; }
+  .seg .chip { min-height: 48px; font-weight: 700; color: var(--ink-2); transition: background var(--dur-ui, 200ms) var(--ease-out, ease), color var(--dur-ui, 200ms) var(--ease-out, ease); }
+  .seg .chip[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .14), 0 0 0 1px var(--line); }
+  .mbar .label { font-size: .75rem; font-weight: 800; letter-spacing: .08em; }
+  .mbar b { font-size: 1.15rem; font-weight: 800; }
+  .bignum { border-radius: 14px; font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .chips .chip { transition: background var(--dur-ui, 200ms) var(--ease-out, ease), transform var(--dur-tap, 120ms) var(--ease-out, ease); font-variant-numeric: tabular-nums; }
+  .chips .chip:active, .seg .chip:active { transform: scale(.97); }
+  .result { border-left: 0; border-radius: 22px; padding: 18px; position: relative; overflow: hidden; }
+  .result::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--ace-red); }
+  .result .big, .sitebig { font-weight: 850; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+  .rstat { border-radius: 12px; padding: 10px; background: #26272b; }
+  details.adv { border-radius: 18px; }
+  #save { box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 30%, transparent); }
+  .acts .btn { border-radius: 14px; }
+  .cta { padding: 20px 18px; }
+  .cta h2 { color: var(--ink); font-weight: 800; }
+  .cta p { color: var(--ink-2); }
+  .cta .btn { white-space: nowrap; }
+  @media (max-width: 480px) { .cta .acts { grid-template-columns: 1fr; } }
+  .src { padding: 0 4px; }
+  @media (prefers-reduced-motion: reduce) { .chips .chip:active, .seg .chip:active { transform: none; } }
 </style>
 </head>
 <body><main class="ace-main">
@@ -157,7 +181,7 @@
     <h2>Want that number lower?</h2>
     <p>Ace Electric can check how your motors are loaded, what they cost to run and whether a repair, rewind or replacement pays back.</p>
     <div class="acts">
-      <a class="btn btn-primary" href="tel:+12094646428">Call (209) 464-6428</a>
+      <a class="btn" href="tel:+12094646428">Call (209) 464-6428</a>
       <a class="btn" href="https://www.aceelectricmotor.com" target="_blank" rel="noopener">aceelectricmotor.com</a>
     </div>
   </section>

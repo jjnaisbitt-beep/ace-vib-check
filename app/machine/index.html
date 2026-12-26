@@ -4,26 +4,38 @@
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
 <link rel="stylesheet" href="../shared/ace.css"><title>Machine | Ace Reliability</title>
 <style>
-  .mhead { border-left: 6px solid var(--lv0); }
-  .mhead.c1 { border-left-color: var(--lv1); } .mhead.c2 { border-left-color: var(--lv2); } .mhead.c3 { border-left-color: var(--lv3); }
-  .mhead.c4 { border-left-color: var(--lv4); } .mhead.c5 { border-left-color: var(--lv5); }
-  .mhead h1 { margin: 0 0 2px; font-size: 1.45rem; overflow-wrap: anywhere; }
-  .mhead .sub { color: var(--muted); font-size: .92rem; margin: 0 0 12px; }
-  .finding { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
-  .finding p { flex: 1 1 200px; margin: 0; color: var(--ink-2); }
-  .finding small { display: block; color: var(--muted); margin-top: 2px; }
-  .finding .over { display: inline-block; font-weight: 800; align-self: center; }
-  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  .acts .btn { min-height: 56px; justify-content: flex-start; padding: 0 14px; }
-  .acts .btn svg { width: 22px; height: 22px; color: var(--ace-red); flex: none; }
+  /* level hero: the machine's condition first, in its own color (new tokens from ace.css, with fallbacks) */
+  .mhead { --k: var(--lv0); --ki: var(--ink-2); position: relative; overflow: hidden; padding: 18px; border-radius: 22px;
+    background: color-mix(in srgb, var(--k) 11%, var(--surface)); border-color: color-mix(in srgb, var(--k) 40%, var(--line)); }
+  .mhead.c1 { --k: var(--lv1); --ki: var(--lv1-ink, var(--ok-ink)); } .mhead.c2 { --k: var(--lv2); --ki: var(--lv2-ink, var(--ok-ink)); }
+  .mhead.c3 { --k: var(--lv3); --ki: var(--lv3-ink, var(--watch-ink)); } .mhead.c4 { --k: var(--lv4); --ki: var(--lv4-ink, var(--lv4)); }
+  .mhead.c5 { --k: var(--lv5); --ki: var(--lv5-ink, var(--alert-ink)); box-shadow: 0 8px 26px color-mix(in srgb, var(--lv5) 18%, transparent); }
+  .mhead::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--k); }
+  .mhead .sub { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin: 2px 0 4px; overflow-wrap: anywhere; }
+  .mhead h1 { margin: 0 0 14px; font-size: 1.75rem; font-weight: 850; letter-spacing: -.02em; line-height: 1.12; overflow-wrap: anywhere; }
+  .finding { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+  .finding > .lv { font-size: .95rem; padding: 7px 14px; letter-spacing: .05em; }
+  .finding p { flex: 1 1 100%; margin: 4px 0 0; color: var(--ink); font-size: 1rem; }
+  .finding small { display: block; color: var(--muted); margin-top: 4px; font-size: .82rem; }
+  .finding .over { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-weight: 800; font-size: .85rem;
+    color: var(--lv5-ink, var(--alert-ink)); background: color-mix(in srgb, var(--lv5) 12%, transparent); border: 1px solid color-mix(in srgb, var(--lv5) 40%, transparent); }
+  .press { transition: transform var(--dur-tap, 120ms) var(--ease-out, ease), background var(--dur-ui, 200ms) var(--ease-out, ease); -webkit-tap-highlight-color: transparent; }
+  .press:active { transform: scale(.97); }
+  /* one main action, then five small tool tiles */
+  .acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 18px; }
+  .acts .btn { flex-direction: column; gap: 4px; min-height: 68px; padding: 8px 2px; border-radius: 14px; font-size: .75rem; font-weight: 700; border-color: var(--line-2); background: var(--surface); }
+  .acts .btn svg { width: 22px; height: 22px; color: var(--accent-ink); flex: none; }
+  .acts .btn.main { grid-column: 1 / -1; flex-direction: row; gap: 10px; min-height: 58px; font-size: 1.08rem; font-weight: 800; border-radius: 16px; }
+  .acts .btn.main.btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 30%, transparent); }
   .acts .btn-primary svg { color: #fff; }
-  .acts .full { grid-column: 1 / -1; }
+  @media (min-width: 640px) { .acts .btn { font-size: .85rem; } }
   .np { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 10px; }
   .np .field { margin: 0; }
   .np .full { grid-column: 1 / -1; }
   .np input.saved, .np textarea.saved, .np select.saved { border-color: var(--ok); }
-  .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
-  .sec-head h2 { flex: 1; margin: 0; font-size: 1.15rem; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .sec-head h2 { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 800; }
+  .ace-main > .card { border-radius: 18px; }
   .tl { list-style: none; margin: 0; padding: 0; }
   .tl li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
   .tl li:first-child { border-top: 0; padding-top: 2px; }
@@ -38,7 +50,10 @@
   .kv b { display: block; font-size: 1.2rem; }
   .kv span { font-size: .78rem; color: var(--muted); font-weight: 600; }
   .danger { color: var(--alert-ink); }
-  .acebox { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .acebox { margin-top: 16px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--k, var(--lv0)) 30%, var(--line)); }
+  .acebox .btn { min-height: 52px; border-radius: 14px; white-space: nowrap; padding: 0 14px; }
+  .acebox .btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 28%, transparent); }
+  .acebox #fixedBtn { background: transparent; }
   .acebox .row { flex-wrap: wrap; margin-bottom: 10px; }
   .acebox .row .btn { flex: 1 1 150px; }
   .acebox .btn svg { width: 22px; height: 22px; flex: none; }
@@ -56,6 +71,12 @@
   .trend:first-child { border-top: 0; padding-top: 0; }
   .trend h3 { margin: 0; font-size: 1rem; }
   .spots li { display: block; }
+  @media (min-width: 640px) {
+    .list.spots { display: grid; grid-template-columns: 1fr 1fr; }
+    .list.spots > li + li { border-top: 0; } .list.spots > li:nth-child(even) { border-left: 1px solid var(--line); } .list.spots > li:nth-child(n+3) { border-top: 1px solid var(--line); }
+    #rtList { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+    #rtList .trend:nth-child(2) { border-top: 0; padding-top: 0; }
+  }
   .spots .sparkwrap { padding: 0 14px 10px; }
   .photo-pick { display: flex; flex-direction: column; gap: 8px; }
   .photo-pick img { max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain; align-self: flex-start; }
@@ -129,27 +150,27 @@
           <button class="btn btn-block" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button></div>` : '';
     main.innerHTML = `
       <section class="card mhead c${c.n}" id="head">
+        <p class="sub">${[typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site).replace(/\s*\([^)]*\)\s*$/, '') || S.siteLabel(site)].filter(Boolean).map(esc).join(' · ')}</p>
         <h1 id="mName">${esc(m.name)}</h1>
-        <p class="sub">${[typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site)].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="finding">${UI.level(c)}${c.over ? `<span class="over" id="overSay">readings say ${esc(c.over.label)}</span>` : ''}<p>${lead}${c.t ? `<small>${esc(S.TOOL_NAMES[c.tool] || '')} · ${esc(S.ago(c.t))}</small>` : fx ? `<small>${esc(S.ago(fx.t))}</small>` : ''}</p></div>
         ${aceBox}
       </section>
 
       <div class="acts" id="acts">
-        <a class="btn btn-primary" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}Vibration check</a>
-        <a class="btn" href="${UI.toolUrl('route', m.id)}">${ic('route')}PM route</a>
-        <a class="btn" href="${UI.toolUrl('cost', m.id)}">${ic('cost')}Running cost</a>
-        <a class="btn" href="${UI.toolUrl('map', m.id)}">${ic('map')}Site map</a>
-        <a class="btn" href="../report/?m=${encodeURIComponent(m.id)}">${ic('report')}Report</a>
-        <button class="btn" type="button" id="noteBtn">${ic('camera')}Photo note</button>
+        <a class="btn main press${need ? '' : ' btn-primary'}" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}Check this machine</a>
+        <a class="btn press" href="${UI.toolUrl('route', m.id)}" aria-label="PM route">${ic('route')}Route</a>
+        <a class="btn press" href="${UI.toolUrl('cost', m.id)}" aria-label="Running cost">${ic('cost')}Cost</a>
+        <a class="btn press" href="${UI.toolUrl('map', m.id)}" aria-label="Site map">${ic('map')}Map</a>
+        <a class="btn press" href="../report/?m=${encodeURIComponent(m.id)}">${ic('report')}Report</a>
+        <button class="btn press" type="button" id="noteBtn" aria-label="Photo note">${ic('camera')}Photo</button>
       </div>
-
-      <section class="card" aria-labelledby="hH"><div class="sec-head"><h2 id="hH">History</h2><small class="muted">${m.log.length} ${m.log.length === 1 ? 'entry' : 'entries'}</small></div>
-        <div id="timeline"></div></section>
 
       <section class="card" aria-labelledby="vH"><div class="sec-head"><h2 id="vH">Vibration spots</h2></div><div id="spots"></div></section>
 
       <section class="card" aria-labelledby="rH" id="routeTrends" hidden><div class="sec-head"><h2 id="rH">Route readings</h2></div><div id="rtList"></div></section>
+
+      <section class="card" aria-labelledby="hH"><div class="sec-head"><h2 id="hH">History</h2><small class="muted">${m.log.length} ${m.log.length === 1 ? 'entry' : 'entries'}</small></div>
+        <div id="timeline"></div></section>
 
       <section class="card" aria-labelledby="cH"><div class="sec-head"><h2 id="cH">Running cost</h2></div><div id="cost"></div></section>
 
@@ -198,7 +219,7 @@
     const el = document.getElementById('timeline');
     const list = m.log.slice().sort((a, b) => (b.t || 0) - (a.t || 0));
     if (!list.length) { el.innerHTML = '<p class="muted" style="margin:0">Nothing yet. Every reading, route mark and cost from any tool shows up here.</p>'; return; }
-    const shown = showAll ? list : list.slice(0, 25);
+    const shown = showAll ? list : list.slice(0, 8);
     photoUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (er) {} }); photoUrls = [];
     el.innerHTML = '<ul class="tl" id="tlUl">' + shown.map(e => {
       const who = e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || 'Note';

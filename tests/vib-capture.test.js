@@ -519,7 +519,7 @@ test('the screen stays on while recording (wake lock), the page asks once to kee
   p.state.next = sensorSig(); p.$('goBtn').click(); await waitFor(() => opts && !p.$('live').hidden, 3000, 'recording');
   Object.defineProperty(p.w.document, 'hidden', { configurable: true, get: () => true }); p.w.document.dispatchEvent(new p.w.Event('visibilitychange'));
   opts.onSilence(); await sleep(30);
-  assert.match(p.$('noMic').textContent, /screen went off/); assert.doesNotMatch(p.$('noMic').textContent, /plug the sensor/i);
+  assert.equal(p.$('noMic').dataset.kind, 'screen-off');
   Object.defineProperty(p.w.document, 'hidden', { configurable: true, get: () => false });
 });
 test('bright screen for outdoors: offered in dark mode, kept, and switches the page to the light colours', async () => {
@@ -545,7 +545,7 @@ test('no signal (the input sends silence): not graded, no question, nothing save
   const p = await load('');
   await addMachine(p, 'Sample silent motor', 1780);
   p.state.next = { sr: 16000, x: new Float64Array(16000 * 10.5), x2: new Float64Array(16000 * 10.5) }; p.$('goBtn').click();
-  await waitFor(() => /No signal: plug the sensor back in and try again/.test(p.$('noMic').textContent), 20000, 'no signal message');
+  await waitFor(() => p.$('noMic').dataset.kind === 'sensor-unplugged', 20000, 'no signal message');
   assert.ok(p.$('res').hidden && !p.w.document.querySelector('.ace-sheet'), 'no result and no question');
   assert.equal(p.$('goBtn').textContent, 'START');
   const m = machineNamed(p, 'Sample silent motor'); assert.ok(!m.spots[0].last && !(m.log || []).length); assert.deepEqual(await keysOf(p), []);
@@ -559,7 +559,7 @@ test('the live view\'s onSilence (no chunk for a second) stops the capture at on
   assert.equal(typeof opts.onSilence, 'function', 'the page hands the live view an onSilence');
   opts.onSilence(); await sleep(30);
   assert.ok(p.$('live').hidden && !p.$('goBtn').disabled, 'stopped right away');
-  assert.match(p.$('noMic').textContent, /No signal: plug the sensor back in and try again/); assert.equal(p.$('goBtn').textContent, 'START');
+  assert.equal(p.$('noMic').dataset.kind, 'sensor-unplugged'); assert.equal(p.$('goBtn').textContent, 'START');
   assert.ok(p.$('res').hidden && !machineNamed(p, 'Sample unplugged motor').spots[0].last, 'nothing saved');
 });
 

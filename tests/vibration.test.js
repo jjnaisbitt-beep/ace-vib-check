@@ -297,14 +297,14 @@ test('a stopped machine is not graded GOOD: the page asks, and saves nothing unl
   assert.match(sh.textContent, /Almost no vibration and no running-speed peak\. Is the machine running\?/);
   assert.match(sh.textContent, /Reading: (0\.\d{3}|under 0\.001) in\/s/, 'the reading value, in small text');
   N.w.document.querySelector('.ace-sheet [data-no]').click(); await sleep(50);
-  assert.match(N.$('noMic').textContent, /Nothing was saved/);
+  assert.equal(N.$('noMic').dataset.kind, 'machine-off');
   let m = store(N).sites.flatMap(s2 => s2.machines).find(q => q.name === 'Standby pump');
   assert.ok(!m.spots[0].last && !(m.log || []).length, 'nothing saved for a stopped machine');
   // "No, it's off" (sensor not on the machine) saves nothing either
   N.state.next = { sr, x }; N.$('res').hidden = true; N.$('goBtn').click();
   await waitFor(() => N.w.document.querySelector('.ace-sheet [data-off]'), 15000, 'sensor question');
   N.w.document.querySelector('.ace-sheet [data-off]').click(); await sleep(50);
-  assert.match(N.$('noMic').textContent, /Nothing was saved\. Put the sensor on/);
+  assert.equal(N.$('noMic').dataset.kind, 'signal-weak');
   m = store(N).sites.flatMap(s2 => s2.machines).find(q => q.name === 'Standby pump');
   assert.ok(!m.spots[0].last && !(m.log || []).length, 'nothing saved when the sensor was off');
   N.$('goBtn').disabled = false; N.$('goBtn').textContent = 'START';
@@ -435,7 +435,7 @@ test('microphone blocked: a clear message above START, START stays START, and a 
   const P = await load(NEW_PAGE, NEW_URL, { deny: 'NotAllowedError' });
   await addMachine(P, 'Blocked mic motor', 'motor', 1750);
   P.$('goBtn').click(); await waitFor(() => !P.$('noMic').hidden, 3000, 'blocked message');
-  assert.match(P.$('noMic').textContent, /Microphone access is off.*tap START/);
+  assert.equal(P.$('noMic').dataset.kind, 'mic-blocked');
   assert.equal(P.$('goBtn').textContent, 'START'); assert.ok(!P.$('goBtn').disabled);
   assert.match(P.$('how').textContent, /Tap START/);
   assert.ok(P.$('noMic').compareDocumentPosition(P.$('goBtn')) & 4, 'the explanation is above the button');

@@ -463,7 +463,7 @@ test('live view: microphone denied stops cleanly, nothing saved, START stays STA
   const p = await open(ph, 'app/vibration/?m=m1', { sensor: true, deny: true });
   click(p, '#goBtn'); await sleep(100);
   assert.ok(p.$('live').hidden && !p.$('live').children.length, 'live view gone'); assert.ok(!p.$('how').hidden);
-  assert.equal(p.$('goBtn').textContent, 'START'); assert.ok(!p.$('goBtn').disabled); assert.match(p.$('noMic').textContent, /Microphone access is off/); assert.ok(!p.$('pickLink').hidden);
+  assert.equal(p.$('goBtn').textContent, 'START'); assert.ok(!p.$('goBtn').disabled); assert.equal(p.$('noMic').dataset.kind, 'mic-blocked');
   assert.ok(p.$('res').hidden); assert.ok(!data(ph).sites[0].machines[0].spots[0].hist, 'no history'); assert.deepEqual(await blobKeys(ph), []);
   p.clean(); p.close();
   const r = await open(ph, 'app/route/?m=m1', { sensor: true, deny: true });
@@ -489,7 +489,7 @@ test('live view: the sensor stops sending mid-way on the vibration check page, i
   click(p, '#mode [data-m="sensor"]'); p.state.next = sensorSig({ stopAt: 48000 * 4 }); click(p, '#goBtn');
   await waitFor(() => !p.$('live').hidden, 3000, 'recording started');
   await waitFor(() => p.$('live').hidden && !p.$('goBtn').disabled, 6000, 'page gives up on a stalled sensor');
-  assert.match(p.$('noMic').textContent, /No signal: plug the sensor back in and try again/); assert.equal(p.$('goBtn').textContent, 'START');
+  assert.equal(p.$('noMic').dataset.kind, 'sensor-unplugged'); assert.equal(p.$('goBtn').textContent, 'START');
   assert.ok(p.state.stopped >= 1 && p.state.closed >= 1, 'mic track stopped and audio closed');
   assert.ok(p.$('res').hidden && !data(ph).sites[0].machines[0].spots[0].hist, 'nothing saved');
   p.clean(); p.close();

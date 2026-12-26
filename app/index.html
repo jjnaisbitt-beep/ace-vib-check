@@ -7,7 +7,7 @@
 /* Old Vibration Check share links put the site in the hash (#site=...). Send them to the vibration tool. */
 (function () { if (/(^|[#&])site=/.test(location.hash)) { var u = 'vibration/' + location.hash; (window.__aceNav || function (x) { location.replace(x); })(u); } })();
 </script>
-<link rel="stylesheet" href="shared/ace.css"><title>Home | Ace Reliability</title>
+<link rel="stylesheet" href="shared/ace.css"><link rel="stylesheet" href="shared/st-states.css"><title>Home | Ace Reliability</title>
 <style>
   /* Home: the first screen in a demo. One glance: which site, what needs a look, what to do next.
      New tokens come from ace.css (--surface-3, --lv*-ink, --dur-ui, --ease-out); fallbacks keep it right on an older ace.css. */
@@ -203,6 +203,7 @@
 <script src="shared/ace-icons.js"></script>
 <script src="shared/store.js"></script>
 <script src="shared/shell.js" data-page="home" data-title="Home"></script>
+<script src="shared/st-states.js"></script>
 <script src="route/vib.js"></script>
 <script src="shared/route-grade.js"></script>
 <script src="settings/site-csv.js"></script>
@@ -394,7 +395,8 @@
       $('machList').innerHTML = `<div class="card empty"><p>No machines at ${esc(S.siteLabel(site))} yet.</p><button class="btn btn-primary" type="button" id="emptyAdd">Add a machine</button></div>`;
       $('emptyAdd').onclick = addMachineSheet; return;
     }
-    if (!rows.length) { $('machList').innerHTML = `<div class="empty">No machines match. <button class="btn btn-sm btn-ghost" type="button" id="clearF">Show all</button></div>`; $('clearF').onclick = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); }; return; }
+    if (!rows.length) { const q0 = $('q').value.trim(), all = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); };
+      $('machList').replaceChildren(AceStates.panel(q0 ? 'search-empty' : 'filter-empty', { inline: true, query: q0, onPrimary: all })); return; }
     $('machList').innerHTML = `<p class="muted small" style="margin:0 2px 8px">${rows.length} of ${site.machines.length}</p><ul class="list cards" id="machUl">` + rows.map(({ machine: m, cond: c }) =>
       `<li class="s${c.n}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
         ${pic(m)}<span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>

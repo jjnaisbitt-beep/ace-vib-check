@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><title>Vibration check | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
 <style>
 /* Vibration check. One big answer, no reading required: pick a machine, tap START, get a level from GOOD to CALL ACE.
    Layout and colors come from ../shared/ace.css; this block only adds what this tool needs. */
@@ -140,6 +140,10 @@ h2.sub{font-size:1.2rem;margin:22px 0 4px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
 #setBtn{display:block;margin:6px auto 0}
+/* a panel says what went wrong: it takes the place of the input row, and START stays under it */
+#check.stopped #inRow,#check.stopped #micLine,#check.stopped #goNote,#check.stopped #howSide{display:none!important}
+#check.stopped{--go-size:124px}#check.stopped .stage{padding-top:var(--s3);justify-content:flex-start}#check.stopped #noMic{width:100%;margin-bottom:var(--s5)}#check.stopped .go{font-size:1.4rem}#check.stopped #sampleBtn{margin-top:var(--s3)}
+@media (max-height:700px){#check.stopped{--go-size:104px}#check.stopped #noMic .st-ace{display:none}#check.stopped .go{font-size:1.2rem}}
 #sampleBtn{display:block;margin:-14px auto 6px}
 .sample{color:var(--alert-ink);font-weight:800}
 /* Keyboard open: smaller title, nothing extra on screen, so the field and Save stay in view. */
@@ -211,7 +215,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <div class="howside" id="howSide" aria-hidden="true"><p class="eyebrow">How to hold it</p><ol class="howlist" id="howInline"></ol></div>
     <div id="live" hidden></div>
     <div class="stage" id="stage">
-      <div class="warn" id="noMic" hidden>This page can't listen to the sensor here, so tap the button to pick a recording instead.</div>
+      <div id="noMic" hidden></div>
       <div class="gowrap"><button class="go ring" id="goBtn" data-sub="10 SECONDS">START</button></div>
       <p class="gonote" id="goNote"></p>
       <button class="link" id="sampleBtn" type="button" hidden>Try a sample reading</button>
@@ -349,6 +353,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
+<script src="../shared/st-states.js"></script>
 <script src="../shared/vib-live.js"></script>
 <script src="../shared/sample-signal.js"></script>
 <script src="../shared/vib-charts.js"></script>
@@ -855,7 +860,7 @@ $('addForm').onsubmit = e => { e.preventDefault(); const name = $('aName').value
 const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!(window.AudioContext || window.webkitAudioContext);
 // micBlocked: this browser can't listen at all, so the button opens a saved recording (PICK). After a denied microphone or an
 // unplugged sensor the button stays START, with the reason above it (micErr) and a small link to open a saved recording.
-const micBlocked = !canListen; let micErr = '', checkMsg = '';
+const micBlocked = !canListen; let micErr = null, checkMsg = '';
 const HOW = {
   sensor:['Plug the sensor into the phone.', 'Stick the sensor on the bearing housing at this spot.', 'Tap <b>START</b> and hold still.'],
   mic:['Unplug the sensor.', "Hold the phone's bottom edge about an inch from this spot, the same way every time.", 'Tap <b>START</b> and hold still.'],
@@ -894,10 +899,14 @@ function renderCheck(){
   b.dataset.sub = micBlocked ? 'A RECORDING' : '10 SECONDS';
   $('goNote').textContent = micBlocked ? 'Pick a recording saved from the sensor.' : mic ? 'Hold the phone an inch from the spot.' : 'Sensor on the spot, then hold still.';
   // A sample reading is offered with ?sample=1, where this browser can't listen, and where listening didn't start (refused, or no input: some apps block the mic).
-  $('sampleBtn').hidden = !(sampleOn || micBlocked || (micErr && !/^(StalledError|HiddenError)$/.test(micErr))) || !window.AceVibLive; $('sampleBtn').disabled = false;
-  const why = micBlocked || micErr ? micWhy() : checkMsg;
-  $('noMic').hidden = !why; $('noMic').textContent = why;
-  $('pickLink').hidden = micBlocked || !micErr; }
+  $('sampleBtn').hidden = !(sampleOn || micBlocked || (micErr && !/^(StalledError|HiddenError)$/.test(micErr.name))) || !window.AceVibLive; $('sampleBtn').disabled = false;
+  // Something stopped the reading: one drawing, one sentence and the way on (shared/st-states.js), in place of the input row. START stays in reach.
+  const kind = busy ? '' : micBlocked || micErr ? AceStates.fromMicError(micErr, { mode:D.mode }) : checkMsg;   // checkMsg is one of its kinds
+  $('noMic').hidden = !kind; $('noMic').dataset.kind = kind || ''; $('check').classList.toggle('stopped', !!kind);
+  if(kind) $('noMic').replaceChildren(AceStates.panel(kind, { inline:true, show:!micBlocked, primary:false, startLabel:micBlocked ? 'PICK' : 'START', error:micErr, note:checkNote,
+    onSecondary:kind === 'sensor-phone-mic' ? () => { D.mode = 'mic'; save(); stopMsg(''); } : kind === 'machine-off' ? renderHome : kind === 'mic-unsupported' ? null : () => $('pick').click(),
+    onAllowed:() => { micErr = null; renderCheck(); } }));
+  $('pickLink').hidden = true; }   // the panel offers it
 // ---------- input: Sensor or Phone mic, found by itself where the phone says ----------
 // The chip shows the state. "Sensor ready" once a Digiducer is seen (its name in the phone's input list, or its two channels
 // in a reading); before the phone has said, the last used mode. A tap opens the "How to hold it" sheet, which has the switch.
@@ -934,14 +943,15 @@ $('moreSet').onclick = () => { if(window.AceUI && AceUI.isOpen()) AceUI.close();
 $('spotZoom').onclick = () => { const ph = photoOf(spot); if(!ph || !window.AceUI) return;
   AceUI.sheet(spot.name, `<figure class="sphoto"><img src="${ph}" alt="Where to put the ${D.mode === 'mic' ? 'phone' : 'sensor'} at ${esc(spot.name)}"><figcaption class="note">${D.mode === 'mic' ? 'Hold the phone here.' : 'Put the sensor here.'}</figcaption></figure>`); };
 // A message above START after a reading that wasn't kept (no signal, stopped machine, phone mic).
-function stopMsg(t){ liveStop(); micErr = ''; checkMsg = t; renderCheck(); }
+let checkNote = '';
+function stopMsg(kind, note){ liveStop(); micErr = null; checkMsg = kind; checkNote = note || ''; renderCheck(); }
 // Why listening is off, in plain words. The check never waits on a permission: PICK opens a saved recording instead.
-function micWhy(){
+function micWhy(){ const err = micErr ? micErr.name : '';
   if(!canListen) return "This browser can't listen here, so tap PICK to choose a recording instead.";
-  if(micErr === 'NotAllowedError' || micErr === 'SecurityError') return "Microphone access is off for this page. Turn it on in your browser's site settings, then tap START.";
-  if(micErr === 'HiddenError') return 'The screen went off or another app opened during the reading, so nothing was saved. Keep this page open and tap START again.';
-  if(micErr === 'StalledError') return D.mode === 'mic' ? 'No sound came in, so nothing was saved. Tap START to try again.' : 'No signal: plug the sensor back in and try again. Nothing was saved.';
-  if(micErr === 'NotFoundError' || micErr === 'OverconstrainedError') return 'No sensor or microphone was found. Plug the sensor in and tap START.';
+  if(err === 'NotAllowedError' || err === 'SecurityError') return "Microphone access is off for this page. Turn it on in your browser's site settings, then tap START.";
+  if(err === 'HiddenError') return 'The screen went off or another app opened during the reading, so nothing was saved. Keep this page open and tap START again.';
+  if(err === 'StalledError') return D.mode === 'mic' ? 'No sound came in, so nothing was saved. Tap START to try again.' : 'No signal: plug the sensor back in and try again. Nothing was saved.';
+  if(err === 'NotFoundError' || err === 'OverconstrainedError') return 'No sensor or microphone was found. Plug the sensor in and tap START.';
   return "The microphone didn't start. Check the sensor is plugged in and tap START."; }
 $('pickLink').onclick = () => { if(!busy) $('pick').click(); };
 // Bright screen for outdoors: the light colours even when the phone is in dark mode. Offered only in dark mode.
@@ -1046,7 +1056,7 @@ $('goBtn').onclick = async () => {
   // Sample plant, no sensor plugged in: that machine's own made-up reading, through this same page. forMachine gives null on every real site.
   if(window.AceSampleSignal && cur.demo === true && !(await AceSampleSignal.sensorPlugged())) return playSample();
   if(micBlocked) return $('pick').click();
-  micErr = ''; checkMsg = ''; buzz(12);
+  micErr = null; checkMsg = ''; checkNote = ''; buzz(12);
   // The input's name is kept for the channel check; it no longer decides on its own that the phone's microphone answered.
   let inLabel = ''; const b = $('goBtn'), ctl = { onInput:label => { inLabel = label || ''; } }; lockCheck(ctl); wakeOn(ctl);
   // onSilence (newer live view): no chunk for a second while recording ends it at once; listen's own timer covers older ones.
@@ -1057,7 +1067,7 @@ $('goBtn').onclick = async () => {
     finish(rec, rec.label, null, null, rec); }
   catch(e){ wakeOff(); liveStop(); unlockCheck();
     if(e && e.name === 'AbortError'){ renderCheck(); return; }   // Stop: nothing saved, back to ready
-    console.warn(e); micErr = e && e.name === 'StalledError' && ctl.hid ? 'HiddenError' : (e && e.name) || 'Error'; renderCheck(); }
+    console.warn(e); micErr = e && e.name === 'StalledError' && ctl.hid ? { name:'HiddenError' } : e || { name:'Error' }; renderCheck(); }
 };
 // The screen stays on while a reading records (where the browser allows it). If the page is hidden part way (screen off,
 // another app), the reading's own "no signal" stop is reported as the screen going off, not as an unplugged sensor.
@@ -1080,7 +1090,7 @@ function streamSample(sig, tick, onChunk, ctl){ const speed = Number(window.__ac
 async function playSample(){
   if(busy) return;
   const m = cur, sp = spot, ctl = {}, sig = AceSampleSignal.forMachine(m, sp, { site:S.currentSite(), mode:D.mode }); if(!sig) return;
-  micErr = ''; checkMsg = ''; lockCheck(ctl); buzz(12);
+  micErr = null; checkMsg = ''; checkNote = ''; lockCheck(ctl); buzz(12);
   const lv = liveStart({ mode:sig.mode, seconds:10, fsG:115.6, rpm:m.rpm, cuts:AceVib.limitsFor(m).cuts, label:SAMPLE, sr:sig.sr, onStop:stopReading });
   let rec; try{ rec = await AceSampleSignal.listen(sig, countdown($('goBtn'), lv), liveFeed(lv, 'sample', ''), ctl); }
   catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
@@ -1106,7 +1116,7 @@ $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = 
   try{ const buf = await f.arrayBuffer(); let w = AceVib.parseWav(buf);
     if(!w){ const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(); const ab = await ctx.decodeAudioData(buf.slice(0)); w = { sr:ab.sampleRate, x:Float64Array.from(ab.getChannelData(0)) }; ctx.close(); }
     finish(w, null, f); }
-  catch(err){ $('noMic').hidden = false; $('noMic').textContent = "That file couldn't be read. Pick a WAV recording."; } };
+  catch(err){ stopMsg('file-unreadable'); } };
 
 // The pattern's plain name, and what the screen may say of it: the best fit and at most one other, both only from 50 up. No number.
 const PLAIN = { 'Fan imbalance (buildup or damage)':'Fan out of balance', 'Impeller imbalance or wear':'Pump wheel out of balance or worn', 'Imbalance':'Out of balance', 'Motor sheave or rotor imbalance':'Motor pulley or rotor out of balance',
@@ -1344,7 +1354,7 @@ function finish(w, micLabel, file, rv, rec, running){
   if(D.mode !== 'mic' && !rv){ let pk = null, r0 = null;
     try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || D.fsG }); }catch(e){ r0 = null; }
     // No signal at all (sensor unplugged, a dead input sends silence): never graded, nothing saved.
-    if(r0 && signalQuality(pk.x).peak < 1e-6){ stopMsg('No signal: plug the sensor back in and try again. Nothing was saved.'); return; }
+    if(r0 && signalQuality(pk.x).peak < 1e-6){ stopMsg('sensor-unplugged'); return; }
     // Sensor mode, but the phone's own microphone answered (it hears sound, not vibration), or two channels came in that are not
     // the sensor's two scales (a loose plug, or a phone mixing them): the number can't be trusted. The reading and its recording
     // are kept for Ace, but not graded, and the machine's level is left as it was.
@@ -1354,9 +1364,9 @@ function finish(w, micLabel, file, rv, rec, running){
     if(!ungraded && !running && r0 && AceVib.maybeStopped(pk.x, w.sr, r0) && window.AceUI && AceUI.sheet){
       liveStop(); askRunning(r0.overall).then(ans => {
         // Running, but next to nothing came in: still not graded (a GOOD 0.000 would hide an unplugged or loose sensor).
-        if(ans === 'yes' && r0.overall < 0.0005) stopMsg("The sensor picked up almost nothing (under 0.001 in/s), so this isn't graded. Check the sensor is plugged in and stuck on the spot, and check again. Nothing was saved.");
+        if(ans === 'yes' && r0.overall < 0.0005) stopMsg('signal-weak', 'Nothing was saved.');
         else if(ans === 'yes') finish(w, micLabel, file, rv, rec, true);
-        else stopMsg(ans === 'off' ? 'Nothing was saved. Put the sensor on the spot and check again.' : 'Nothing was saved. Check it again when the machine is running.'); });
+        else stopMsg(ans === 'off' ? 'signal-weak' : 'machine-off', ans === 'off' ? 'Nothing was saved.' : ''); });
       return; } }
   let r, sp; const baseUsed = spot.base;
   const sample = !!(rv && rv.sample);   // a made-up reading: shown like any other, saved nowhere
@@ -1366,7 +1376,7 @@ function finish(w, micLabel, file, rv, rec, running){
     r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG }), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
     if(r.mode === 'sensor'){ r.status = sensorLevel(r, cur); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; }
     if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; } }
-  catch(e){ liveStop(); renderCheck(); $('noMic').hidden = false; $('noMic').textContent = e.message; return; }
+  catch(e){ liveStop(); renderCheck(); $('noMic').hidden = false; $('noMic').innerHTML = '<div class="warn"></div>'; $('noMic').firstChild.textContent = e.message; return; }
   w.input = inputOf(w, micLabel, rec, r);
   const t = rv ? rv.t : Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : spot.last;
   const histBefore = sample ? rv.past || [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };

@@ -215,15 +215,13 @@
     div.querySelector('[data-picture]').onclick = () => $('fileImg').click();
     div.querySelector('[data-sv]').onclick = () => $('fileJson').click();
   }
-  function showFallback(title, text, retry) {
+  function showFallback(kind) {
     st.failed = true;
     const div = document.createElement('div'); div.className = 'sm-setup';
-    div.innerHTML = `<div class="card"><h2>${esc(title)}</h2><p>${esc(text)}</p><p class="muted small">Your machines and their conditions are in the list below, and every tool still works.</p>
-      <div class="row">${retry ? '<button class="btn btn-primary" type="button" data-retry>Try again</button>' : ''}<button class="btn" type="button" data-more>Map settings</button></div></div>`;
-    $('stage').append(div);
-    const r = div.querySelector('[data-retry]'); if (r) r.onclick = () => { st.key = ''; render(); };
-    div.querySelector('[data-more]').onclick = moreSheet;
-    renderTop();
+    div.append(AceStates.panel(kind, { site: S.siteLabel(st.site),
+      onPrimary: kind === 'map-offline' ? () => { st.key = ''; render(); } : () => $('fileImg').click(),
+      onSecondary: kind === 'map-offline' ? () => $('fileImg').click() : null }));
+    $('stage').append(div); renderTop();
   }
 
   // ---------- aerial (Leaflet + USGS tiles)
@@ -245,7 +243,7 @@
   }
   function buildAerial() {
     const key = st.key, gen = st.gen, m = st.site.map;
-    if (navigator.onLine === false) { showFallback('The aerial photo needs a signal', 'This phone is offline right now, so the photo can\'t load.', true); return; }
+    if (navigator.onLine === false) { showFallback('map-offline'); return; }
     ensureLeaflet().then(L => {
       if (key !== st.key || gen !== st.gen) return;
       const map = L.map($('canvas'), { zoomControl: false, attributionControl: false, maxZoom: 21, minZoom: 3, tapTolerance: 20, worldCopyJump: false });
@@ -272,7 +270,7 @@
       afterMapReady();
     }).catch(() => {
       if (key !== st.key || gen !== st.gen) return;
-      showFallback('The aerial photo didn\'t load', 'It needs a signal. When this phone is back online, tap Try again.', true);
+      showFallback('map-offline');
       afterMapReady();
     });
   }
@@ -320,7 +318,7 @@
         if (key !== st.key || gen !== st.gen) return;
         // A stored copy that won't open: use the file that ships with the app, when the site names one.
         if (src.stored && appFile(m.src) && !retried) { retried = true; if (src.revoke) URL.revokeObjectURL(src.url); st.pic.revoke = false; img.src = st.pic.url = appFile(m.src); return; }
-        teardown(); st.key = key; st.kind = 'picture'; showFallback('The site picture didn\'t open', 'Upload it again from Map settings.', false); afterMapReady();
+        teardown(); st.key = key; st.kind = 'picture'; showFallback('map-unreadable'); afterMapReady();
       };
       img.src = src.url;
       if (img.complete && img.naturalWidth) ready();
@@ -328,9 +326,8 @@
       if (key !== st.key || gen !== st.gen) return;
       st.failed = true;
       const div = document.createElement('div'); div.className = 'sm-setup';
-      div.innerHTML = `<div class="card"><h2>Add the site picture on this phone</h2><p>The pins for ${esc(S.siteLabel(st.site))} are saved, but the picture itself is kept on the phone it was added on.</p>
-        <button class="btn btn-primary btn-block" type="button" data-up>Upload the picture</button></div>`;
-      $('stage').append(div); div.querySelector('[data-up]').onclick = () => $('fileImg').click();
+      div.append(AceStates.panel('map-elsewhere', { site: S.siteLabel(st.site), onPrimary: () => $('fileImg').click() }));
+      $('stage').append(div);
       renderTop(); afterMapReady();
     });
   }

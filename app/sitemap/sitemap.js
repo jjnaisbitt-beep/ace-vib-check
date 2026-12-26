@@ -20,7 +20,7 @@
   const TILE_URL = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
   const CREDIT = 'Aerial: USGS The National Map';
   const LABEL = ['NOT CHECKED', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
-  const SHORT = ['Not checked', 'Good', 'Okay', 'Watch it', 'Fix soon', 'Call Ace'];
+  const SHORT = ['Not checked', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
   const TYPE_LABEL = { motor: 'Motor', cc_pump: 'Close-coupled pump', frame_pump: 'Frame-mounted pump', vert_pump: 'Vertical pump motor',
     dd_fan: 'Direct-drive fan', belt_fan: 'Belt-driven fan or blower', gear: 'Gearbox drive', comp: 'Air compressor' };
   const DESKTOP = () => window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
@@ -46,7 +46,7 @@
     return (cond(m).n || 0) === +st.filter;
   }
   function svgIcon(p) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`; }
-  function peek() { if (DESKTOP()) return 0; const p = $('panel'); return st.panel === 'peek' ? (p ? p.offsetHeight || 150 : 150) : Math.round(((p && p.offsetHeight) || 300) * 0.4); }
+  function peek() { if (DESKTOP()) return 0; const p = $('panel'); return st.panel === 'peek' ? parseFloat(document.body.style.getPropertyValue('--sm-peek')) || (p && p.offsetHeight) || 150 : Math.round(((p && p.offsetHeight) || 300) * 0.4); }
 
   // ------------------------------------------------------------------ top-level render
   function render() {
@@ -107,11 +107,11 @@
       body.innerHTML = `<div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>No machines at this site yet.</small></div></div>
         <div class="empty"><p>Add the machines you look after, then drop them on the map.</p><button class="btn btn-primary" type="button" data-add>Add a machine</button></div>
         ${dataButtons()}`;
-      bindPanel(body); return;
+      bindPanel(body); sizePeek(); return;
     }
     const mix = [5, 4, 3, 2, 1, 0].filter(n => c[n]).map(n => `<i style="width:${(c[n] / ov.total * 100).toFixed(2)}%;background:var(--lv${n})" title="${SHORT[n]}: ${c[n]}"></i>`).join('');
-    const headline = ov.attention ? `<span class="big" style="color:var(--lv${worstN(ov)})">${ov.attention}</span><div class="grow"><b>${ov.attention === 1 ? 'machine needs' : 'machines need'} attention</b><small>${plural(ov.total, 'machine')} at ${esc(name)}${ov.due ? ' · ' + ov.due + ' due for a check' : ''}</small></div>`
-      : `<span class="big" style="color:var(--lv1)">${ov.total}</span><div class="grow"><b>${ov.total === 1 ? 'machine' : 'machines'}, none need attention</b><small>${esc(name)}${ov.due ? ' · ' + ov.due + ' due for a check' : ''}</small></div>`;
+    const headline = ov.attention ? `<span class="big" style="color:var(--lv${worstN(ov)})">${ov.attention}</span><div class="grow"><b>${ov.attention === 1 ? 'machine needs' : 'machines need'} a look</b><small>${plural(ov.total, 'machine')} at ${esc(name)}${ov.due ? ' · ' + ov.due + ' due for a check' : ''}</small></div>`
+      : `<span class="big" style="color:var(--lv1)">${ov.total}</span><div class="grow"><b>${ov.total === 1 ? 'machine, no look needed' : 'machines, none need a look'}</b><small>${esc(name)}${ov.due ? ' · ' + ov.due + ' due for a check' : ''}</small></div>`;
     const tiles = [5, 4, 3, 2, 1, 0].map(n => `<button class="sm-tile t${n}" type="button" data-f="${n}" aria-pressed="${String(st.filter === String(n))}"><b>${c[n]}</b><span>${LABEL[n]}</span></button>`).join('');
     const rows = ov.rows.filter(r => matches(r.machine, ov));
     const fl = st.filter == null ? '' : st.filter === 'due' ? 'No reading in 90 days' : SHORT[+st.filter];
@@ -130,7 +130,7 @@
       <div class="sm-h"><h2>More</h2></div>
       <div class="sm-actions"><button class="btn" type="button" data-add>Add a machine</button><a class="btn" href="../report/?site=${encodeURIComponent(AceStore.currentSite().id)}">Site report</a>${dataButtons(true)}</div>
       <p class="small muted" style="margin-top:14px">Readings are screening checks, not a diagnosis. For anything at FIX SOON or CALL ACE, Ace can send a tech: <a href="tel:+12094646428">(209) 464-6428</a>.</p>`;
-    bindPanel(body);
+    bindPanel(body); sizePeek();
   }
   const worstN = ov => [5, 4, 3].find(n => ov.counts[n]) || 3;
   function dataButtons(inline) {
@@ -153,6 +153,16 @@
     body.querySelectorAll('[data-import]').forEach(b => b.onclick = () => $('fileJson').click());
     body.querySelectorAll('[data-export]').forEach(b => b.onclick = exportMap);
     const t = body.querySelector('[data-toggle]'); if (t) t.onclick = () => setPanel(st.panel === 'peek' ? 'half' : 'peek');
+  }
+  // How much of the overview shows under the map: the count and the six levels where the screen has room for them and the
+  // whole drawing, else only the count. Measured, so large text and small phones never cut a line in half.
+  function sizePeek() {
+    const root = document.body, p = $('panel'), body = $('panelBody'), z = stageSize(), sum = body.querySelector('.sm-mix') || body.querySelector('.sm-sum'), tiles = body.querySelector('.sm-tiles');
+    if (DESKTOP() || !p.offsetHeight || !sum) { root.style.removeProperty('--sm-peek'); return; }
+    const end = el => el.offsetTop + el.offsetHeight, m = (st.site && st.site.map) || {}, ratio = +m.w > 0 && +m.h > 0 ? m.h / m.w : .75;
+    const need = 74 + ($('fabs').offsetHeight || 52) + 24 + (st.kind ? Math.min(z.w - 24, 900) * ratio * .92 : 220);
+    const head = body.querySelector('.sm-sum b') || sum, px = tiles && end(tiles) + 14 + need <= z.h ? end(tiles) + 14 : end(sum) + 16 <= z.h * .55 ? end(sum) + 16 : end(head) + 12;
+    root.style.setProperty('--sm-peek', Math.round(px) + 'px');
   }
   function setPanel(state) {
     st.panel = state; const p = $('panel'); p.dataset.state = state;
@@ -333,9 +343,15 @@
   }
   function stageSize() { const r = $('canvas').getBoundingClientRect(); return { w: r.width || window.innerWidth || 390, h: r.height || (window.innerHeight - 120) || 600 }; }
   function fitPicture() {
-    const z = stageSize(), p = peek();
-    const v = C.fitView(z.w, Math.max(160, z.h - p), st.pic.w, st.pic.h, 16);
-    st.fit = v; st.view = Object.assign({}, v); applyView();
+    const z = stageSize(), i = insets();
+    const v = C.fitView(Math.max(160, z.w - i.right), Math.max(120, z.h - i.top - i.bottom), st.pic.w, st.pic.h, 12);
+    v.ty += i.top; st.fit = v; st.view = Object.assign({}, v); applyView();
+  }
+  // What lies over the map: the level buttons on top, the overview and the map buttons (a row, or a column on the side).
+  // "Show all pins" fits the drawing between them, so no button ever covers a machine there.
+  function insets() {
+    const s = $('stage').getBoundingClientRect(), t = $('top').getBoundingClientRect(), f = $('fabs').getBoundingClientRect(), row = f.width > f.height;
+    return { top: t.height > 20 ? t.height : 0, right: f.width && !row ? s.right - f.left : 0, bottom: Math.max(f.width && row ? s.bottom - f.top : 0, DESKTOP() ? 0 : st.panel === 'peek' ? peek() : 0) };
   }
   function limits() { const f = st.fit ? st.fit.s : 1; return { min: f * 0.5, max: Math.max(f * 14, 3) }; }
   function applyView() {
@@ -345,11 +361,28 @@
   }
   function positionPins() {
     if (!st.pic || !st.view) return; const showLabels = st.pic.w * st.view.s > 520;
+    $('canvas').classList.toggle('small', !showLabels);
     st.pic.pins.querySelectorAll('.sm-pin').forEach(el => {
       const m = S.machine(el.dataset.id); if (!m || !m.map) return;
       const p = C.picToScreen(m.map.x, m.map.y, st.view, st.pic.w, st.pic.h);
       el.style.transform = `translate(${p.px.toFixed(1)}px,${p.py.toFixed(1)}px)`;
       el.classList.toggle('nolabel', !showLabels && (cond(m).n || 0) < 3 && st.sel !== m.id);
+    });
+    placeLabels();
+  }
+  // A name tag goes where it covers no other machine: right of its pin, else left, under or over it, else it is left off.
+  // Worked out again only when the zoom, the size of the map or the pins change, not while the map is dragged.
+  function placeLabels() {
+    const z = stageSize(), els = [...st.pic.pins.querySelectorAll('.sm-pin')], key = [st.view.s.toFixed(4), Math.round(z.w), els.map(e => e.dataset.id + (e.classList.contains('nolabel') ? '-' : '')).join()].join('|');
+    if (st.pic.pins.dataset.key === key) return; st.pic.pins.dataset.key = key;
+    els.forEach(e => e.classList.remove('lb-l', 'lb-b', 'lb-t', 'lb-off'));
+    const at = els.map(e => { const m = S.machine(e.dataset.id), p = m && m.map ? C.picToScreen(m.map.x, m.map.y, st.view, st.pic.w, st.pic.h) : { px: -999, py: -999 }, s = e.lastElementChild; return { e, id: e.dataset.id, x: p.px, y: p.py, w: s.offsetWidth, h: s.offsetHeight, n: m ? cond(m).n || 0 : 0 }; });
+    const R = 19, taken = [], hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, L = st.view.tx - 8, W = st.view.tx + st.pic.w * st.view.s + 8;
+    at.filter(o => o.w).sort((a, b) => b.n - a.n).forEach(o => {
+      const spots = [['', o.x + 22, o.y - 13], ['lb-l', o.x - 22 - o.w, o.y - 13], ['lb-b', o.x - o.w / 2, o.y + 21], ['lb-t', o.x - o.w / 2, o.y - 21 - o.h]];
+      const ok = spots.find(([, l, t]) => { const r = { l, t, r: l + o.w, b: t + o.h }; return r.l >= L && r.r <= W && !taken.some(k => hit(r, k)) && !at.some(k => k !== o && hit(r, { l: k.x - R, r: k.x + R, t: k.y - R, b: k.y + R })); });
+      if (ok) { if (ok[0]) o.e.classList.add(ok[0]); taken.push({ l: ok[1], t: ok[2], r: ok[1] + o.w, b: ok[2] + o.h }); }
+      else if (st.sel !== o.id) o.e.classList.add('lb-off');
     });
   }
   function zoomBy(f, cx, cy) {
@@ -704,7 +737,8 @@
     window.addEventListener('ace:site', () => { st.edit = false; st.placing = null; st.sel = null; st.filter = null; st.key = ''; render(); });
     S.on((d, src) => { if (src === 'remote') { st.key = ''; render(); } });
     let rt = 0;
-    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (st.lmap && st.lmap.invalidateSize) st.lmap.invalidateSize(); else if (st.pic && st.view) applyView(); }, 120); });
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const whole = !!(st.view && st.fit) && Math.abs(st.view.s - st.fit.s) < 1e-6 && Math.abs(st.view.tx - st.fit.tx) + Math.abs(st.view.ty - st.fit.ty) < 1; sizePeek();
+      if (st.lmap && st.lmap.invalidateSize) st.lmap.invalidateSize(); else if (st.pic && st.view) { if (whole) fitPicture(); else applyView(); } }, 120); });   // turned: the whole drawing stays the whole drawing
     window.addEventListener('online', () => { if (st.failed && st.kind === 'aerial') { st.key = ''; render(); } });
 
     const q = new URLSearchParams(location.search).get('m');

@@ -159,3 +159,13 @@
 @media (min-width: 600px) and (max-width: 899px) { .sm-tiles { grid-template-columns: repeat(6, 1fr); } }
 @media (min-width: 600px) and (max-width: 899px) and (min-height: 960px) { .sm-page { --sm-peek: 214px; } }
 @media (min-width: 900px) { .sm-tiles { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- buttons, tags and the overview keep off the drawing ---------- */
+.sm-pin.lb-l > span { left: auto; right: 22px; } .sm-pin.lb-b > span { left: 0; top: 21px; transform: translateX(-50%); } .sm-pin.lb-t > span { left: 0; top: auto; bottom: 21px; transform: translateX(-50%); }
+.sm-pin.lb-off > span { display: none; }
+/* a small drawing gets smaller pins, so two machines side by side both show. The target stays 48 px. */
+.sm-canvas.small .sm-pin:not(.sel) > .k { left: -15px; top: -15px; width: 30px; height: 30px; border-width: 2px; font-size: 14px; line-height: 26px; } .sm-canvas.small .sm-pin:not(.sel) > .k::before { inset: -11px; }
+.sm-sum { align-items: flex-start; padding-top: 4px; } .sm-sum .grow b { text-wrap: balance; line-height: 1.25; }
+.sm-tile span { overflow-wrap: anywhere; }
+.sm-fab { font-size: min(.75rem, 15px); }
+.sm-page .sm-chips { padding-right: 10px; margin-right: -10px; }

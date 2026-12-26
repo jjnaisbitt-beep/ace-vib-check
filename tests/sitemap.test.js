@@ -287,7 +287,7 @@ test('page: loads clean with an aerial map, pins colored by condition', async ()
 test('page: overview panel counts, worst-first list and trend', async () => {
   const tiles = page.$$('.sm-tile').map(b => [...b.children].map(c => c.textContent.trim()).join(' '));
   assert.deepEqual(tiles, ['1 CALL ACE', '1 FIX SOON', '1 WATCH IT', '1 OKAY', '1 GOOD', '1 NOT CHECKED']);
-  assert.match(page.$('.sm-sum').textContent, /3\s*machines need attention/);
+  assert.match(page.$('.sm-sum').textContent, /3\s*machines need a look/);
   assert.match(page.text(), /1 machine with no reading in 90 days, 1 never checked/);
   assert.deepEqual(page.$$('.sm-list [data-m]').map(b => b.dataset.m), ['m2', 'm6', 'm1', 'm5', 'm3', 'm4']);
   assert.ok(page.$('.sm-list [data-m="m4"]').textContent.includes('Not on the map'));

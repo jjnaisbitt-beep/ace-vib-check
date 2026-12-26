@@ -9,7 +9,7 @@
       .g{fill:#23292A}.t{fill:#2F3A35}.r{fill:#3A3F46}.m{stroke:#6B717A}.s{opacity:.35}
       .b{fill:#4A4F57;stroke:#8E949D}.k{fill:#3C4E5B;stroke:#7F9FB3}.w{fill:#3E4B40;stroke:#7F9A7B}
       .i{stroke:#666C75}.e{fill:#5B616A;stroke:#8E949D}.l{fill:#47667A;stroke:#8DB0C6}.p{stroke:#59625F}
-      text{fill:#F4F5F6}.n{fill:#D3D7DC}.h{fill:#FF9AA4}.d{fill:#A0A6AF}.c{fill:#2B2F35;stroke:#8E949D}
+      text{fill:#F4F5F6}.n{fill:#D3D7DC}.h{fill:#F2F2F3}.d{fill:#A0A6AF}.c{fill:#2B2F35;stroke:#8E949D}
     }
   </style>
   <rect class="g" width="1200" height="800"/>

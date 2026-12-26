@@ -28,6 +28,16 @@
   @media screen and (max-width: 640px) { .rp-tools #data { order: -1; flex: 1 0 100%; } }
   @media screen and (min-width: 641px) { .rp-tools #print { min-height: 52px; } }
   .rp-runs a { font-size: .92rem; }
+  /* phone: the red button, one quiet row under it, past reports in one row you slide; the paper starts on the first screen */
+  @media screen { .rp-help { font-size: max(14px, .875rem); margin: 0 2px 14px; } .rp-help[hidden] + .rp-runs { margin-top: 0; } }
+  @media screen and (max-width: 640px) {
+    .rp-tools { margin-bottom: 10px; } .rp-tools #print { flex: 1 0 100%; order: -1; }
+    .rp-tools .btn { min-width: 0; padding: 4px 13px; white-space: normal; line-height: 1.15; } .rp-tools #data { order: 0; flex: 1 1 8.6rem; } .rp-tools #share { flex: 0 0 auto; } .rp-tools:has(#data[hidden]) #share { flex: 1; }
+  }
+  @media screen {
+    .rp-runs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 14px; padding: 2px 16px; scroll-padding: 16px; } .rp-runs[hidden] { display: none; } .rp-runs::-webkit-scrollbar { display: none; }
+    .rp-runs b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .rp-runs a { flex: none; min-height: 48px; margin: 0; white-space: nowrap; }
+  }
   details.rp-notes-edit { padding: 0; border-radius: 18px; }
   details.rp-notes-edit > summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px; font-weight: 700; cursor: pointer; list-style: none; }
   details.rp-notes-edit > summary::-webkit-details-marker { display: none; }

@@ -76,9 +76,23 @@
   .cta { padding: 20px 18px; }
   .cta h2 { color: var(--ink); font-weight: 800; }
   .cta p { color: var(--ink-2); }
-  .cta .btn { white-space: nowrap; }
+  .cta .btn { min-width: 0; overflow-wrap: anywhere; }
   @media (max-width: 480px) { .cta .acts { grid-template-columns: 1fr; } }
   .src { padding: 0 4px; }
+  /* the two questions and the answer on one phone screen: machine is one slim row, speed comes after the answer */
+  #oneView > .card, #oneView > details { margin-bottom: 12px; }
+  .mbar { padding: 10px 10px 10px 16px; } .mbar .row { gap: 10px 12px; } .mbar .grow { flex: 1 1 9rem; } .mbar b { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; } .mbar .label { display: none; }
+  .mbar small { line-height: 1.3; }
+  .ask { padding: 14px 16px; } .ask label { white-space: nowrap; } .ask .grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2rem), 1fr)); }
+  #oneView > .result { padding: 14px 16px 16px; }
+  #oneView > .result .big { font-size: min(3rem, 13vw); overflow-wrap: anywhere; } #oneView > .result .big small { font-size: max(1rem, .4em); letter-spacing: 0; white-space: nowrap; }
+  .rstats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.2rem), 1fr)); } .rstat b { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .result .basis { margin-top: 10px; font-size: .875rem; } .result .empty { font-size: 1.125rem; padding: 6px 0 2px; }
+  .result .basis button { display: inline-block; margin: -14px 0 -14px 2px; padding: 14px 6px; line-height: 20px; min-height: 0; } .rstat { padding: 10px 2px 10px 8px; }
+  .speed .hint { margin-top: 8px; }
+  .acts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+  .seg .chip { min-width: 0; padding: 4px 8px; line-height: 1.15; }
+  @media (max-width: 480px) { .mbar small { display: none; } .mbar .btn { min-height: 48px; } .seg { margin-bottom: 12px; } }
   @media (prefers-reduced-motion: reduce) { .chips .chip:active, .seg .chip:active { transform: none; } }
 </style>
 <link rel="stylesheet" href="../shared/ace-levels.css">
@@ -100,7 +114,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card ask">
       <div class="grid2">
         <div>
           <label for="hp">Horsepower</label>
@@ -116,17 +130,20 @@
         <button class="chip" type="button" data-h="16">16 hrs</button>
         <button class="chip" type="button" data-h="24">24 hrs</button>
       </div>
-      <div class="label" style="margin-top:16px">Speed (RPM) <span class="muted" style="font-weight:400">optional</span></div>
-      <div class="chips" id="rchips" aria-label="Motor speed">
-        <button class="chip" type="button" data-r="3600">3600</button><button class="chip on" type="button" data-r="1800">1800</button><button class="chip" type="button" data-r="1200">1200</button><button class="chip" type="button" data-r="900">900</button>
-      </div>
-      <div class="hint">Pick the closest. A 1750 or 1780 RPM nameplate is 1800. Speed changes the typical efficiency.</div>
     </section>
 
     <section class="card result">
       <div class="k">Cost to run per year</div>
       <div id="out"><div class="empty">Enter horsepower and hours a day.</div></div>
       <span class="sr-only" role="status" id="outSay"></span>
+    </section>
+
+    <section class="card speed">
+      <div class="label">Speed (RPM) <span class="muted" style="font-weight:400">optional</span></div>
+      <div class="chips" id="rchips" aria-label="Motor speed">
+        <button class="chip" type="button" data-r="3600">3600</button><button class="chip on" type="button" data-r="1800">1800</button><button class="chip" type="button" data-r="1200">1200</button><button class="chip" type="button" data-r="900">900</button>
+      </div>
+      <div class="hint">Pick the closest. A 1750 or 1780 RPM nameplate is 1800. Speed changes the typical efficiency.</div>
     </section>
 
     <details class="adv" id="advd">

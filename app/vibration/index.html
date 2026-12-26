@@ -87,7 +87,7 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 /* the answer is drawn by ../shared/ace-result.css; here is only what sits around it */
 #res>.topbar,#sum>.topbar{margin-bottom:var(--s1)}
 #rMore>.note,#sMore>.note{margin:0 0 var(--s3)}
-.acts{margin:var(--s5) 0 0}.acts .btnrow{margin:0}.acts .btnrow .plain{margin:0;min-height:52px}
+.acts{margin:var(--s5) 0 0}.acts .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:0}.acts .btnrow .call{grid-column:1/-1}.acts .btnrow.odd>:last-child{grid-column:1/-1}.acts .btnrow .plain{margin:0;min-height:52px}
 .acts .quiet{display:flex;justify-content:center;gap:var(--s5);flex-wrap:wrap;margin-top:var(--s2)}
 .acts .quiet .plain{width:auto;min-height:var(--tap);border:0;background:none;color:var(--accent-ink);font:700 var(--t-md) var(--font);margin:0;padding:0 8px}
 #rFacts{margin:0 0 var(--s3)}
@@ -150,6 +150,13 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   #rInfo>.rd,#sInfo>.rd{margin-top:0}
 }
 #rTop,#rMore,#sTop,#sMore{min-width:0}
+/* a phone on its side: the machine on the left, START whole on the right */
+@media (max-height:500px) and (min-width:600px) and (orientation:landscape){:root{--go-size:clamp(150px,46vh,200px)}
+  #check:not(.busy):not(.stopped):not([hidden]){max-width:none;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:repeat(8,auto) 1fr;column-gap:24px;align-content:start}
+  #check:not(.busy):not(.stopped)>*{grid-column:1}#check:not(.busy):not(.stopped)>#stage{grid-column:2;grid-row:1/-1;padding:var(--s3) 0 0;min-height:0;justify-content:flex-start}
+  #check .spotbar{margin-top:var(--s2)}#check .inrow{margin-top:var(--s2)}}
+/* a phone on its side: the answer first, the way back under it */
+@media (max-height:500px) and (orientation:landscape){#res:not([hidden]),#sum:not([hidden]){display:flex;flex-direction:column;max-width:none}#res>.topbar,#sum>.topbar{order:1}#res>#rMore,#sum>#sMore{order:2}}
 /* short phones (360x740 and under): tighten the top so START and its note clear the nav */
 @media (max-height:760px){:root{--go-size:clamp(168px,min(56vw,28vh),240px)}#check.busy>.topbar{display:none}#live .acevl-wbox{height:84px}#live .acevl-sp{height:116px}
   .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
@@ -883,7 +890,7 @@ function renderCheck(){
   if(micBlocked) steps[steps.length - 1] = 'Tap <b>PICK</b> to choose a saved recording.';   // listening is off here: the button opens a file instead
   $('how').innerHTML = $('howInline').innerHTML = steps.map(t => `<li><span>${t}</span></li>`).join('');
   $('probeRow').hidden = $('micNote').hidden = !mic; $('probe').checked = !!D.probe;
-  $('micLine').hidden = !mic; $('micSay').textContent = (V().autoMic ? 'No sensor plugged in, so this uses the phone mic. ' : '') + 'It hears sound, not vibration, so there is no in/s number.';
+  $('micLine').hidden = !mic; $('micSay').textContent = V().autoMic ? 'No sensor found, so this uses the phone mic. It hears sound, so there is no in/s number.' : 'The phone mic hears sound, not vibration, so there is no in/s number.';
   // the machine's tag and place, the spot step and its bar
   $('cSub').textContent = [cur.tag, cur.location || cur.loc].filter(Boolean).join(' · '); $('cSub').hidden = !$('cSub').textContent;
   $('spotStep').textContent = n > 1 ? `Spot ${i + 1} of ${n}` : 'Spot';
@@ -927,9 +934,9 @@ function findInput(){ const md = navigator.mediaDevices; if(!md || !md.enumerate
     if(!named){ if(V().autoMic && !busy){ autoInput([]); if(!$('check').hidden) renderCheck(); } return; }
     const found = ins.some(d => isSensorName(d.label));
     sensorSeen = found; sensorGone = !found;
-    if(!busy) autoInput(ins);
+    const onMic = D.mode === 'mic'; if(!busy) autoInput(ins);
     // A sensor just plugged in while the switch says Phone mic: switch to Sensor and say so.
-    if(found && D.mode === 'mic' && !busy){ D.mode = 'sensor'; D.probe = false; save(); if(window.AceUI) AceUI.toast('Sensor found: switched to Sensor'); }
+    if(found && onMic && !busy){ D.mode = 'sensor'; D.probe = false; save(); if(window.AceUI) AceUI.toast('Sensor found: switched to Sensor'); }
     if(!$('check').hidden && !busy) renderCheck(); }).catch(() => {}); }catch(e){ /* not offered */ } }
 try{ if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', findInput); }catch(e){ /* not offered */ }
 // ---------- the two sheets: "How to hold it" (with the Sensor / Phone mic switch) and "..." (edit, history, settings) ----------
@@ -1356,8 +1363,8 @@ const canCheck = why => { const m = String(why || '').split('What Ace will check
 // (the report reads the pattern from it, and has the same plain words).
 const most = p => p >= 50 ? 'Most of' : p >= 30 ? 'A good part of' : 'Some of';
 const plain = s => String(s || '')
-  .replace(/(\d+)% of the shaking is at 2x running speed( \([\d.]+ Hz\))?(?:, [\d.]+ times the 1x level)?\./g, (a, p, h) => `${most(p)} the vibration is at twice running speed${h || ''}.`)
-  .replace(/(\d+)% of the shaking is at running speed( \([\d.]+ Hz\))?\./g, (a, p, h) => `${most(p)} the vibration is at running speed${h || ''}.`)
+  .replace(/(\d+)% of the shaking is at 2x running speed(?: \([\d.]+ Hz\))?(?:, [\d.]+ times the 1x level)?\./g, (a, p) => `${most(p)} the vibration is at twice running speed.`)
+  .replace(/(\d+)% of the shaking is at running speed(?: \([\d.]+ Hz\))?\./g, (a, p) => `${most(p)} the vibration is at running speed.`)
   .replace(/The shaking shows up at many multiples of running speed \([^)]*\)\./g, 'The vibration shows up at many multiples of running speed.')
   .replace(/(\d+)% of the shaking is a 120 Hz buzz, twice line frequency\./g, (a, p) => `${most(p)} the vibration is a 120 Hz buzz, twice line frequency.`)
   .replace(/It hears sharp, repeating impacts \([^)]*\)\./g, 'There are sharp, repeating hits.')
@@ -1460,7 +1467,7 @@ function finish(w, micLabel, file, rv, rec, running){
     + (r.used ? ` Only the steady part (${Math.round((r.used[1] - r.used[0]) * 10) / 10} s) was used.` : '') + ' Check again when it runs steady.');
   if(r.ungraded) warns.push(r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : 'Check the sensor is plugged in all the way, then check again.');
   // One channel: the scale can't be told. At GOOD or OKAY it changes nothing to act on, so it is only noted in the details.
-  else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 3) warns.push("This phone passed only one sensor channel, so the page can't confirm the sensor's scale, and the number may read high. The recording is kept, so Ace can correct the scale later.");
+  else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 3) warns.push("This can't confirm the sensor's scale, so it may read high. Only one sensor channel came in. The recording is kept, so Ace can correct the scale later.");
   if(!sensorSeen && !r.ungraded) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
   if(q.clip > 0.0005) warns.push(r.mode === 'mic' ? 'The sound was too loud for the mic and got cut off at the top, so this read is rough. Hold the phone a little farther back, or use the probe, and check again.' : 'The signal was too strong and got cut off at the top, so this read is rough. Check the sensor setting and check again.');
   else if(q.rmsDb < -80) warns.push(r.mode === 'mic' ? 'Very quiet. Make sure nothing covers the mic at the bottom of the phone, and check again.' : 'Almost no signal. Check the sensor is plugged in and stuck on, and check again.');
@@ -1471,7 +1478,7 @@ function finish(w, micLabel, file, rv, rec, running){
   $('baseBtn').hidden = !(r.mode === 'mic' && r.status <= 2 && !r.first); $('baseBtn').textContent = 'Make this sound the new normal';   // only a healthy sound becomes normal
   $('charts').open = false; zoom = r.mode === 'sensor' && window.AceVibCharts ? 'low' : 'full';
   $('sendHelp').hidden = true;
-  $('sendNote').innerHTML = sendTo() + " The recording includes this machine's name, your name and its past readings, so Ace can see the trend.";
+  $('sendNote').innerHTML = sendTo() + " The recording includes this machine's name, your name and its past readings.";
   $('rFrom').hidden = !rv; $('rFrom').textContent = sample ? 'Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
   $('rRec').hidden = true;
   const plant = sample && rv.plant;   // the sample plant's own reading: its round goes on spot by spot, and is saved nowhere
@@ -1509,14 +1516,19 @@ function layoutActions(lv, o){ const send = $('sendBtn'), done = $('doneBtn'), a
   const top = [act && send, act && lv === 5 && call, step].filter(Boolean), row = [call, again, send, done].filter(b => !top.includes(b));
   [send, done, again, call, next].forEach(b => { b.className = b === (act ? send : step) ? 'big' : b === call ? 'plain call' : 'plain'; });
   $('rAct').append(...top); $('actRow').append(...row); if(!top.includes(next)) $('rAct').append(next); $('actQuiet').append($('baseBtn'));
-  const shown = row.filter(b => !b.hidden).length; $('actRow').hidden = !shown; $('actRow').classList.toggle('odd', shown % 2 === 1);
+  const shown = row.filter(b => !b.hidden && b !== call).length; $('actRow').hidden = !shown && (call.hidden || top.includes(call)); $('actRow').classList.toggle('odd', shown % 2 === 1);
   $('actQuiet').hidden = $('baseBtn').hidden; $('rAct').hidden = !act; }
 // The answer itself. It only shows what finish() worked out, and its buttons press the page's own.
-const NOREAD = { mic:['That was the phone mic.', "The sensor didn't come through, so there is no vibration reading. Plug it in, then try again."],
+const NOREAD = { mic:['That was the phone mic.', "The sensor didn't come through. Plug it in, then try again."],
   mismatch:['The sensor signal looks wrong.', 'Unplug it, plug it back in, and try again.'] };
 const CALL = 'Call Ace (209) 464-6428', press = id => () => $(id).click();
 // Send, then show what came of it, just under the first screen.
-const pressSend = (send, help) => async () => { await $(send).onclick(); if(!$(help).hidden) $(help).scrollIntoView({ block:'center' }); };
+// Once it has gone to the email app, going on is the next thing, and sending again is still there.
+const pressSend = (send, help) => async () => { await $(send).onclick(); if($(help).hidden) return;
+  const box = $(send === 'sSend' ? 'sTop' : 'rTop'), go = box.querySelector('.rs-go'), alt = box.querySelector('.rs-alt'), again = 'Send again';
+  if(go && box.querySelector('.rs-hot')) go.textContent = again;
+  else if(go && alt && alt.textContent !== again){ const on = [go.onclick, alt.onclick, alt.textContent]; go.textContent = on[2]; go.onclick = on[1]; alt.textContent = again; alt.onclick = on[0]; }
+  setTimeout(() => $(help).scrollIntoView({ block:'center', behavior:'instant' }), 60); };
 const callAce = made => made ? [CALL, () => sampleNote(true)] : [CALL, 'tel:+12094646428'];   // nothing made up calls Ace
 function resultTop(r, w, warns, prev, review, sample, h){
   const none = r.ungraded ? NOREAD[r.ungraded] : null, act = $('sendBtn').parentNode === $('rAct'), step = none && !review ? $('againBtn') : $('nextBtn').hidden || review ? $('doneBtn') : $('nextBtn');
@@ -1525,9 +1537,10 @@ function resultTop(r, w, warns, prev, review, sample, h){
   if(r.ungraded === 'mic' && !review){ o.altLabel = 'Use the phone mic'; o.onAlt = () => { pickMode('mic'); openCheck(cur, true); }; }
   AceResult.show($('rTop'), { level:r.status, word:wordOf(r), machine:cur.name, spot:spot.name, mode:r.mode, sample, impacts:hitsOf(r) && !review,
     value:r.mode === 'sensor' && !none ? r.overall.toFixed(3) : null, unit:'in/s rms', line:none ? none[0] : r.status === 5 ? 'Do not wait on this one.' : DO[r.status],
-    todo:none ? [none[1], "This machine's level did not change. The recording is kept for Ace."] : '',
+    todo:none ? [none[1], "This machine's level did not change."] : '',
     note, prevLevel:same ? lvOf(prev.level) : 0, prevWhen:same ? prev.t : '', wave:w.x, sr:w.sr, ...h, ...o });
-  if(none || $('rMic').textContent === note) $('rMic').hidden = true; }
+  const mic = $('rMic'), all = mic.textContent;   // its first sentence is in the answer: only the rest shows here
+  if(none || all === note) mic.hidden = true; else if(note){ const s = document.createElement('span'); s.hidden = true; s.textContent = note + ' '; mic.replaceChildren(s, all.slice(note.length).trim()); } }
 // Under the fold: what it found, the trend with its bands named, the data closed until asked for.
 function resultInfo(r, ins, M, hear){
   const bad = r.status >= 3, T = last.trend, calm = /^(Nothing to check now|Nothing stands out)/.test(ins.why) ? '' : ins.why, first = /This sound is saved/.test($('rSay').textContent);
@@ -1781,8 +1794,8 @@ async function reportPng(){
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = 2600 * S; const g = cv.getContext('2d'); if(!g) return null;
   g.scale(S, S); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 2600); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   // header
-  g.fillStyle = '#BF1E2E'; g.fillRect(0, 0, W, 56); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('ACE RELIABILITY', P, 36);
-  g.font = '17px Arial'; g.fillText('Vibration check', P + g.measureText('ACE RELIABILITY').width + 46, 36);
+  g.fillStyle = '#BF1E2E'; g.fillRect(0, 0, W, 56); g.fillStyle = '#fff'; g.font = 'bold 22px Arial'; g.fillText('ACE RELIABILITY', P, 36); const hw = g.measureText('ACE RELIABILITY').width;
+  g.font = '17px Arial'; g.fillText('Vibration check', P + hw + 14, 36);
   // result band, same color and words as the phone
   const [bg, fg] = LVC[r.status]; g.fillStyle = bg; g.fillRect(0, 56, W, 196); g.fillStyle = fg; g.textAlign = 'center';
   g.font = '18px Arial'; g.fillText($('rWhere').textContent, W / 2, 92);
@@ -1870,7 +1883,7 @@ $('sendBtn').onclick = async () => {
   const text = summary() + '\nHeard: ' + plain($('rHear').textContent) + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (looksText(last.match) ? '\n' + looksText(last.match) : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
   const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : (files.length > 1 && navigator.canShare({ ...data, files:[last.file] })) ? { ...data, files:[last.file] } : null;
-    if(ok){ await navigator.share(ok); $('sendHelp').hidden = false; $('sendHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
+    if(ok){ await navigator.share(ok); $('sendHelp').hidden = false; $('sendHelp').innerHTML = `If the email didn't go out, tap Send again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
   catch(e){ if(e.name === 'AbortError') return; }
   const mail = `mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   $('sendHelp').hidden = false;
@@ -1978,7 +1991,7 @@ $('sSend').onclick = async () => {
   const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s rms` : ', phone mic') + (x.ins ? `. ${plain(x.ins.hear)}` : '')).join('\n');
   const files = list.flatMap(x => [x.png, x.file]).filter(Boolean), data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : navigator.canShare({ ...data, files:files.filter(f => f.type !== 'image/png') }) ? { ...data, files:files.filter(f => f.type !== 'image/png') } : null;
-    if(ok){ await navigator.share(ok); $('sHelp').hidden = false; $('sHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
+    if(ok){ await navigator.share(ok); $('sHelp').hidden = false; $('sHelp').innerHTML = `If the email didn't go out, tap Send again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
   catch(e){ if(e.name === 'AbortError') return; }
   $('sHelp').hidden = false; $('sHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}">open email</a>, and attach each spot's picture and recording.`; };
 

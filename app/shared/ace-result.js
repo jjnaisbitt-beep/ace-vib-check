@@ -111,7 +111,9 @@
     let dead = false, anims = [], swallow = null, guard = 0, finish; const done = new Promise(k => { finish = k; });
     function wave(y0) {
       if (o.trace && o.from) {   // the live screen's own picture of its last wave, laid exactly where it was (lm-live-moment.js)
-        const c = o.trace, b = el.getBoundingClientRect(); c.classList.add('rs-wave'); c.style.cssText = 'top:' + y0 + 'px;left:' + (o.from.left - b.left) + 'px;width:' + o.from.width + 'px;height:' + o.from.height + 'px'; return c;
+        const c = o.trace, b = el.getBoundingClientRect(), g = c.getContext('2d'); c.classList.add('rs-wave');
+        if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = root.getComputedStyle(el).color; g.fillRect(0, 0, c.width, c.height); }   // white in the dark lens, but it travels over the page: the page's ink
+        c.style.cssText = 'top:' + y0 + 'px;left:' + (o.from.left - b.left) + 'px;width:' + o.from.width + 'px;height:' + o.from.height + 'px'; return c;
       }
         // the trace that settles: the real recording if we were given it, otherwise the three wave line
       const W = Math.max(1, el.clientWidth), x = o.wave;
@@ -122,7 +124,7 @@
           const lo = new Float32Array(c.width), hi = new Float32Array(c.width); let mean = 0, pk = 1e-12, m = 0;
           for (let i = s; i < x.length; i += 97) { mean += x[i]; m++; } mean /= m;
           for (let i = 0; i < c.width; i++) { let a = 1e9, b = -1e9; for (let j = s + Math.floor(i * per), e = Math.min(x.length, s + Math.floor((i + 1) * per) + 1); j < e; j += st) { const v = x[j] - mean; if (v < a) a = v; if (v > b) b = v; } lo[i] = a; hi[i] = b; pk = Math.max(pk, b, -a); }
-          g.strokeStyle = root.getComputedStyle(el).getPropertyValue('--ace-red') || '#DE2E3D'; g.lineWidth = 1; g.beginPath(); const mid = c.height / 2, h = mid * .92 / pk;
+          g.strokeStyle = root.getComputedStyle(el).color; g.lineWidth = 1; g.beginPath(); const mid = c.height / 2, h = mid * .92 / pk;
           for (let i = 0; i < c.width; i++) { g.moveTo(i + .5, mid - hi[i] * h - 1); g.lineTo(i + .5, mid - lo[i] * h + 1); } g.stroke();
           c.className = 'rs-wave'; c.style.top = y0 + 'px'; return c;
         }

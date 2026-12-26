@@ -1108,6 +1108,13 @@ $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = 
     finish(w, null, f); }
   catch(err){ $('noMic').hidden = false; $('noMic').textContent = "That file couldn't be read. Pick a WAV recording."; } };
 
+// The pattern's plain name, and what the screen may say of it: the best fit and at most one other, both only from 50 up. No number.
+const PLAIN = { 'Fan imbalance (buildup or damage)':'Fan out of balance', 'Impeller imbalance or wear':'Pump wheel out of balance or worn', 'Imbalance':'Out of balance', 'Motor sheave or rotor imbalance':'Motor pulley or rotor out of balance',
+  'Misalignment or soft foot':'Shafts out of line, or an uneven base', 'Loose or uneven base (soft foot)':'Loose or uneven base', 'Sheave misalignment or loose base':'Pulleys out of line, or a loose base', 'Mechanical looseness':'Loose or worn parts',
+  'Bearing damage or loose parts (impacts)':'Bearing wear, or something loose', 'Electrical: voltage unbalance or air gap (120 Hz)':'Electrical problem', 'Resonance in the base or frame':'Base or stand vibrating along', 'Motor stand resonance':'Base or stand vibrating along',
+  'Dry bearing or rubbing (hiss)':'Dry bearing or rubbing', 'Cavitation or a dry bearing (hiss)':'Cavitation, or a dry bearing' };
+function looksLike(M){ const a = [...new Set((M || []).filter(x => x.pct >= 50).map(x => PLAIN[x.name] || x.name))]; return { looks:a[0] || '', also:a[1] || '' }; }
+const looksText = M => { const l = looksLike(M); return l.looks ? (l.also ? `Also possible: ${l.also}. ` : '') + 'A pattern, not a diagnosis. Ace can confirm it.' : ''; };   // under the picture's and the email's first line, which already names the best fit
 // ---------- signal tools ----------
 const N10 = Math.log(10);
 function welch(x, nfft){   // averaged power spectrum, Hann window, 50% overlap
@@ -1385,13 +1392,13 @@ function finish(w, micLabel, file, rv, rec, running){
   if(calm) ins.ref = '';
   // A sensor reading in the good range can still carry the knock wording.
   if(calm && r.mode === 'sensor' && /^Likely/.test(ins.why)) ins.why = 'The level is in the good range, but it heard some sharp ticks. Check again sooner than usual.';
-  if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
+  if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `Looks most like: ${looksLike(M).looks}. ` + ins.hear;
   // The person checking may not be trained: from WATCH IT up, safety comes before any recommendation.
   if(r.status >= 3 && ins.why) ins.why = SAFE + ' ' + ins.why;
   $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
   // "Why we think so": the reasons, the source and the pattern match, folded away. GOOD and OKAY show it only when there is a note.
-  $('rWhyBox').open = false; $('rWhyBox').hidden = !(ins.why || ins.ref || M.length); $('rWhySum').textContent = calm ? 'More about this reading' : 'Why we think so';
-  $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee. Send it to Ace to have it confirmed.</p>' : '';
+  $('rWhyBox').open = false; $('rWhyBox').hidden = !(ins.why || ins.ref || looksText(M)); $('rWhySum').textContent = calm ? 'More about this reading' : 'Why we think so';
+  $('rMatch').innerHTML = looksText(M) ? `<p>${esc(looksText(M))}</p>` : ''; $('rMatch').dataset.match = JSON.stringify(M);   // no number: it reads as certainty, and is sometimes wrong
   last.match = M; last.ins = ins; last.trend = sample && !rv.past ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   last.sample = sample;
   $('rWhere').textContent = (sample ? 'SAMPLE · ' : '') + cur.name + ' · ' + spot.name;
@@ -1747,10 +1754,7 @@ async function reportPng(){
   g.fillStyle = '#1d1d1d'; g.font = 'bold 21px Arial'; y = wrapText(g, $('rHear').textContent, P, y, IW, 28) + 6;
   g.font = '17px Arial'; y = wrapText(g, $('rWhy').textContent, P, y, IW, 24) + 4;
   if($('rRef').textContent){ g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rRef').textContent, P, y, IW, 19) + 6; }
-  if(last.match && last.match.length){ y += 8; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Pattern match', P, y); y += 26;
-    last.match.forEach(m => { g.font = '16px Arial'; g.fillStyle = '#1d1d1d'; g.fillText(m.name, P, y); g.textAlign = 'right'; g.font = 'bold 16px Arial'; g.fillText(m.pct + '%', W - P, y); g.textAlign = 'left';
-      panel(g, P, y + 8, IW, 9, '#e3e3e3'); panel(g, P, y + 8, Math.max(9, IW * m.pct / 100), 9, '#BF1E2E'); y += 40; });
-    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, 'How closely this reading fits the known pattern for each problem. It is not a guarantee. Send it to Ace to have it confirmed.', P, y, IW, 18); }
+  if(looksText(last.match)){ g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, looksText(last.match), P, y + 6, IW, 20) + 4; }
   if(last.trend && last.trend.length){ y += 14; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Trend at this spot', P, y); y += 12; const h = 210;
     const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d');
     if(og){ og.scale(S, S); og.font = '12px Arial'; chartTrend(og, IW - 20, h - 16, last.trend, r.mode); panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
@@ -1827,7 +1831,7 @@ $('sCall').addEventListener('click', e => { if(last && last.sum && last.sum.list
 $('sendBtn').onclick = async () => {
   if(last.sample) return void sampleNote(false, `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`, summary() + '\nMade-up reading from the sample plant.\nHeard: ' + $('rHear').textContent);
   if(needName('rWho')) return; signWho(last); $('whoRow').hidden = true; copyMail(); if(!last.review) markSent([last]);
-  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
+  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (looksText(last.match) ? '\n' + looksText(last.match) : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
   const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : (files.length > 1 && navigator.canShare({ ...data, files:[last.file] })) ? { ...data, files:[last.file] } : null;
     if(ok){ await navigator.share(ok); $('sendHelp').hidden = false; $('sendHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }

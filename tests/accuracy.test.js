@@ -335,7 +335,7 @@ async function check(p, sig, running) {
   const st = storeOf(p), m = st.sites.flatMap(s => s.machines).find(x => x.name === p.$('rWhere').textContent.split(' · ').slice(-2)[0]);
   const log = (m.log || []).filter(e => e.tool === 'vib' && !(e.data && e.data.summary)).pop(), sp = m.spots[0], hist = (sp.hist || []).slice(-1)[0];
   return { asked, word: t('rWord'), num: t('rNum'), hear: t('rHear'), why: t('rWhy'), detail: t('rDetail'), warn: p.$('rMic').hidden ? '' : t('rMic'),
-    match: [...p.$('rMatch').querySelectorAll('.mrow')].map(r => ({ name: r.querySelector('span').textContent, pct: Number(r.querySelector('b').textContent.replace('%', '')) })), log, hist, m };
+    match: JSON.parse(p.$('rMatch').dataset.match || '[]').map(({ name, pct }) => ({ name, pct })), log, hist, m };
 }
 const WORDS = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
 let PG = null; const page = async () => PG || (PG = await loadPage());

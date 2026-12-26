@@ -259,7 +259,7 @@
   function plain(t) {
     const most = p => (Number(p) >= 50 ? 'Most' : 'Much');
     return facts(t)
-      .replace(/(?:Strong|Possible) match for [^.()]*\(\d+%\)\.\s*/gi, '')
+      .replace(/(?:Strong|Possible) match for [^.()]*\(\d+%\)\.\s*/gi, '').replace(/Looks most like: [^.]*\.\s*/gi, '')
       .replace(/(\d+)% of the shaking is at 2x running speed(?: \([\d.]+ Hz\))?(?:, [\d.]+ times the 1x level)?\./gi, (a, p) => most(p) + ' of the shaking is at twice running speed.')
       .replace(/(\d+)% of the shaking is at running speed(?: \([\d.]+ Hz\))?\./gi, (a, p) => most(p) + ' of the shaking is at running speed.')
       .replace(/(\d+)% of the shaking is a 120 Hz buzz, twice line frequency\./gi, (a, p) => most(p) + ' of the shaking is a 120 Hz electrical buzz.')

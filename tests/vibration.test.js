@@ -136,12 +136,14 @@ test('sensor: 2x-dominant fan motor gives the same result on both pages (FIX SOO
   const a = await check(O, sig), b = await check(N, sig);
   // One channel only in this test: the new page adds one line saying the sensor's scale can't be confirmed; everything else matches.
   assert.match(b.warn, /only one sensor channel/); assert.equal(a.warn, '');
-  assert.deepEqual(Object.assign({}, b, { warn: '' }), a, 'new page result differs from the original');
+  // The new page names the likely cause with no percent; the rest of the sentence and every number match.
+  const bare = x => Object.assign({}, x, { warn: '', match: '', hear: x.hear.replace(/^(?:(?:Strong|Possible) match for .*?\(\d+%\)|Looks most like: [^.]*)\. /, '') });
+  assert.deepEqual(bare(b), bare(a), 'new page result differs from the original');
   assert.equal(b.word, 'FIX SOON');
   const v = parseFloat(b.num); assert.ok(v >= 0.11 && v <= 0.18, 'overall ' + b.num);
   assert.match(b.hear, /at 2x running speed/);
   assert.match(b.ref, /^Source: /);
-  assert.match(b.match, /Pattern match/);
+  assert.match(b.hear, /^Looks most like: /); assert.ok(!/match for|\d% match/.test(b.hear + b.match)); assert.match(b.match, /A pattern, not a diagnosis/);
   sensorNew = b; ctx.note(`${b.word} ${b.num}; ${b.detail}`); ctx.note(b.hear);
 });
 

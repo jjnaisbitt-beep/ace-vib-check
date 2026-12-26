@@ -444,7 +444,7 @@ test('sensor mode, but the phone\'s own microphone answered (one channel, phone 
   const p = await load('', { label: 'iPhone Microphone' });
   await addMachine(p, 'Sample mic motor', 1780);
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x });
-  assert.equal(p.$('rWord').textContent, 'NOT GRADED'); assert.equal(p.$('rNum').textContent, 'Not graded'); assert.ok(/result L0/.test(p.$('rBox').className));
+  assert.equal(p.$('rWord').textContent, 'NOT GRADED'); assert.equal(p.$('rNum').textContent, 'Plug in the sensor', 'says what to do, not NOT GRADED twice'); assert.ok(/result L0/.test(p.$('rBox').className));
   assert.match(p.$('rHear').textContent, /phone's own microphone, not the sensor, so it isn't graded/); assert.match(p.$('rMic').textContent, /Plug the sensor in/);
   assert.ok(p.$('rMatch').textContent === '', 'no pattern match');
   await waitFor(async () => (await keysOf(p)).length === 1, 3000, 'recording kept');
@@ -456,6 +456,18 @@ test('sensor mode, but the phone\'s own microphone answered (one channel, phone 
   const meta = AceVib.readMeta(await readBlob(p.w, await p.w.AceStore.blobs.get(e.data.wav)));
   assert.ok(meta && meta.ungraded === 'mic' && meta.fsG === null && meta.overall === null, JSON.stringify(meta));
   p.$('doneBtn').click(); assert.ok(!p.w.document.querySelector('.ace-sheet') && !p.$('home').hidden, 'Done asks nothing');
+});
+test('no sensor plugged in, Sensor not picked by hand: the first try is checked as a phone mic reading and the switch moves to Phone mic', async () => {
+  const p = await load('', { label: 'iPhone Microphone' });
+  p.$('addBtn').click(); p.$('aName').value = 'Sample first try motor'; p.$('aType').value = 'motor'; p.$('aRpm').value = '1780';
+  p.$('addForm').dispatchEvent(new p.w.Event('submit', { cancelable: true }));
+  await waitFor(() => !p.$('check').hidden, 3000, 'check screen');
+  assert.equal(p.w.document.querySelector('#mode .on').dataset.m, 'sensor', 'starts on Sensor (the phone has not named its inputs yet)');
+  const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x });
+  assert.notEqual(p.$('rWord').textContent, 'NOT GRADED', 'a real answer: ' + p.$('rWord').textContent);
+  assert.equal(p.$('rNum').textContent, 'Phone mic');
+  assert.match([...p.w.document.querySelectorAll('.ace-toast')].map(t => t.textContent).join(' '), /phone mic was used/);
+  assert.equal(store(p).vib.mode, 'mic', 'the switch is on Phone mic for the next one');
 });
 const WORDS_OF = n => [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'][n];
 test('two channels that are not the sensor\'s two scales: kept ungraded with a plain warning; the spot\'s grade stays', async () => {

@@ -932,7 +932,7 @@ function stateCard(text, err){ const box = $('noMic'); box.hidden = !text; $('no
 // ---------- input: Sensor or Phone mic, found by itself where the phone says ----------
 // The chip shows the state. "Sensor ready" once a Digiducer is seen (its name in the phone's input list, or its two channels
 // in a reading); before the phone has said, the last used mode. A tap opens the "How to hold it" sheet, which has the switch.
-let sensorSeen = false, sensorGone = false;
+let sensorSeen = false, sensorGone = false, pickedMode = false;   // pickedMode: the switch was tapped on this visit (never switched for them after that)
 function inChip(){ const c = $('inChip'), mic = D.mode === 'mic';
   c.classList.toggle('off', mic || !sensorSeen);
   c.querySelector('.d').hidden = mic; c.querySelector('.mi').hidden = !mic;
@@ -946,6 +946,8 @@ function findInput(){ const md = navigator.mediaDevices; if(!md || !md.enumerate
     sensorSeen = found; sensorGone = !found;
     // A sensor just plugged in while the switch says Phone mic: switch to Sensor and say so.
     if(found && D.mode === 'mic' && !busy){ D.mode = 'sensor'; D.probe = false; save(); if(window.AceUI) AceUI.toast('Sensor found: switched to Sensor'); }
+    // Only the phone's own mic is there: START would end "not graded", so the check starts on Phone mic (a sensor plugged in later switches back).
+    else if(!found && D.mode === 'sensor' && !busy && !pickedMode){ D.mode = 'mic'; save(); if(window.AceUI && !$('check').hidden) AceUI.toast('No sensor plugged in: using the phone mic'); }
     if(!$('check').hidden && !busy) renderCheck(); }).catch(() => {}); }catch(e){ /* not offered */ } }
 try{ if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', findInput); }catch(e){ /* not offered */ }
 // ---------- the two sheets: "How to hold it" (with the Sensor / Phone mic switch) and "..." (edit, history, settings) ----------
@@ -982,7 +984,7 @@ function brightApply(){ document.documentElement.classList.toggle('bright', !!V(
   b.textContent = V().bright ? 'Dark screen' : 'Bright screen for outdoors'; }
 $('brightBtn').onclick = () => { V().bright = !V().bright; save(); brightApply(); };
 brightApply();
-[...$('mode').children].forEach(b => b.onclick = () => { if(busy) return; D.mode = b.dataset.m; save(); renderCheck(); buzz(8); });
+[...$('mode').children].forEach(b => b.onclick = () => { if(busy) return; pickedMode = true; D.mode = b.dataset.m; save(); renderCheck(); buzz(8); });
 $('probe').onchange = () => { if(busy){ $('probe').checked = !!D.probe; return; } D.probe = $('probe').checked; save(); renderCheck(); };
 $('spotForm').onsubmit = e => { e.preventDefault(); if(busy) return; const n = $('spotName').value.trim(); if(!n) return;
   spot = { id:uid(), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
@@ -1361,7 +1363,13 @@ function finish(w, micLabel, file, rv, rec, running){
     // the sensor's two scales (a loose plug, or a phone mixing them): the number can't be trusted. The reading and its recording
     // are kept for Ace, but not graded, and the machine's level is left as it was.
     if(pk && !pk.scale && phoneMic(micLabel)) ungraded = 'mic';
-    else if(pk && (pk.why === 'mismatch' || pk.why === 'copies')) ungraded = 'mismatch';
+    // The first try with no sensor plugged in (the phone couldn't name its inputs before it was allowed to listen): the phone's own mic
+    // answered, so the same recording is checked as a phone mic reading, a real answer, and the switch moves to Phone mic.
+    // Not when the switch was set to Sensor by hand on this visit: then it stays "not graded", as before.
+    if(ungraded === 'mic' && !pickedMode && !file && rec){ D.mode = 'mic'; D.probe = false; save(); sensorGone = true;
+      if(window.AceUI) AceUI.toast('No sensor found, so the phone mic was used.');
+      return finish({ sr:w.sr, x:w.chs && w.chs[0] ? w.chs[0] : w.x }, micLabel, file, rv, rec, running); }
+    else if(!ungraded && pk && (pk.why === 'mismatch' || pk.why === 'copies')) ungraded = 'mismatch';
     // A stopped machine is not graded GOOD: ask first, and save nothing unless the sensor is on and the machine is running.
     if(!ungraded && !running && r0 && AceVib.maybeStopped(pk.x, w.sr, r0) && window.AceUI && AceUI.sheet){
       liveStop(); askRunning(r0.overall).then(ans => {
@@ -1417,7 +1425,8 @@ function finish(w, micLabel, file, rv, rec, running){
   last.sample = sample;
   $('rWhere').textContent = (sample ? SAMPLE + ' · ' : '') + cur.name + ' · ' + spot.name;
   if(r.ungraded){
-    $('rNum').textContent = 'Not graded'; $('rSay').textContent = '';
+    // The level word already says NOT GRADED: the big line says what to do instead of saying it again.
+    $('rNum').textContent = r.ungraded === 'mic' ? 'Plug in the sensor' : 'Check the plug'; $('rSay').textContent = r.ungraded === 'mic' ? 'Or switch to Phone mic and check again.' : 'Then check again.';
     $('rDetail').textContent = `Sensor · not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}) · ${r.seconds} s`;
   } else if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];

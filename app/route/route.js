@@ -847,15 +847,15 @@
     const n = vibLevel(v.overall, v.twoXoverOneX, m), calm = n <= 2, lim = AceVib.limitsFor(m);
     // The vibration grade has five words (GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE); the machine status (its own step) is the tech's call.
     return `<div class="rt-res g${n}"><span class="band"></span><div class="grow"><div class="k">${k}</div><div class="v">${num} <small>in/s rms</small></div>
-        <div class="why hint">${calm ? 'Nothing stands out.' : esc(AceVib.hint(v))}</div>${side}</div><span class="rt-gw"><span class="sr">Vibration grade </span>${U.level(n)}</span></div>
-      ${warns}
-      ${!m.hp && n >= 2 ? `<div class="notice warn rt-warn" role="note">Size (HP) not set, so this may read high. Add HP. <button class="btn btn-sm" type="button" data-act="edit-machine" data-id="${esc(m.id)}">Add HP</button></div>` : ''}
-      <div class="rt-foot"><details class="rt-det"><summary>Details</summary>
+        <div class="why hint">${calm ? 'Nothing stands out.' : esc(AceVib.hint(v))}</div>${side}
+      <details class="rt-det"><summary>Details, record again</summary>
         ${calm ? '' : `<div class="hint">Largest peak ${esc(v.peakHz)} Hz${v.oneXHz ? ' · 1x ' + esc(v.oneXHz) + ' Hz' : ''}${v.twoXoverOneX != null ? ' · 2x is ' + esc(v.twoXoverOneX) + ' times the 1x' : ''}</div>`}
         <div class="hint">${esc(v.live ? 'Live from the sensor' : v.file || 'Recording')} · ${esc(v.seconds)} s · ${v.rpmSource === 'none' ? 'running speed unknown, add the nameplate RPM' : esc(v.rpm) + ' RPM' + (v.rpmSource === 'reading' ? ' (found in the reading)' : m.rpm ? '' : ' (add the nameplate RPM)')} · ${esc(scaleText(v))}</div>
         ${calm ? '' : `<div class="hint">Graded on the limits for ${esc(lim.name)}.</div>`}
-        <div class="hint rt-key">Vibration grade, low to high: GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE. The machine status is set on its own step.</div></details>
-      ${again}</div>`;
+        <div class="hint rt-key">Vibration grade, low to high: GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE. The machine status is set on its own step.</div>
+        ${again}</details></div><span class="rt-gw"><span class="sr">Vibration grade </span>${U.level(n)}</span></div>
+      ${warns}
+      ${!m.hp && n >= 2 ? `<div class="notice warn rt-warn" role="note">Size (HP) not set, so this may read high. Add HP. <button class="btn btn-sm" type="button" data-act="edit-machine" data-id="${esc(m.id)}">Add HP</button></div>` : ''}`;
   }
   // Repaint the status buttons, tile, hint, rail and progress without rebuilding the panel (keeps focus while typing).
   function paintStatus(run, m) {
@@ -1034,7 +1034,7 @@
       try { z = await VD.build(list, k => S.blobs.get(k), { onStep: (i, n) => { say.textContent = `Getting the data ready: reading ${i} of ${n}...`; } }); }
       catch (er) { say.textContent = 'Could not build the data file: ' + (er && er.message || 'unknown error') + '.'; return; }
       if (!sh.isConnected) return;
-      const name = VD.fileName(S.siteLabel(s) + ' ' + (run.name || 'route'));
+      const name = VD.fileName(S.siteLabel(s) + ' route');
       say.innerHTML = `<b>${esc(z.readings + ' reading' + (z.readings === 1 ? '' : 's') + ', ' + (z.recordings || 'no') + ' recording' + (z.recordings === 1 ? '' : 's') + (VD.mb ? ', ' + VD.mb(z.size) : ''))}.</b>`;
       go.innerHTML = `<button class="btn btn-primary btn-block" type="button" id="dSave">Save the file</button><p class="hint" style="margin:0">${esc(name)}</p>`;
       go.querySelector('#dSave').onclick = () => {

@@ -7,7 +7,7 @@
 /* Old Vibration Check share links put the site in the hash (#site=...). Send them to the vibration tool. */
 (function () { if (/(^|[#&])site=/.test(location.hash)) { var u = 'vibration/' + location.hash; (window.__aceNav || function (x) { location.replace(x); })(u); } })();
 </script>
-<link rel="stylesheet" href="shared/ace.css"><link rel="stylesheet" href="shared/st-states.css"><title>Home | Ace Reliability</title>
+<link rel="stylesheet" href="shared/ace.css"><link rel="stylesheet" href="shared/ace-motion.css"><script src="shared/ace-motion.js"></script><link rel="stylesheet" href="shared/st-states.css"><title>Home | Ace Reliability</title>
 <style>
   /* Home: the first screen in a demo. One glance: which site, what needs a look, what to do next.
      New tokens come from ace.css (--surface-3, --lv*-ink, --dur-ui, --ease-out); fallbacks keep it right on an older ace.css. */
@@ -368,7 +368,7 @@
 
   function renderTools(anyMachines) {   // with no machines yet the welcome card holds the one red button
     $('tools').innerHTML = TOOLS.map(([href, name, line, path, kind]) => kind
-      ? `<a class="tool hero press${kind === 'go' && anyMachines ? ' go' : ''}" href="${href}"><span class="ico">${ic(path)}</span><b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`
+      ? `<a class="tool hero press${kind === 'go' && anyMachines ? ' go' : ''}" data-mo="off" href="${href}"><span class="ico">${ic(path)}</span><b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`
       : `<a class="tool press" href="${href}">${ic(path)}<b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`).join('');
   }
 

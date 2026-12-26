@@ -163,7 +163,7 @@
     css(doc);
     const showLevel = o.level !== false;
     const theme = themeOf(doc, o), C = PAL[theme];
-    const el = doc.createElement('div'); el.className = 'acevl idle' + (theme === 'light' ? ' lt' : '') + (showLevel ? '' : ' nolv');
+    const el = doc.createElement('div'); el.className = 'acevl idle' + (theme === 'light' ? ' lt' : '') + (showLevel ? '' : ' nolv'); el.dataset.mo = 'off';
     el.innerHTML = '<p class="acevl-sig" role="status">Checking the signal</p>' +
       '<div class="acevl-top"><span class="acevl-tag"></span><span class="acevl-left">Getting ready</span></div>' +
       '<div class="acevl-bar" role="progressbar" aria-label="Recording" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>' +

@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
 <style>
 /* Vibration check. One big answer, no reading required: pick a machine, tap START, get a level from GOOD to CALL ACE.
    Layout and colors come from ../shared/ace.css; this block only adds what this tool needs. */
@@ -175,7 +175,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 </head>
 <body>
 <main class="ace-main" id="vib">
-  <section id="home">
+  <section id="home" data-mo="off">
     <h1 class="vh1">Which machine?</h1>
     <p class="lead" id="homeLead">Tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.</p>
     <div class="searchbar" id="findRow" hidden><input id="find" type="search" placeholder="Find a machine" aria-label="Find a machine" autocomplete="off" enterkeyhint="search"></div>
@@ -185,7 +185,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <p class="note" id="empty">Add each machine once. After that, tap its name to check it.</p>
   </section>
 
-  <section id="add" hidden>
+  <section id="add" data-mo="off" hidden>
     <h1>Add a machine</h1>
     <form id="addForm">
       <label>Machine name<input id="aName" placeholder="e.g. Cooling tower fan 2" required autocomplete="off" enterkeyhint="next"></label>
@@ -198,7 +198,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     </form>
   </section>
 
-  <section id="check" class="check" hidden>
+  <section id="check" data-mo="off" class="check" hidden>
     <div class="topbar"><button class="back" id="checkBack" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Machines</button><span class="eyebrow" id="recEye"></span>
       <button class="iconbtn" id="moreBtn" type="button" aria-haspopup="dialog" aria-label="More: edit machine, machine history"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
     <div class="mhead"><h1 id="cName"></h1><p class="sub" id="cSub"></p></div>
@@ -216,7 +216,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <div id="live" hidden></div>
     <div class="stage" id="stage">
       <div id="noMic" hidden></div>
-      <div class="gowrap"><button class="go ring" id="goBtn" data-sub="10 SECONDS">START</button></div>
+      <div class="gowrap"><button class="go ring" data-mo="off" id="goBtn" data-sub="10 SECONDS">START</button></div>
       <p class="gonote" id="goNote"></p>
       <button class="link" id="sampleBtn" type="button" hidden>Try a sample reading</button>
       <button class="link" id="pickLink" type="button" hidden>Or open a saved recording</button>
@@ -235,7 +235,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <div class="menu links" id="moreBox" hidden><button class="plain" id="editBtn" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>Edit machine</button><a class="plain" id="histLink" href="#"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Machine history</a><button class="plain" id="moreSet" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>Vibration settings</button><button class="plain" id="brightBtn" type="button" hidden></button></div>
   </section>
 
-  <section id="res" hidden>
+  <section id="res" data-mo="off" hidden>
    <div class="resL">
     <div class="topbar"><button class="back" id="resBack" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Machines</button>
       <button class="iconbtn" id="resMore" type="button" aria-haspopup="dialog" aria-label="More: edit machine, machine history"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
@@ -283,7 +283,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
    </div>
   </section>
 
-  <section id="edit" hidden>
+  <section id="edit" data-mo="off" hidden>
     <h1>Edit machine</h1>
     <form id="editForm">
       <label>Machine name<input id="eName" required autocomplete="off" enterkeyhint="next"></label>
@@ -301,7 +301,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <button class="plain danger" id="delMachine">Delete this machine</button>
   </section>
 
-  <section id="ovr" hidden>
+  <section id="ovr" data-mo="off" hidden>
     <h1 id="oName"></h1>
     <div class="ocount" id="oCount"></div>
     <div class="trend"><h3>Site health over time</h3><canvas class="cv tr" id="cSite"></canvas><p class="cap" id="cSiteCap"></p></div>
@@ -309,7 +309,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <button class="plain" id="oBack">Back to machines</button>
   </section>
 
-  <section id="sum" hidden>
+  <section id="sum" data-mo="off" hidden>
     <div class="lvhero result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale5" id="sScale" aria-hidden="true"></div></div>
     <p class="hear" id="sHear"></p>
     <div id="sRows"></div>
@@ -324,7 +324,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     </div>
   </section>
 
-  <section id="set" hidden>
+  <section id="set" data-mo="off" hidden>
     <h1>Vibration settings</h1>
     <form id="setForm">
     <p class="note">Sensor: no setting to pick. The page tells the Digiducer's two channels apart by itself.</p>

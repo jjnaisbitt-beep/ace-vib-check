@@ -1,0 +1,124 @@
+/* Ace Reliability motion: how the app answers a finger. Pairs with ace-motion.js (window.AceMotion).
+   Safe on its own: with the script missing, presses still show (:active) and nothing is ever hidden.
+   Only transform (as scale/translate) and opacity move. Press colors snap on, because a snap is what reads through a glove. */
+:root { --m-fast: 120ms; --m-base: 200ms; --m-slow: 320ms; --m-ease: cubic-bezier(.2,.8,.2,1);
+  --mo-ring: var(--ink); --mo-fill: color-mix(in srgb, var(--ink) 20%, var(--surface)); }
+
+/* ---------- press ---------- */
+/* .mo-down is put on by pointerdown (the browser's own :active can come 100 ms late on a touch screen) and stays at least 110 ms. */
+button, .btn, .big, .plain, .item, .chip, .ace-nav a, .tool, .stat-btn, summary { -webkit-tap-highlight-color: transparent; }
+a[href], button, summary, label.chk, .item { touch-action: manipulation; }
+
+/* anything without its own rule below: darken, no movement */
+:where(button, summary, .tool, .stat-btn, .site-chip):where(.mo-down, :active):where(:not(:disabled)) { box-shadow: inset 0 0 0 99vmax color-mix(in srgb, var(--ink) 16%, transparent); }
+
+/* buttons: go down, fill, and grow an outline that shows around a gloved thumb */
+:is(.btn, .big, .plain) { transition: scale 160ms var(--m-ease), translate 160ms var(--m-ease); }
+:is(.btn, .big, .plain):is(.mo-down, :active):not(:disabled) { transform: none; scale: .975; translate: 0 2px; transition-duration: 0s; }
+:is(.btn, .plain):is(.mo-down, :active):not(:disabled) { background-color: var(--mo-fill); border-color: var(--mo-ring); box-shadow: 0 0 0 2px var(--mo-ring); }
+:is(.btn-primary, .big):is(.mo-down, :active):not(:disabled) { background-color: var(--ace-red-dark); border-color: var(--ace-red-dark); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--mo-ring); }
+.btn-dark:is(.mo-down, :active):not(:disabled) { background-color: var(--ink-2); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--mo-ring); }
+.btn-ghost:is(.mo-down, :active):not(:disabled) { border-color: transparent; box-shadow: none; }
+
+/* on a touch screen the browser keeps :hover after a tap, which left red buttons looking pressed */
+@media (hover: none) { .btn-primary:hover:where(:not(.mo-down, :active)) { background: var(--ace-red); } }
+
+/* chips, segments and the count tiles */
+:is(.chip, .stat-btn) { transition: scale 160ms var(--m-ease); }
+:is(.chip, .stat-btn):is(.mo-down, :active):not(:disabled) { scale: .95; transition-duration: 0s; border-color: var(--mo-ring); box-shadow: 0 0 0 2px var(--mo-ring); }
+.chip:is(.mo-down, :active):not(.on):not([aria-pressed="true"]) { background-color: var(--mo-fill); }
+
+/* list rows: the whole row lights with a bar at the thumb's edge, and the arrow leans the way you are going */
+.item:is(.mo-down, :active):not(:disabled) { background-color: var(--mo-fill); box-shadow: inset 5px 0 0 var(--mo-ring); }
+.item .chev { transition: translate 160ms var(--m-ease); }
+.item:is(.mo-down, :active) .chev { translate: 4px 0; transition-duration: 0s; }
+.tool { transition: scale 160ms var(--m-ease); }
+.tool:is(.mo-down, :active) { scale: .97; transition-duration: 0s; border-color: var(--mo-ring); box-shadow: 0 0 0 2px var(--mo-ring); }
+
+/* tab bar: a lit pad behind the icon; the red marker slides to the new tab at once, even while the page is still on its way */
+.ace-nav a svg { transition: scale 160ms var(--m-ease); }
+.ace-nav a:is(.mo-down, :active) { color: var(--ink); }
+.ace-nav a::before { content: ''; position: absolute; inset: 5px 6px; z-index: -1; border-radius: 14px; background: var(--mo-fill); opacity: 0; }
+.ace-nav a { position: relative; z-index: 0; }
+.ace-nav a:is(.mo-down, :active)::before { opacity: 1; }
+.ace-nav a:is(.mo-down, :active) svg { scale: .88; transition-duration: 0s; }
+.mo-ind { position: absolute; left: 0; top: 0; background: var(--accent-ink); transform-origin: 0 0; pointer-events: none; z-index: 1; }
+.mo-on .ace-nav a[aria-current="page"] { box-shadow: none; }
+.mo-going .ace-nav a[aria-current="page"]:not(.mo-to) { color: var(--muted); }
+.ace-nav a.mo-to { color: var(--accent-ink); }
+
+/* ---------- START: a red cap in a steel collar. The collar stays, the cap goes in. ---------- */
+.go.go:not([data-mo="off"]) { position: relative; isolation: isolate; background: #0A0A0B; font-size: min(2.1rem, 12vw); overflow: visible;
+  box-shadow: 0 0 0 11px #3A3C40, 0 0 0 12px #6B6E74, 0 16px 30px 6px rgba(0,0,0,.3); }
+.go.go:not([data-mo="off"])::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+  background: conic-gradient(#fff4 calc(var(--p, 0) * 1%), transparent 0), var(--cap, var(--ace-red));
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.34), inset 0 -9px 0 rgba(0,0,0,.24); transition: scale 220ms cubic-bezier(.3,1.5,.5,1), translate 160ms var(--m-ease); }
+.go.go:not([data-mo="off"])::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: #000; opacity: 0; transition: opacity 160ms linear; }
+.go.go:not([data-mo="off"]):is(.mo-down, :active):not(:disabled) { transform: none; scale: none; padding-top: 8px; box-shadow: 0 0 0 11px #3A3C40, 0 0 0 15px var(--mo-ring), 0 6px 12px 4px rgba(0,0,0,.3); }
+.go.go:not([data-mo="off"]):is(.mo-down, :active):not(:disabled)::before { scale: .925; translate: 0 3px; transition-duration: 0s; box-shadow: inset 0 7px 0 rgba(0,0,0,.34); }
+.go.go:not([data-mo="off"]):is(.mo-down, :active):not(:disabled)::after { scale: .925; translate: 0 3px; opacity: .16; transition-duration: 0s; }
+
+/* START becomes the recording: the cap flies to the head of the progress bar */
+.mo-cap { position: fixed; left: 0; top: 0; z-index: 95; border-radius: 50%; background: var(--cap, var(--ace-red)); box-shadow: inset 0 2px 0 rgba(255,255,255,.34); pointer-events: none; will-change: transform; }
+
+/* ---------- sheets, toast, saved ---------- */
+/* the dimming is its own layer, so the sheet itself stays solid while it moves */
+.ace-scrim { background: none; }
+.ace-scrim::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.55); animation: mo-fade var(--m-base) linear; }
+.ace-sheet { position: relative; animation: mo-rise 260ms var(--m-ease); }
+.ace-scrim.mo-swap::before { animation: none; }
+.ace-scrim.mo-swap .ace-sheet { animation: mo-swap var(--m-fast) linear; }
+@keyframes mo-fade { from { opacity: 0; } }
+@keyframes mo-rise { from { translate: 0 100%; } }
+@keyframes mo-swap { from { translate: 0 10px; } }
+.mo-ghost, .mo-ghost * { pointer-events: none !important; }
+.mo-ghost.ace-scrim::before, .mo-ghost .ace-sheet { animation: none; }
+@media (min-width: 700px) { .ace-sheet { animation-name: mo-lift; } @keyframes mo-lift { from { translate: 0 28px; opacity: 0; } } }
+
+.ace-toast { animation: mo-toast var(--m-base) var(--m-ease), mo-toast-out 160ms linear var(--mo-life, 9s) forwards; }
+@keyframes mo-toast { from { opacity: 0; translate: 0 10px; } }
+@keyframes mo-toast-out { to { opacity: 0; } }
+.ace-toast.mo-ok { display: flex; align-items: center; text-align: left; }
+.mo-check { display: inline-block; flex: none; width: 1.35em; height: 1.35em; vertical-align: -.32em; margin-right: .5em; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.mo-check path { stroke-dasharray: 1; animation: mo-draw 240ms 90ms cubic-bezier(.4,0,.2,1) backwards; }
+@keyframes mo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.mo-saved-host { position: relative; }
+.mo-saved { position: absolute; inset: -1px; z-index: 2; display: flex; align-items: center; justify-content: center; border-radius: inherit; background: var(--ok); color: #fff; font-weight: 800; pointer-events: none; animation: mo-fade var(--m-fast) linear; }
+
+/* ---------- three-wave line ---------- */
+.mo-waves { display: block; position: relative; overflow: hidden; width: 100%; max-width: 168px; height: 30px; margin-inline: auto; }
+.mo-waves span { position: absolute; left: 0; top: 0; width: 200%; height: 100%; }
+.mo-waves svg { display: block; width: 100%; max-width: none; height: 100%; fill: none; stroke-width: 3; stroke-linecap: round; }
+.mo-waves span:nth-child(1) { color: var(--control-line); } .mo-waves span:nth-child(2) { color: var(--line-2); } .mo-waves span:nth-child(3) { color: var(--ace-red); }
+.mo-wavebox { display: grid; gap: 8px; justify-items: center; text-align: center; color: var(--ink-2); font-weight: 600; }
+.mo-wait { position: fixed; z-index: 49; left: 0; right: 0; top: calc(var(--header-h) + env(safe-area-inset-top)); padding: 5px 0; background: var(--surface); border-bottom: 1px solid var(--line); pointer-events: none; animation: mo-fade var(--m-base) linear; }
+.mo-wait .mo-waves { height: 22px; }
+
+/* ---------- between pages (Android Chrome 126+, iOS Safari 18.2+; other browsers just load the page) ---------- */
+@view-transition { navigation: auto; }
+.mo-vt .ace-header { view-transition-name: mo-head; } .mo-vt .ace-nav { view-transition-name: mo-nav; } .mo-vt .mo-ind { view-transition-name: mo-ind; }
+.mo-vt .ace-main { view-transition-name: mo-main; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 180ms; animation-timing-function: linear; }
+/* what leaves goes first, what comes follows: the two are never readable on top of each other */
+::view-transition-old(mo-main), ::view-transition-old(mo-head) { animation: mo-out 90ms linear forwards; }
+::view-transition-new(mo-main), ::view-transition-new(mo-head) { animation: mo-in 130ms 30ms linear backwards; }
+::view-transition-group(mo-ind) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.2,.8,.2,1); z-index: 3; }
+::view-transition-group(mo-head), ::view-transition-group(mo-nav) { z-index: 2; }
+/* the page body is not stretched from the old height to the new one, it only slides and fades */
+::view-transition-group(mo-main) { animation: none; }
+[data-mo-nav="fwd"]::view-transition-new(mo-main) { animation: mo-in 130ms 30ms linear backwards, mo-from-r 220ms 30ms cubic-bezier(.2,.8,.2,1) backwards; }
+[data-mo-nav="back"]::view-transition-new(mo-main) { animation: mo-in 130ms 30ms linear backwards, mo-from-l 220ms 30ms cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes mo-in { from { opacity: 0; } } @keyframes mo-out { to { opacity: 0; } }
+@keyframes mo-from-r { from { transform: translateX(28px); } } @keyframes mo-from-l { from { transform: translateX(-28px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  :is(.btn, .big, .plain, .chip, .stat-btn, .tool):is(.mo-down, :active):not(:disabled) { scale: none; translate: none; }
+  .item:is(.mo-down, :active) .chev { translate: none; }
+  .ace-nav a:is(.mo-down, :active) svg { scale: none; }
+  .go.go:not([data-mo="off"]):is(.mo-down, :active):not(:disabled)::before, .go.go:not([data-mo="off"]):is(.mo-down, :active):not(:disabled)::after { scale: none; translate: none; }
+  .ace-scrim::before, .ace-sheet, .mo-check path, .mo-saved { animation: none !important; }
+  .ace-toast { animation: none !important; }
+}
+@media print { .mo-ghost, .mo-cap, .mo-wait { display: none !important; } }

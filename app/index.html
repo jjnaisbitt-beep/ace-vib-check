@@ -290,14 +290,26 @@
     renderTools(anyMachines); renderSites(); paintMail(site);
   }
 
+  // First open: START in one tap. With no machine saved yet this makes "Machine 1" (a plain motor, the add form's own defaults); Edit machine renames it.
+  function startCheck(e) {
+    if (e) e.preventDefault(); let site = S.currentSite();
+    if (site.demo) { site = S.sites().find(s => !s.demo) || S.addSite({ name: '' }); S.setCurrentSite(site.id); }
+    location.href = site.machines.length ? 'vibration/' : UI.toolUrl('vib', S.addMachine(site.id, { name: 'Machine 1', type: 'motor' }).id);
+  }
+  // The sample plant opens right here, in one tap. If that fails, its own page still has the button.
+  function openSample(e) {
+    e.preventDefault(); const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); b.textContent = 'Opening the sample plant...';
+    const got = window.AceDemo ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'demo/demo.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    got.then(() => window.AceDemo.load()).then(() => { render(); window.scrollTo(0, 0); }).catch(() => { location.href = 'demo/'; });
+  }
   function renderWelcome() {
     $('welcome').innerHTML = `<div class="card hero"><img src="shared/ace-logo.png" alt="">
       <h2>Welcome to Ace Reliability</h2>
       <p>Keep every motor, pump and fan on your plant in one place. Check them with your phone, walk your PM route, and send anything that worries you to Ace in one tap.</p>
       <button class="btn btn-primary btn-lg btn-block" type="button" id="firstAdd">Add your first machine</button>
       <a class="btn btn-block" href="demo/" id="tryDemo">Try with sample data</a>
-      <a class="btn btn-block btn-ghost" href="vibration/">Start a vibration check</a></div>`;
-    $('firstAdd').onclick = addMachineSheet;
+      <a class="btn btn-block btn-ghost" id="firstCheck" href="vibration/">Start a vibration check</a></div>`;
+    $('firstAdd').onclick = addMachineSheet; $('firstCheck').onclick = startCheck; $('tryDemo').onclick = openSample;
   }
 
   function counts(site) {

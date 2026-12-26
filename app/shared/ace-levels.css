@@ -30,7 +30,7 @@
 .ic { display: block; flex: none; }
 .ic-box { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 13px; background: var(--surface-2); color: var(--ink-2); }
 /* room for the picture on a phone: names stay whole, the level goes under the name on the walk order */
-.mcards { grid-template-columns: minmax(0, 1fr); } .mcard .grow { min-width: 0; } .mcard .grow b { white-space: normal; }
+.mcards { grid-template-columns: minmax(0, 1fr); } .mcard .grow { min-width: 0; } .mcard .grow b { white-space: normal; text-wrap: balance; }
 /* vibration list: picture, name and level on the first line, the small line gets the full width */
 .mlist .mcard { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding-right: 14px; }
 .mlist .mcard .ic-box { grid-row: 1 / span 2; } .mlist .mcard .grow { display: contents; } .mlist .mcard .grow b { grid-column: 2; align-self: end; } .mlist .mcard .lv { grid-column: 3; grid-row: 1; }
@@ -40,4 +40,6 @@
   .rt-mrow2 .num, .rt-mrow2 .crit, .rt-mrow2 .btn { grid-row: 1 / span 2; align-self: center; } .rt-mrow2 .num { grid-column: 1; } .rt-mrow2 .grow { grid-column: 2; grid-row: 1; min-width: 0; } .rt-mrow2 .crit { grid-column: 3; } .rt-mrow2 .btn { grid-column: 4; }
   .rt-mrow2 .st { grid-column: 2; grid-row: 2; justify-self: start; }
 }
+@media (max-width: 20em) { .mlist .mcard .lv { grid-column: 2; grid-row: 3; justify-self: start; } .mlist .mcard .ic-box { grid-row: 1 / span 3; } }   /* very large text */
 @media (forced-colors: active) { .lv::before, .ace-app .dot { forced-color-adjust: none; } }
+@media (prefers-color-scheme: light) { .ace-app .sm-stage { background: #DFE1E4; } }

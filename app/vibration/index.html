@@ -829,7 +829,8 @@ const routeReadT = m => Math.max(0, ...(m.log || []).filter(e => e && e.tool ===
 const art = m => window.AceIcons ? `<span class="ic-box">${AceIcons.svg(typeOf(m), { size:32 })}</span>` : '';   // the list still works without its drawings
 function renderHome(){
   const st = S.currentSite(); D.machines.forEach(ensureSpots);
-  $('empty').hidden = D.machines.length > 0; $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
+  $('empty').hidden = D.machines.length > 0; $('addBtn').className = D.machines.length ? 'plain' : 'big';   // nothing here yet: adding one is the one thing to do
+  $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
   $('homeLead').textContent = D.machines.length ? `${S.siteLabel(st)}: tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.` : 'Tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.';
   $('list').hidden = !D.machines.length;
   $('findRow').hidden = D.machines.length < 7;   // a search box only when the list is long

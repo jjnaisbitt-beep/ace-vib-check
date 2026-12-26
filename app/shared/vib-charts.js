@@ -120,11 +120,22 @@
   // Flat-top length: lines about 0.2 Hz apart (2^17 to 2^18 points at 16 to 48 kHz), so a 2x at 119 Hz stays apart from a 120 Hz line.
   // Never longer than the recording, never over 2^18.
   const flatN = (n, sr) => { let nf = 256; while (nf * 2 <= Math.min(n, 1 << 18) && sr / nf > 0.2) nf *= 2; return nf; };
+  // A report draws the same recording twice (its machine's card and the appendix), read from the file store afresh each time: the same samples
+  // (two running sums over every bit of them agree) share one spectrum. Only the lines a chart can show are kept.
+  const SHARED = new Map();
+  function shared(x, sr, nf) {
+    if (!(x instanceof Float64Array)) return welch(x, nf, true);
+    const b = new Uint32Array(x.buffer, x.byteOffset, x.length * 2); let p = 2166136261, q = 5381;
+    for (let i = 0; i < b.length; i++) { p = Math.imul(p ^ b[i], 16777619); q = (Math.imul(q, 33) + b[i]) | 0; }
+    const key = [x.length, sr, nf, p, q].join('|'); let r = SHARED.get(key);
+    if (!r) { const w = welch(x, nf, true); r = { P: w.P.slice(0, Math.min(nf / 2, Math.ceil(SENSOR_TOP * nf / sr) + 1) + 1), sw: w.sw }; if (SHARED.size > 80) SHARED.clear(); SHARED.set(key, r); }
+    return r;
+  }
   // Sensor spectrum (flat-top window): velocity in in/s rms per line, from F_LO (10 Hz) to fmax. Lines below 10 Hz are 0 (same band as the overall).
   function velSpectrum(x, sr, fsG, o) {
     o = o || {};
     const fmax = Math.min(o.fmax || SENSOR_TOP, sr / 2), nf = flatN(len(x), sr);
-    const { P, sw } = welch(x, nf, true), df = sr / nf, n = Math.min(nf / 2, Math.floor(fmax / df)), v = new Float64Array(n + 1), G = (Number(fsG) > 0 ? Number(fsG) : 115.6) * G_IN;
+    const { P, sw } = o.share ? shared(x, sr, nf) : welch(x, nf, true), df = sr / nf, n = Math.min(nf / 2, Math.floor(fmax / df)), v = new Float64Array(n + 1), G = (Number(fsG) > 0 ? Number(fsG) : 115.6) * G_IN;
     for (let k = 1; k <= n; k++) { const f = k * df; if (f < F_LO) continue; v[k] = Math.sqrt(P[k]) * 2 / sw / Math.SQRT2 * G / (2 * Math.PI * f); }
     return { df, v, fmax, n };
   }
@@ -250,7 +261,7 @@
   function spectrum(g, W, H, x, sr, fsG, o) {
     o = o || {};
     if (isMic(fsG)) return micSpec(g, W, H, x, sr, o);
-    const rpm = Number(o.rpm) > 0 ? Number(o.rpm) : 0, sp = o.spec || velSpectrum(x, sr, fsG, { fmax: o.fmax || viewTop(rpm, sr) });
+    const rpm = Number(o.rpm) > 0 ? Number(o.rpm) : 0, sp = o.spec || velSpectrum(x, sr, fsG, { fmax: o.fmax || viewTop(rpm, sr), share: o.share });
     let vmax = 0; for (let k = 1; k <= sp.n; k++) vmax = Math.max(vmax, sp.v[k]);
     const top = Math.max(niceCeil(vmax * 1.2), 0.002), fM = sp.fmax;
     const p = frame(g, W, H, 'Spectrum (in/s rms)', 'Frequency (Hz)');
@@ -348,7 +359,7 @@
       const c = mk(Math.round(W * sc), Math.round(H * sc)), g = c.getContext('2d', { willReadFrequently: true });   // read back below: drawn in memory at once
       if (!g) throw new Error('No canvas');
       g.setTransform(sc, 0, 0, sc, 0, 0);
-      info[name] = fn(g, W, H, x, sr, fsG, { rpm: o.rpm, scale: sc, fmax: o.fmax });
+      info[name] = fn(g, W, H, x, sr, fsG, { rpm: o.rpm, scale: sc, fmax: o.fmax, share: true });
       out[name] = c.toDataURL('image/png');
     });
     out.info = info;

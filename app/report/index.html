@@ -172,13 +172,91 @@
     .rp-table thead { display: table-header-group; }
     .rp-photos img { height: 2.3in; }
   }
+
+  /* ---------- Wave 2 polish: paper and phone ---------- */
+  .paper .tel { white-space: nowrap; }   /* a phone number never breaks across lines */
+  /* The logo file has a wide white margin above and below: show the logo itself, so page 1 holds more. */
+  .rp-head { padding-bottom: 10px; }
+  .rp-head img { width: 104px; height: 61px; object-fit: cover; object-position: 50% 50%; }
+  .rp-head h1 { line-height: 1.15; }
+  .rp-info { border-bottom: 0; }   /* each cell draws its own bottom line, so the box never ends in a double line */
+  .rp-info .wide { grid-column: 1 / -1; border-right: 0 !important; }   /* an odd last cell takes the whole row: no empty box */
+  .rp-info div { line-height: 1.35; }
+  /* Made-up data is always said: a band at the top, a tag on a made-up row, and SAMPLE in the page footer. */
+  .rp-sample { display: flex; gap: 10px; align-items: center; border: 1.5px solid var(--r-red); border-radius: 6px; padding: 6px 10px; margin: 0 0 14px; color: var(--r-dkred); font-size: 9pt; line-height: 1.35; }
+  .rp-sample b { flex: none; background: var(--r-red); color: #fff; border-radius: 3px; padding: 2px 7px; font-size: 8pt; letter-spacing: .08em; }
+  .rp-tag-s { display: inline-block; margin-left: 6px; font: 700 7pt/1.35 Arial, Helvetica, sans-serif; letter-spacing: .06em; color: var(--r-red); border: 1px solid var(--r-red); border-radius: 3px; padding: 0 4px; vertical-align: 1px; white-space: nowrap; }
+  /* The level key keeps together (it never splits across pages). */
+  .rp-keyb { margin-top: 10px; }
+  .rp-keyb .rp-key-h { margin-top: 0 !important; }
+  .rp-key { font-size: 8.3pt; line-height: 1.3; }
+  .rp-key td { padding: 2.5px 6px 2.5px 0; }
+  .rp-key .rb { font-size: 7pt; padding: 0 5px; }
+  .rp-key td:first-child { padding-left: 0; padding-right: 10px; }
+  /* Light charts on paper: dark ink on white, red trace. */
+  .rp-vc-row img { background: #fff; border: 1px solid var(--r-line); border-radius: 3px; }
+  .rp-vc figcaption { line-height: 1.3; }
+  .rp-m { padding: 11px 13px; }
+  .rp-m .hd h3 { font-size: 11.5pt; }
+  .rp-sec > h2 { letter-spacing: -.005em; }
+  @media screen and (min-width: 641px) { .rp-head img { width: 124px; height: 72px; } }
+  .rp-end { margin: 16px 0 0; padding-top: 7px; border-top: 1px solid var(--r-line); font-size: 8pt; color: var(--r-ink); }
+  .rp-signoff + .rp-end { display: none; }   /* the sign-off already ends with Ace's name and phone */
+  /* Tables keep their shape on paper and on a wide screen: a long note never crushes a column. */
+  @media print, (min-width: 641px) {
+    #actTable { table-layout: fixed; } #actTable th:nth-child(1) { width: 25%; } #actTable th:nth-child(2) { width: 17%; } #actTable th:nth-child(3) { width: 21%; }
+    .rp-act #actTable td { white-space: normal; } .rp-act #actTable td:nth-child(3) { font-weight: 700; }
+    #limTable { table-layout: fixed; } #limTable th:nth-child(1) { width: 22%; } #limTable th:nth-child(2) { width: 6%; } #limTable th:nth-child(n+4) { width: 11%; }
+    #limTable th.num { white-space: normal; } #limTable td.num { white-space: nowrap; }
+    #histTable td:nth-child(-n+2) { white-space: nowrap; }
+    .rp-pts td:nth-child(4) { font-size: 8.5pt; }
+    #runTable th:nth-child(1) { width: 24%; } #runTable th:nth-child(2) { width: 13%; } #runTable th:nth-child(3) { width: 14%; } #runTable th:nth-child(4) { width: 9.5%; }
+  }
+  /* On a phone every table becomes a list: name and level on top, the rest under it with its column name. Paper keeps its tables. */
+  @media screen and (max-width: 640px) {
+    .paper { font-size: 15px; padding: 20px 16px 24px; }
+    .paper .rp-sec > h2 { font-size: 19px; } .paper .rp-sec h3, .paper .rp-m .hd h3 { font-size: 16.5px; }
+    .paper .rp-head h1 { font-size: 21px; } .paper .rp-head .sub { font-size: 14px; } .paper .rp-info div { font-size: 14px; } .paper .rp-info b { font-size: 11px; }
+    .paper .rp-wrap { overflow: visible; }
+    .paper table.rp-stack, .paper .rp-stack tbody, .paper .rp-stack tfoot { display: block; min-width: 0; table-layout: auto; }
+    .paper .rp-stack thead { display: none; }
+    .paper .rp-stack tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--r-line); }
+    .paper .rp-stack td { display: block; grid-column: 1 / -1; padding: 0; border: 0; background: none !important; font-size: 14.5px; line-height: 1.42; text-align: left; white-space: normal; overflow-wrap: break-word; }
+    .paper .rp-stack td small { font-size: 13px; line-height: 1.4; margin-top: 2px; }
+    .paper .rp-stack td:nth-child(1) { grid-column: 1; font-size: 16px; font-weight: 700; } .paper .rp-stack td:nth-child(1) small { font-weight: 400; }
+    .paper .rp-stack td[data-none] { display: none; }
+    .paper .rp-stack td[data-h]:nth-child(n+2):not([data-h="Condition"], [data-h="Vibration"])::before { content: attr(data-h) ": "; color: var(--r-ink); font-weight: 400; }
+    .paper .rp-stack td:is([data-h="Condition"], [data-h="Vibration"]) { grid-column: 2; grid-row: 1; text-align: right; }
+    .paper .rp-stack .rb { font-size: 12.5px; letter-spacing: 0; padding: 2px 7px; }
+    .paper #actTable td:nth-child(3) { font-weight: 700; }
+    .paper .rp-stack tfoot tr { border-top: 2px solid var(--r-ink); border-bottom: 0; }
+    .paper .rp-stack tfoot td:nth-child(n+2)::before { content: none; }
+    .paper .rp-m { padding: 12px 12px; } .paper .rp-m dl { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 14.5px; } .paper .rp-m dt { margin-top: 8px; } .paper .rp-m dt:first-child { margin-top: 0; }
+    .paper :is(.rp-key, .rp-calm, .rp-recs) { font-size: 14px; } .paper .rp-key .rb, .paper .rp-m .hd .rb { font-size: 12.5px; }
+    .paper :is(.rp-foot-note, .rp-caveat, .rp-contact, .rp-end, .rp-vc figcaption, .rp-photos figcaption, .rp-m .meta, .rp-m p.rp-hp, .rp-sample) { font-size: 13px; }
+    .paper .rp-counts b { font-size: 22px; } .paper .rp-counts span { font-size: 11px; }
+    .paper .rp-sign .lines { font-size: 12px; }
+  }
+  @media print {
+    .skip-link { display: none !important; }
+    .rp-head img { width: 1.28in; height: .745in; }
+    .rp-head { padding-bottom: 8px; } .rp-info { margin-top: 10px; } .rp-info div { padding: 5px 10px; }
+    .rp-sec p { margin-bottom: 6px; } .rp-counts { margin: 2px 0 10px; } .rp-counts div { padding: 4px 4px 5px; }
+    .rp-sample { margin-bottom: 10px; padding: 5px 10px; }
+    .rp-sps .rp-vc figcaption { font-size: 7.4pt; margin-top: 2px; } .rp-sps { gap: 5px 8px; margin-top: 6px; }
+    .rp-keyb, .rp-key, .rp-recs li, .rp-notes, .rp-info, .rp-sample, .rp-counts { break-inside: avoid; }
+    .rp-sec h3, .rp-key-h, .rp-vc-key, .rp-appx > h3 { break-after: avoid; }
+    .rp-table tfoot { display: table-row-group; break-before: avoid; }
+    .rp-end { break-before: avoid; }
+    .rp-sec { margin-top: 18px; }
+  }
 </style>
 <style id="rp-page">
   /* Print page box with page numbers, the job number (when one is typed) in the footer and the Ace logo in the running header
      (not on page 1, which has its own). Kept in its own block: older CSS parsers that don't know margin boxes skip only this.
      The page script rewrites this block when the job number changes. */
   @page { size: letter; margin: 0.65in 0.6in 0.7in;
-    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: auto 0.45in; width: 0.6in; }
+    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: 0.8in auto; width: 0.85in; }
     @bottom-left { content: "Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
   @page :first { @top-right { content: none; background: none; } }
@@ -188,7 +266,7 @@
   <div class="rp-tools no-print">
     <a class="btn" id="back" href="../">Back</a>
     <button class="btn btn-primary" id="print" type="button">Print / Save as PDF</button>
-    <button class="btn" id="share" type="button">Share</button>
+    <button class="btn" id="share" type="button">Share summary</button>
     <button class="btn" id="data" type="button" hidden>Download the data</button>
   </div>
   <p class="rp-help no-print" id="help">Tap Print, then choose Save as PDF to keep or send the report.</p>
@@ -264,6 +342,7 @@
       .replace(/The shaking shows up at many multiples of running speed(?: \([^)]*\))?\./gi, 'The shaking is spread over many multiples of running speed.')
       .replace(/The shaking is spread out, with the biggest peak at [\d.]+ Hz(?: \([^)]*\))?\./gi, 'The shaking is spread out, with no one main frequency.')
       .replace(/It hears sharp, repeating impacts(?: \([^)]*\))?\./gi, 'It hears sharp, repeating impacts.')
+      .replace(/\b(?:That|This) points to ([^.]+)\./g, 'This is consistent with $1.').replace(/\b(?:that|this) points to ([^.]+)\./g, 'this is consistent with $1.')   // Ace standard: "consistent with"
       .replace(/\s*\((?:knock score|ISO)[^)]*\)/gi, '').replace(/,?\s*[\d.]+ times the 1x level/gi, '').replace(/\bISO \d{4,5}(?:-\d+)?(?: (?:Class|Group|Zone) \w+)?,?\s*/g, '').trim();
   }
   const NEXT = {
@@ -306,6 +385,18 @@
   const isOld = t => { const m = toMs(t); return !!m && Date.now() - m > OLD_DAYS * 864e5; };
   const OLD_SAY = 'over 6 months old: recheck first';
   const HP_SAY = 'Size (HP) not set, so this may read high. Add HP.';
+  // ---------- made-up data: anything saved with sample:true (and the sample plant) is labelled SAMPLE on the report ----------
+  const SAMPLE_SITE = 'demo-valley-foods';
+  const isS = o => !!(o && typeof o === 'object' && o.sample === true);
+  const siteSample = s => !!s && (isS(s) || s.id === SAMPLE_SITE || /\(sample/i.test(String(s.name || '')));
+  const machineSample = m => !!m && (isS(m) || (m.log || []).some(e => isS(e) || isS(e && e.data)) || (m.spots || []).some(sp => sp && (isS(sp.last) || (Array.isArray(sp.hist) && sp.hist.some(isS)))));
+  const itemSample = it => !!it && (isS(it) || isS(it.vib) || (Array.isArray(it.points) && it.points.some(p => p && (isS(p) || isS(p.vib)))));
+  let sampleMode = '';   // 'all': the whole report is made up; 'some': some rows are (tagged); '': none
+  const sTag = on => (sampleMode === 'some' && on ? ' <span class="rp-tag-s">SAMPLE</span>' : '');
+  const SAMPLE_SAY = { all: 'Made-up plant and readings, to show how an Ace report looks. Not a real report.', some: 'This report includes made-up sample readings, marked SAMPLE. They are not real readings.' };
+  const sampleBand = () => (sampleMode ? `<p class="rp-sample" id="sampleBand"><b>SAMPLE</b><span>${esc(SAMPLE_SAY[sampleMode])}</span></p>` : '');
+  const IOS = (() => { try { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; } })();
+  const HELP = IOS ? 'Tap Print, then the Share button at the top, then Save to Files or Mail.' : 'Tap Print, then choose Save as PDF to keep or send the report.';
   const q = new URLSearchParams(location.search);
   const NOTES_KEY = 'ace-report-notes-v1';
   let mode = null, ctx = {}, shareText = '', fileName = 'Ace_Report', urls = [];
@@ -339,9 +430,9 @@
   function saveJob(key, v) { try { const all = readJobs(); if (v.trim()) all[key] = v.trim(); else delete all[key]; localStorage.setItem(JOB_KEY, JSON.stringify(all)); } catch (e) {} }
   const cssStr = v => String(v || '').replace(/["\\\n\r]/g, '').trim();
   function pageCss(job) {
-    const foot = (job ? 'Job ' + cssStr(job) + '  ·  ' : '') + 'Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com';
+    const foot = (sampleMode ? 'SAMPLE (made-up data)  ·  ' : '') + (job ? 'Job ' + cssStr(job) + '  ·  ' : '') + 'Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com';
     return `@page { size: letter; margin: 0.65in 0.6in 0.7in;
-    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: auto 0.45in; width: 0.6in; }
+    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: 0.8in auto; width: 0.85in; }
     @bottom-left { content: "${foot}"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
   @page :first { @top-right { content: none; background: none; } }`;
@@ -351,6 +442,9 @@
     const v = $('job').value.trim(), row = $('jobRow');
     if (row) { row.hidden = !v; $('jobOut').textContent = v; }
     if (v !== shownJob) { shownJob = v; const st = $('rp-page'); if (st) st.textContent = pageCss(v); }
+    // An odd number of boxes in the cover block: the last one takes the whole row, so no empty box prints.
+    const cells = [...document.querySelectorAll('#report .rp-info > div')].filter(d => !d.hidden);
+    cells.forEach(c => c.classList.remove('wide')); if (cells.length % 2) cells[cells.length - 1].classList.add('wide');
   }
   function saveNote(key, text) { try { const all = readNotes(); if (text.trim()) all[key] = text; else delete all[key]; localStorage.setItem(NOTES_KEY, JSON.stringify(all)); } catch (e) {} }
 
@@ -452,11 +546,11 @@
     // x.over: the tech's status is below the readings (see OVER_NEXT); such a row shows the tech's call with the readings under it.
     const k = x => x.n >= 3 ? x.n : x.over ? 2.5 : x.n;
     return `<div class="rp-wrap rp-act"><table class="rp-table" id="actTable"><thead><tr><th>Machine</th><th>Condition</th><th>By when</th><th>What to do</th></tr></thead><tbody>${items.slice().sort((a, b) => k(b) - k(a)).map(x => { const lo = x.over && x.n < 3;
-      return `<tr data-level="${x.n}"${x.over ? ' data-over="1"' : ''}><td><b>${esc(x.name)}</b>${x.why ? `<small class="rp-why">${esc(x.why)}</small>` : ''}</td><td>${badge(x.n)}${x.over ? `<small class="rp-over">${esc(overShort(x.over) + (x.over.spots && overSay(x.over.spots).includes(' at ') ? ' (' + overSay(x.over.spots) + ')' : ''))}</small>` : ''}${x.t ? `<small>${esc(fmtShort(x.t))}</small>` : ''}${x.t && isOld(x.t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : ''}</td><td>${esc(lo ? OVER_WHEN : WHEN[x.n] || WHEN[3])}</td><td>${esc(lo ? OVER_NEXT : NEXT[x.n] || NEXT[3])}</td></tr>`; }).join('')}</tbody></table></div>`;
+      return `<tr data-level="${x.n}"${x.over ? ' data-over="1"' : ''}><td><b>${esc(x.name)}</b>${sTag(x.s)}${x.why ? `<small class="rp-why">${esc(x.why)}</small>` : ''}</td><td>${badge(x.n)}${x.over ? `<small class="rp-over">${esc(overShort(x.over) + (x.over.spots && overSay(x.over.spots).includes(' at ') ? ' (' + overSay(x.over.spots) + ')' : ''))}</small>` : ''}${x.t ? `<small>${esc(fmtShort(x.t))}</small>` : ''}${x.t && isOld(x.t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : ''}</td><td>${esc(lo ? OVER_WHEN : WHEN[x.n] || WHEN[3])}</td><td>${esc(lo ? OVER_NEXT : NEXT[x.n] || NEXT[3])}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   // What each level means, in plain words, and what ignoring it risks. levels: the level numbers to explain.
   function levelKey(levels) {
-    return `<p class="rp-key-h">What the levels mean</p><table class="rp-key" id="levelKey"><tbody>${levels.map(n => `<tr><td>${badge(n)}</td><td>${esc(KEY[n])}</td></tr>`).join('')}</tbody></table>`;
+    return `<div class="rp-keyb"><p class="rp-key-h">What the levels mean</p><table class="rp-key" id="levelKey"><tbody>${levels.map(n => `<tr><td>${badge(n)}</td><td>${esc(KEY[n])}</td></tr>`).join('')}</tbody></table></div>`;
   }
   // The limits behind the grades (AceVib.limitsFor, from each machine's HP), for the analyst appendix only: customer pages carry no limits or standards.
   function limitsTable(machines) {
@@ -614,13 +708,13 @@
   const runsOf = site => (Array.isArray(site && site.routes) ? site.routes : []).filter(Boolean).flatMap(r => Array.isArray(r.items) ? [r] : (Array.isArray(r.runs) ? r.runs : []).filter(Boolean));
   // A route reading's recording, as a chart record. p: one of itemPoints(it).
   const fromPoint = (p, it, run, label) => ({ key: p.vib.wav, label: label || (p.pt ? p.spot + ', PM route' : 'PM route' + (run && run.name ? ', ' + run.name : '')), t: readT(p.vib, it, run),
-    mode: p.vib.mode === 'mic' || ungradedOf(p.vib) === 'mic' ? 'mic' : 'sensor', fsG: p.vib.fsG, scale: p.vib.scale, why: scaleWhy(p.vib), rpm: pickNum(p.vib.rpm), overall: ungradedOf(p.vib) === 'mic' ? null : pickNum(p.vib.overall) });
+    sample: isS(p.vib) || isS(it), mode: p.vib.mode === 'mic' || ungradedOf(p.vib) === 'mic' ? 'mic' : 'sensor', fsG: p.vib.fsG, scale: p.vib.scale, why: scaleWhy(p.vib), rpm: pickNum(p.vib.rpm), overall: ungradedOf(p.vib) === 'mic' ? null : pickNum(p.vib.overall) });
   const hasWav = p => typeof p.vib.wav === 'string' && !!p.vib.wav;
   // The latest reading of each spot, when it kept a recording.
   function recsFor(m, site) {
     const out = [], log = (m.log || []).filter(e => e && e.tool === 'vib' && e.data && typeof e.data === 'object' && !e.data.summary);
     const spots = (Array.isArray(m.spots) ? m.spots : []).filter(x => x && typeof x === 'object'), ids = new Set(spots.map(x => x.id));
-    const fromLog = (e, label) => { const d = e.data; return { key: d.wav, label, t: e.t, mode: d.mode, fsG: has(d, 'fsG') ? d.fsG : undefined, scale: d.scale, why: scaleWhy(d), rpm: pickNum(d.rpm), overall: d.mode === 'mic' ? null : pickNum(d.overall, d.value) }; };
+    const fromLog = (e, label) => { const d = e.data; return { key: d.wav, label, t: e.t, sample: isS(e) || isS(d), mode: d.mode, fsG: has(d, 'fsG') ? d.fsG : undefined, scale: d.scale, why: scaleWhy(d), rpm: pickNum(d.rpm), overall: d.mode === 'mic' ? null : pickNum(d.overall, d.value) }; };
     spots.forEach(sp => {
       const pts = (Array.isArray(sp.hist) ? sp.hist : []).filter(x => x && typeof x === 'object').concat(sp.last && typeof sp.last === 'object' ? [sp.last] : []);
       if (!pts.length) return;
@@ -629,7 +723,7 @@
       const key = typeof lt.wav === 'string' && lt.wav ? lt.wav : e && e.data.wav;
       if (!key) return;
       const d = (e && e.data) || {}, mode = lt.mode || d.mode;
-      out.push({ key, label: sp.name || 'Spot', t: t || (e && e.t), mode, fsG: has(lt, 'fsG') ? lt.fsG : has(d, 'fsG') ? d.fsG : undefined, scale: lt.scale || d.scale, why: scaleWhy(lt.input ? lt : d),
+      out.push({ key, spot: sp.id, label: sp.name || 'Spot', t: t || (e && e.t), sample: isS(lt) || isS(e) || isS(d), mode, fsG: has(lt, 'fsG') ? lt.fsG : has(d, 'fsG') ? d.fsG : undefined, scale: lt.scale || d.scale, why: scaleWhy(lt.input ? lt : d),
         rpm: pickNum(lt.rpm, d.rpm), overall: mode === 'mic' ? null : pickNum(lt.val, d.overall, d.value) });
     });
     // Readings in the history for spots the machine no longer lists (or a machine kept without a spot list).
@@ -637,7 +731,7 @@
     log.forEach(e => { const id = e.data.spot || 'main'; if (ids.has(id)) return; if (!last[id] || (e.t || 0) >= (last[id].t || 0)) last[id] = e; });
     Object.values(last).forEach(e => { if (typeof e.data.wav === 'string' && e.data.wav) out.push(fromLog(e, e.data.spotName || 'Vibration')); });
     // The machine's latest PM route reading at each route spot (graded readings of checked items only).
-    routeGroups(routeVibs(m, site)).forEach(g => { const r = g[0], p = itemPoints(r.it).find(q => q.vib === r.v); if (p && hasWav(p)) out.push(fromPoint(p, r.it, r.run)); });
+    routeGroups(routeVibs(m, site)).forEach(g => { const r = g[0], p = itemPoints(r.it).find(q => q.vib === r.v); if (p && hasWav(p)) out.push(Object.assign(fromPoint(p, r.it, r.run), { spot: p.pt ? p.spotId : '' })); });
     return out.sort((a, b) => (b.t || 0) - (a.t || 0)).map(r => Object.assign(r, { mRpm: pickNum(m.rpm) }));
   }
   // A placeholder figure; drawCharts() fills it in after the page shows.
@@ -649,7 +743,7 @@
     const i = vrecs.push(Object.assign({ group, machine: machine || '', kind: kind || 'all' }, rec)) - 1;
     return `<figure class="rp-vc${kind === 'spec' ? ' rp-sp' : ''}" data-vrec="${i}"${kind === 'spec' ? ' data-kind="spec"' : ''}><div class="rp-vc-row${kind === 'spec' ? ' one' : ''}"><div class="rp-vc-wait">Loading the recording</div></div><figcaption></figcaption></figure>`;
   }
-  const chartKey = '<p class="rp-foot-note rp-vc-key">Recorded data, left to right: <b>waveform</b> (the signal over a few turns of the shaft), <b>spectrum</b> (how much vibration is at each frequency; dashed lines mark 1x and 2x running speed when the speed is known) and <b>time-frequency</b> (the same over the whole recording; brighter means stronger). Sensor charts are acceleration in g and velocity in in/s rms, shown to about 15 times running speed (500 Hz when the speed is unknown). Phone mic charts are sound in dB, not vibration.</p>';
+  const chartKey = '<p class="rp-foot-note rp-vc-key">Recorded data, left to right: <b>waveform</b> (the signal over a few turns of the shaft), <b>spectrum</b> (how much vibration is at each frequency; dashed lines mark 1x and 2x running speed when the speed is known) and <b>time-frequency</b> (the same over the whole recording; darker means stronger). Sensor charts are acceleration in g and velocity in in/s rms, shown to about 15 times running speed (500 Hz when the speed is unknown). Phone mic charts are sound in dB, not vibration.</p>';
   const UNITS_SAY = 'Sensor readings are overall velocity in in/s rms, 10 to 1000 Hz. Phone mic readings compare each spot to its own normal sound and are not a vibration level.';
   const specKey = '<p class="rp-foot-note rp-vc-key">The small charts show how much vibration each spot\'s latest reading has at each frequency; dashed lines mark running speed. The full charts are in the appendix.</p>';
   const unitsNote = () => '';
@@ -679,6 +773,38 @@
     if (typeof v === 'string' && /^data:audio\/[\w.+-]+;base64,/.test(v)) { const b = atob(v.slice(v.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return Promise.resolve(u.buffer); }
     return Promise.resolve(null);
   }
+  // Charts print light (dark ink on white, red trace): the shared chart colours are swapped for the draw and put back at once.
+  // The time-frequency picture is re-coloured from dark-red-white to white-red-dark red, so stronger reads darker on paper.
+  const LIGHT = { text: '#1F1F1F', dim: '#5F6064', grid: '#E4E4E7', red: '#C41230', panel: '#FFFFFF' };
+  const TF_LIGHT = [[255, 255, 255], [196, 18, 48], [61, 4, 16]];
+  // box: the plot area in canvas pixels [x0, y0, x1, y1] (the chart's own padding: 48 left, 10 right, 26 top, 38 bottom, times its scale).
+  function lightTf(c, box) {
+    let g; try { g = c.getContext('2d'); } catch (e) { return; }
+    if (!g || typeof g.getImageData !== 'function') return;
+    const [x0, y0, x1, y1] = box.map(Math.round), w = x1 - x0, h = y1 - y0; if (!(w > 0 && h > 0)) return;
+    let img; try { img = g.getImageData(x0, y0, w, h); } catch (e) { return; }
+    const d = img.data, mix = (p, q, u) => [0, 1, 2].map(i => Math.round(p[i] + (q[i] - p[i]) * u));
+    let hit = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], gg = d[i + 1], b = d[i + 2]; let t = -1;
+      if (r < 253) { const u = (r - 14) / 241; if (u >= 0 && u <= 1 && Math.abs(gg - (14 + 31 * u)) < 4 && Math.abs(b - (20 + 59 * u)) < 4) t = 0.62 * u; }   // dark to red
+      else { const u = (gg - 45) / 210; if (u >= 0 && u <= 1 && Math.abs(b - (79 + 176 * u)) < 4) t = 0.62 + 0.38 * u; }   // red to white
+      if (t < 0) continue;
+      const q = t < 0.62 ? mix(TF_LIGHT[0], TF_LIGHT[1], t / 0.62) : mix(TF_LIGHT[1], TF_LIGHT[2], (t - 0.62) / 0.38);
+      d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; hit++;
+    }
+    if (hit) g.putImageData(img, x0, y0);
+  }
+  function renderLight(x, sr, o) {
+    const ch = VC.CH && typeof VC.CH === 'object' ? VC.CH : null, keep = ch ? Object.assign({}, ch) : null;
+    const mk0 = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    let n = 0;
+    const order = (Array.isArray(o.only) && o.only.length ? ['wave', 'spec', 'tf'].filter(k => o.only.includes(k)) : ['wave', 'spec', 'tf']);
+    const mk = (w, h) => { const c = mk0(w, h), kind = order[n++];
+      return kind !== 'tf' ? c : { width: c.width, height: c.height, getContext: (...a) => c.getContext(...a), toDataURL: (...a) => { try { const k = c.width / ((o.W || 300)); lightTf(c, [48 * k + 1, 26 * k + 1, c.width - 10 * k - 1, c.height - 38 * k - 1]); } catch (e) { /* keeps the dark picture */ } return c.toDataURL(...a); } }; };
+    if (ch) Object.assign(ch, LIGHT);
+    try { return VC.render(x, sr, Object.assign({ mk }, o)); } finally { if (ch) Object.assign(ch, keep); }
+  }
   async function drawOne(fig, rec) {
     const buf = await toBuf(await S.blobs.get(rec.key));
     if (!buf) return false;
@@ -691,12 +817,12 @@
     const scale = meta.scale || rec.scale || '', unsure = !mic && (scale === 'none' || fsG == null);
     if (!mic && !(fsG > 0)) fsG = (AV.FS && AV.FS.A) || 115.6;
     const rpm = pickNum(meta.rpm, rec.rpm, rec.mRpm);
-    const small = rec.kind === 'spec', out = VC.render(w.x, w.sr, small ? { fsG, rpm: rpm > 0 ? rpm : null, scale: 2, W: 300, H: 145, only: ['spec'] } : { fsG, rpm: rpm > 0 ? rpm : null, scale: 2, W: 300, H: 150 });
+    const small = rec.kind === 'spec', out = renderLight(w.x, w.sr, small ? { fsG, rpm: rpm > 0 ? rpm : null, scale: 2, W: 300, H: 128, only: ['spec'] } : { fsG, rpm: rpm > 0 ? rpm : null, scale: 2, W: 300, H: 150 });
     let overall = mic ? null : pickNum(rec.overall, meta.overall);
     if (!mic && overall == null) { try { overall = AV.analyze(w.x, w.sr, { fsG, rpm: rpm || 1750 }).overall; } catch (e) { overall = null; } }
-    const day = fmtShort(rec.t || meta.t), what = rec.label || meta.spot || 'Reading';
-    const cap = small ? [what, day, mic ? 'Phone mic (sound, not vibration)' : overall != null ? overall.toFixed(3) + ' in/s rms' : '', unsure ? 'sensor scale not confirmed' : ''].filter(Boolean).join(' · ')
-      : [rec.machine, what, day, mic ? 'Phone mic (sound, not vibration)' : overall != null ? overall.toFixed(3) + ' in/s rms overall' : '', (Math.round(w.sr / 100) / 10) + ' kHz', unsure ? 'sensor scale not confirmed (' + (WHY_SAY[rec.why] || WHY_SAY['']) + ')' : ''].filter(Boolean).join(' · ');
+    const day = fmtShort(rec.t || meta.t), what = rec.label || meta.spot || 'Reading', made = rec.sample || isS(meta) ? 'SAMPLE recording (made-up)' : '';
+    const cap = small ? [what, day, mic ? 'Phone mic (sound, not vibration)' : overall != null ? overall.toFixed(3) + ' in/s rms' : '', unsure ? 'sensor scale not confirmed' : '', made].filter(Boolean).join(' · ')
+      : [rec.machine, what, day, mic ? 'Phone mic (sound, not vibration)' : overall != null ? overall.toFixed(3) + ' in/s rms overall' : '', (Math.round(w.sr / 100) / 10) + ' kHz', unsure ? 'sensor scale not confirmed (' + (WHY_SAY[rec.why] || WHY_SAY['']) + ')' : '', made].filter(Boolean).join(' · ');
     const alt = k => `${k} for ${[rec.machine, what].filter(Boolean).join(', ')}, ${day}`;
     fig.querySelector('.rp-vc-row').innerHTML = small ? `<img src="${out.spec}" alt="${esc(alt(mic ? 'Spectrum in dB' : 'Spectrum in in/s rms'))}">`
       : `<div><img src="${out.wave}" alt="${esc(alt(mic ? 'Waveform' : 'Waveform in g'))}"></div><div><img src="${out.spec}" alt="${esc(alt(mic ? 'Spectrum in dB' : 'Spectrum in in/s rms'))}"></div><div><img src="${out.tf}" alt="${esc(alt('Time-frequency chart'))}"></div>`;   // each image in a box: a grid of bare images can break a print engine at a page end
@@ -742,11 +868,13 @@
     const bad = latestByTool(m).filter(e => e.level >= 3);
     const findings = bad.map(e => `<p><b>${esc(S.TOOL_NAMES[e.tool] || 'Check')}, ${esc(fmtShort(e.t))}${isOld(e.t) ? ' (' + esc(OLD_SAY) + ')' : ''}:</b> ${esc(plain(e.text) || 'Result at ' + LV(e.level).label + '.')}</p>`).join('');
     const checks = [...new Set(bad.map(e => e.tool === 'vib' ? vibCheck(e, m) : CHECK[e.tool] || CHECK.hub))];
-    const mic = bad.some(e => e.tool === 'vib' && e.data && e.data.mode === 'mic'), recs = site ? recsFor(m, site) : [], data = site ? chartsBlock(recs, 'attn') : '';
+    // The card shows one small spectrum per spot: the newest reading there (vibration check or PM route); every reading is in the appendix.
+    const seen = new Set(), latest = rs => rs.filter(r => !r.spot || (seen.has(r.spot) ? false : (seen.add(r.spot), true)));
+    const mic = bad.some(e => e.tool === 'vib' && e.data && e.data.mode === 'mic'), recs = site ? recsFor(m, site) : [], data = site ? chartsBlock(latest(recs), 'attn') : '';
     const un = recs.find(r => r.mode !== 'mic' && r.scale === 'none') || bad.map(e => e.tool === 'vib' && e.data && e.data.mode !== 'mic' && e.data.scale === 'none' ? { why: scaleWhy(e.data) } : null).find(Boolean);
     const table = (m.spots || []).some(s => s && s.last) || (site && routeVibs(m, site).length) ? spotsTable(m, site, true) : '';
     const long = site && spotCount(m, site) > 8;
-    return `<div class="rp-m${data ? ' rp-m-data' : ''}${long ? ' rp-m-long' : ''}" style="--c:${cond.color}"><div class="hd"><h3>${esc(mName(m))}</h3>${badge(cond.n)}</div>
+    return `<div class="rp-m${data ? ' rp-m-data' : ''}${long ? ' rp-m-long' : ''}" style="--c:${cond.color}"><div class="hd"><h3>${esc(mName(m))}${sTag(machineSample(m))}</h3>${badge(cond.n)}</div>
       <div class="meta">${esc([typeLabel(m.type), mSub(m), nameplate(m)].filter(Boolean).join(' · '))}</div>${noHp(m, site) ? `<p class="rp-hp">${esc(HP_SAY)}</p>` : ''}
       <p>The latest checks put this machine at <b>${esc(cond.label)}</b>.</p>${cond.over ? `<p class="rp-over"><b>${esc(overShort(cond.over))}</b>${overSay(cond.over.spots).includes(' at ') ? ' (' + esc(overSay(cond.over.spots)) + ')' : ''}.</p>` : ''}${findings}
       <dl><dt>What Ace will check</dt><dd>${esc(checks.length ? checks.join(' ') : CHECK.vib)}${mic ? ' This result came from a phone mic screening, which hears sound, not vibration.' : ''}</dd>
@@ -821,6 +949,7 @@
     mode = 'site'; ctx = { key: 'site:' + site.id, site };
     const list = site.machines.map(m => ({ m, cond: S.condition(m), last: lastLook(m, site) }))
       .sort((a, b) => b.cond.n - a.cond.n || (b.cond.n ? (b.cond.t || 0) - (a.cond.t || 0) : 0) || mName(a.m).localeCompare(mName(b.m)));
+    sampleMode = siteSample(site) ? 'all' : list.some(x => machineSample(x.m)) ? 'some' : '';
     const counts = {}; list.forEach(x => counts[x.cond.n] = (counts[x.cond.n] || 0) + 1);
     const name = S.siteLabel(site), checked = list.filter(x => x.cond.n).length;
     const attn = list.filter(x => x.cond.n >= 3 || x.cond.over), calm = list.filter(x => (x.cond.n === 1 || x.cond.n === 2) && !x.cond.over), notChecked = list.filter(x => !x.cond.n);
@@ -836,7 +965,7 @@
     // The date under a grade is the reading it came from, when that differs from the last check; past 6 months it says to recheck first.
     const gradeDate = x => (!x.cond.n || !x.cond.t ? '' : (localDay(x.cond.t) !== localDay(x.last || 0) ? `<small>from ${esc(fmtShort(x.cond.t))}</small>` : '') + (isOld(x.cond.t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : ''));
     const table = list.length ? sec('Condition of each machine', `<div class="rp-wrap"><table class="rp-table" id="condTable"><thead><tr><th>Machine</th><th>Type</th><th>Condition</th><th>Last checked</th><th>Finding</th></tr></thead><tbody>
-      ${list.map(x => `<tr data-id="${esc(x.m.id)}" data-level="${x.cond.n}"><td><b>${esc(mName(x.m))}</b>${mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(typeLabel(x.m.type))}</td><td>${badge(x.cond.n)}${gradeDate(x)}</td><td>${esc(fmtShort(x.last))}</td>
+      ${list.map(x => `<tr data-id="${esc(x.m.id)}" data-level="${x.cond.n}"><td><b>${esc(mName(x.m))}</b>${sTag(machineSample(x.m))}${mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(typeLabel(x.m.type))}</td><td>${badge(x.cond.n)}${gradeDate(x)}</td><td>${esc(fmtShort(x.last))}</td>
         <td class="finding">${esc(x.cond.n >= 3 ? (plain(x.cond.text) || 'See details below.') : x.cond.over ? (x.cond.over.status === 'NC' ? ncWhy(x.m, site, x.last) + ' ' : 'Tech marked ' + (ST_WORD[x.cond.over.status] || 'GOOD') + '. ') + 'Readings: ' + overSay(x.cond.over.spots) + '.' : x.cond.n ? calmSay(x.m, x.cond.n) : ncWhy(x.m, site, x.last))}${x.cond.over && x.cond.n >= 3 ? `<small class="rp-over">${esc('Readings: ' + overSay(x.cond.over.spots))}</small>` : ''}${x.cond.n && noHp(x.m, site) ? `<small class="rp-hp">${esc(HP_SAY)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`) : '';
     const cards = attn.map(x => machineDetail(x.m, x.cond, site)).join('');
     // No page break before the cards: they follow the table, and each card keeps to one page where it fits.
@@ -848,10 +977,10 @@
     if (!recs.length) recs.push('No action needed. Keep checking on the normal schedule.');
     const custRows = [['Customer', site.customer || name], ['Site', name], ['Address', site.address], ['Report date', fmtDate(Date.now())]];
     const keyLv = checked ? [5, 4, 3, 2, 1].concat(notChecked.length ? [0] : []) : [];
-    $('report').innerHTML = head('Machine Condition Report', name, custRows) + sec('Summary', summary + (list.length ? countsBlock(counts) : '') + actionList(attn.map(x => { const b = x.cond.tool === 'vib' || x.cond.tool === 'route' ? behind(x.m, site) : null; return { name: mName(x.m), n: x.cond.n, over: x.cond.over || null, t: x.cond.t, why: b ? trendSay(b.val, b.prev) : '' }; })) + (keyLv.length ? levelKey(keyLv) : '')) +
+    $('report').innerHTML = head('Machine Condition Report', name, custRows) + sec('Summary', summary + (list.length ? countsBlock(counts) : '') + actionList(attn.map(x => { const b = x.cond.tool === 'vib' || x.cond.tool === 'route' ? behind(x.m, site) : null; return { name: mName(x.m), s: machineSample(x.m), n: x.cond.n, over: x.cond.over || null, t: x.cond.t, why: b ? trendSay(b.val, b.prev) : '' }; })) + (keyLv.length ? levelKey(keyLv) : '')) +
       notesSec() + table + detail + costSec(site.machines) + signoff(recs) + appx;
     fileName = `ACE_${safeName(site.customer || name) || 'Site'}_Condition_Report_${isoDay()}`;
-    shareText = `Machine condition report: ${name}, ${fmtDate(Date.now())}.\n` + (attn.length ? 'Needs attention:\n' + attn.map(x => `- ${mName(x.m)}: ${x.cond.over ? overShort(x.cond.over) : x.cond.label}`).join('\n') : 'Every machine checked is running normally.') +
+    shareText = (sampleMode ? 'SAMPLE (made-up data). ' : '') + `Machine condition report: ${name}, ${fmtDate(Date.now())}.\n` + (attn.length ? 'Needs attention:\n' + attn.map(x => `- ${mName(x.m)}: ${x.cond.over ? overShort(x.cond.over) : x.cond.label}`).join('\n') : 'Every machine checked is running normally.') +
       `\n${checked} of ${list.length} machines checked in the last 12 months.`;
     $('back').href = '../';
     const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && r.finished && Array.isArray(r.items)).sort((a, b) => toMs(b.finished) - toMs(a.finished)).slice(0, 3);
@@ -899,6 +1028,7 @@
       const m = S.find(it.machineId).machine, st = ROUTE[it.status] ? it.status : 'NC';
       return { it, m, st, i, n: itemLevel(st, it, m), ov: itemOver(st, it, m), pts: itemPoints(it), shown: itemPoints(it, true), name: m ? mName(m) : (it.name || 'Machine no longer saved'), rd: runReadings(it, run, site) };
     }).sort((a, b) => b.n - a.n || ROUTE[b.st].rank - ROUTE[a.st].rank || a.i - b.i);
+    sampleMode = siteSample(site) || isS(run) ? 'all' : items.some(x => itemSample(x.it)) ? 'some' : '';
     const counts = {}; items.forEach(x => counts[x.n] = (counts[x.n] || 0) + 1);
     const nNC = counts[0] || 0, done = items.length - nNC, title = run.name || route.name || 'PM route', name = S.siteLabel(site);
     const t0 = toMs(run.started), t1 = toMs(run.finished), mins = t0 && t1 && t1 > t0 ? Math.round((t1 - t0) / 60000) : null;
@@ -912,12 +1042,12 @@
     // The reading behind a flagged item (its worst graded spot), its earlier reading at the same spot, and the trend between them.
     const worstPt = x => x.pts.filter(p => !ungradedOf(p.vib)).sort((a, b) => vibGrade(b.vib, x.m) - vibGrade(a.vib, x.m))[0] || null;
     const prevOf = (x, p) => { const ov = p ? pickNum(p.vib.overall, p.vib.value) : null, here = p ? readT(p.vib, x.it, run) : 0; return x.m && ov != null ? routeVibs(x.m, site).find(r => r.spotId === p.spotId && r.it !== x.it && r.run !== run && r.t < here) || null : null; };
-    const countsHtml = countsBlock(counts) + actionList(flagged.map(x => { const p = worstPt(x), ov = p ? pickNum(p.vib.overall, p.vib.value) : null; return { name: x.name, n: x.n, over: x.ov, why: ov != null ? trendSay(ov, prevOf(x, p)) : '' }; }))
+    const countsHtml = countsBlock(counts) + actionList(flagged.map(x => { const p = worstPt(x), ov = p ? pickNum(p.vib.overall, p.vib.value) : null; return { name: x.name, s: itemSample(x.it), n: x.n, over: x.ov, why: ov != null ? trendSay(ov, prevOf(x, p)) : '' }; }))
       + (done ? levelKey([5, 4, 3, 2, 1].concat(nNC ? [0] : [])) : '');
     const vibSmall = x => ((x.st === 'NC' && !x.ov) || !x.shown.length ? '' : 'Vibration ' + x.shown.map(p => vibWords(p, x.m)).filter(Boolean).join(' · '));
     const table = items.length ? sec('Results', `<div class="rp-wrap"><table class="rp-table" id="runTable"><thead><tr><th>Machine</th><th>Type</th><th>Result</th><th>Time</th><th>Finding</th></tr></thead><tbody>
       ${items.map(x => { const small = [x.ov && x.st !== 'OK' ? 'Readings: ' + overSay(x.ov.spots) : '', x.st !== 'NC' && x.rd.length ? x.rd.map(([k, v]) => k + ' ' + v).join(' · ') : '', vibSmall(x)].filter(Boolean);
-        return `<tr data-status="${x.st}" data-level="${x.n}"><td><b>${esc(x.name)}</b>${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${badge(x.n)}</td><td>${esc(fmtTime(x.it.t))}</td>
+        return `<tr data-status="${x.st}" data-level="${x.n}"><td><b>${esc(x.name)}</b>${sTag(itemSample(x.it))}${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${badge(x.n)}</td><td>${esc(fmtTime(x.it.t))}</td>
         <td class="finding">${esc(x.st === 'OK' ? (x.ov ? 'Tech marked GOOD. Readings: ' + overSay(x.ov.spots) + '.' : 'No issues found.') : x.st === 'NC' ? ncText(x.it, !t1) : firstSentence(x.it.notes) || 'See details below.')}${small.map(t => `<small>${esc(t)}</small>`).join('')}</td></tr>`; }).join('')}
       </tbody></table></div>`) : sec('Results', '<p>This run has no machines on it.</p>');
     let fig = 0;
@@ -944,7 +1074,7 @@
       }).join('')}</tbody></table></div>` : '';
       const pat = wp && vibGrade(wp.vib, x.m) >= 3 ? routePattern(wp.vib, x.m) : '';
       const un = pts.find(p => ungradedOf(p.vib) !== 'mic' && p.vib.mode !== 'mic' && p.vib.scale === 'none');
-      return `<div class="rp-m${data ? ' rp-m-data' : ''}${shown.length > 8 ? ' rp-m-long' : ''}" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}</h3>${badge(lv)}</div>
+      return `<div class="rp-m${data ? ' rp-m-data' : ''}${shown.length > 8 ? ' rp-m-long' : ''}" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}${sTag(itemSample(it))}</h3>${badge(lv)}</div>
         <div class="meta">${esc([x.m && typeLabel(x.m.type), x.m && mSub(x.m), x.m && nameplate(x.m), fmtTime(it.t)].filter(Boolean).join(' · '))}</div>${x.m && noHp(x.m, site) ? `<p class="rp-hp">${esc(HP_SAY)}</p>` : ''}
         <dl>${rd.length ? `<dt>Readings</dt><dd>${rd.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</dd>` : ''}${vib}
         ${(it.notes || '').trim() ? `<dt>Field note</dt><dd>${esc(it.notes.trim())}</dd>` : ''}${String(it.action || '').trim() ? `<dt>Action noted</dt><dd>${esc(String(it.action).trim())}</dd>` : ''}
@@ -965,9 +1095,18 @@
       sec('Summary', summary + countsHtml) + notesSec() + table + detailOut + signoff(recs) + appx;
     loadPhotos();
     fileName = `ACE_${safeName(site.customer || name) || 'Site'}_PM_Route_${safeName(title)}_${localDay(t0)}`;
-    shareText = `PM route report: ${title}, ${name}, ${fmtDate(run.started || run.finished)}.\n${done} of ${items.length} checked. ` + [5, 4, 3, 2, 1].filter(n => counts[n]).map(n => `${counts[n]} ${LV(n).label}`).concat([`${nNC} not checked`]).join(', ') + '.' +
+    shareText = (sampleMode ? 'SAMPLE (made-up data). ' : '') + `PM route report: ${title}, ${name}, ${fmtDate(run.started || run.finished)}.\n${done} of ${items.length} checked. ` + [5, 4, 3, 2, 1].filter(n => counts[n]).map(n => `${counts[n]} ${LV(n).label}`).concat([`${nNC} not checked`]).join(', ') + '.' +
       (flagged.length ? '\nNeeds attention:\n' + flagged.map(x => `- ${x.name}: ${x.ov ? overShort(x.ov) : LV(x.n).label}`).join('\n') : '');
     $('back').href = '../route/';
+  }
+  // Each cell gets its column's name, so a table can show as a list on a phone ("Last visit: 0.028 on Nov 25"). Paper keeps its tables.
+  function labelTables(host) {
+    host.querySelectorAll('table.rp-table').forEach(t => {
+      const h = t.tHead && t.tHead.rows[0]; if (!h || t.id === 'condTable' || t.id === 'runTable') return;
+      t.classList.add('rp-stack');
+      [...t.tBodies, ...(t.tFoot ? [t.tFoot] : [])].forEach(b => [...b.rows].forEach(r => [...r.cells].forEach((c, i) => {
+        if (h.cells[i]) c.dataset.h = h.cells[i].textContent.trim(); if (!c.textContent.trim()) c.dataset.none = ''; })));
+    });
   }
   function firstSentence(t) { t = String(t || '').trim(); if (!t) return ''; const m = t.match(/^.*?[.!?](\s|$)/); const s = (m ? m[0] : t).trim(); return s.length > 140 ? s.slice(0, 137) + '...' : s; }
   function loadPhotos() {
@@ -991,6 +1130,7 @@
   // ---------- single machine report ----------
   function renderMachine(m, site) {
     mode = 'machine'; ctx = { key: 'm:' + m.id, site, m };
+    sampleMode = siteSample(site) || isS(m) ? 'all' : machineSample(m) ? 'some' : '';
     const cond = S.condition(m), last = lastLook(m, site), name = mName(m), stopped = stoppedAt(m, site), ncIt = site && last ? ncLatest(m, site, last) : null;
     const ncSay = ncIt ? String(ncIt.ncReason || ncIt.reason || '').trim() : '';
     let summary = `<p><b>${esc(name)}</b> is at ${badge(cond.n)} ${cond.n ? 'from its latest checks' : last && /repair/.test(notYet(m, last)) ? 'because it has not been checked since its repair' : last && stopped && stopped >= last ? 'because it was not running when it was last walked on the PM route' : ncIt ? 'because it was not checked when it was last walked on the PM route' + (ncSay ? ' (' + esc(ncSay.toLowerCase()) + ')' : '') : last ? 'because it has no check in the last 12 months' : 'because it has not been checked yet'}. Last checked: ${esc(fmtDate(last))}.</p>`;
@@ -1016,13 +1156,13 @@
       if (held.length && lvl <= 2) note = (e.status === 'NC' ? String(e.text || 'Not checked').split('.')[0] : 'Tech marked ' + (ST_WORD[e.status] || 'GOOD')) + '. Readings: ' + overSay(held) + '.';
       else if (lvl === 1 || lvl === 2) note = CALM[lvl] + (ovr != null ? ` Overall ${ovr.toFixed(3)} in/s rms.` : '');
       else if (lvl >= 3) note = plain(note);
-      return `<tr data-level="${lvl}"><td>${esc(fmtShort(e.t))}</td><td>${esc(S.TOOL_NAMES[e.tool] || 'Note')}</td><td>${lvl ? badge(lvl) : e.fixed ? '<span class="rb rb1">FIXED</span>' : e.status === 'NC' ? rbadge('NC') : ''}</td><td class="finding">${esc(note)}</td></tr>`;
+      return `<tr data-level="${lvl}"><td>${esc(fmtShort(e.t))}</td><td>${esc(S.TOOL_NAMES[e.tool] || 'Note')}</td><td>${lvl ? badge(lvl) : e.fixed ? '<span class="rb rb1">FIXED</span>' : e.status === 'NC' ? rbadge('NC') : ''}</td><td class="finding">${esc(note)}${sTag(isS(e) || isS(e.data))}</td></tr>`;
     }).join('')}</tbody></table></div>` : '<p>No history yet.</p>', '', 'histSec');
     const recs = cond.n >= 3 ? [`<b>${esc(name)}:</b> ${esc(NEXT[cond.n])}`] : cond.over ? [`<b>${esc(name)}:</b> ${esc(overShort(cond.over) + '. ' + OVER_NEXT)}`] : cond.n ? [soonOf(m) ? `<b>${esc(name)}:</b> check again sooner than usual.` : 'No action needed. Keep checking on the normal schedule.'] : [`Check ${esc(name)} on the next round.`];
     $('report').innerHTML = head('Machine Report', name, [['Customer', site.customer || S.siteLabel(site)], ['Site', S.siteLabel(site)], ['Machine', [name, m.tag && m.tag !== name ? m.tag : ''].filter(Boolean).join(' · ')], ['Report date', fmtDate(Date.now())]]) +
       sec('Summary', summary) + notesSec() + details + detail + spots + costSec([m]) + hist + signoff(recs) + appx;
     fileName = `ACE_${safeName(site.customer || S.siteLabel(site)) || 'Site'}_${safeName(name)}_Machine_Report_${isoDay()}`;
-    shareText = `Machine report: ${name} (${S.siteLabel(site)}), ${fmtDate(Date.now())}.\nCondition: ${cond.label}. Last checked: ${fmtDate(last)}.` + (cond.over ? `\n${overShort(cond.over)}.` : '') + (cond.n >= 3 ? `\nNext step: ${NEXT[cond.n]}` : cond.over ? `\nNext step: ${OVER_NEXT}` : '');
+    shareText = (sampleMode ? 'SAMPLE (made-up data). ' : '') + `Machine report: ${name} (${S.siteLabel(site)}), ${fmtDate(Date.now())}.\nCondition: ${cond.label}. Last checked: ${fmtDate(last)}.` + (cond.over ? `\n${overShort(cond.over)}.` : '') + (cond.n >= 3 ? `\nNext step: ${NEXT[cond.n]}` : cond.over ? `\nNext step: ${OVER_NEXT}` : '');
     $('back').href = UI.machineUrl(m.id);
   }
 
@@ -1041,7 +1181,7 @@
     freshen();
     urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); urls = [];
     $('print').disabled = false; $('print').textContent = PRINT_LABEL; $('share').disabled = false; $('notesCard').hidden = false; $('help').hidden = false; $('runLinks').hidden = true;
-    resetCharts(); vgen++; $('chartStatus').hidden = true;
+    resetCharts(); vgen++; $('chartStatus').hidden = true; sampleMode = ''; shownJob = null; $('help').textContent = HELP;
     const mid = q.get('m'), rid = q.get('run'), sid = q.get('site');
     if (mid) {
       const f = S.find(mid);
@@ -1056,6 +1196,10 @@
       if (!site) return message('Site not found', 'This site is not saved on this phone. It may have been deleted, or the link came from another phone.');
       renderSite(site);
     }
+    const rep = $('report');
+    rep.insertAdjacentHTML('afterbegin', sampleBand());
+    rep.insertAdjacentHTML('beforeend', `<p class="rp-end">${esc(ACE.company)} · ${esc(ACE.phone)} · ${esc(ACE.web)}</p>`);   // a real last line: iPhone print drops the page footer
+    labelTables(rep);
     $('notes').value = readNotes()[ctx.key] || '';
     $('job').value = readJobs()[ctx.key] || '';
     paintNotes(); paintJob();

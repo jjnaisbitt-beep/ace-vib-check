@@ -35,7 +35,7 @@
   .np input.saved, .np textarea.saved, .np select.saved { border-color: var(--ok); }
   .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
   .sec-head h2 { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 800; }
-  .ace-main > .card { border-radius: 18px; }
+  .ace-main > .card, .mcol > .card { border-radius: 18px; }
   .tl { list-style: none; margin: 0; padding: 0; }
   .tl li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
   .tl li:first-child { border-top: 0; padding-top: 2px; }
@@ -57,6 +57,9 @@
   .acebox .row { flex-wrap: wrap; margin-bottom: 10px; }
   .acebox .row .btn { flex: 1 1 150px; }
   .acebox .btn svg { width: 22px; height: 22px; flex: none; }
+  /* any other button icon (Share with Ace under Manage on a calm machine) stays icon size */
+  .ace-main .btn > svg { width: 20px; height: 20px; flex: none; }
+  .acts .btn > svg, .acebox .btn > svg { width: 22px; height: 22px; }
   .fixednote { margin: 10px 0 0; font-size: .9rem; color: var(--ink-2); }
   .tl .tphoto { display: block; margin-top: 8px; max-width: min(100%, 280px); max-height: 220px; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
   .spark { display: block; width: 100%; height: auto; color: var(--ink); margin: 6px 0 2px; overflow: visible; }
@@ -78,6 +81,11 @@
     #rtList .trend:nth-child(2) { border-top: 0; padding-top: 0; }
   }
   .spots .sparkwrap { padding: 0 14px 10px; }
+  /* landscape tablet and wider: the machine and its spots on the left, history and details on the right */
+  @media (min-width: 1100px) and (min-height: 480px) {
+    main.ace-main:has(.mcol) { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 0 20px; align-items: start; }
+    .mcol-a .list.spots { grid-template-columns: 1fr; } .mcol-a .list.spots > li:nth-child(even) { border-left: 0; } .mcol-a .list.spots > li + li { border-top: 1px solid var(--line); }
+  }
   .photo-pick { display: flex; flex-direction: column; gap: 8px; }
   .photo-pick img { max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain; align-self: flex-start; }
 </style>
@@ -148,7 +156,7 @@
     const aceBox = need ? `<div class="acebox" id="aceBox">
           <div class="row"><a class="btn btn-primary" id="mailOne" href="#">${ic('mail')}Send to Ace</a>${c.n >= 4 ? `<a class="btn" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>` : ''}</div>
           <button class="btn btn-block" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button></div>` : '';
-    main.innerHTML = `
+    main.innerHTML = `<div class="mcol mcol-a">
       <section class="card mhead c${c.n}" id="head">
         <p class="sub">${[typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site).replace(/\s*\([^)]*\)\s*$/, '') || S.siteLabel(site)].filter(Boolean).map(esc).join(' · ')}</p>
         <h1 id="mName">${esc(m.name)}</h1>
@@ -169,6 +177,7 @@
 
       <section class="card" aria-labelledby="rH" id="routeTrends" hidden><div class="sec-head"><h2 id="rH">Route readings</h2></div><div id="rtList"></div></section>
 
+      </div><div class="mcol mcol-b">
       <section class="card" aria-labelledby="hH"><div class="sec-head"><h2 id="hH">History</h2><small class="muted">${m.log.length} ${m.log.length === 1 ? 'entry' : 'entries'}</small></div>
         <div id="timeline"></div></section>
 
@@ -187,7 +196,7 @@
 
       <section class="card" aria-labelledby="mH"><div class="sec-head"><h2 id="mH">Manage</h2></div>
         <div class="stack">${need ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Share with Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
-        <button class="btn btn-block btn-ghost danger" type="button" id="delBtn">Delete this machine</button></div></section>`;
+        <button class="btn btn-block btn-ghost danger" type="button" id="delBtn">Delete this machine</button></div></section></div>`;
     renderTimeline(m); renderSpots(m); renderRouteTrends(m, site); renderCost(m); paintMail(m, site, c); wire(m);
   }
 

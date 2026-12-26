@@ -346,7 +346,8 @@ const sheet = d => d.querySelector('.ace-sheet');
   {
     const { d, errors } = await open('app/', { data: dataSet() });
     const strip = d.querySelector('#aceStrip .ace-strip');
-    ok(strip && /3 machines need a look/.test(strip.textContent), 'hub: Ace strip under Needs attention counts WATCH IT and worse');
+    // The count is said once, in the headline at the top; the strip under Needs attention offers to send that same count (WATCH IT and worse).
+    ok(strip && /Send all 3\b/.test(strip.textContent) && /3 machines need a look/.test(d.getElementById('sumH').textContent) && !/need a look/.test(strip.textContent), 'hub: Ace strip under Needs attention counts WATCH IT and worse');
     ok(d.getElementById('sendAce') && strip.contains(d.getElementById('sendAce')) && /Send these to Ace/.test(d.getElementById('sendAce').textContent), 'hub: strip has Send these to Ace');
     ok(d.getElementById('callAce') && d.getElementById('callAce').getAttribute('href') === 'tel:+12094646428' && /Call Ace/.test(d.getElementById('callAce').textContent), 'hub: Call Ace when anything is FIX SOON or CALL ACE');
     ok(!d.querySelector('.talk') && d.getElementById('callAceQuiet'), 'hub: no dark Talk to Ace card, one quiet call line');
@@ -551,6 +552,55 @@ const sheet = d => d.querySelector('.ace-sheet');
     const csv = await new Promise(res => { const fr = new w.FileReader(); fr.onload = () => res(fr.result); fr.readAsText(blob); });
     ok(csv.trim().split(/\r\n/).length === 8 && /South Warehouse,,Dock fan/.test(csv), 'settings: spreadsheet covers every site');
     ok(!errors.length && !r.errors.length, 'backup with photos: no console errors' + (errors.concat(r.errors).length ? ' ' + errors.concat(r.errors).join(' | ') : ''));
+  }
+
+  // ---------- wave 2: Home says each thing once ----------
+  {
+    const data = dataSet(); data.sites[0].id = 'demo-valley-foods'; data.sites[0].name = 'Valley Foods (sample plant)'; data.sites[0].customer = 'Valley Foods (sample)'; data.sites[0].demo = true;
+    data.current = { site: 'demo-valley-foods' };
+    data.sites[0].machines.forEach(m => m.log.forEach(e => { if (e.text) e.text = 'Shaking went up at the fan end, a lot more than last month. That points to imbalance, such as ice or buildup on the blades or a lost balance weight. Send this to Ace now.'; }));
+    const { d, errors } = await open('app/', { data });
+    const sub = d.getElementById('helloSub');
+    ok((sub.textContent.match(/Valley Foods/g) || []).length === 1 && !/\(sample/i.test(sub.textContent) && sub.querySelector('a.smark[href="demo/"]') && /made-up/.test(sub.textContent), 'home: the site shows once, with one small sample mark');
+    ok(d.querySelectorAll('#stats > .stat-btn').length === 5 && [...d.querySelectorAll('#stats > .stat-btn')].map(b => b.dataset.f).join() === '5,4,3,2,1', 'home: the five levels sit in one row, worst first');
+    ok(d.querySelector('#stats .more [data-f="nc"]') && d.querySelector('#stats .more [data-f="all"]') && d.querySelector('#stats .more [data-f="overdue"]'), 'home: Not checked, Overdue and All sit under the row');
+    ok(!/CALL ACE|FIX SOON|WATCH IT/.test(d.getElementById('sumSub').textContent) && /6 machines/.test(d.getElementById('sumSub').textContent), 'home: the headline line does not repeat the level counts');
+    const allText = d.getElementById('main').textContent;
+    ok((allText.match(/need a look/g) || []).length === 1, 'home: "need a look" is said once');
+    const site = [...d.querySelectorAll('#siteList .site-row')].find(r => r.dataset.site === 'demo-valley-foods');
+    ok(site && (site.textContent.match(/Valley Foods/g) || []).length === 1 && /SAMPLE/.test(site.textContent), 'home: the sites list shows the sample site once, marked');
+    const mail = decodeURIComponent(d.getElementById('sendAce').href);
+    ok(/subject=\[Sample\] /.test(mail) && /made-up sample plant/.test(mail), 'home: Send to Ace says it is the sample plant');
+    ok(/lost balance weight\. /.test(mail) && !/Send this to Ace now/.test(mail), 'home: a long finding is cut at a sentence, not mid-word');
+    ok(!errors.length, 'home wave 2: no console errors' + (errors.length ? ' ' + errors.join(' | ') : ''));
+  }
+  {
+    const data = dataSet(), now = Date.now(); data.settings = { mail: 'service@example.test' };
+    data.sites[0].routes = [{ id: 'r1', name: 'Walk', started: now - 3600e3, finished: null, items: [{ machineId: 'm1', status: 'OK' }, { machineId: 'm2', status: 'WATCH' }, { machineId: 'm3', status: '' }] }];
+    const { d } = await open('app/', { data });
+    const due = d.getElementById('routeDue');
+    ok(!due.hidden && /Route in progress/.test(due.textContent) && /2 of 6 done/.test(due.textContent) && /Keep going/.test(due.textContent) && due.getAttribute('href') === 'route/', 'home: an open route walk shows how far it got, one tap back');
+    ok(/Please reply to this email/.test(decodeURIComponent(d.getElementById('sendAce').href)), 'home: Send to Ace with no name or phone asks for a reply');
+  }
+  {
+    const { d, w, navs } = await open('app/');
+    ok(d.getElementById('firstCheck') && d.getElementById('firstCheck').getAttribute('href') === 'vibration/' && d.querySelectorAll('#welcome .fo-scale li').length === 5, 'first open: one red button and the five answers');
+    d.getElementById('firstCheck').click(); await tick(10);
+    const ms = w.AceStore.allMachines();
+    ok(ms.length === 1 && ms[0].machine.name === 'Machine 1' && navs.some(n => n === 'nav:' + w.AceUI.toolUrl('vib', ms[0].machine.id)), 'first open: Check a machine makes Machine 1 and goes straight to its START');
+  }
+  // ---------- wave 2: a backup is only noted once the file is seen ----------
+  {
+    const { w, d } = await open('app/settings/', { data: dataSet(), before(w) { w.URL.createObjectURL = () => 'blob:test'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () {}; } });
+    const toasts = () => [...d.querySelectorAll('.ace-toast')].map(t => t.textContent).join(' | ');
+    d.getElementById('exportBtn').click(); await tick(20);
+    ok(sheet(d) && /Did the backup save\?/.test(sheet(d).textContent) && /ace-reliability-backup-/.test(sheet(d).textContent) && !/saved to your downloads/i.test(toasts()), 'backup: asks whether the file saved, never says saved');
+    ok(!w.AceStore.get().lastBackup && !/Last backup/.test(d.getElementById('bkMeta').textContent), 'backup: not noted before the file is seen');
+    sheet(d).querySelector('#bkSeen').click(); await tick(20);
+    ok(w.AceStore.get().lastBackup > 0 && /Last backup/.test(d.getElementById('bkMeta').textContent) && !sheet(d), 'backup: I see the file notes it');
+    const r = await open('app/settings/', { data: dataSet(), before(w) { w.URL.createObjectURL = () => 'blob:test'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () { throw new Error('blocked'); }; } });
+    r.d.getElementById('exportBtn').click(); await tick(20);
+    ok(sheet(r.d) && /would not save the file/.test(sheet(r.d).textContent) && !r.w.AceStore.get().lastBackup, 'backup: a refused save says so and notes nothing');
   }
 
   console.log(results.join('\n'));

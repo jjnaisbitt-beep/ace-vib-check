@@ -28,13 +28,24 @@
   @media screen and (max-width: 640px) { .rp-tools #data { order: -1; flex: 1 0 100%; } }
   @media screen and (min-width: 641px) { .rp-tools #print { min-height: 52px; } }
   .rp-runs a { font-size: .92rem; }
+  /* the route reports as one grouped list: rows split by a hairline, not three separate boxes */
+  .rp-runs-list { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+  .rp-runs .rp-runs-list a { margin: 0; border: 0; border-radius: 0; background: none; min-height: 50px; }
+  .rp-runs .rp-runs-list a + a { border-top: 1px solid var(--line); }
+  .rp-runs .rp-runs-list a:active { background: var(--surface-2, rgba(127,127,127,.12)); }
+  .rp-runs a .d { margin-left: auto; color: var(--muted); font-weight: 600; white-space: nowrap; padding-left: 10px; }
+  .rp-runs a::after { margin-left: 8px; }
+  details.rp-notes-edit > summary { white-space: nowrap; }
+  details.rp-notes-edit > summary small { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  details.rp-notes-edit > summary small.set { color: var(--ink); font-weight: 700; }
   details.rp-notes-edit { padding: 0; border-radius: 18px; }
   details.rp-notes-edit > summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px; font-weight: 700; cursor: pointer; list-style: none; }
   details.rp-notes-edit > summary::-webkit-details-marker { display: none; }
   details.rp-notes-edit > summary small { color: var(--muted); font-weight: 500; }
   details.rp-notes-edit > summary::after { content: "+"; margin-left: auto; color: var(--accent-ink); font-size: 1.3rem; }
   details.rp-notes-edit[open] > summary::after { content: "\2212"; }
-  details.rp-notes-edit > :not(summary) { margin-left: 16px; margin-right: 16px; }
+  details.rp-notes-edit > :not(summary) { margin-left: 16px; margin-right: 16px; width: auto; max-width: calc(100% - 32px); }
+  details.rp-notes-edit > input, details.rp-notes-edit > textarea { display: block; width: calc(100% - 32px); box-sizing: border-box; }
   details.rp-notes-edit[open] { padding-bottom: 16px; }
   @media screen { .paper { border-radius: 16px; } }
   @media (prefers-reduced-motion: reduce) { .rp-tools .btn:active { transform: none; } }
@@ -133,7 +144,7 @@
 
   /* On a phone each machine is a stacked block, not a squeezed table row. Paper is untouched. */
   #condTable th:nth-child(4), #condTable td:nth-child(4) { white-space: nowrap; }
-  @media print, (min-width: 641px) { #condTable, #runTable { table-layout: fixed; } #condTable th:nth-child(1), #runTable th:nth-child(1) { width: 25%; } #condTable th:nth-child(2), #runTable th:nth-child(2) { width: 14%; } #condTable th:nth-child(3), #runTable th:nth-child(3) { width: 14.5%; } #condTable th:nth-child(4), #runTable th:nth-child(4) { width: 13.5%; } }
+  @media print, (min-width: 641px) { #condTable, #runTable { table-layout: fixed; } #condTable th:nth-child(1), #runTable th:nth-child(1) { width: 25%; } #condTable th:nth-child(2), #runTable th:nth-child(2) { width: 13%; } #condTable th:nth-child(3), #runTable th:nth-child(3) { width: 16%; } #condTable th:nth-child(4), #runTable th:nth-child(4) { width: 13.5%; } }
   @media screen and (max-width: 640px) {
     #condTable, #runTable, #condTable tbody, #runTable tbody { display: block; }
     #condTable thead, #runTable thead { display: none; }
@@ -210,7 +221,7 @@
     #limTable th.num { white-space: normal; } #limTable td.num { white-space: nowrap; }
     #histTable td:nth-child(-n+2) { white-space: nowrap; }
     .rp-pts td:nth-child(4) { font-size: 8.5pt; }
-    #runTable th:nth-child(1) { width: 24%; } #runTable th:nth-child(2) { width: 13%; } #runTable th:nth-child(3) { width: 14%; } #runTable th:nth-child(4) { width: 9.5%; }
+    #runTable th:nth-child(1) { width: 24%; } #runTable th:nth-child(2) { width: 13%; } #runTable th:nth-child(3) { width: 16%; } #runTable th:nth-child(4) { width: 9.5%; }
   }
   /* On a phone every table becomes a list: name and level on top, the rest under it with its column name. Paper keeps its tables. */
   @media screen and (max-width: 640px) {
@@ -273,7 +284,7 @@
   <p class="rp-help no-print" id="chartStatus" role="status" hidden></p>
   <nav class="rp-runs no-print" id="runLinks" aria-label="PM route reports" hidden></nav>
   <details class="card rp-notes-edit no-print" id="notesCard">
-    <summary>Job number and notes <small>optional</small></summary>
+    <summary>Job number and notes <small id="notesSay">optional</small></summary>
     <label for="job">Job number (optional)</label>
     <input id="job" type="text" inputmode="text" autocomplete="off" maxlength="30" placeholder="Leave blank if there is none">
     <div class="hint" style="margin-bottom:12px">Prints at the top and in the footer of every page.</div>
@@ -441,6 +452,7 @@
   function paintJob() {
     const v = $('job').value.trim(), row = $('jobRow');
     if (row) { row.hidden = !v; $('jobOut').textContent = v; }
+    paintSay();
     if (v !== shownJob) { shownJob = v; const st = $('rp-page'); if (st) st.textContent = pageCss(v); }
     // An odd number of boxes in the cover block: the last one takes the whole row, so no empty box prints.
     const cells = [...document.querySelectorAll('#report .rp-info > div')].filter(d => !d.hidden);
@@ -664,8 +676,10 @@
     const v = num(now), p = prev ? num(prev.val) : null;
     if (v == null || !(p > 0)) return '';
     const r = v / p, d = new Date(toMs(prev.t) || 0), day = d.toLocaleDateString('en-US', Object.assign({ month: 'short', day: 'numeric' }, d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}));
-    if (r >= 1.25) return `up about ${r >= 3 ? Math.round(r) : Math.round(r * 10) / 10}\u00d7 since ${day}`;
-    if (r <= 0.8) return 'down since ' + day;
+    // Same 10% line as the Last visit column (vsLast), so page 1 and the card never disagree (FINDINGS M26).
+    if (r >= 1.5) return `up about ${r >= 3 ? Math.round(r) : Math.round(r * 10) / 10}\u00d7 since ${day}`;
+    if (r > 1.1) return `up about ${Math.round((r - 1) * 100)}% since ${day}`;
+    if (r < 0.9) return 'down since ' + day;
     return 'about the same as ' + day;
   }
   // The reading behind a machine's grade (its worst sensor spot, or its worst route spot) and the one before it at the same spot.
@@ -986,7 +1000,7 @@
     const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && r.finished && Array.isArray(r.items)).sort((a, b) => toMs(b.finished) - toMs(a.finished)).slice(0, 3);
     const nav = $('runLinks');
     nav.hidden = !runs.length;
-    nav.innerHTML = runs.length ? '<b>PM route reports</b>' + runs.map(r => `<a href="?site=${encodeURIComponent(site.id)}&amp;run=${encodeURIComponent(r.id)}">${esc(r.name || 'PM route')} · ${esc(fmtShort(r.finished))}</a>`).join('') : '';
+    nav.innerHTML = runs.length ? '<b>PM route reports</b><div class="rp-runs-list">' + runs.map(r => `<a href="?site=${encodeURIComponent(site.id)}&amp;run=${encodeURIComponent(r.id)}"><span>${esc(r.name || 'PM route')}</span><span class="d">${esc(fmtShort(r.finished))}</span></a>`).join('') + '</div>' : '';
   }
 
   // ---------- PM route run report ----------
@@ -1173,7 +1187,13 @@
   function paintNotes() {
     const t = $('notes').value, sec = $('notesSec'), out = $('notesOut');
     if (!sec) return;
-    out.textContent = t.trim(); sec.hidden = !t.trim(); renumber();
+    out.textContent = t.trim(); sec.hidden = !t.trim(); renumber(); paintSay();
+  }
+  // What is set shows on the closed card ("Job FR1234 · note added"): it prints, so it is never hidden.
+  function paintSay() {
+    const el = $('notesSay'); if (!el) return;
+    const j = $('job').value.trim(), n = $('notes').value.trim(), say = [j ? 'Job ' + j : '', n ? 'note added' : ''].filter(Boolean).join(' · ');
+    el.textContent = say || 'optional'; el.classList.toggle('set', !!say);
   }
   // Readings graded on old limits (HP or type changed where nothing graded them again) are graded again before anything is shown.
   const freshen = () => { try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the report */ } };
@@ -1203,7 +1223,6 @@
     $('notes').value = readNotes()[ctx.key] || '';
     $('job').value = readJobs()[ctx.key] || '';
     paintNotes(); paintJob();
-    if ($('notes').value.trim() || $('job').value.trim()) $('notesCard').open = true;   // what will print is never hidden away
     drawCharts();
     paintDataBtn();
     document.title = (mode === 'run' ? 'PM route report' : mode === 'machine' ? 'Machine report' : 'Condition report') + ' | Ace Reliability';

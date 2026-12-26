@@ -161,7 +161,7 @@
     if (DESKTOP() || !p.offsetHeight || !sum) { root.style.removeProperty('--sm-peek'); return; }
     const end = el => el.offsetTop + el.offsetHeight, m = (st.site && st.site.map) || {}, ratio = +m.w > 0 && +m.h > 0 ? m.h / m.w : .75;
     const need = 74 + ($('fabs').offsetHeight || 52) + 24 + (st.kind ? Math.min(z.w - 24, 900) * ratio * .92 : 220);
-    const head = body.querySelector('.sm-sum b') || sum, px = tiles && end(tiles) + 14 + need <= z.h ? end(tiles) + 14 : end(sum) + 16 <= z.h * .55 ? end(sum) + 16 : end(head) + 12;
+    const head = body.querySelector('.sm-sum b') || sum, px = tiles && end(tiles) + 14 + need <= z.h ? end(tiles) + 14 : end(sum) + 16 + need <= z.h ? end(sum) + 16 : end(head) + 12;
     root.style.setProperty('--sm-peek', Math.round(px) + 'px');
   }
   function setPanel(state) {
@@ -360,7 +360,7 @@
     positionPins();
   }
   function positionPins() {
-    if (!st.pic || !st.view) return; const showLabels = st.pic.w * st.view.s > 520;
+    if (!st.pic || !st.view) return; const showLabels = st.pic.w * st.view.s > 600;
     $('canvas').classList.toggle('small', !showLabels);
     st.pic.pins.querySelectorAll('.sm-pin').forEach(el => {
       const m = S.machine(el.dataset.id); if (!m || !m.map) return;
@@ -377,7 +377,7 @@
     if (st.pic.pins.dataset.key === key) return; st.pic.pins.dataset.key = key;
     els.forEach(e => e.classList.remove('lb-l', 'lb-b', 'lb-t', 'lb-off'));
     const at = els.map(e => { const m = S.machine(e.dataset.id), p = m && m.map ? C.picToScreen(m.map.x, m.map.y, st.view, st.pic.w, st.pic.h) : { px: -999, py: -999 }, s = e.lastElementChild; return { e, id: e.dataset.id, x: p.px, y: p.py, w: s.offsetWidth, h: s.offsetHeight, n: m ? cond(m).n || 0 : 0 }; });
-    const R = 19, taken = [], hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, L = st.view.tx - 8, W = st.view.tx + st.pic.w * st.view.s + 8;
+    const R = els[0] ? els[0].firstElementChild.offsetWidth / 2 - 1 : 17, taken = [], hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t, L = st.view.tx - 8, W = st.view.tx + st.pic.w * st.view.s + 8;
     at.filter(o => o.w).sort((a, b) => b.n - a.n).forEach(o => {
       const spots = [['', o.x + 22, o.y - 13], ['lb-l', o.x - 22 - o.w, o.y - 13], ['lb-b', o.x - o.w / 2, o.y + 21], ['lb-t', o.x - o.w / 2, o.y - 21 - o.h]];
       const ok = spots.find(([, l, t]) => { const r = { l, t, r: l + o.w, b: t + o.h }; return r.l >= L && r.r <= W && !taken.some(k => hit(r, k)) && !at.some(k => k !== o && hit(r, { l: k.x - R, r: k.x + R, t: k.y - R, b: k.y + R })); });
@@ -737,8 +737,11 @@
     window.addEventListener('ace:site', () => { st.edit = false; st.placing = null; st.sel = null; st.filter = null; st.key = ''; render(); });
     S.on((d, src) => { if (src === 'remote') { st.key = ''; render(); } });
     let rt = 0;
-    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const whole = !!(st.view && st.fit) && Math.abs(st.view.s - st.fit.s) < 1e-6 && Math.abs(st.view.tx - st.fit.tx) + Math.abs(st.view.ty - st.fit.ty) < 1; sizePeek();
-      if (st.lmap && st.lmap.invalidateSize) st.lmap.invalidateSize(); else if (st.pic && st.view) { if (whole) fitPicture(); else applyView(); } }, 120); });   // turned: the whole drawing stays the whole drawing
+    // Turned, split or larger text: a map that showed the whole drawing goes on showing the whole drawing.
+    const again = () => { clearTimeout(rt); rt = setTimeout(() => {
+      const whole = !!(st.view && st.fit) && Math.abs(st.view.s - st.fit.s) < 1e-6 && Math.abs(st.view.tx - st.fit.tx) + Math.abs(st.view.ty - st.fit.ty) < 1; sizePeek();
+      if (st.lmap && st.lmap.invalidateSize) st.lmap.invalidateSize(); else if (st.pic && st.view) { if (whole) fitPicture(); else applyView(); } }, 120); };
+    window.addEventListener('resize', again); if (window.ResizeObserver) new ResizeObserver(again).observe($('stage'));
     window.addEventListener('online', () => { if (st.failed && st.kind === 'aerial') { st.key = ''; render(); } });
 
     const q = new URLSearchParams(location.search).get('m');

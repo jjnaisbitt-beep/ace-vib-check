@@ -1,0 +1,132 @@
+/* Ace Reliability on a tablet. Link after the page's own <style>, before ace-style.css. Prefix of the variables: tb-.
+   Phones never match: everything sits inside "600 px wide and 480 px tall" (a phone on its side is under 480 tall).
+   Rules start with .ace-app (shell.js puts it on <body>), so they win over the page's own <style> without !important.
+     1  any tablet, and half of a split screen (600 x 1280, 640 x 800): bigger type and targets
+     2  portrait, held in one arm: the main action low on the screen, sheets from the bottom edge
+     3  landscape, on a cart or a knee: two columns, what to do left, the action or the charts right
+   No script: turning the tablet only changes the layout, the page and the recording go on. */
+@media screen and (min-width: 600px) and (min-height: 480px) {
+
+  /* ---------- 1. any tablet ---------- */
+  html { font-size: 112.5%; }              /* every rem grows by an eighth, on top of the person's own text size */
+  .ace-app { font-size: 1rem; }
+  :root { --tap: 56px; --nav-h: calc(46px + 1.5rem); --tb-foot: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); --tb-head: calc(var(--header-h) + env(safe-area-inset-top, 0px)); --tb-view: calc(100vh - var(--tb-head) - var(--tb-foot)); }
+  @supports (height: 100dvh) { :root { --tb-view: calc(100dvh - var(--tb-head) - var(--tb-foot)); } }   /* the part between the header and the tabs */
+
+  .ace-app .ace-main { max-width: 860px; padding: 20px 24px; }
+  .ace-app .ace-header { padding-left: 16px; padding-right: 16px; gap: 14px; }
+  .ace-app .site-chip { min-height: 52px; padding: 0 16px; }
+  .ace-app .ace-nav a { font-size: max(14px, min(.8rem, 2.9vw)); gap: 4px; }
+  .ace-app .ace-nav a svg { width: 52px; height: 32px; }
+  .ace-app .btn { min-height: 56px; } .ace-app .btn-sm { min-height: var(--tap); padding-left: 20px; padding-right: 20px; }
+  .ace-app .chip { min-height: 56px; }
+  .ace-app .list .item { min-height: 72px; padding: 14px 18px; gap: 16px; } .ace-app .list .item .grow b { font-size: 1.08rem; }
+  .ace-app .card { padding: 20px; margin-bottom: 16px; }
+  .ace-app .ace-sheet { max-width: 680px; padding: 24px; }
+  .ace-app .ace-sheet .btn-block, .ace-app .ace-sheet .row > .btn { min-height: 64px; }
+
+  /* rows of machines (ace-cards.css) */
+  .ace-app .mc-row { min-height: 84px; } .ace-app .mc-groups section + section { margin-top: 26px; }
+
+  /* the check: START grows with the screen, the steps are readable at arm's length */
+  .ace-app { --go-size: clamp(220px, 27vh, 360px); }
+  .ace-app #check, .ace-app #res, .ace-app #sum { max-width: 760px; }
+  .ace-app .spotchips .chip { min-height: 60px; padding: 0 22px 0 18px; font-size: 1.05rem; } .ace-app .spotchips .chip.add { width: 60px; padding: 0; }
+  .ace-app #vib .statuschip, .ace-app #vib .linkchip { min-height: 56px; font-size: 1rem; }
+  .ace-app .iconbtn { min-width: 56px; min-height: 56px; }
+  .ace-app .gowrap .go { font-size: min(2.7rem, calc(var(--go-size) * .17)); } .ace-app .gowrap .go[data-sub]::after { font-size: min(1rem, calc(var(--go-size) * .07)); }   /* large text stays inside the cap */
+  .ace-app .gonote { font-size: 1.05rem; }
+  .ace-app #howSide .eyebrow, .ace-app .howside .eyebrow { margin: 0; }
+  .ace-app .howlist { font-size: 1.15rem; }
+  .ace-app .seg button { min-height: 60px; }
+  .ace-app .menu .plain { min-height: 64px; font-size: 1.05rem; }
+
+  /* site map: the buttons in one row under the drawing, off the pins and in reach */
+  .ace-app .sm-chip { min-height: 56px; font-size: max(15px, .9rem); padding: 0 18px; }
+  .ace-app .sm-fab { width: 60px; min-height: 60px; }
+  .ace-app .sm-fabs { top: auto; left: 0; right: 0; bottom: calc(var(--sm-peek, 150px) + 14px); flex-direction: row; justify-content: center; gap: 12px; pointer-events: none; } .ace-app .sm-fab { pointer-events: auto; }
+  .ace-app .sm-credit { margin-bottom: 84px; }
+  .ace-app .sm-handle { height: 34px; } .ace-app .sm-panel-body { padding-left: 24px; padding-right: 24px; }
+  .ace-app .sm-tile { min-height: 84px; } .ace-app .sm-tiles .sm-tile span { font-size: clamp(14px, .75rem, 17px); letter-spacing: 0; } .ace-app .sm-trend { max-width: 560px; margin: 0 auto; }
+  .ace-app .sm-actions .btn { min-height: 60px; }
+
+  /* running cost: the answer beside the questions */
+  .ace-app .bignum { min-height: 72px; font-size: 1.9rem; }
+  .ace-app .cta p { max-width: 34em; margin-left: auto; margin-right: auto; }
+
+  /* one machine's page: the small tools fill the row */
+  .ace-app #acts { display: flex; flex-wrap: wrap; gap: 10px; } .ace-app #acts > div { flex: 1 0 100%; } .ace-app #acts > .btn { flex: 1 1 4.5rem; min-height: 76px; }
+
+  /* settings and report */
+  .ace-app .card.rp-notes-edit { padding: 0; }
+  .ace-app .rows > * { min-height: 72px; }
+  .ace-app .rp-tools .btn { min-height: 60px; font-size: 1rem; padding: 0 20px; } .ace-app .rp-tools #print { min-height: 64px; flex: 1 1 240px; } .ace-app .rp-tools #data { flex: 0 1 auto; }
+  .ace-app .rp-runs { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; } .ace-app .rp-runs a { min-height: 56px; }
+}
+
+/* ---------- 2. portrait: held in one arm, the sensor in the other hand ---------- */
+@media screen and (min-width: 600px) and (min-height: 480px) and (orientation: portrait) {
+  .ace-app .check:not(.busy) { min-height: calc(var(--tb-view) - 44px); }
+  .ace-app #check:not(.stopped, .busy) > .stage { justify-content: flex-end; padding-bottom: clamp(8px, 3vh, 44px); }   /* START low, between the thumbs */
+  .ace-app .ace-scrim { align-items: flex-end; }
+  .ace-app .ace-sheet { border-radius: 24px 24px 0 0; max-width: 760px; padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+}
+@media screen and (min-width: 600px) and (min-height: 1100px) and (orientation: portrait) {
+  /* there is room for the steps on the page, so nobody has to open them */
+  .ace-app #check:not(.stopped) > #howSide { display: block; margin-top: 20px; padding: 18px 22px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+  .ace-app #check > #howSide .howlist { margin: 6px 0 0; font-size: min(1.3rem, 26px); } .ace-app #check > #howSide .howlist li { padding-top: 10px; padding-bottom: 10px; }
+  .ace-app #check #howBtn { display: none; }
+}
+@media screen and (min-width: 700px) and (min-height: 480px) {
+  .ace-app #oneView:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto 1fr; gap: 0 16px; align-items: start; }
+  .ace-app #oneView > * { grid-column: 1; min-width: 0; } .ace-app #oneView > .mbar { grid-column: 1 / -1; padding: 12px 14px 12px 20px; }
+  .ace-app #oneView > .result { grid-column: 2; grid-row: 2 / span 2; align-self: stretch; padding: 20px; } .ace-app #oneView > .result .big { font-size: min(3.4rem, 6vw); margin: 10px 0 4px; } .ace-app #oneView > .result .big small { display: block; font-size: 1.15rem; margin-top: 2px; }
+  .ace-app #oneView .rstats { grid-template-columns: 1fr; gap: 0; margin-top: 14px; } .ace-app #oneView .rstat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 2px; background: none; border-top: 1px solid #333; border-radius: 0; } .ace-app #oneView .rstat { flex-wrap: wrap; } .ace-app #oneView .rstat b { font-size: 1.15rem; overflow-wrap: normal; white-space: nowrap; }
+  .ace-app #oneView > .speed { grid-row: 3; } .ace-app #oneView > .adv { grid-row: 4 / span 3; margin-top: 0; }
+  .ace-app #oneView > :is(#save, .acts, .msg, .copybox) { grid-column: 2; } .ace-app #oneView > #save { grid-row: 4; } .ace-app #oneView > .acts { grid-row: 5; margin-top: 12px; } .ace-app #oneView > .msg { grid-row: 6; }
+  .ace-app :is(#addForm, #editForm) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; } .ace-app :is(#addForm, #editForm) > * { grid-column: 1 / -1; min-width: 0; } .ace-app :is(#addForm, #editForm) > label:not(:first-child) { grid-column: auto; }
+}
+
+/* ---------- 3. landscape ---------- */
+@media screen and (min-width: 900px) and (min-height: 480px) {   /* the tabs stand on the left, wide enough for their names */
+  :root { --tb-rail: max(104px, 5.4rem); --nav-h: 0px; }
+  .ace-app { padding-left: calc(var(--tb-rail) + env(safe-area-inset-left, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .ace-app .ace-nav { width: var(--tb-rail); height: auto; grid-auto-rows: minmax(76px, min(96px, 15vh)); padding-top: 8px; } .ace-app .ace-nav a { font-size: .82rem; }
+  .ace-app .rt-bar { left: var(--tb-rail); padding-left: max(24px, calc((100vw - var(--tb-rail) - var(--rt-max, 640px)) / 2 + 24px)); padding-right: max(24px, calc((100vw - var(--tb-rail) - var(--rt-max, 640px)) / 2 + 24px)); }
+  .ace-app.sm-page .ace-main { max-width: none; padding: 0; }
+  .ace-app .sm-stage { left: var(--tb-rail); right: 420px; bottom: 0; } .ace-app .sm-panel { width: 420px; } .ace-app .sm-fabs { bottom: 18px; } .ace-app .sm-credit { margin-bottom: 0; }
+}
+@media screen and (min-width: 820px) and (min-height: 480px) and (orientation: landscape) {
+  .ace-app .ace-main:is(#vib, :has(> :is(#oneView, .mhead, #vibdata))) { max-width: 1120px; }
+  .ace-app { --go-size: clamp(230px, 50vh, 400px); }
+  /* the check: what to do left, START right, under the thumb that holds that side */
+  .ace-app #check { max-width: none; }
+  .ace-app #check:not([hidden], .busy) { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "top stage" "head stage" "bar stage" "spots stage" "form stage" "in stage" "mic stage" "fig stage" ". stage"; grid-template-rows: repeat(8, auto) 1fr; column-gap: 40px; align-content: start; min-height: calc(var(--tb-view) - 44px); }
+  .ace-app #check:not(.busy) > .topbar { grid-area: top; } .ace-app #check:not(.busy) > .mhead { grid-area: head; } .ace-app #check:not(.busy) > #spotBar { grid-area: bar; margin-top: 16px; } .ace-app #check:not(.busy) > #spots { grid-area: spots; flex-wrap: wrap; overflow: visible; margin: 0; padding: 2px 0; } .ace-app #check:not(.busy) > #spotForm { grid-area: form; }
+  .ace-app #check:not(.busy) > #inRow { grid-area: in; } .ace-app #check:not(.busy) > #micLine { grid-area: mic; } .ace-app #check:not(.busy) > #stage { grid-area: stage; align-self: stretch; }
+  .ace-app #check:not(.busy, .stopped) > #howSide { grid-area: fig; display: block; margin-top: 20px; padding: 14px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); } .ace-app #check > #howSide .howlist { margin: 4px 0 0; }
+  .ace-app #check:not(.busy, .stopped) #howBtn { display: none; }
+  @media (max-height: 700px) { .ace-app #check:not(.busy, .stopped) > #howSide { display: none; } .ace-app #check:not(.busy, .stopped) #howBtn { display: inline-flex; } }   /* a small tablet on its side: one tap away again */
+  /* the answer stays left while the trend and the charts scroll on the right */
+  .ace-app :is(#res, #sum) { max-width: none; }
+  .ace-app :is(#res, #sum):not([hidden]):has(> :is(#rTop, #sTop)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .ace-app :is(#res, #sum) > .topbar { grid-column: 1 / -1; } .ace-app :is(#res > #rTop, #sum > #sTop) { grid-column: 1; position: sticky; top: calc(var(--tb-head) + 8px); } .ace-app :is(#res > #rMore, #sum > #sMore) { grid-column: 2; }
+  .ace-app :is(#rInfo, #sInfo) > .rd { margin-top: 0; }
+  .ace-app :is(#rTop, #sTop):has(.rs-loose) { position: static; } .ace-app .rs-loose .rs-go { position: static; box-shadow: none; }   /* too tall for the screen (large text): it scrolls, and no button lies over another */
+  /* machines in two columns, Home as a dashboard */
+  .ace-app .home:not([data-fo="first"], [data-fo="unread"]) .dash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
+  .ace-app .ace-main.home { max-width: 1160px; }
+  .ace-app .home .col-a .mc-win { min-height: 88px; } .ace-app .home .col-a .hm-do .btn { min-height: 96px; font-size: 1.2rem; }
+  /* one machine: the answer and its charts left, the history right */
+  .ace-app .ace-main:has(> .mhead) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: repeat(8, auto) 1fr; column-gap: 20px; align-items: start; }
+  .ace-app .ace-main:has(> .mhead) > * { grid-column: 1; min-width: 0; } .ace-app .ace-main:has(> .mhead) > .card:has(.tl) { grid-column: 2; grid-row: 1 / -1; } .ace-app .ace-main:has(> .mhead) > #acts { margin-bottom: 16px; }
+  .ace-app #ovr:not([hidden]) #oRows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .ace-app :is(#add, #edit, #set) { max-width: 760px; margin: 0 auto; }
+  /* settings: two columns of cards */
+  .ace-app .ace-main:has(> #vibdata) { columns: 2; column-gap: 20px; } .ace-app .ace-main:has(> #vibdata) > .card { break-inside: avoid; }
+  .ace-app .ace-main:has(> .rp-tools) { max-width: 900px; }
+}
+/* a small tablet on its side (960 x 600): the height is short, so type goes back to the usual size */
+@media screen and (min-width: 600px) and (min-height: 480px) and (max-height: 700px) { html { font-size: 100%; } .ace-app .ace-main { padding-top: 14px; padding-bottom: 14px; } }
+/* a big phone on its side has the tabs on the left too: large text keeps their names whole */
+@media screen and (min-width: 900px) and (max-height: 479px) { .ace-app .ace-nav a { font-size: min(.75rem, 15px); } }

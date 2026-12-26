@@ -326,7 +326,7 @@ test('migration: old ace-vib-check-v1 machines and spots show up on the new page
   assert.deepEqual(M.errors, []);
   const items = [...M.w.document.querySelectorAll('#list .m')];
   assert.deepEqual(items.map(b => b.querySelector('b').textContent), ['Cooling tower fan', 'Old supply pump']);
-  assert.ok(items[0].querySelector('.dot.L2') && items[1].querySelector('.dot.L3'), 'old levels kept');
+  assert.ok(items[0].querySelector('.lv.lv2') && items[1].querySelector('.lv.lv3'), 'old levels kept');   // the badge and the card's level stripe
   assert.equal(M.w.AceStore.get().vib.fsG, 58.1);
   assert.equal(M.w.AceStore.settings().who, 'Tech A');
   assert.equal(M.w.AceStore.currentSite().name, 'Demo Plant North');

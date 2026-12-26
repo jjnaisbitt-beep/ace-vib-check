@@ -8,7 +8,9 @@
 //                                                      A linear 0-1000 Hz axis squeezes 1x and 2x of an 1800 RPM motor into the left 5%. The overall stays 10-1000 Hz.
 //   AceVibCharts.render(x, sr, opts) -> { wave, spec, tf } PNG data URLs (opts: fsG, rpm, W, H, scale, mk(w, h) -> canvas,
 //                                                      only: ['spec'] to draw just some of them, e.g. the report card's one small spectrum)
-//   AceVibCharts.velSpectrum / micSpectrum / stft      the numbers behind the charts
+//   AceVibCharts.velSpectrum / micSpectrum / stft      the numbers behind the charts. Worked out once per recording and kept with it (as long
+//                                                      as the samples themselves are), so the small pictures, the big charts and the report share them
+//   await AceVibCharts.prepare(x, sr, fsG, { only, live })   works those numbers out ahead in small steps, so the page never freezes; live() false stops it
 // g is a canvas 2D context already scaled so that W x H are the chart's logical pixels; opts.scale is that scale (for the spectrogram image).
 // Samples are a fraction of full scale: acceleration in g = sample x fsG (contract). Velocity uses 1 g = 386.09 in/s^2.
 (function (root, factory) {
@@ -28,46 +30,85 @@
   }
 
   // ---------- numbers ----------
+  // In-place radix-2 FFT on re/im arrays of length 2^k (as in AceVib). The butterflies and their twiddles (a running product, stage by stage) are
+  // the plain textbook ones, bit for bit; only the order they are worked in is quicker: short stages in blocks that fit the
+  // processor's cache, two stages in one pass, and each stage's twiddles kept for the next call.
+  const TW = {}, BLOCK = 1 << 12;
+  function twid(len) {
+    if (TW[len]) return TW[len];
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), half = len >> 1, c = new Float64Array(half), s = new Float64Array(half);
+    let cr = 1, ci = 0;
+    for (let k = 0; k < half; k++) { c[k] = cr; s[k] = ci; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; }
+    return (TW[len] = { c, s });
+  }
+  function stage1(re, im, from, to, len) {
+    const { c, s } = twid(len), half = len >> 1;
+    for (let i = from; i < to; i += len) for (let k = 0, a = i, b = i + half; k < half; k++, a++, b++) {
+      const cr = c[k], ci = s[k], x = re[b], y = im[b], tr = x * cr - y * ci, ti = x * ci + y * cr, p = re[a], q = im[a];
+      re[b] = p - tr; im[b] = q - ti; re[a] = p + tr; im[a] = q + ti;
+    }
+  }
+  function stage2(re, im, from, to, len) {   // the stages len and 2 x len together
+    const A = twid(len), B = twid(len << 1), c1 = A.c, s1 = A.s, c2 = B.c, s2 = B.s, h = len >> 1, L = len << 1;
+    for (let i = from; i < to; i += L) for (let k = 0, a = i, b = i + h, c = i + len, d = c + h; k < h; k++, a++, b++, c++, d++) {
+      const wr = c1[k], wi = s1[k];
+      let x = re[b], y = im[b], tr = x * wr - y * wi, ti = x * wi + y * wr, p = re[a], q = im[a];
+      const ar = p + tr, ai = q + ti, br = p - tr, bi = q - ti;
+      x = re[d]; y = im[d]; tr = x * wr - y * wi; ti = x * wi + y * wr; p = re[c]; q = im[c];
+      const er = p + tr, ei = q + ti, fr = p - tr, fi = q - ti;
+      let vr = c2[k], vi = s2[k]; tr = er * vr - ei * vi; ti = er * vi + ei * vr;
+      re[c] = ar - tr; im[c] = ai - ti; re[a] = ar + tr; im[a] = ai + ti;
+      vr = c2[k + h]; vi = s2[k + h]; tr = fr * vr - fi * vi; ti = fr * vi + fi * vr;
+      re[d] = br - tr; im[d] = bi - ti; re[b] = br + tr; im[b] = bi + ti;
+    }
+  }
+  function stages(re, im, from, to, len, top) { for (; len * 2 <= top; len <<= 2) stage2(re, im, from, to, len); if (len <= top) stage1(re, im, from, to, len); }
   function fft(re, im) {
-    const n = re.length;
+    const n = re.length, m = Math.min(n, BLOCK);
     for (let i = 1, j = 0; i < n; i++) {
       let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
       if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
     }
-    for (let len = 2; len <= n; len <<= 1) {
-      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), half = len >> 1;
-      for (let i = 0; i < n; i += len) {
-        let cr = 1, ci = 0;
-        for (let k = 0; k < half; k++) {
-          const a = i + k, b = a + half, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
-          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-          const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-        }
-      }
-    }
+    for (let i = 0; i < n; i += m) stages(re, im, i, i + m, 2, m);
+    stages(re, im, 0, n, m << 1, n);
   }
   const pow2floor = n => { let p = 1; while (p * 2 <= n) p *= 2; return p; };
-  const hann = n => { const w = new Float64Array(n); let s = 0; for (let i = 0; i < n; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); s += w[i]; } return { w, s }; };
+  // Windows are kept for the next call. fillWin works on in steps: from i on, up to so many samples; true when the window is whole.
+  const WINS = {}, FLAT = [0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368];
+  function fillWin(q, m) {
+    const { w, n } = q, a = FLAT; let { s, i } = q; const to = Math.min(n, i + (m || n));
+    if (q.flat) for (; i < to; i++) { const z = 2 * Math.PI * i / (n - 1); w[i] = a[0] - a[1] * Math.cos(z) + a[2] * Math.cos(2 * z) - a[3] * Math.cos(3 * z) + a[4] * Math.cos(4 * z); s += w[i]; }
+    else for (; i < to; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); s += w[i]; }
+    q.s = s; q.i = i; return i >= n;
+  }
+  const winOf = (n, flat) => WINS[(flat ? 'f' : 'h') + n] || (WINS[(flat ? 'f' : 'h') + n] = { w: new Float64Array(n), s: 0, i: 0, n, flat });
+  const hann = n => { const q = winOf(n, false); if (q.i < n) fillWin(q); return q; };
   // Flat-top window for the spectrum: a line reads its true height wherever the frequency falls between lines.
-  const flattop = n => { const a = [0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368], w = new Float64Array(n); let s = 0;
-    for (let i = 0; i < n; i++) { const z = 2 * Math.PI * i / (n - 1); w[i] = a[0] - a[1] * Math.cos(z) + a[2] * Math.cos(2 * z) - a[3] * Math.cos(3 * z) + a[4] * Math.cos(4 * z); s += w[i]; } return { w, s }; };
+  const flattop = n => { const q = winOf(n, true); if (q.i < n) fillWin(q); return q; };
   const len = x => Math.min(x.length, MAX_N);
   const isMic = fsG => !(Number(fsG) > 0);
 
-  // Averaged (Welch, 50% overlap) power per line, |X|^2. Hann unless a window is given.
-  function welch(x, nf, win) {
-    const N = len(x), { w, s } = win || hann(nf), re = new Float64Array(nf), im = new Float64Array(nf), P = new Float64Array(nf / 2 + 1);
-    let segs = 0;
-    for (let st = 0; st + nf <= N; st += nf >> 1) {
+  // What was worked out for a recording is kept with its samples and goes when they go.
+  const KEPT = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function keptFor(x) { let m = KEPT && KEPT.get(x); if (!m) { m = {}; if (KEPT) KEPT.set(x, m); } return m; }
+  // Averaged (Welch, 50% overlap) power per line, |X|^2. One segment per step, so it can run between frames.
+  function welchJob(x, nf, flat) {
+    const N = len(x), re = new Float64Array(nf), im = new Float64Array(nf), P = new Float64Array(nf / 2 + 1); let segs = 0, st = 0;
+    return { step() {
+      if (st + nf > N) { for (let k = 0; k <= nf / 2; k++) P[k] /= Math.max(1, segs); this.out = { P, sw: this.s }; return true; }
+      const { w, s } = flat ? flattop(nf) : hann(nf); this.s = s;
       let mean = 0; for (let i = 0; i < nf; i++) mean += x[st + i]; mean /= nf;
       for (let i = 0; i < nf; i++) { re[i] = (x[st + i] - mean) * w[i]; im[i] = 0; }
       fft(re, im);
       for (let k = 0; k <= nf / 2; k++) P[k] += re[k] * re[k] + im[k] * im[k];
-      segs++;
-    }
-    for (let k = 0; k <= nf / 2; k++) P[k] /= Math.max(1, segs);
-    return { P, sw: s };
+      segs++; st += nf >> 1; return false;
+    }, s: 0, out: null };
   }
+  const run = j => { while (!j.step()); return j.out; };
+  function job(x, key, make) { const m = keptFor(x); return m[key] || (m[key] = make()); }
+  const jobOut = j => j.out || run(j);
+  const welchKey = (nf, flat, n) => 'w' + (flat ? 'f' : 'h') + nf + '|' + n;
+  const welch = (x, nf, flat) => { const j = job(x, welchKey(nf, flat, x.length), () => welchJob(x, nf, flat)), o = jobOut(j); if (!o.sw) o.sw = (flat ? flattop(nf) : hann(nf)).s; return o; };
   // Flat-top length: lines about 0.2 Hz apart (2^17 to 2^18 points at 16 to 48 kHz), so a 2x at 119 Hz stays apart from a 120 Hz line.
   // Never longer than the recording, never over 2^18.
   const flatN = (n, sr) => { let nf = 256; while (nf * 2 <= Math.min(n, 1 << 18) && sr / nf > 0.2) nf *= 2; return nf; };
@@ -75,32 +116,56 @@
   function velSpectrum(x, sr, fsG, o) {
     o = o || {};
     const fmax = Math.min(o.fmax || SENSOR_TOP, sr / 2), nf = flatN(len(x), sr);
-    const { P, sw } = welch(x, nf, flattop(nf)), df = sr / nf, n = Math.min(nf / 2, Math.floor(fmax / df)), v = new Float64Array(n + 1), G = (Number(fsG) > 0 ? Number(fsG) : 115.6) * G_IN;
+    const { P, sw } = welch(x, nf, true), df = sr / nf, n = Math.min(nf / 2, Math.floor(fmax / df)), v = new Float64Array(n + 1), G = (Number(fsG) > 0 ? Number(fsG) : 115.6) * G_IN;
     for (let k = 1; k <= n; k++) { const f = k * df; if (f < F_LO) continue; v[k] = Math.sqrt(P[k]) * 2 / sw / Math.SQRT2 * G / (2 * Math.PI * f); }
     return { df, v, fmax, n };
   }
   // Phone mic spectrum: dB relative to full scale, 20 Hz to the top of the mic's band.
   function micSpectrum(x, sr) {
-    const nf = Math.max(256, pow2floor(Math.min(len(x), 1 << 14))), { P, sw } = welch(x, nf), df = sr / nf, fTop = Math.min(sr / 2, 20000), n = Math.min(nf / 2, Math.floor(fTop / df));
+    const nf = Math.max(256, pow2floor(Math.min(len(x), 1 << 14))), { P, sw } = welch(x, nf, false), df = sr / nf, fTop = Math.min(sr / 2, 20000), n = Math.min(nf / 2, Math.floor(fTop / df));
     const db = new Float64Array(n + 1); for (let k = 0; k <= n; k++) db[k] = 10 * Math.log10(P[k] * 4 / (sw * sw) / 2 + 1e-20);
     return { df, db, fLo: 20, fTop, n };
   }
   // Short-time spectra. Sensor: velocity amplitude in dB, 0 to 1000 Hz, about 3 Hz steps. Mic: power in dB over its band.
-  function stft(x, sr, fsG, fmax) {
-    const N = len(x), mic = isMic(fsG);
-    let ln = Math.min(pow2floor(sr * (mic ? 0.1 : 0.35)), pow2floor(Math.max(256, N / 4)));
-    ln = Math.max(256, Math.min(ln, pow2floor(N)));
-    const fTop = mic ? Math.min(sr / 2, 20000) : Math.min(fmax > 0 ? fmax : SENSOR_TOP, sr / 2), df = sr / ln, rows = Math.min(ln >> 1, Math.floor(fTop / df));
-    const hop = Math.max(ln >> 3, Math.floor((N - ln) / 240)), { w } = hann(ln), re = new Float64Array(ln), im = new Float64Array(ln), cols = [];
-    for (let st = 0; st + ln <= N; st += hop) {
+  // The whole band is worked out once; a narrower view takes the lower part of the same columns.
+  function stftJob(x, sr, mic, ln, hop, all) {
+    const N = len(x), df = sr / ln, re = new Float64Array(ln), im = new Float64Array(ln), cols = []; let st = 0;
+    return { step() {
+      if (st + ln > N) { this.out = cols; return true; }
+      const { w } = hann(ln);
       let mean = 0; for (let i = 0; i < ln; i++) mean += x[st + i]; mean /= ln;
       for (let i = 0; i < ln; i++) { re[i] = (x[st + i] - mean) * w[i]; im[i] = 0; }
       fft(re, im);
-      const c = new Float32Array(rows + 1);
-      for (let k = 1; k <= rows; k++) { const p = re[k] * re[k] + im[k] * im[k], f = k * df; c[k] = mic ? 10 * Math.log10(p + 1e-20) : (f < F_LO ? -400 : 10 * Math.log10(p / (f * f) + 1e-30)); }
-      cols.push(c);
+      const c = new Float32Array(all + 1);
+      for (let k = 1; k <= all; k++) { const p = re[k] * re[k] + im[k] * im[k], f = k * df; c[k] = mic ? 10 * Math.log10(p + 1e-20) : (f < F_LO ? -400 : 10 * Math.log10(p / (f * f) + 1e-30)); }
+      cols.push(c); st += hop; return false;
+    }, out: null };
+  }
+  function stftPlan(x, sr, fsG, fmax) {
+    const N = len(x), mic = isMic(fsG);
+    let ln = Math.min(pow2floor(sr * (mic ? 0.1 : 0.35)), pow2floor(Math.max(256, N / 4)));
+    ln = Math.max(256, Math.min(ln, pow2floor(N)));
+    const top = mic ? 20000 : SENSOR_TOP, fTop = mic ? Math.min(sr / 2, 20000) : Math.min(fmax > 0 ? fmax : SENSOR_TOP, sr / 2), df = sr / ln, rowsTo = f => Math.min(ln >> 1, Math.floor(f / df));
+    const hop = Math.max(ln >> 3, Math.floor((N - ln) / 240)), all = Math.max(rowsTo(fTop), rowsTo(Math.min(top, sr / 2)));
+    return { ln, hop, df, all, fTop, rows: rowsTo(fTop), mic, sec: N / sr, job: job(x, ['s', mic, sr, ln, hop, all, x.length].join('|'), () => stftJob(x, sr, mic, ln, hop, all)) };
+  }
+  function stft(x, sr, fsG, fmax) {
+    const q = stftPlan(x, sr, fsG, fmax), all = jobOut(q.job), cols = q.rows === q.all ? all.slice() : all.map(c => c.subarray(0, q.rows + 1));
+    return { cols, df: q.df, rows: q.rows, fTop: q.fTop, fLo: q.mic ? 20 : 0, sec: q.sec, mic: q.mic };
+  }
+  // Ahead of the drawing, in steps of about 6 ms, each in a turn of its own.
+  const turn = () => new Promise(ok => { const s = typeof scheduler === 'object' && scheduler; if (s && s.postTask) s.postTask(() => ok(), { priority: 'background' }); else setTimeout(ok, 0); });
+  async function prepare(x, sr, fsG, o) {
+    o = o || {}; const mic = isMic(fsG), only = o.only || ['spec', 'tf'], clock = typeof performance === 'object' ? performance : Date;
+    const jobs = [], wins = [];
+    if (only.includes('spec')) { const nf = mic ? Math.max(256, pow2floor(Math.min(len(x), 1 << 14))) : flatN(len(x), sr); wins.push(winOf(nf, !mic)); jobs.push(job(x, welchKey(nf, !mic, x.length), () => welchJob(x, nf, !mic))); }
+    if (only.includes('tf')) { const q = stftPlan(x, sr, fsG, SENSOR_TOP); wins.push(winOf(q.ln, false)); jobs.push(q.job); }
+    const steps = wins.map(q => () => q.i >= q.n || fillWin(q, 8192)).concat(jobs.map(j => () => !!j.out || j.step()));
+    for (const step of steps) for (let done = false; !done;) {
+      await turn(); if (o.live && !o.live()) return false;
+      const t = clock.now(); do done = step(); while (!done && clock.now() - t < 6);
     }
-    return { cols, df, rows, fTop, fLo: mic ? 20 : 0, sec: N / sr, mic };
+    return true;
   }
   // Colour map, dark to red to white.
   function colorMap(t) {
@@ -250,12 +315,12 @@
     const x0 = Math.round(p.x0 * sc), y0 = Math.round(p.y0 * sc), iw = Math.max(1, Math.round(p.pw * sc)), ih = Math.max(1, Math.round(p.ph * sc));
     const img = g.createImageData(iw, ih), d = img.data, krow = new Int32Array(ih);
     for (let py = 0; py < ih; py++) krow[py] = Math.min(S.rows, Math.max(1, Math.round(fAt(1 - (py + .5) / ih) / S.df)));
+    // One recording column often covers several pixel columns, and several pixel rows one line: each colour is worked out once.
+    const px32 = new Uint32Array(d.buffer, d.byteOffset, iw * ih), strip = new Uint32Array(ih), one = new Uint8Array(4), one32 = new Uint32Array(one.buffer); let was = null; one[3] = 255;
     for (let px = 0; px < iw; px++) {
       const c = S.cols[Math.min(S.cols.length - 1, Math.floor(px * S.cols.length / iw))];
-      for (let py = 0; py < ih; py++) {
-        const rgb = colorMap((c[krow[py]] - floor) / range), q = (py * iw + px) * 4;
-        d[q] = rgb[0]; d[q + 1] = rgb[1]; d[q + 2] = rgb[2]; d[q + 3] = 255;
-      }
+      if (c !== was) { was = c; let k = -1; for (let py = 0; py < ih; py++) { if (krow[py] !== k) { k = krow[py]; const rgb = colorMap((c[k] - floor) / range); one[0] = rgb[0]; one[1] = rgb[1]; one[2] = rgb[2]; } strip[py] = one32[0]; } }
+      for (let py = 0, q = px; py < ih; py++, q += iw) px32[q] = strip[py];
     }
     g.putImageData(img, x0, y0);
     const yt = mic ? logTicks(Math.max(lo, 50), hi, yOf).filter(t => t.at > p.y0 + 4) : linTicks(0, hi, 4, yOf);
@@ -282,5 +347,5 @@
     return out;
   }
 
-  return { CH, SIZE, viewTop, flatN, fft, velSpectrum, micSpectrum, stft, colorMap, waveform, spectrum, timeFreq, render };
+  return { CH, SIZE, viewTop, flatN, fft, velSpectrum, micSpectrum, stft, prepare, colorMap, waveform, spectrum, timeFreq, render };
 });

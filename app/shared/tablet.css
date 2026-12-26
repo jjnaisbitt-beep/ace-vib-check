@@ -121,11 +121,19 @@
   .ace-app .ace-main:has(> .mhead) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: repeat(8, auto) 1fr; column-gap: 20px; align-items: start; }
   .ace-app .ace-main:has(> .mhead) > * { grid-column: 1; min-width: 0; } .ace-app .ace-main:has(> .mhead) > .card:has(.tl) { grid-column: 2; grid-row: 1 / -1; } .ace-app .ace-main:has(> .mhead) > #acts { margin-bottom: 16px; }
   .ace-app #ovr:not([hidden]) #oRows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  /* the route's first page: where you are left, the walk order right (the walk itself has its own layout in route-steps.css) */
+  .ace-app.rt-home { --rt-max: 1120px; } .ace-app.rt-home .ace-main:has(> .rt-hero) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: repeat(20, auto) 1fr; column-gap: 24px; align-items: start; }
+  .ace-app.rt-home .ace-main:has(> .rt-hero) > * { grid-column: 2; min-width: 0; } .ace-app.rt-home .ace-main > .rt-hero { grid-column: 1; grid-row: 1 / -1; position: sticky; top: calc(var(--tb-head) + 20px); margin: 0; } .ace-app.rt-home .ace-main > .rt-hero + * { margin-top: 0; }
   .ace-app :is(#add, #edit, #set) { max-width: 760px; margin: 0 auto; }
   /* settings: two columns of cards */
   .ace-app .ace-main:has(> #vibdata) { columns: 2; column-gap: 20px; } .ace-app .ace-main:has(> #vibdata) > .card { break-inside: avoid; }
   .ace-app .ace-main:has(> .rp-tools) { max-width: 900px; }
 }
+/* the walk on the sizes between: the picture, RECORD and the keypad fit above the bar (sizes route-steps.css reads) */
+@media screen and (min-width: 600px) and (max-width: 699px) and (min-height: 951px) { .ace-app.rt-walking { --rw-art: 240px; --rw-go: 240px; --rw-key: 72px; } }
+@media screen and (min-width: 600px) and (max-width: 699px) and (min-height: 480px) and (max-height: 950px) { .ace-app.rt-walking { --rw-art: 130px; --rw-go: 176px; --rw-key: 48px; --rw-box: 58px; } }
+@media screen and (min-width: 820px) and (min-height: 480px) and (max-height: 700px) and (orientation: landscape) { .ace-app.rt-walking { --rw-art: 180px; --rw-go: 220px; --rw-key: 42px; --rw-box: 52px; }
+  .ace-app.rt-walking .rt-pill { min-height: 48px; } .ace-app.rt-walking .rt-step { padding-top: 10px; } .ace-app.rt-walking .rt-bar .btn { min-height: 60px; } .ace-app.rt-walking .rt-top { padding-top: 6px; } }
 /* a small tablet on its side (960 x 600): the height is short, so type goes back to the usual size */
 @media screen and (min-width: 600px) and (min-height: 480px) and (max-height: 700px) { html { font-size: 100%; } .ace-app .ace-main { padding-top: 14px; padding-bottom: 14px; } }
 /* a big phone on its side has the tabs on the left too: large text keeps their names whole */

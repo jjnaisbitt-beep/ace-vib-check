@@ -146,7 +146,8 @@
   // a reading on it): 'not running' when that was the reason, else 'marked not checked'. A reading graded while it ran (vib.level5,
   // as the route keeps it now) keeps its grade. A handheld meter reading with no sensor recording has no level.
   const UNGRADED = { notRunning: 'not running', mic: "phone mic, not the sensor", mismatch: "the two channels did not match the sensor",
-    notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading' };
+    notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading',
+    incomplete: 'the sound dropped out during the recording' };
   const ungradedOf = o => (!isObj(o) ? '' : o.notRunning ? 'notRunning' : UNGRADED[o.ungraded] && o.ungraded !== 'meter' && o.ungraded !== 'notChecked' ? o.ungraded : '');
   const ncReason = it => (/not running|stopped|shut ?down/i.test(String(it.ncReason || it.reason || '')) ? 'notRunning' : 'notChecked');
   // The machine status the tech set on the route for that walk (route rows only), and why it was not checked, so an analyst sees a

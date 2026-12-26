@@ -157,4 +157,67 @@ test('S20: a CALL ACE route reading at the fan shows as the vibration value, wit
   assert.equal(row2['Vibration (in/s rms)'], '', 'readings before Mark as fixed no longer set it');
 });
 
+// ---------- 5. N2 / S8: dropped audio does not read as impacts; too much missing is incomplete ----------
+function rngS(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function fanSignal(sec, seed) {   // imbalance: a strong 1x at 29.6 Hz (0.12 in/s rms) and a little broadband noise; fraction of full scale (fsG 115.6)
+  const sr = 48000, n = sr * sec, x = new Float64Array(n), r = rngS(seed || 7), G = 386.09, fsG = 115.6, f = 29.6, v = 0.12;
+  for (let i = 0; i < n; i++) { const t = i / sr, g = v * Math.SQRT2 * 2 * Math.PI * f / G * Math.sin(2 * Math.PI * f * t) + 0.004 * (r() + r() + r() - 1.5); x[i] = Math.round(g / fsG * 8388607) / 8388607; }
+  return { x, sr };
+}
+// The check page's own knock score before this fix (app/vibration/index.html impactScore), to show what a dropout did to it.
+function oldImpact(x, sr) {
+  const fc = Math.min(1000, sr / 4), w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), a = Math.sin(w0) / Math.SQRT2;
+  const b0 = (1 + c) / 2, b1 = -(1 + c), a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, y = new Float64Array(x.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+  const n = Math.round(sr / 4), ks = [];
+  for (let s = 0; s + n <= y.length; s += n) { let m = 0; for (let i = s; i < s + n; i++) m += y[i]; m /= n;
+    let m2 = 0, m4 = 0; for (let i = s; i < s + n; i++) { const d = y[i] - m, d2 = d * d; m2 += d2; m4 += d2 * d2; } m2 /= n; m4 /= n; ks.push(m2 > 0 ? m4 / (m2 * m2) : 3); }
+  ks.sort((p, q) => p - q); return ks.length ? ks[ks.length >> 1] : 3;
+}
+// A stalled input: buffers of zeros (kind 'zero') or the last sample held (kind 'hold'), every `every` seconds.
+function withGaps(x, sr, every, len, kind) {
+  const y = Float64Array.from(x);
+  for (let s = Math.round(every * sr * 0.7); s + len < y.length; s += Math.round(every * sr)) for (let i = s; i < s + len; i++) y[i] = kind === 'hold' ? y[s - 1] : 0;
+  return y;
+}
+test('N2: the same imbalance signal with dropped buffers keeps a smooth knock score and the same overall; the old score read impacts', () => {
+  const { x, sr } = fanSignal(10), clean = AceVib.analyzeAuto(x, sr, { rpm: 1776, fsG: 115.6 }), k0 = AceVib.impactScore(x, sr);
+  assert.ok(Math.abs(k0 - oldImpact(x, sr)) < 1e-9, 'a clean signal: the same knock score as before');
+  assert.ok(k0 < 4, 'clean knock score is smooth (' + k0.toFixed(2) + ')');
+  assert.equal(clean.dropout, undefined); assert.equal(clean.incomplete, undefined);
+  ['zero', 'hold'].forEach(kind => {
+    const y = withGaps(x, sr, 0.5, 4096, kind), k = AceVib.knock(y, sr), r = AceVib.analyzeAuto(y, sr, { rpm: 1776, fsG: 115.6 });
+    assert.ok(oldImpact(y, sr) > 6, kind + ': the old score called the gaps impacts (' + oldImpact(y, sr).toFixed(1) + ')');
+    assert.ok(k.score < 4 && !k.incomplete, kind + ': knock score stays smooth (' + k.score.toFixed(2) + ')');
+    assert.ok(k.missing > 0.1 && k.missing < 0.2, kind + ': about 17% missing (' + k.missing + ')');
+    assert.ok(r.dropout && r.dropout.gaps >= 15, kind + ': the reading says it had gaps');
+    assert.ok(r.incomplete, kind + ': no clean stretch of 3 s: the reading is incomplete, not graded on a level the gaps pulled down');
+    const y4 = withGaps(x, sr, 4, 4096, kind), r4 = AceVib.analyzeAuto(y4, sr, { rpm: 1776, fsG: 115.6 });
+    assert.ok(!r4.incomplete && r4.used && Math.abs(r4.overall - clean.overall) / clean.overall < 0.03, kind + ': gaps 4 s apart: read from a clean stretch (' + r4.overall + ' vs ' + clean.overall + ', ' + r4.used + ')');
+    assert.ok(AceVib.impactScore(y4, sr) < 4);
+  });
+});
+test('N2: a reading read from the longest clean stretch matches the clean overall; heavy dropouts make it incomplete, not a diagnosis', () => {
+  const { x, sr } = fanSignal(10), clean = AceVib.analyzeAuto(x, sr, { rpm: 1776, fsG: 115.6 });
+  const y = Float64Array.from(x); for (let i = Math.round(2.0 * sr); i < Math.round(2.3 * sr); i++) y[i] = 0;   // one 0.3 s stall
+  const tiny = Float64Array.from(x); tiny.fill(0, 5 * sr, 5 * sr + 128);   // one 128-sample buffer lost: whole recording read, gap noted
+  const rt = AceVib.analyzeAuto(tiny, sr, { rpm: 1776, fsG: 115.6 });
+  assert.ok(rt.dropout && rt.dropout.gaps === 1 && !rt.used && !rt.incomplete && Math.abs(rt.overall - clean.overall) / clean.overall < 0.01, 'a tiny gap: whole recording (' + rt.overall + ')');
+  const r = AceVib.analyzeAuto(y, sr, { rpm: 1776, fsG: 115.6 });
+  assert.ok(Math.abs(r.overall - clean.overall) / clean.overall < 0.03, 'overall within 3% (' + r.overall + ' vs ' + clean.overall + ')');
+  assert.ok(r.used && r.used[0] >= 2.3 && r.used[1] === 10, 'used the clean 7.7 s (' + r.used + ')');
+  assert.ok(!r.incomplete && r.dropout.gaps === 1);
+  const z = withGaps(x, sr, 0.25, 6000, 'zero'), ri = AceVib.analyzeAuto(z, sr, { rpm: 1776, fsG: 115.6 }), ki = AceVib.knock(z, sr);
+  assert.ok(ri.incomplete && ki.incomplete, 'about half missing: incomplete');
+  assert.equal(ki.score, 3, 'an incomplete knock score says nothing');
+  // a sensor that sent nothing at all is not a dropout: left to the not-running and no-signal checks, as before
+  const nothing = AceVib.analyzeAuto(new Float64Array(sr * 10), sr, { rpm: 1776 });
+  assert.ok(!nothing.incomplete && !nothing.dropout);
+  // leading and trailing silence (started late, stopped early) is the steadiness check's job, as before
+  const late = Float64Array.from(x); late.fill(0, 0, 2 * sr);
+  const rl = AceVib.analyzeAuto(late, sr, { rpm: 1776, fsG: 115.6 }), rl0 = (() => { const c = Float64Array.from(late); return AceVib.analyzeAuto(c, sr, { rpm: 1776, fsG: 115.6 }); })();
+  assert.equal(rl.dropout, undefined); assert.deepEqual(rl, rl0);
+});
+
 run();

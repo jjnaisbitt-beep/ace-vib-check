@@ -155,3 +155,7 @@
 .sm-finding { border-radius: 14px; }
 @media (min-width: 900px) { .sm-panel { border-radius: 0; box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .sm-tile:active, .sm-chip:active { transform: none; } }
+/* tablets: the six level tiles in one row, and the peek tall enough to show them */
+@media (min-width: 600px) and (max-width: 899px) { .sm-tiles { grid-template-columns: repeat(6, 1fr); } }
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 960px) { .sm-page { --sm-peek: 214px; } }
+@media (min-width: 900px) { .sm-tiles { grid-template-columns: repeat(3, 1fr); } }

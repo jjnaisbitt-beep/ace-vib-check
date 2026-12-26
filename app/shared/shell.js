@@ -93,6 +93,18 @@
     if (!scrim || !v) return;
     scrim.style.top = v.offsetTop + 'px'; scrim.style.height = v.height + 'px'; scrim.style.bottom = 'auto';
   }
+  /* The phone's Back. An open sheet adds a history entry at the same address, marked { aceSheet: 1 }. Back then lands on the entry below it,
+     and the sheet closes. A sheet closed any other way leaves its entry behind; Back passes over it, and the next sheet uses it again. */
+  const mark = () => { try { return Number((window.history.state || {}).aceSheet) || 0; } catch (e) { return 0; } };
+  let atMark = mark(), atUrl = document.URL, onClose = null;
+  function addMark() { if (mark() >= 1) return; try { history.pushState({ aceSheet: 1 }, ''); } catch (e) {} atMark = mark(); atUrl = document.URL; }
+  window.addEventListener('popstate', () => {
+    const was = atMark, same = document.URL === atUrl; atMark = mark(); atUrl = document.URL;
+    if (!same || !was || atMark >= was) return;
+    if (scrim) AceUI.close(); else history.back();
+  });
+  window.addEventListener('hashchange', () => { atMark = mark(); atUrl = document.URL; });
+  window.addEventListener('pageshow', () => { atMark = mark(); atUrl = document.URL; });
   function trapKeys(e) {
     if (!scrim) return;
     if (e.key === 'Escape') { e.preventDefault(); AceUI.close(); return; }
@@ -105,18 +117,22 @@
   }
   const AceUI = {
     APP, ROOT, esc,
-    sheet(heading, html) {
+    // opts.onClose runs once the sheet is gone, however it closed (Close, Back, a tap outside, Escape, or another sheet opening).
+    sheet(heading, html, opts) {
       AceUI.close(); lastFocus = document.activeElement;
       const hid = 'aceSheetH' + Date.now().toString(36);
       scrim = document.createElement('div'); scrim.className = 'ace-scrim';
       scrim.innerHTML = `<div class="ace-sheet" role="dialog" aria-modal="true" aria-labelledby="${hid}" tabindex="-1"><div class="sheet-head"><h2 id="${hid}">${esc(heading)}</h2>
         <button class="btn btn-sm btn-ghost" type="button" data-close>Close</button></div><div class="sheet-body">${html}</div></div>`;
-      scrim.addEventListener('click', e => { if (e.target === scrim || e.target.closest('[data-close]')) AceUI.close(); });
+      const opened = Date.now(), own = scrim;
+      // the second half of a double tap lands on the dark part; it must not close what the first half opened
+      scrim.addEventListener('click', e => { if (e.target === own ? !(e.isTrusted && Date.now() - opened < 350) : e.target.closest('[data-close]')) AceUI.close(); });
       // everything behind the sheet is inert while it is open (no tabbing or screen-reader browsing into the page)
       inerted = [...document.body.children].filter(el => el !== live && !el.hasAttribute('inert') && el.tagName !== 'SCRIPT');
       inerted.forEach(el => el.setAttribute('inert', ''));
       document.body.append(scrim);
       document.documentElement.classList.add('ace-lock');
+      onClose = (opts && opts.onClose) || null; addMark();
       const sh = scrim.querySelector('.ace-sheet'), mine = scrim;
       sh.addEventListener('focusin', e => { // keep the field being typed in visible above the keyboard
         setTimeout(() => { if (scrim === mine && typeof e.target.scrollIntoView === 'function') try { e.target.scrollIntoView({ block: 'nearest' }); } catch (_) { /* old browsers */ } }, 300);
@@ -134,6 +150,7 @@
       document.documentElement.classList.remove('ace-lock');
       if (window.visualViewport) { visualViewport.removeEventListener('resize', fitViewport); visualViewport.removeEventListener('scroll', fitViewport); }
       if (lastFocus && lastFocus.focus && lastFocus.isConnected) lastFocus.focus();
+      const f = onClose; onClose = null; if (f) { try { f(); } catch (e) { if (window.console) console.error(e); } }
     },
     isOpen: () => !!scrim,
     toast(msg, ms) {

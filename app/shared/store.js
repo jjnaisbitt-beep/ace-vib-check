@@ -209,7 +209,7 @@
   }
   const LOG_MAX = 300, clearLine = e => e.tool === 'work' && e.data && e.data.event === 'done' && e.data.kind === 'pm' && !(e.level > 1) && !e.fixed;     // a PM that found nothing
   // Readings that speak about the same thing: one per tool, and one per PM, so a good grease round doesn't wipe out what the vibration round found.
-  const lineOf = e => e.tool + (e.tool === 'work' && e.data && e.data.pm ? '|' + e.data.pm : '') + (e.tool === 'vib' && e.data && !e.data.summary && e.data.spot ? '|' + e.data.spot : '');
+  const lineOf = e => e.tool + (e.tool === 'work' && e.data && e.data.pm ? '|' + e.data.pm : '') + (e.tool === 'vib' && e.data && !e.data.summary && e.data.spot ? '|' + e.data.spot : '') + (e.tool === 'vib' && e.data && e.data.mode === 'mic' ? '|mic' : '');
   // A route walk's sensor readings are also the latest reading at their spots until something newer is taken there.
   const keysOf = e => [lineOf(e)].concat(e.tool === 'route' && e.data && Array.isArray(e.data.points) ? e.data.points.filter(p => p && p.level5 > 0).map(p => 'vib|' + (p.spotId || 'main')) : []);
   /* Keep a machine's history to 300 lines. "Nothing found" goes first, then the small talk, then old good readings, then trouble that was fixed since.
@@ -266,13 +266,13 @@
     const ids = m && Array.isArray(m.spots) && m.spots.length ? new Set(m.spots.filter(Boolean).map(x => x.id)) : null;
     const spotOk = id => id == null || id === '' || !ids || ids.has(id);
     const put = (k, e) => { if (!latest[k] || e.t >= latest[k].t) latest[k] = e; };
-    const putSpot = (id, e) => { if (spotOk(id) && e.t >= cutoff) put('vib|' + (filled(id) ? id : 'main'), e); };
+    const putSpot = (id, e, mic) => { if (spotOk(id) && e.t >= cutoff) put('vib|' + (filled(id) ? id : 'main') + (mic ? '|mic' : ''), e); };
     let route = null; const at = {};   // at.site: the machine's site, looked up once
     L.forEach(e => {
       if (!e || !(e.t >= cutoff)) return;
       const d = e.data && typeof e.data === 'object' ? e.data : null;
       if (e.tool === 'vib' && d && d.summary) {
-        if (Array.isArray(d.bySpot)) d.bySpot.forEach(x => { if (x && x.level > 0) putSpot(x.id, { t: e.t, level: x.level, tool: 'vib', text: e.text }); });
+        if (Array.isArray(d.bySpot)) d.bySpot.forEach(x => { if (x && x.level > 0) putSpot(x.id, { t: e.t, level: x.level, tool: 'vib', text: e.text }, d.mode === 'mic' || x.mode === 'mic'); });
         return;
       }
       if (e.tool === 'route') {
@@ -291,7 +291,7 @@
         return;
       }
       if (!e.level) return;
-      if (e.tool === 'vib') putSpot(d && d.spot, e); else put(lineOf(e), e);
+      if (e.tool === 'vib') putSpot(d && d.spot, e, !!(d && d.mode === 'mic')); else put(lineOf(e), e);
     });
     if (route) {
       const { e, d, ri } = route, it = ri && ri.it;
@@ -315,6 +315,11 @@
       }
       if (lv) latest.route = Object.assign({}, e, { level: lv });
     }
+    // The phone mic hears relative sound, not graded vibration: its reading has a line of its own at the spot ('vib|<spot>|mic'),
+    // so a mic GOOD never lowers what the sensor (check or route) said there; a worse mic reading still raises it. A newer
+    // sensor reading at the spot (or a newer whole-machine route reading) stands over an older mic reading.
+    Object.keys(latest).forEach(k => { if (!k.endsWith('|mic')) return; const g = latest[k.slice(0, -4)] || latest['vib|*'];
+      if (g && g.t >= latest[k].t) delete latest[k]; });
     let worst = null;
     Object.values(latest).forEach(e => { if (!(e.level > 0)) return; if (!worst || e.level > worst.level || (e.level === worst.level && e.t > worst.t)) worst = e; });
     const none = { n: 0, key: 'none', label: 'NOT CHECKED', color: '#808080', t: null, tool: null, text: '' };

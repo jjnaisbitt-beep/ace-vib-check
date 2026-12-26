@@ -89,4 +89,34 @@ test('data ZIP rows: sample readings marked; left out beside a real site that ha
   assert.deepEqual(r.map(x => x.site).sort(), ['Real plant', 'Real plant (SAMPLE, made-up data)'], 'one site: kept, marked');
 });
 
+// ---------- 2. S15: a phone-mic reading never lowers a sensor grade ----------
+const vibE = (t, spot, level, mode, more) => ({ t, tool: 'vib', level, text: 'SAMPLE ' + mode, data: Object.assign({ spot, spotName: spot, mode, value: mode === 'mic' ? 3 : 0.3, unit: mode === 'mic' ? 'dB' : 'in/s' }, more || {}) });
+test('S15: a phone-mic GOOD after a sensor FIX SOON at the same spot leaves FIX SOON; a worse mic reading still raises it', () => {
+  const S = fresh(), now = Date.now(), m = S.addMachine('main', { name: 'Sample tower fan', spots: [{ id: 'main', name: 'Motor' }, { id: 'f', name: 'Fan' }] });
+  S.log(m.id, vibE(now - DAY, 'main', 4, 'sensor'));
+  S.log(m.id, vibE(now, 'main', 1, 'mic'));
+  assert.equal(S.condition(m).label, 'FIX SOON', 'mic GOOD does not lower the sensor grade');
+  assert.equal(S.condition(m).tool, 'vib');
+  S.log(m.id, vibE(now + 1, 'main', 5, 'mic'));
+  assert.equal(S.condition(m).label, 'CALL ACE', 'a mic CALL ACE (big change from normal) still raises it');
+  S.log(m.id, vibE(now + 2, 'main', 1, 'sensor'));
+  assert.equal(S.condition(m).label, 'GOOD', 'a newer sensor reading at the spot stands over the older mic reading');
+  // a whole-round summary from the mic, listing its spots, does not lower either
+  const n = S.addMachine('main', { name: 'Sample pump', spots: [{ id: 'main', name: 'Motor' }] });
+  S.log(n.id, vibE(now - DAY, 'main', 4, 'sensor'));
+  S.log(n.id, { t: now, tool: 'vib', level: 1, text: 'SAMPLE', data: { summary: true, mode: 'mic', spots: 1, bySpot: [{ id: 'main', level: 1 }] } });
+  assert.equal(S.condition(n).label, 'FIX SOON');
+  // with no sensor reading at all, the mic reading is the spot's word, as before
+  const k = S.addMachine('main', { name: 'Sample blower', spots: [{ id: 'main', name: 'Motor' }] });
+  S.log(k.id, vibE(now, 'main', 3, 'mic'));
+  assert.equal(S.condition(k).label, 'WATCH IT');
+});
+test('S15: a mic GOOD does not lower a route sensor CALL ACE at that spot either', () => {
+  const S = fresh(), now = Date.now(), s = S.currentSite(), m = S.addMachine(s.id, { name: 'Sample fan', hp: 20, spots: [{ id: 'main', name: 'Motor' }] });
+  s.routes = [{ id: 'r1', checks: [], items: [{ machineId: m.id, status: 'ALERT', points: [{ spotId: 'main', spot: 'Motor', vib: { t: now - DAY, overall: 0.6, level5: 5, mode: 'sensor' } }] }] }];
+  S.log(m.id, { t: now - DAY, tool: 'route', status: 'ALERT', text: 'SAMPLE walk', data: { runId: 'r1', points: [{ spotId: 'main', level5: 5 }] } });
+  S.log(m.id, vibE(now, 'main', 1, 'mic'));
+  assert.equal(S.condition(m).label, 'CALL ACE');
+});
+
 run();

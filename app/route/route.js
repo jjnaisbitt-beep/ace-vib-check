@@ -728,10 +728,12 @@
       <p class="lead">Hold still. It saves by itself at 10 s.</p>
       <div class="rt-vib rt-zone"><div class="rt-slot live" data-live></div><p class="hint" data-recmsg role="status"></p></div>`;
     const again = v && !recorded(v), title = msg ? recTitle(msg) : '';
+    // In the claude.ai copy a refused mic only means "no mic here": the next tap plays a sample, so it is said calmly, not as a warning.
+    const warn = !!(msg && msg.warn && !(window.AceArtifact && window.AceArtifact.mic === 'off' && /^Microphone access is off|^The mic isn't/.test(msg.text)));
     // The slot: ready to record, or (after a try that saved nothing) what stopped it and the one thing to do; Record stays in the bar.
     const slot = msg && title
-      ? `<div class="rt-slot idle state${msg.warn ? ' warn' : ''}" data-slot><div><div class="pulse">${svg(msg.warn ? 'warn' : 'sensor', 1.8)}</div><p><b>${esc(title)}</b></p>
-          <p class="${msg.warn ? 'rt-warn' : 'hint'}" data-recmsg role="status">${esc(msg.text)}</p></div></div>`
+      ? `<div class="rt-slot idle state${warn ? ' warn' : ''}" data-slot><div><div class="pulse">${svg(warn ? 'warn' : 'sensor', 1.8)}</div><p><b>${esc(title)}</b></p>
+          <p class="${warn ? 'rt-warn' : 'hint'}" data-recmsg role="status">${esc(msg.text)}</p></div></div>`
       : `<div class="rt-slot idle${v ? ' again' : ''}" data-slot><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${again ? 'Ready to record again' : 'Ready to record 10 s'}</b>${again || msg ? '' : '<span class="sub"><br>The live wave shows here while it records.</span>'}</p>${msg ? '' : inputPill()}
           ${msg ? `<p class="hint" data-recmsg role="status">${esc(msg.text)}</p>` : ''}</div></div>${msg ? '' : '<p class="hint" data-recmsg role="status"></p>'}`;
     const where = esc(/^[A-Z][a-z]+( [a-z]+)*$/.test(sp.name) ? sp.name.toLowerCase() : sp.name);
@@ -1923,6 +1925,9 @@
     const m = st.mId ? S.machine(st.mId) : null;
     // Any other tap while recording on the walk stops the recording first (saves nothing), then does what it says.
     if (st.rec && !st.rec.done && act !== 'rec-stop') cancelRec();
+    // The bar's big button changes under the thumb (Save becomes Record Fan end, Next: status becomes Next machine): a gloved double
+    // tap does the first thing only (FINDINGS M6: a double Save never starts a reading).
+    if (st.view === 'walk' && b.closest('.rt-bar') && ['meter-save', 'skip', 'step', 'rec10'].includes(act) && navTooSoon(e)) return;
     switch (act) {
       case 'start': {
         // Starts at once when this phone knows who walks it; asks only for the name when it doesn't.
@@ -2180,10 +2185,12 @@
   // A typed or tapped reading: stored, the status follows it unless the tech has tapped one, and the "Last" line updates.
   function setReading(run, m, label, value, final) {
     const s = site(), it = item(run, m.id, true), c = (run.checks || []).find(x => x.label === label);
-    if (has(value) && String(value).trim() !== '') it.readings[label] = String(value).trim(); else delete it.readings[label];
+    // A number check only keeps a number: "abc" in Temperature is not a reading, so it can't mark the machine GOOD (FINDINGS S11).
+    const v = has(value) ? String(value).trim() : '', bad = !!(v && c && c.type === 'number' && !isFinite(Number(v.replace(',', '.'))));
+    if (v && !bad) it.readings[label] = v; else delete it.readings[label];
     applyAuto(run, it);
     const last = [...main.querySelectorAll('[data-last]')].find(x => x.dataset.last === label), p = prevOf(s, run, m.id);
-    if (last && c) last.innerHTML = lastHtml(c, it.readings[label], p ? (p.it.readings || {})[label] : undefined, m);
+    if (last && c) last.innerHTML = bad ? '<b class="rt-numonly">Numbers only</b>' : lastHtml(c, it.readings[label], p ? (p.it.readings || {})[label] : undefined, m);
     syncLog(run, m, it, !final);
     paintStatus(run, m);
   }
@@ -2256,6 +2263,6 @@
     sh.querySelector('[data-just-show]').onclick = () => U.close();
   }
   window.AceRoute = { st, render, startRun, finishRun, setStatus, deleteRun, walkList, activeRun, addVibration, addSamples, addPhotos, exportRun, importObject, bundleRun, autoStatus, setup,
-    vibLevel, entryLevel, nextDue, mailBody, LABEL, spotsOf, ptsOf, mirror, readingText, exportCsv, checkStorage };
+    vibLevel, entryLevel, nextDue, mailBody, LABEL, spotsOf, ptsOf, mirror, readingText, exportCsv, checkStorage, toast };
   boot();
 })();

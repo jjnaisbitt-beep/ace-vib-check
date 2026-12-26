@@ -1,0 +1,62 @@
+/* Ace Reliability: the live moment (window.AceLiveMoment, lm-live-moment.js). Tokens from shared/ace.css. Prefix lm-.
+   One screen over the page while a reading records: START itself opens into the live machine. Only transform and opacity move. */
+.lm { position: fixed; inset: var(--lm-top, 0) 0 0 0; z-index: 95; overflow: hidden; color: var(--ink); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.lm:focus { outline: none; }
+.lm-bg { position: absolute; inset: 0; background: var(--bg); opacity: 0; transition: opacity 100ms linear; }
+.lm.on .lm-bg { opacity: 1; }
+.lm-col { position: absolute; display: flex; flex-direction: column; opacity: 0; transition: opacity 180ms linear; }
+.lm.on .lm-col { opacity: 1; transition-delay: 70ms; }
+/* same type and place as the top of the result screen (03-result), so the name does not move when the answer comes */
+.lm-id { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.lm-machine { margin: 0; font-size: min(1.25rem, 8vw); line-height: 1.2; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.lm-spot { margin: 2px 0 0; font-size: 1rem; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+.lm-sample { margin: 8px 0 0; padding: 5px 12px; border: 2px dashed var(--control-line); border-radius: 10px; font-size: .95rem; line-height: 1.3; font-weight: 800; }
+/* the signal line: always the same place, plain when good, a solid bar when not. Never a level color. */
+.lm-sig { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 10px 0 0; border-radius: 12px; font-size: 1.125rem; line-height: 1.2; font-weight: 800; }
+.lm-sig svg { flex: none; width: 24px; height: 24px; }
+.lm-sig .lm-words { flex: 1; min-width: 0; }
+/* the live number and the seconds left, small, under the lens */
+.lm-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 28px; font-size: 1.25rem; line-height: 1.3; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lm > .lm-row { position: absolute; opacity: 0; transition: opacity 180ms linear; } .lm.on > .lm-row { opacity: 1; } .lm.done > .lm-row { opacity: 0; }
+.lm-hint { position: absolute; margin: 0; font-size: .875rem; line-height: 1.3; color: var(--muted); opacity: 0; transition: opacity 180ms linear; } .lm.on .lm-hint { opacity: 1; } .lm.done .lm-hint { opacity: 0; }
+.lm-num small, .lm-left { font-size: 1rem; font-weight: 600; color: var(--ink-2); } .lm-left { margin-left: auto; white-space: nowrap; }
+.lm-sig.bad { padding: 8px 14px 8px 12px; background: var(--ink); color: var(--surface); }
+.lm-spec { position: relative; flex: 1 1 0; min-height: 0; margin: 6px 0 0; }
+.lm-spec canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* the lens: START's own cap (a copy of the real button), a hole that opens in it, and the wave inside */
+.lm-lens { position: absolute; border-radius: 50%; }
+.lm-lens > * { position: absolute; }
+.lm-cap { inset: 0; border-radius: 50%; }
+.lm-cap.plain { background: var(--ace-red); box-shadow: 0 0 0 11px #3A3C40, 0 0 0 12px #6B6E74; }
+.lm-hole { inset: var(--lm-rim, 13px); border-radius: 50%; background: #121212; transform: scale(0); transition: transform 340ms cubic-bezier(.2,.8,.2,1); will-change: transform; }
+.lm.on .lm-hole { transform: none; }
+.lm-face { inset: 0; opacity: 0; transition: opacity 160ms linear; border-radius: 50%; }
+.lm.on .lm-face { opacity: 1; transition-delay: 130ms; }
+.lm-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lm-face .lm-turn { opacity: 0; }
+.lm.read .lm-turn { opacity: 1; animation: lm-turn 900ms linear infinite; will-change: transform; }
+@keyframes lm-turn { to { transform: rotate(1turn); } }
+
+.lm-stop { position: absolute; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; padding: 6px 16px; border: 0; border-radius: 16px; background: var(--ink); color: var(--bg);
+  font: 800 1.2rem/1.2 var(--font); cursor: pointer; opacity: 0; transition: opacity 180ms linear, transform var(--m-fast, 120ms); }
+.lm-stop i { width: 18px; height: 18px; border-radius: 3px; background: currentColor; flex: none; }
+.lm.on .lm-stop { opacity: 1; }
+.lm-stop:active { transform: scale(.98); }
+.lm.read .lm-stop { opacity: 0; pointer-events: none; transition: none; }
+.lm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* leaving: closed (Stop) runs the opening backwards; done (the answer is under it) lets go of everything but the trace */
+.lm.off { pointer-events: none; }
+.lm.off .lm-hole { transition-duration: 220ms; }
+.lm.off .lm-face { transition: opacity 90ms linear; }
+/* behind the page now, so the trace that lifts off is in front of the lens it leaves */
+.lm.done { pointer-events: none; z-index: -1; } .lm.done .lm-bg, .lm.done .lm-id { transition: none; opacity: 0; }
+.lm.done .lm-sig, .lm.done .lm-spec, .lm.done .lm-lens { opacity: 0; transition: opacity 170ms linear; }
+/* the trace that 03-result settles onto its rung: white on the dark lens, dark where the page behind it is light */
+.lm-trace { mix-blend-mode: difference; }
+@media (min-width: 700px) and (min-height: 700px) { .lm-machine { font-size: 1.6rem; } .lm-spot { font-size: 1.125rem; } .lm-sig { font-size: 1.5rem; margin-top: 16px; } .lm-sig svg { width: 32px; height: 32px; } .lm-row { font-size: 1.75rem; } .lm-hint { font-size: 1.0625rem; } .lm-num small, .lm-left { font-size: 1.25rem; } .lm-stop { min-height: 68px; font-size: 1.4rem; } }
+@media (max-height: 700px) { .lm-sig { min-height: 36px; margin-top: 4px; } .lm-sig.bad { padding: 6px 12px 6px 10px; } .lm-stop { min-height: 52px; } }
+@media (prefers-reduced-motion: reduce) { .lm *, .lm.off *, .lm.done * { transition-duration: .01ms !important; transition-delay: 0s !important; } .lm.read .lm-turn { animation: none; opacity: 0; } }
+@media (forced-colors: active) { .lm-stop, .lm-cap { border: 2px solid CanvasText; } }
+@media print { .lm { display: none; } }

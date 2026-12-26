@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><title>Vibration check | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><title>Vibration check | Ace Reliability</title>
 <style>
 /* Vibration check. One big answer, no reading required: pick a machine, tap START, get a level from GOOD to CALL ACE.
    Layout and colors come from ../shared/ace.css; this block only adds what this tool needs. */
@@ -369,6 +369,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check" data-short="Vibration"></script>
 <script src="../shared/vib-live.js"></script>
+<script src="../shared/lm-live-moment.js"></script>
 <script src="../shared/vib-charts.js"></script>
 <script src="../shared/route-grade.js"></script>
 <script>
@@ -1050,7 +1051,14 @@ let live = null, busy = null;   // busy: { ctl, m, sp } while a reading records
 let liveHold = false;
 // The "How to hold it" sheet (it opens by itself the first time) closes when a reading starts.
 function closeHow(){ if(window.AceUI && AceUI.isOpen() && !$('check').contains($('howBox'))) AceUI.close(); }
-function liveStart(o){ closeHow(); liveStop(); $('how').hidden = true; $('live').hidden = false;
+// The live moment (../shared/lm-live-moment.js, from the polish team): START itself opens, in place, into the live wave, spectrum and
+// number, over this page, so nothing here moves. It only draws: the capture and the grade are this page's, unchanged. Where a real
+// 2D canvas isn't there (old browsers, the test pages) the live card below (AceVibLive) is used, as before.
+const lmOn = () => { try{ return !!window.AceLiveMoment && typeof CanvasRenderingContext2D !== 'undefined' && document.createElement('canvas').getContext('2d') instanceof CanvasRenderingContext2D; }catch(e){ return false; } };
+function liveStart(o){ closeHow(); liveStop();
+  if(lmOn()) try{ return live = AceLiveMoment.create($('live'), { ...o, button:$('goBtn'), machine:cur.name || 'Machine', spot:spot.name, sample:/^SAMPLE/.test(o.label || '') }); }catch(e){ console.warn(e); live = null; }
+  if(lmOn()){ $('check').classList.add('busy'); document.body.classList.add('ace-rec'); window.scrollTo(0, 0); }   // the live moment failed: the card takes over as before
+  $('how').hidden = true; $('live').hidden = false;
   try{ live = window.AceVibLive ? AceVibLive.create($('live'), o) : null; }catch(e){ live = null; }
   if(live && $('live').scrollIntoView) try{ $('live').scrollIntoView({ block:'nearest' }); }catch(e){}
   return live; }
@@ -1073,7 +1081,7 @@ function liveFeed(lv, mode, label){ const chk = { a:[], b:[], n:0, done:mode !==
     else if(phoneMic(lbl)) try{ lv.setInput(lbl); }catch(e){ /* only words on the live view */ } }; }
 // The seconds left show once, in the live panel; the ring on START fills as it goes (START is hidden while the screen is locked).
 function countdown(b, lv){ return p => { b.style.setProperty('--p', Math.round(p * 100)); if(lv) lv.progress(p); }; }
-function lockCheck(ctl){ busy = { ctl, m:cur, sp:spot }; $('check').classList.add('busy'); document.body.classList.add('ace-rec'); window.scrollTo(0, 0); $('spotForm').hidden = true; $('goBtn').disabled = true; $('sampleBtn').disabled = true; return busy; }
+function lockCheck(ctl){ busy = { ctl, m:cur, sp:spot }; if(!lmOn()){ $('check').classList.add('busy'); document.body.classList.add('ace-rec'); window.scrollTo(0, 0); } $('spotForm').hidden = true; $('goBtn').disabled = true; $('sampleBtn').disabled = true; return busy; }
 function unlockCheck(){ const b = busy; busy = null; if(!liveHold){ $('check').classList.remove('busy'); document.body.classList.remove('ace-rec'); } if(b){ cur = S.machine(b.m.id) || b.m; ensureSpots(cur); spot = cur.spots.find(x => x.id === b.sp.id) || b.sp; } return b; }
 function stopReading(){ if(!busy) return; const c = busy.ctl; if(!c) return; c.stopped = true; if(c.cancel) c.cancel(); }
 $('goBtn').onclick = async () => {
@@ -1086,6 +1094,7 @@ $('goBtn').onclick = async () => {
   const lv = liveStart({ mode:D.mode, seconds:10, fsG:D.fsG, rpm:cur.rpm, cuts:AceVib.limitsFor(cur).cuts, label:(D.mode === 'mic' ? 'Listening' : 'Recording') + ' · ' + spot.name, onStop:stopReading,
     onSilence:() => { ctl.silent = true; if(ctl.stall) ctl.stall(); } });
   try{ const rec = await listen(10, countdown(b, lv), liveFeed(lv, D.mode, () => inLabel), ctl);
+    if(live && live.reading) await live.reading();   // "Reading it" is on the glass before the heavy work starts
     wakeOff(); liveHold = !!live; const was = unlockCheck(); if(!was || $('check').hidden){ liveStop(); return; }
     finish(rec, rec.label, null, null, rec); }
   catch(e){ wakeOff(); liveStop(); unlockCheck();
@@ -1118,6 +1127,7 @@ $('sampleBtn').onclick = async () => {
   const lv = liveStart({ mode:'sensor', seconds:10, fsG:115.6, rpm:m.rpm, cuts:AceVib.limitsFor(m).cuts, label:SAMPLE, sr:sig.sr, onStop:stopReading });
   let rec; try{ rec = await streamSample(sig, countdown(b, lv), liveFeed(lv, 'sample', ''), ctl); }
   catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
+  if(live && live.reading) await live.reading();
   liveHold = !!live; unlockCheck(); if($('check').hidden || cur.id !== m.id || spot.id !== sp.id){ liveStop(); if(!$('check').hidden) renderCheck(); return; }   // left the screen while it ran
   const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; V().mode = 'sensor'; V().probe = false;   // not saved: put back right after
   // On the sample plant the made-up reading replays the machine's last check, so its own earlier checks are what it is compared with (the trend).
@@ -1475,7 +1485,7 @@ function finish(w, micLabel, file, rv, rec, running){
   const lv = liveHold ? live : null; liveHold = false;
   if(lv && lv.reveal){ let p; try{ p = lv.reveal({ level:r.status, word:wordOf(r), value:r.mode === 'sensor' && !r.ungraded ? r.overall : undefined, unit:r.mode === 'sensor' && !r.ungraded ? 'in/s rms' : r.ungraded ? 'not graded' : undefined }); }catch(e){ p = null; }
     Promise.resolve(p).then(() => { if(live === lv) liveStop(); showRes(); }); }
-  else { if(lv) liveStop(); showRes(); } }
+  else { if(lv && lv.handoff) try{ lv.handoff(); }catch(e){ /* only the picture */ } if(lv) liveStop(); showRes(); } }
 // The buttons under a result: one solid red button at most, up to two quieter ones in a row, the rest as quiet links.
 // Who gets red (the polish team's ruling, critics S7/S8): GOOD and OKAY lead with Next spot (or Done); WATCH IT and FIX SOON lead with
 // Send to Ace, Next spot outlined beside; CALL ACE puts Call Ace first, white inside the red card, then Send to Ace and Next spot outlined.

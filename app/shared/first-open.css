@@ -1,0 +1,62 @@
+/* First open view for Home. Needs shared/ace.css. All classes start with fo-. */
+/* What the rest of Home does while this view is up (render() sets data-fo on <main>). */
+main[data-fo="first"] > .hello, main[data-fo="first"] > section:not(.fo-host):not([data-fo-keep]), main[data-fo="sample"] > .hello, main[data-fo="unread"] #summary, main[data-fo="unread"] #attention { display: none; }
+
+.fo { --fo-gap: 16px; color: var(--ink); } .fo h1:focus { outline: none; }
+.fo h1 { margin: 0; font-size: min(1.75rem, 11vw); line-height: 1.14; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.fo-sub { margin: 0; font-size: 1.0625rem; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+.fo-note { margin: 0; font-size: .875rem; line-height: 1.4; color: var(--muted); text-align: center; text-wrap: balance; }
+
+/* fill the screen between header and tab bar, so the button sits in thumb reach */
+.fo-first { display: flex; flex-direction: column; gap: var(--fo-gap); max-width: 560px; margin: 0 auto;
+  --fo-h: calc(100vh - var(--header-h) - var(--nav-h) - 32px); min-height: var(--fo-h); }
+@supports (height: 1svh) { .fo-first { --fo-h: calc(100svh - var(--header-h) - var(--nav-h) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } }
+.fo-body { display: flex; flex-direction: column; gap: var(--fo-gap); }
+.fo-say, .fo-get, .fo-do { display: flex; flex-direction: column; }
+.fo-say, .fo-get { gap: 8px; } .fo-do { gap: 10px; }
+.fo-art { flex: 1 1 0; min-height: 72px; position: relative; }
+.fo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fo-unread { margin: 0 0 8px; }
+
+/* the answer scale */
+.fo-scale { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr)); gap: 10px 0; margin: 0; padding: 14px 6px 12px; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.fo-scale li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; font-size: .875rem; font-weight: 800; line-height: 1.15; letter-spacing: .01em; }
+.fo-mk { flex: none; display: block; line-height: 0; }
+.fo-scale svg { display: block; width: 34px; height: 34px; }
+main:not([data-fo="first"]) .fo-only { display: none; }
+.fo-ends { display: flex; justify-content: space-between; gap: 16px; margin: 0; padding: 0 4px; font-size: .875rem; color: var(--ink-2); }
+
+.fo-go, .fo-alt { text-align: center; }
+.fo-go { min-height: 64px; padding: 8px 18px; border-radius: 16px; font-size: 1.2rem; font-weight: 800; }
+.fo-alt { min-height: 52px; padding: 8px 18px; }
+.fo-go, .fo-alt { transition: transform var(--m-fast, 120ms) var(--m-ease, cubic-bezier(.2,.8,.2,1)); }
+.fo-go:active, .fo-alt:active { transform: scale(.98); }
+.fo [aria-busy="true"] { opacity: .7; pointer-events: none; }
+
+/* sample plant */
+.fo-sample { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
+.fo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fo-mark { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 13px; border: 1.5px dashed var(--control-line); border-radius: 24px; color: var(--ink); font-size: .9rem; font-weight: 700; line-height: 1.25; text-decoration: none; }
+.fo-gear { flex: none; width: 48px; padding: 0; }
+.fo-card { display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); color: inherit; text-decoration: none; }
+.fo-ans { display: flex; align-items: center; gap: 16px; } .fo-ans > span { min-width: 0; }
+.fo-ans svg { width: 60px; height: 60px; }
+.fo-ans b { display: block; } .fo-ans small { display: inline-block; margin-right: 12px; } .fo-ans b, .fo-ans small { overflow-wrap: anywhere; }
+.fo-word { font-size: min(1.75rem, 11vw); line-height: 1.1; font-weight: 800; letter-spacing: -.01em; }
+.fo-name { margin-top: 4px; font-size: 1.0625rem; line-height: 1.3; }
+.fo-ans small { font-size: .9375rem; color: var(--ink-2); }
+
+/* short phones: tighter, so both choices still show */
+@media (max-height: 700px) { .fo-first { --fo-gap: 12px; } .fo-first .fo-scale { padding: 10px 4px; } .fo-first .fo-go { min-height: 60px; } .fo-first .fo-alt { min-height: 48px; } .fo-first .fo-do { gap: 8px; } }
+/* tablets: larger, held together in the middle */
+@media (min-width: 700px) and (min-height: 700px) {
+  .fo h1 { font-size: 2.25rem; } .fo-sub { font-size: 1.25rem; } .fo-first { justify-content: center; --fo-gap: 28px; } .fo-art { flex: 0 1 300px; }
+  .fo-scale { padding: 22px 12px 18px; } .fo-scale li { font-size: 1.0625rem; } .fo-scale svg { width: 48px; height: 48px; } .fo-ends, .fo-note { font-size: 1rem; }
+  .fo-go { min-height: 72px; font-size: 1.35rem; } .fo-alt { min-height: 60px; font-size: 1.1rem; } .fo-ans svg { width: 76px; height: 76px; } .fo-word { font-size: 2.25rem; } .fo-name { font-size: 1.25rem; }
+}
+/* sideways: picture left, words and buttons right. A phone on its side drops the picture. */
+@media (min-width: 720px) and (orientation: landscape) { main[data-fo="first"] { max-width: 1100px; } .fo-first { flex-direction: row; align-items: center; gap: 48px; max-width: none; } .fo-art { flex: 1 1 0; align-self: stretch; } .fo-body { flex: 1 1 0; min-width: 0; }
+  .fo-card { flex-direction: row; align-items: center; } .fo-ans { flex: 1; } .fo-card .fo-go { width: auto; flex: none; padding: 8px 28px; } }
+@media (max-height: 480px) and (orientation: landscape) { .fo-art, .fo-first .fo-ends { display: none; } .fo-first .fo-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px 28px; align-items: center; } .fo-first .fo-do { grid-column: 2; grid-row: 1 / 3; } }
+@media (prefers-reduced-motion: reduce) { .fo-go, .fo-alt { transition: none; } .fo-go:active, .fo-alt:active { transform: none; } }

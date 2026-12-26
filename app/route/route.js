@@ -831,7 +831,7 @@
     const v = pt && pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
     if (!v) return '';
     const where = pointText(v), taken = hhmm(v.t || it.t);
-    const k = `${sp ? esc(sp.name) + ': sensor' : 'Sensor reading'}${taken ? ' · taken ' + esc(taken) + (where ? ', ' + esc(where) : '') : ''}`;
+    const k = `${v.sample ? 'SAMPLE · ' : ''}${sp ? esc(sp.name) + ': sensor' : 'Sensor reading'}${taken ? ' · taken ' + esc(taken) + (where ? ', ' + esc(where) : '') : ''}`;
     const warns = (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
     const again = `<div class="rt-again">${inSpot ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again" aria-label="Record again: 10 seconds of vibration on ${esc(mName(m) + (sp ? ', ' + sp.name : ''))}">Record again</button>`}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
     const num = isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '0.000';
@@ -850,7 +850,7 @@
         <div class="why hint">${calm ? 'Nothing stands out.' : esc(AceVib.hint(v))}</div>${side}
       <details class="rt-det"><summary>Details, record again</summary>
         ${calm ? '' : `<div class="hint">Largest peak ${esc(v.peakHz)} Hz${v.oneXHz ? ' · 1x ' + esc(v.oneXHz) + ' Hz' : ''}${v.twoXoverOneX != null ? ' · 2x is ' + esc(v.twoXoverOneX) + ' times the 1x' : ''}</div>`}
-        <div class="hint">${esc(v.live ? 'Live from the sensor' : v.file || 'Recording')} · ${esc(v.seconds)} s · ${v.rpmSource === 'none' ? 'running speed unknown, add the nameplate RPM' : esc(v.rpm) + ' RPM' + (v.rpmSource === 'reading' ? ' (found in the reading)' : m.rpm ? '' : ' (add the nameplate RPM)')} · ${esc(scaleText(v))}</div>
+        <div class="hint">${esc(v.sample ? 'SAMPLE: made-up reading' : v.live ? 'Live from the sensor' : v.file || 'Recording')} · ${esc(v.seconds)} s · ${v.rpmSource === 'none' ? 'running speed unknown, add the nameplate RPM' : esc(v.rpm) + ' RPM' + (v.rpmSource === 'reading' ? ' (found in the reading)' : m.rpm ? '' : ' (add the nameplate RPM)')} · ${esc(scaleText(v))}</div>
         ${calm ? '' : `<div class="hint">Graded on the limits for ${esc(lim.name)}.</div>`}
         <div class="hint rt-key">Vibration grade, low to high: GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE. The machine status is set on its own step.</div>
         ${again}</details></div><span class="rt-gw"><span class="sr">Vibration grade </span>${U.level(n)}</span></div>
@@ -932,7 +932,7 @@
   }
   // Email to Ace (settings.mail) listing each flagged machine with its status, notes and recommended action.
   function mailBody(s, run, flagged) {
-    const n = counts(run), L = ['Hi Ace team,', '',
+    const n = counts(run), L = ['Hi Ace team,', '', ...(S.sampleNote(s, flagged.map(x => x.m)) ? [S.sampleNote(s, flagged.map(x => x.m)).trim(), ''] : []),
       `These machines were flagged on the PM route "${run.name}" at ${S.siteLabel(s)}${run.finished ? ' on ' + fmtDate(run.finished) : ''}${run.by ? ' (walked by ' + run.by + ')' : ''}:`, ''];
     flagged.forEach(({ m, it, ov }) => {
       const lv = itemVibLevel(it), rd = readingText(run, it);
@@ -948,7 +948,7 @@
   }
   function mailHref(s, run, flagged) {
     const to = String(S.settings().mail || 'j.naisbitt@aceelectricmotor.com').trim();
-    const subject = `${S.siteLabel(s)}: ${flagged.length} machine${flagged.length > 1 ? 's' : ''} flagged on the PM route`;
+    const subject = S.sampleNote(s, flagged.map(x => x.m)) + `${S.siteLabel(s)}: ${flagged.length} machine${flagged.length > 1 ? 's' : ''} flagged on the PM route`;
     return `mailto:${encodeURIComponent(to).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(s, run, flagged))}`;
   }
   // Six count tiles: CALL ACE, FIX SOON, WATCH IT, OKAY, GOOD, Not checked. A zero is an outline, so the real ones stand out.
@@ -1252,10 +1252,15 @@
     return { chs, pick, fsG, rpm: p.rpm, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // A machine that belongs to the sample plant (never one the person added there): START plays its made-up reading.
+  const isSample = m => !!(window.AceSampleSignal && m && m.demo === true);
   async function recordInline(run, m, spotId) {
     if (st.rec) return;
     const it0 = item(run, m.id) || blankItem(), spots = spotsFor(m, it0), sp = spots.find(x => x.id === spotId) || selSpot(it0, m), multi = spots.length > 1;
     const pt0 = pointFor(it0, m, sp.id, false), name = mName(m) + (multi ? ', ' + sp.name : '');
+    // Sample plant, no sensor plugged in: a made-up reading (../shared/sample-signal.js gives null on every real site).
+    const sig = isSample(m) && !(await AceSampleSignal.sensorPlugged()) ? AceSampleSignal.forMachine(m, sp.id, { site: site() }) : null;
+    if (st.rec) return;
     // Replacing this spot's reading asks first (not a phone-mic reading, which only says to record again).
     if (pt0 && recorded(pt0.vib)) {
       const q = 'Replace the reading' + (multi ? ' at ' + sp.name : '') + ' taken at ' + (hhmm(pt0.vib.t || it0.t) || 'an earlier time') + '?';
@@ -1271,12 +1276,12 @@
     const onVis = () => { if (document.hidden) ctl.hidden = true; }; document.addEventListener('visibilitychange', onVis);
     // Live view (../shared/vib-live.js): signal, time left, waveform, spectrum and a running level. No grade until it's done.
     const host = main.querySelector('[data-live]');
-    try { if (window.AceVibLive && host) lv = AceVibLive.create(host, { mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: 'Recording ' + name, cuts: AceVib.limitsFor(m).cuts,
+    try { if (window.AceVibLive && host) lv = AceVibLive.create(host, { mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: sig ? 'SAMPLE: made-up reading' : 'Recording ' + name, cuts: AceVib.limitsFor(m).cuts,
       onSilence: () => { ctl.silent = true; ctl.stopped = true; if (ctl.cancel) ctl.cancel(); } }); } catch (e) { lv = null; }
     const stopLive = () => { if (lv) { try { lv.destroy(); } catch (e) { /* gone */ } lv = null; } };
     const mine = () => st.rec === ctl;
     try {
-      const r = await listen(10, f => { if (lv) lv.progress(f); }, (d, d2, sr) => { if (lv) { if (lv.setSr) lv.setSr(sr); lv.push(d, d2); } }, ctl);
+      const r = await (sig ? (t, c, k) => AceSampleSignal.listen(sig, t, c, k) : (t, c, k) => listen(10, t, c, k))(f => { if (lv) lv.progress(f); }, (d, d2, sr) => { if (lv) { if (lv.setSr) lv.setSr(sr); lv.push(d, d2); } }, ctl);
       document.removeEventListener('visibilitychange', onVis);
       if (r.label) lastInput = r.label;
       // Done: the panel says so and the bar stops offering Stop (the reading is being kept).
@@ -1294,7 +1299,7 @@
       // While the phone works the reading out, the walk already shows the spot's result step: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id };
       if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }
-      try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, pre }); }
+      try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, pre, sample: r.sample === true }); }
       finally { if (st.busy) { st.busy = null; if (st.view === 'walk' && st.mId === m.id && !(st.rec && !st.rec.done)) render(); } }
     } catch (e) {
       stopLive(); if (mine()) st.rec = null; st.busy = null; document.removeEventListener('visibilitychange', onVis);
@@ -1601,6 +1606,7 @@
     const set = setup(s); if (!set.checks.some(c => c.label === 'Vibration')) set.checks.push(mkCheck(VIB));
     if (p.rpmTyped && p.rpm > 0) m.rpm = p.rpm;   // typed in the recording sheet: kept on the machine
     const extra = src.live ? { live: true, file: 'Live, ' + out.seconds + ' s' } : { file: src.file || 'recording.wav' };
+    if (src.sample) { extra.sample = true; extra.file = 'SAMPLE: made-up reading'; }
     if (micWarn) extra.micWarn = micWarn;
     else if (src.live) {
       const ts = src.settings || {};
@@ -1626,6 +1632,7 @@
       scale: out.scale, rpm: out.rpm || null, rpmSource: out.rpmSource || 'none', overall: out.overall, units: 'sample x fsG = acceleration in g',
       input: extra.input, dir: extra.dir || null, mount: extra.mount || null, notRunning: !!extra.notRunning };
     if (extra.ungraded) meta.ungraded = extra.ungraded;
+    if (extra.sample) meta.sample = true;
     askPersist();
     let saved = false;
     try { await S.blobs.put(key, new Blob([AceVib.toWav(pick.x, Math.round(sr), meta)], { type: 'audio/wav' })); extra.wav = key; saved = true; }
@@ -1720,7 +1727,7 @@
     const wavs = new Set(); run.items.forEach(i => [i.vib].concat(Array.isArray(i.points) ? i.points.map(p => p && p.vib) : []).forEach(v => { if (v && typeof v.wav === 'string' && v.wav) wavs.add(v.wav); }));
     for (const k of wavs) { try { const b = await S.blobs.get(k); if (b) recordings[k] = await toDataURL(b); } catch (e) { /* missing recording: skip */ } }
     return { schema: 'ace-route-run/1', recordings, exported: new Date().toISOString(),
-      site: { id: s.id, name: s.name || '', customer: s.customer || '', address: s.address || '' },
+      site: { id: s.id, name: s.name || '', customer: s.customer || '', address: s.address || '', ...(s.demo ? { demo: true } : {}) },
       machines: s.machines.filter(m => ids.has(m.id)).map(m => { const c = clone(m); delete c.log; delete c.spots; delete c.map; delete c.cost; return c; }),
       run: clone(run), photos };
   }
@@ -1742,7 +1749,7 @@
   }
   async function importBundle(b) {
     let s = S.site(b.site.id);
-    if (!s) s = S.addSite({ id: b.site.id, name: b.site.name || 'Imported site', customer: b.site.customer || '', address: b.site.address || '' });
+    if (!s) s = S.addSite({ id: b.site.id, name: b.site.name || 'Imported site', customer: b.site.customer || '', address: b.site.address || '', ...(b.site.demo === true ? { demo: true } : {}) });
     else S.setCurrentSite(s.id);
     (b.machines || []).forEach(bm => { if (!S.machine(bm.id)) { const m = clone(bm); m.log = []; S.addMachine(s.id, m); } });
     ensureRuns(s);
@@ -1865,7 +1872,7 @@
       });
     });
     const csv = '\ufeff' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
-    return saveFile(new Blob([csv], { type: 'text/csv' }), `${slug(S.siteLabel(s))}_${dayStr(run.finished || run.started)}_readings.csv`);
+    return saveFile(new Blob([csv], { type: 'text/csv' }), `${s.demo ? 'SAMPLE_' : ''}${slug(S.siteLabel(s))}_${dayStr(run.finished || run.started)}_readings.csv`);
   }
 
   // ---------- events ----------
@@ -2017,7 +2024,7 @@
         const it = item(run, m.id);
         if (it && st.after && st.after.mId === m.id) { const to = recSpot(run, m, it); setAfter(run, null); st.spot = to.id; }
         // No live input on this browser: the sheet offers a WAV file.
-        if (!canListen()) { vibSheet(run, m); break; }
+        if (!canListen() && !isSample(m)) { vibSheet(run, m); break; }
         recordInline(run, m, selSpot(item(run, m.id) || blankItem(), m).id);
       } break;
       case 'pf': if (run && m) {

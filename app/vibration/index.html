@@ -306,16 +306,18 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   </section>
 
   <section id="sum" hidden>
-    <div class="result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale" id="sScale"></div></div>
+    <div class="lvhero result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale5" id="sScale" aria-hidden="true"></div></div>
     <p class="hear" id="sHear"></p>
-    <p class="why" id="sWhy"></p>
     <div id="sRows"></div>
+    <p class="why" id="sWhy"></p>
+    <div id="sActs">
     <label class="who" id="sWhoRow" hidden>Your name, so Ace knows who sent it<input id="sWhoIn" autocomplete="name" enterkeyhint="done"></label>
     <button class="big" id="sSend">Send all to Ace</button>
     <p class="note" id="sNote"></p>
     <a class="plain call" id="sCall" href="tel:+12094646428" hidden>Call Ace (209) 464-6428</a>
     <div id="sHelp" class="note" hidden></div>
     <button class="plain" id="sDone">Done</button>
+    </div>
   </section>
 
   <section id="set" hidden>
@@ -348,6 +350,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
 <script src="../shared/vib-live.js"></script>
+<script src="../shared/sample-signal.js"></script>
 <script src="../shared/vib-charts.js"></script>
 <script src="../shared/route-grade.js"></script>
 <script>
@@ -1040,6 +1043,8 @@ function unlockCheck(){ const b = busy; busy = null; if(!liveHold) $('check').cl
 function stopReading(){ if(!busy) return; const c = busy.ctl; if(!c) return; c.stopped = true; if(c.cancel) c.cancel(); }
 $('goBtn').onclick = async () => {
   if(busy) return;
+  // Sample plant, no sensor plugged in: that machine's own made-up reading, through this same page. forMachine gives null on every real site.
+  if(window.AceSampleSignal && cur.demo === true && !(await AceSampleSignal.sensorPlugged())) return playSample();
   if(micBlocked) return $('pick').click();
   micErr = ''; checkMsg = ''; buzz(12);
   // The input's name is kept for the channel check; it no longer decides on its own that the phone's microphone answered.
@@ -1072,8 +1077,21 @@ function streamSample(sig, tick, onChunk, ctl){ const speed = Number(window.__ac
     try{ onChunk(a, b, sig.sr); }catch(e){} tick(Math.min(1, o / n));
     if(o >= n) ok({ sr:sig.sr, x:sig.chs[0], chs:sig.chs }); else tm = setTimeout(next, step / sig.sr * 1000 / speed); };
     tm = setTimeout(next, 0); }); }
+async function playSample(){
+  if(busy) return;
+  const m = cur, sp = spot, ctl = {}, sig = AceSampleSignal.forMachine(m, sp, { site:S.currentSite(), mode:D.mode }); if(!sig) return;
+  micErr = ''; checkMsg = ''; lockCheck(ctl); buzz(12);
+  const lv = liveStart({ mode:sig.mode, seconds:10, fsG:115.6, rpm:m.rpm, cuts:AceVib.limitsFor(m).cuts, label:SAMPLE, sr:sig.sr, onStop:stopReading });
+  let rec; try{ rec = await AceSampleSignal.listen(sig, countdown($('goBtn'), lv), liveFeed(lv, 'sample', ''), ctl); }
+  catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
+  liveHold = !!live; unlockCheck(); if($('check').hidden || cur.id !== m.id || spot.id !== sp.id){ liveStop(); if(!$('check').hidden) renderCheck(); return; }   // left the screen while it ran
+  // sample:true: shown like any other, saved nowhere. It plays the last check again, so the sample's own earlier checks are what it is compared with.
+  const made = (sp.hist || []).filter(p => p.mode === sig.mode && p.t <= (S.currentSite().created || 0));
+  finish(rec, null, null, { t:Date.now(), who:'', sample:true, plant:true, past:made.slice(0, -1) });
+}
 $('sampleBtn').onclick = async () => {
   if(!window.AceVibLive || busy) return;
+  if(window.AceSampleSignal && cur.demo === true) return playSample();
   const b = $('goBtn'), m = cur, sp = spot, ctl = {}; lockCheck(ctl);
   const rpm = m.rpm >= 600 && m.rpm <= 3700 ? m.rpm : 1780, sig = AceVibLive.sampleSignal({ rpm, sr:48000, seconds:10 });
   buzz(12);
@@ -1343,8 +1361,8 @@ function finish(w, micLabel, file, rv, rec, running){
     if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; } }
   catch(e){ liveStop(); renderCheck(); $('noMic').hidden = false; $('noMic').textContent = e.message; return; }
   w.input = inputOf(w, micLabel, rec, r);
-  const t = rv ? rv.t : Date.now(), prev = sample ? null : spot.last;
-  const histBefore = sample ? [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
+  const t = rv ? rv.t : Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : spot.last;
+  const histBefore = sample ? rv.past || [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
   if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
   if(r.ungraded) pt.ungraded = r.ungraded;
   if(!rv && r.ungraded){ spot.hist = histBefore.concat(pt); save(); }   // kept in the history (with its recording), but the spot's last grade stays
@@ -1374,9 +1392,9 @@ function finish(w, micLabel, file, rv, rec, running){
   // "Why we think so": the reasons, the source and the pattern match, folded away. GOOD and OKAY show it only when there is a note.
   $('rWhyBox').open = false; $('rWhyBox').hidden = !(ins.why || ins.ref || M.length); $('rWhySum').textContent = calm ? 'More about this reading' : 'Why we think so';
   $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee. Send it to Ace to have it confirmed.</p>' : '';
-  last.match = M; last.ins = ins; last.trend = sample ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
+  last.match = M; last.ins = ins; last.trend = sample && !rv.past ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   last.sample = sample;
-  $('rWhere').textContent = (sample ? SAMPLE + ' · ' : '') + cur.name + ' · ' + spot.name;
+  $('rWhere').textContent = (sample ? 'SAMPLE · ' : '') + cur.name + ' · ' + spot.name;
   if(r.ungraded){
     $('rNum').textContent = 'Not graded'; $('rSay').textContent = '';
     $('rDetail').textContent = `Sensor · not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}) · ${r.seconds} s`;
@@ -1386,7 +1404,7 @@ function finish(w, micLabel, file, rv, rec, running){
       + (r.scale === 'none' ? ' · scale not confirmed (one channel)' : '') + ` · ${r.seconds} s`;
   } else {
     $('rNum').textContent = 'Phone mic';
-    $('rSay').textContent = DO[r.status] + (r.first && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
+    $('rSay').textContent = DO[r.status] + (r.first && !sample && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
     $('rDetail').textContent = `Phone mic · knock score ${r.impact} (smooth is about 3)` + (r.sImp > 1 ? `, level ${r.sImp}` : '') + (r.change != null ? ` · ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` : r.probeMismatch ? ` · normal was saved ${r.probeMismatch} the probe, not compared` : ' · no normal saved yet') + ` · sound level ${r.level} dB (relative) · ${r.seconds} s at ${Math.round(w.sr / 100) / 10} kHz` + (r.probe ? ' · probe on' : '') + '. A phone mic hears sound in the air, not vibration, so it flags knocks, tones and changes from normal, not an in/s number.';
   }
   const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel) || (r.scale === 'A' || r.scale === 'B'), q = signalQuality(w.x), st = (rec && rec.settings) || {};
@@ -1409,14 +1427,16 @@ function finish(w, micLabel, file, rv, rec, running){
   $('sendNote').innerHTML = sendTo() + " The recording includes this machine's name, your name and its past readings, so Ace can see the trend.";
   $('rFrom').hidden = !rv; $('rFrom').textContent = sample ? SAMPLE + '. Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
   $('rFrom').className = sample ? 'note sample' : 'note'; $('rRec').hidden = true;
-  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
-  if(!rv && !r.ungraded){ last.photo = photoOf(spot) || null; if(round.mid === cur.id) round.res[spot.id] = last; }
-  const multi = !rv && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
+  const plant = sample && rv.plant;   // the sample plant's own reading: its round goes on spot by spot, and is saved nowhere
+  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv && !plant); if(rv) $('baseBtn').hidden = true;
+  if(!rv) Object.keys(round.res).forEach(k => { if(round.res[k].sample) delete round.res[k]; });   // made-up readings never count in a real round
+  if((!rv || plant) && !r.ungraded){ last.photo = photoOf(spot) || null; if(round.mid === cur.id) round.res[spot.id] = last; }
+  const multi = (!rv || plant) && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
   if(!rv){ const entry = logReading(r, hear0, multi && !next && !r.ungraded, w); last.entry = entry; keepRecording(w, r, t, entry); }
   $('nextBtn').hidden = !multi || !!r.ungraded;
   hpLine(r);
   $('rKeep').hidden = !!rv || sample;   // the recording stays on this phone until it is exported (Settings), whatever the level
-  layoutActions(r.status, { multi:multi && !r.ungraded, review:!!rv });
+  layoutActions(r.status, { multi:multi && !r.ungraded, review:!!rv && !plant });
   if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
   $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
   last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30);
@@ -1449,6 +1469,7 @@ function layoutActions(lv, o){ const top = lv >= 3 && !o.review, host = $(top ? 
   const shown = R.filter(b => !b.hidden).length; row.hidden = !shown; row.style.gridTemplateColumns = shown === 1 ? '1fr' : '';
   quiet.hidden = ![...quiet.children].some(b => !b.hidden);
   $('sendNote').hidden = !!o.review || send.hidden;
+  if(last && last.sample) $('sendNote').hidden = true;   // nothing made up is sent
   $('rAct').hidden = !top; }
 // Small pictures of the three charts on the "See the data" card: each chart drawn as on the full view, its plot area scaled down.
 function drawThumbs(){ if(!last || $('res').hidden) return; const { w, sp, r } = last, sens = sensorCharts(r), dpr = window.devicePixelRatio || 1;
@@ -1799,7 +1820,12 @@ function signWho(x){ if(!x || x.review || x.sample || x.who || !D.who) return; x
   if(x.meta && x.w){ x.meta.who = D.who; x.file = wavFile(x.w, x.machine + '_' + x.spot, x.t, x.meta); } }
 const sendTo = () => `Pick your email app and send it to <b>${esc(D.mail)}</b> (the address is copied when you tap, so you can paste it in the To line).`;
 function copyMail(){ try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(D.mail).catch(() => {}); }catch(e){ /* no clipboard here */ } }
+// The sample plant's buttons say what they do on a real reading. Nothing made up is ever sent.
+const sampleNote = (call, subject, text) => AceUI.sampleNote(call ? '' : `mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`, call);
+$('callBtn').addEventListener('click', e => { if(last && last.sample){ e.preventDefault(); sampleNote(true); } });
+$('sCall').addEventListener('click', e => { if(last && last.sum && last.sum.list.some(x => x.sample)){ e.preventDefault(); sampleNote(true); } });
 $('sendBtn').onclick = async () => {
+  if(last.sample) return void sampleNote(false, `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`, summary() + '\nMade-up reading from the sample plant.\nHeard: ' + $('rHear').textContent);
   if(needName('rWho')) return; signWho(last); $('whoRow').hidden = true; copyMail(); if(!last.review) markSent([last]);
   const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
   const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
@@ -1889,18 +1915,21 @@ function machineRead(list){
 function showSummary(){
   const list = cur.spots.map(x => round.res[x.id]).filter(Boolean); if(!list.length) return;
   const M = machineRead(list), [bg] = LVC[M.lv];
-  $('sBox').className = 'result L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${cur.name} · ${list.length} spots`;
+  $('sBox').className = 'lvhero result reveal L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${list.some(x => x.sample) ? 'SAMPLE · ' : ''}${cur.name} · ${list.length} spots`;
   const sens = list.filter(x => x.r.mode === 'sensor'); $('sNum').textContent = sens.length ? `highest ${Math.max(...sens.map(x => x.r.overall)).toFixed(3)} in/s` : 'Phone mic';
-  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.lv ? 'on' : ''}"></i>`).join('');
+  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i === M.lv ? 'on' : i < M.lv ? 'past' : ''}"></i>`).join('');
   $('sHear').textContent = M.hear; $('sWhy').textContent = M.lv >= 3 && M.why && M.why.indexOf(SAFE) !== 0 ? SAFE + ' ' + M.why : M.why;
   $('sRows').innerHTML = list.map(x => `<div class="srow"><span class="dot L${x.r.status}"></span><b>${esc(x.spot)}</b><span><span class="lv lv${x.r.status}">${WORD[x.r.status]}</span><br><small>${x.r.mode === 'sensor' ? x.r.overall.toFixed(3) + ' in/s' : 'phone mic'}</small></span></div>`).join('');
-  $('sHelp').hidden = true; last.sum = { M, list }; whoRow('sWhoRow', 'sWhoIn', false); $('sNote').innerHTML = sendTo();
-  aceButtons(M.lv, { send:'sSend', done:'sDone', call:'sCall', lead:true, sendText:'Send all to Ace', shareText:'Share these readings' });
+  $('sHelp').hidden = true; last.sum = { M, list }; whoRow('sWhoRow', 'sWhoIn', !askedWho); $('sNote').innerHTML = sendTo(); $('sNote').hidden = list.some(x => x.sample);
+  (M.lv >= 3 ? $('sHear') : $('sWhy')).after($('sActs'));   // trouble: Send and Call sit right under the answer, above the reasons
+  aceButtons(M.lv, { send:'sSend', done:'sDone', call:'sCall', after:'sCall', lead:true, sendText:'Send all to Ace', shareText:'Share these readings' });
   show('sum'); }
 $('sDone').onclick = () => { const sm = last && last.sum;
-  if(sm && !sm.asked){ sm.asked = true; if(askUnsent(sm.M.lv, sm.list.every(x => x.sent), () => $('sSend').click())) return; }
+  if(sm && !sm.asked && !sm.list.some(x => x.sample)){ sm.asked = true; if(askUnsent(sm.M.lv, sm.list.every(x => x.sent), () => $('sSend').click())) return; }
   renderHome(); };
-$('sSend').onclick = async () => { if(needName('sWhoIn')) return; $('sWhoRow').hidden = true; copyMail();
+$('sSend').onclick = async () => {
+  if(last.sum.list.some(x => x.sample)) return void sampleNote(false, `Vibration check: ${cur.name}, ${last.sum.list.length} spots · ${WORD[last.sum.M.lv]}`, `${cur.name}: ${WORD[last.sum.M.lv]} (${last.sum.M.lv} of 5)\nMade-up reading from the sample plant.\n${last.sum.M.hear}`);
+  if(needName('sWhoIn')) return; $('sWhoRow').hidden = true; copyMail();
   const { M, list } = last.sum; list.forEach(signWho); markSent(list); const when = new Date().toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
   const subject = `Vibration check: ${cur.name}, ${list.length} spots · ${WORD[M.lv]}`;
   const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s` : ', phone mic') + (x.ins ? `. ${x.ins.hear}` : '')).join('\n');

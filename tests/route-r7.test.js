@@ -17,6 +17,7 @@ const fs = require('fs'), path = require('path'), util = require('util');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const { test, run, assert } = require('./lib/harness');
 const { createFakeIndexedDB } = require('./lib/fake-idb');
+const { stepFind, startWalk } = require('./lib/route-steps');
 
 const SITE = path.resolve(__dirname, '..');
 const BASE = 'https://ace.test/ace-vib-check/';
@@ -80,14 +81,14 @@ async function load(query, opts) {
     } });
   await new Promise(res => { if (dom.window.document.readyState === 'complete') res(); else dom.window.addEventListener('load', res); });
   await sleep(30);
-  const w = dom.window, q = s => w.document.querySelector(s), qa = s => [...w.document.querySelectorAll(s)];
+  const w = dom.window, q = s => stepFind(w, s), qa = s => [...w.document.querySelectorAll(s)];
   const click = s => { const e = typeof s === 'string' ? q(s) : s; if (!e) throw new Error('no element ' + s); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const setVal = (s, v) => { const e = q(s); if (!e) throw new Error('no field ' + s); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
   const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
-  const start = () => { click('[data-act="start"]'); q('.ace-sheet form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
+  const start = () => startWalk(w);
   const picked = () => (q('.rt-spot[aria-pressed="true"]') || {}).dataset;
   const toast = () => { const t = [...w.document.querySelectorAll('.ace-toast')].pop(); return t ? t.textContent : ''; };
   // Record 10 s from the bar and wait until the reading on that spot is saved.

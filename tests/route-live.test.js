@@ -12,6 +12,7 @@ const fs = require('fs'), path = require('path'), util = require('util');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const { test, run, assert } = require('./lib/harness');
 const { createFakeIndexedDB } = require('./lib/fake-idb');
+const { stepFind, startWalk } = require('./lib/route-steps');
 
 const SITE = path.resolve(__dirname, '..');
 const BASE = 'https://ace.test/ace-vib-check/';
@@ -70,14 +71,14 @@ async function load(query, opts) {
     } });
   await new Promise(res => { if (dom.window.document.readyState === 'complete') res(); else dom.window.addEventListener('load', res); });
   await sleep(30);
-  const w = dom.window, q = s => w.document.querySelector(s);
+  const w = dom.window, q = s => stepFind(w, s);
   const click = s => { const e = typeof s === 'string' ? q(s) : s; if (!e) throw new Error('no element ' + s); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const setVal = (s, v) => { const e = q(s); if (!e) throw new Error('no field ' + s); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
   const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
-  const start = () => { click('[data-act="start"]'); q('.ace-sheet form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
+  const start = () => startWalk(w);
   return { dom, w, q, click, setVal, data, runNow, itemOf, blobs, start, errors, state };
 }
 // a 10.5 second two-channel sensor signal; k scales the vibration (1: about 0.085 in/s at 1x, OKAY; 4: CALL ACE)
@@ -114,15 +115,17 @@ test('AceVibLive: signal() reads the check, onSilence fires once after a second 
 });
 
 // ---------- 1. close / Back / tap outside while recording ----------
-for (const [how, act] of [['Close', P => P.click('.ace-sheet [data-close]')], ['the phone\'s Back', P => P.w.history.back()], ['a tap outside', P => P.click('.ace-scrim')]]) {
+// Recording runs on the walk itself: Stop, the phone's Back, or leaving the step (a tap on another step of the rail) stop it.
+const said = P => ((P.w.document.querySelector('[data-recmsg]') || {}).textContent || '') + ' ' + P.w.document.querySelector('.ace-live').textContent;
+for (const [how, act] of [['Stop', P => P.click('.rt-bar [data-act="rec-stop"]')], ['the phone\'s Back', P => P.w.history.back()], ['a tap on another step', P => P.click('.rt-rail [data-step="status"]')]]) {
   test(`route: ${how} while recording stops it and saves nothing, even after moving to the next machine`, async () => {
     const P = await load('', { gap: 30 });
     P.start(); P.state.next = sig(); P.click('.rt-bar [data-act="rec10"]');
     await waitFor(() => live(P), 5000, 'recording');
     const before = P.state.chunks;
     act(P); await sleep(150);
-    assert.ok(!P.q('.ace-sheet'), 'sheet closed');
-    assert.match(P.w.document.querySelector('.ace-live').textContent, /Stopped\. Nothing was saved\./);
+    assert.ok(!P.w.document.querySelector('.rt-step.is-rec'), 'the live view is gone');
+    assert.match(said(P), /Stopped\. Nothing was saved\./);
     P.click('.rt-bar [data-act="next"]');
     await sleep(1800);
     assert.ok(P.state.chunks - before < 5, 'the sensor stopped being read');
@@ -142,7 +145,7 @@ test('route: the sensor going quiet stops at once and says to plug it back in', 
   await waitFor(() => /No signal: plug the sensor back in and record again/.test((P.q('[data-recmsg]') || {}).textContent || ''), 4000, 'no signal message');
   assert.ok(Date.now() - t0 < 3500, 'stopped within about a second of the sound stopping, not after the 18 s guard');
   assert.ok(P.q('[data-recmsg]').classList.contains('rt-warn'), 'said in a banner');
-  assert.ok(!P.q('[data-rec]').hidden && !P.q('[data-rec]').disabled, 'Record is ready again');
+  assert.ok(P.q('.rt-bar [data-act="rec10"]') && !P.q('.rt-bar [data-act="rec10"]').disabled, 'Record is ready again');
   assert.ok(!P.itemOf('m1') || !P.itemOf('m1').vib, 'nothing saved');
   P.w.close();
 });
@@ -153,7 +156,7 @@ test('route: Next, Record 10 s, Temperature, Pass: four taps a machine, the stat
   P.start();
   // machine 1: Record 10 s in the bar starts at once (no second tap in the sheet)
   P.state.next = sig(0.5); P.click('.rt-bar [data-act="rec10"]');
-  assert.equal(P.q('.ace-sheet h2').textContent, 'Vibration: SAMPLE Supply fan motor');
+  assert.ok(P.q('.rt-step.is-rec [data-live]') && P.q('.rt-where .nm').textContent === 'SAMPLE Supply fan motor', 'recording on the walk, on SAMPLE Supply fan motor');
   await waitFor(() => P.itemOf('m1') && P.itemOf('m1').vib, 20000, 'reading');
   await sleep(50);
   P.setVal('[data-rd="Temperature"]', '120');
@@ -170,7 +173,9 @@ test('route: Next, Record 10 s, Temperature, Pass: four taps a machine, the stat
   const blob = await P.w.AceStore.blobs.get(it.vib.wav), ab = await new Promise(r => { const fr = new P.w.FileReader(); fr.onload = () => r(fr.result); fr.readAsArrayBuffer(blob); });
   assert.deepEqual(AceVib.readMeta(ab).input, inp, 'same details in the WAV');
   assert.ok(it.vib.t > 0 && /taken/.test(P.q('.rt-vib').textContent), 'the reading has its time');
-  assert.ok(/Vibration grade/.test(P.q('.rt-vib').textContent) && /Machine status/.test(P.q('.rt-machine').textContent), 'the vibration grade and the machine status are named apart');
+  assert.ok(/Vibration grade/.test(P.q('.rt-vib').textContent), 'the reading names the vibration grade');
+  P.click('.rt-rail [data-step="status"]');
+  assert.ok(/Machine status/.test(P.q('.rt-machine').textContent) && !P.w.document.querySelector('.rt-vib'), 'and the machine status has its own step: named apart');
   // machine 2: the tech taps GOOD first; a CALL ACE reading never overrides it, and the walk says what the readings point to
   P.click('.rt-bar [data-act="next"]');
   P.click('[data-act="status"][data-s="OK"]');
@@ -206,12 +211,12 @@ test('route: recording again asks "Replace the reading taken at ...?" and keeps 
   assert.ok(!P.q('.ace-sheet') && P.itemOf('m1').vib.wav === first.wav && P.state.next, 'Cancel: nothing recorded, old reading kept');
   // Replace, then close mid-way: the old reading and recording are still there
   P.click('.rt-bar [data-act="rec10"]'); await sleep(20); P.click('.ace-sheet [data-yes]'); await sleep(20);
-  assert.equal(P.q('.ace-sheet h2').textContent, 'Vibration: SAMPLE Supply fan motor');
-  assert.ok([...P.q('.ace-sheet').querySelectorAll('[aria-pressed="true"]')].map(b => b.textContent).join() === 'H,Magnet', 'remembered chips are already picked');
+  assert.ok(P.q('.rt-step.is-rec [data-live]'), 'recording again on the walk');
   // Replace and finish: the new reading is saved under its own key and only then the old recording goes
   await waitFor(() => P.itemOf('m1').vib.t !== first.t, 20000, 'second reading');
   await sleep(80);
   const second = P.itemOf('m1').vib;
+  assert.ok(second.dir === 'H' && second.mount === 'magnet', 'remembered direction and mounting are used again');
   assert.ok(second.wav && second.wav !== first.wav && /^vib:[\w]+:m1:main:\d+$/.test(second.wav) && second.wav.endsWith(':' + second.t), 'the new recording has its own key, with the spot and the time: ' + second.wav);
   assert.deepEqual(await P.blobs(), [second.wav], 'the old recording was removed after the new one was saved');
   P.w.close();
@@ -224,7 +229,7 @@ test('route: a replacement stopped part way leaves the old reading and recording
   const first = P.itemOf('m1').vib;
   P.state.next = sig(4); P.click('.rt-bar [data-act="rec10"]'); await sleep(20); P.click('.ace-sheet [data-yes]');
   await waitFor(() => live(P), 5000, 'recording');
-  P.click('.ace-sheet [data-close]'); await sleep(1600);
+  P.click('.rt-bar [data-act="rec-stop"]'); await sleep(1600);
   assert.deepEqual(P.itemOf('m1').vib, first, 'old reading untouched');
   assert.deepEqual(await P.blobs(), [first.wav], 'old recording kept');
   P.w.close();

@@ -697,7 +697,7 @@
     if (s.machines.length) {
       const bar = document.createElement('div'); bar.className = 'rt-bar one rw-home';
       bar.innerHTML = run ? '<button class="btn btn-primary" type="button" data-act="resume">Resume route</button>' : `<button class="btn btn-primary" type="button" data-act="start"${list.length ? '' : ' disabled'}>Start route</button>`;
-      bar.addEventListener('click', onClick); main.after(bar);
+      main.append(bar);
     }
   }
 
@@ -786,7 +786,7 @@
         const p = pointFor(it, m, x.id, false), v = p && p.vib, ok = recorded(v), bad = v && !ok, left = missing && i < si && missing.missing.some(y => y.id === x.id) && !bad;
         const g = ok ? (graded(v) ? vibLevel(v.overall, v.twoXoverOneX, m) || 0 : 0) : null;
         return `<button type="button" class="rt-pill rt-spot${ok ? ' done' : ''}${bad || left ? ' warn' : ''}${on ? ' on' : ''}" data-act="spot" data-spot="${esc(x.id)}" aria-pressed="${x.id === sp.id}"${cur}>
-          <span class="n" aria-hidden="true">${ok ? shape(g, 22) : bad || left ? '!' : i + 1}</span><b class="sr">${esc(x.name)}</b><small class="sr"> ${chipLine(m, p)}</small></button>`;
+          <span class="n" aria-hidden="true">${ok ? shape(g, 22) : bad || left ? '!' : i + 1}</span>${ok ? '<span class="sr">✓ </span>' : ''}<b class="sr">${esc(x.name)}</b><small class="sr"> ${chipLine(m, p)}</small></button>`;
       }
       if (x.k === 'checks') {
         const any = otherChecks(run, m, it).some(c => has(it.readings[c.label]));
@@ -863,7 +863,7 @@
   }
   // The answer as a band, the same family as the result screen: who says so, then the level as its shape and its word.
   function bandHtml(n, k, val, cls) {
-    return `<div class="rt-res g${n}${cls || ''}"><div class="rw-btop"><span class="k">${esc(k)}</span>${val ? `<span class="v">${esc(val)} <small>in/s rms</small></span>` : ''}</div>
+    return `<div class="rt-res g${n}${cls || ''}"><div class="rw-btop"><span class="k">${esc(k)}${val ? '<span class="sr">: sensor</span>' : ''}</span>${val ? `<span class="v">${esc(val)} <small>in/s rms</small></span>` : ''}</div>
       <div class="rt-gw"><span class="sr">Vibration grade </span>${shape(n, 30)}${U.level(n)}</div></div>`;
   }
   // The status band: what sets the status now. Repainted by paintStatus without rebuilding the panel.
@@ -902,7 +902,7 @@
     if (step === 'spot') {
       const pt = pointFor(it, m, sp.id, false), again = pt && pt.vib, live = canListen() || isSample(m);
       const busy = st.busy && st.busy.mId === m.id && st.busy.spotId === sp.id;
-      const go = `<div class="rw-goring"><button class="rw-go" data-mo="off" type="button" ${recNow ? 'tabindex="-1" aria-hidden="true"' : `data-act="rec10" aria-label="${esc(recLabel(run, m, it))}"`}${busy ? ' disabled' : ''}><span><b>${live ? 'RECORD' : 'ADD'}</b><small>${!live ? 'WAV FILE' : again ? 'AGAIN' : '10 SECONDS'}</small></span></button></div>`;
+      const go = `<div class="rw-goring"><button class="rw-go" data-mo="off" type="button" ${recNow ? 'tabindex="-1" aria-hidden="true"' : `data-act="rec10" aria-label="${esc(recLabel(run, m, it))}"`}${busy ? ' disabled' : ''}><span><b>${live ? 'Record' : 'Add'}</b> <small>${!live ? 'WAV file' : again ? 'again' : '10 seconds'}</small></span></button></div>`;
       return go + (recNow ? `<button class="btn rt-stop" type="button" data-act="rec-stop"><i aria-hidden="true"></i>Stop <span class="sub">saves nothing</span></button>`
         : `${back}<button class="btn" type="button" data-act="more" aria-haspopup="dialog">More</button>`);
     }
@@ -1476,7 +1476,7 @@
   const depth = () => { try { const d = (history.state || {}).aceWalk; return typeof d === 'number' ? d : -1; } catch (e) { return -1; } };
   function track() {
     try {
-      if (st.view === 'home') { hKey = ''; if (hAt > 0) { const n = hAt; hAt = 0; history.go(-n); } else if (hAt === 0 && depth() === 0) { history.replaceState(null, ''); hAt = -1; } return; }
+      if (st.view === 'home') { hKey = ''; return; }
       const key = [st.view, st.runId, st.mId, st.step, st.spot].join('|'); if (key === hKey) return;
       hKey = key; if (!backing) deeper();
     } catch (e) { /* no history: Back leaves the page */ }
@@ -1487,7 +1487,11 @@
   }
   window.addEventListener('popstate', () => {
     const was = hAt, d = depth(); hAt = d;
-    if (st.view === 'home') { track(); return; }
+    if (st.view === 'home') {   // the walk's leftover entries: passed over at once, so Back leaves as it would have
+      if (U.isOpen && U.isOpen()) U.close();
+      else if (d >= 0) { history.go(-(d + 1)); if (d > 0) setTimeout(() => { if (depth() === d) history.go(-d); }, 200); }   // nothing before this page: at least to its first entry
+      return;
+    }
     if (d > was) return;   // forward
     if (st.rec && !st.rec.done) cancelRec();
     else if (U.isOpen && U.isOpen()) U.close();

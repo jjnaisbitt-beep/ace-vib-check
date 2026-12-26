@@ -2,7 +2,7 @@
 const { launch, open } = require('./lib');
 const fs = require('fs');
 const [name, framedS, mic, W, H, scheme = 'dark'] = process.argv.slice(2);
-const OUT = '/tmp/sc-shots/pack/'; fs.mkdirSync(OUT, { recursive: true });
+const OUT = (process.env.ART_SHOTS || '/tmp/sc-shots/pack/'); fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await launch(mic);
   const { page, app, errors } = await open(b, { framed: framedS === '1', w: +W, h: +H, scheme });

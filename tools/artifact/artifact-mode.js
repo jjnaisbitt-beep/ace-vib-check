@@ -7,7 +7,8 @@
  *  - Sample plant: the first time the store loads, the made-up Valley Foods plant (app/demo/demo.js) is added and opened.
  *  - Microphone: when getUserMedia is refused or missing, a small card says "The mic isn't available here" and offers
  *    "Play a sample reading": the vibration check's own sample (#sampleBtn), or, on the route, a made-up sensor signal fed
- *    through the normal recording path.
+ *    through the normal recording path. On the sample plant either one is that machine's own reading (shared/sample-signal.js),
+ *    so it grades the way the machine's history does. After the first yes, START plays the sample straight away.
  *  - Downloads go through the viewer's downloads capability when it is there, else a normal download, else a short note.
  *  - Print: when the viewer ignores window.print, a soft note.
  *  - Links: folder links (route/) open route/index.html; links outside the app get a short note.
@@ -352,14 +353,60 @@
     });
   }
   function abortErr() { return domErr('AbortError', 'Sample reading instead'); }
-  // A made-up two-channel Digiducer-like signal (channel B at about half the scale of A), played as a live input.
+
+  // ---------- the sample machine's own reading ----------
+  // Which machine and spot a sample is for: the vibration check's open machine (its name and the lit spot chip), or the PM route's
+  // machine on the walk card (AceRoute.st). A.sampleFor() asks AceSampleSignal (shared/sample-signal.js) for that spot's own made-up
+  // reading, which fits the sample plant's history (a CALL ACE machine reads CALL ACE). Off the sample plant it gives null.
+  function context() {
+    const S = window.AceStore; if (!S || typeof S.currentSite !== 'function') return null;
+    let site = null; try { site = S.currentSite(); } catch (e) { return null; }
+    const R = window.AceRoute;
+    if (R && R.st && R.st.mId) {
+      const m = S.machine ? S.machine(R.st.mId) : null; if (!m) return null;
+      const f = S.find ? S.find(m.id) : null, sp = (m.spots || []).find(x => x.id === R.st.spot) || null;
+      return { m, sp, site: (f && f.site) || site };
+    }
+    const chk = document.getElementById('check'), nm = document.getElementById('cName');
+    if (!chk || chk.hidden || !nm) return null;
+    let list = ((site && site.machines) || []).filter(m => (m.name || 'Machine') === nm.textContent);
+    if (list.length !== 1) { const q = new URLSearchParams(location.search).get('m'), f = q && S.find ? S.find(q) : null; if (f && f.machine) list = [f.machine]; }
+    const m = list[0]; if (!m) return null;
+    const on = document.querySelector('#spots .chip.on[data-i]'), sp = on ? (m.spots || [])[+on.getAttribute('data-i')] || null : null;
+    return { m, sp, site };
+  }
+  A.context = context;
+  A.sampleFor = function (o) {
+    o = o || {};
+    const G = window.AceSampleSignal, c = context();
+    if (!G || typeof G.forMachine !== 'function' || !c) return null;
+    try { return G.forMachine(c.m, c.sp, { site: c.site, mode: 'sensor', sr: o.sr, seconds: o.seconds }); } catch (e) { if (window.console) console.warn('Sample reading', e); return null; }
+  };
+  // The vibration check's own sample button asks AceVibLive.sampleSignal({ rpm, sr, seconds }) for a made-up reading. On the sample
+  // plant, answer with that machine's own reading instead (same shape: { sr, chs:[A, B] }); anywhere else, the page's usual one.
+  function wrapLive(v) {
+    if (!v || typeof v !== 'object' || typeof v.sampleSignal !== 'function' || v.sampleSignal.__ace) return;
+    const orig = v.sampleSignal;
+    const w = function (o) { const sig = A.sampleFor(o); return sig && sig.chs && sig.chs.length ? sig : orig.apply(this, arguments); };
+    w.__ace = true; v.sampleSignal = w;
+  }
+  let live;
+  try { Object.defineProperty(window, 'AceVibLive', { configurable: true, enumerable: true, get: () => live, set(v) { live = v; wrapLive(v); } }); } catch (e) {}
+
+  // A two-channel Digiducer-like signal played as a live input, for the PM route (it records through getUserMedia): the route
+  // machine's own sample reading where there is one, else a made-up healthy one. The track is named "Sample sensor (made up)" and
+  // carries aceSample: true, so a page can tell it apart.
   async function sampleStream() {
     const AC = window.AudioContext || window.webkitAudioContext;
-    let ctx; try { ctx = new AC({ sampleRate: 48000 }); } catch (e) { ctx = new AC(); }
+    // The phone's own rate, the same one the page's recording context runs at: a stream passed between two contexts at different
+    // rates can arrive short (Chromium), and the recording then waits for samples that never come.
+    const ctx = new AC();
     try { await ctx.resume(); } catch (e) {}
-    const sr = ctx.sampleRate, secs = 16;
-    let chs;
-    if (window.AceVibLive && AceVibLive.sampleSignal) chs = AceVibLive.sampleSignal({ rpm: 1780, sr, seconds: secs }).chs;
+    const sr = ctx.sampleRate, secs = 14;   // the route skips half a second and keeps 10: room to spare while it starts
+    let chs, sig = A.sampleFor({ sr, seconds: secs });
+    if (sig && sig.chs && sig.chs.length) {
+      chs = sig.chs.map((c, i) => { const l = sig.lead && sig.lead[i]; if (!l) return c; const o = new Float32Array(l.length + c.length); o.set(l); o.set(c, l.length); return o; });
+    } else if (window.AceVibLive && AceVibLive.sampleSignal) chs = AceVibLive.sampleSignal({ rpm: 1780, sr, seconds: secs }).chs;
     else { const n = sr * secs, a = new Float32Array(n), b = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; a[i] = 0.0012 * Math.sin(2 * Math.PI * 29.67 * t) + 0.0004 * Math.sin(2 * Math.PI * 59.3 * t) + 0.0002 * (Math.random() - 0.5); b[i] = a[i] * 1.99; } chs = [a, b]; }
     const n = chs[0].length, buf = ctx.createBuffer(2, n, sr);
     buf.getChannelData(0).set(Float32Array.from(chs[0])); buf.getChannelData(1).set(Float32Array.from(chs[1] || chs[0]));
@@ -369,21 +416,35 @@
     const stream = dest.stream, tr = stream.getAudioTracks()[0];
     if (tr) {
       try { Object.defineProperty(tr, 'label', { value: 'Sample sensor (made up)', configurable: true }); } catch (e) {}
+      try { tr.aceSample = true; } catch (e) {}
       const stop = tr.stop.bind(tr); tr.stop = () => { stop(); try { src.stop(); } catch (e) {} try { ctx.close(); } catch (e) {} };
     }
     return stream;
   }
-  // The vibration check has its own sample reading (labelled SAMPLE, saved nowhere): use it there.
+  // A.sampleHook(): what plays a sample on this page. The vibration check has its own sample reading (labelled SAMPLE, saved nowhere),
+  // started by its sample button; the wrapper above makes it the machine's own reading. A page may set A.sampleHook itself.
   function pageSample() {
     if (typeof A.sampleHook === 'function') return A.sampleHook;
     const b = document.getElementById('sampleBtn');
     if (!b) return null;
     return () => { let n = 0; const go = () => { const c = document.getElementById('check'); if (!b.disabled && !(c && c.classList.contains('busy'))) { b.click(); return; } if (++n < 50) setTimeout(go, 60); }; setTimeout(go, 60); };
   }
+  // The first time, a card says the mic isn't available and offers the sample. Once they said yes, every START plays the sample
+  // straight away, with a short note.
+  // The yes is kept for this visit: sessionStorage, or where the viewer blocks storage, the in-memory localStorage that rides along
+  // in window.name between pages of the frame.
+  const YES = 'ace-artifact-sample-yes';
+  const visit = () => { try { return A.storage === 'memory' ? window.localStorage : window.sessionStorage; } catch (e) { return null; } };
+  let noSample = false;   // the last refusal was on a machine with no sample reading (a machine someone added, on the route)
+  let sampleYes = false; try { sampleYes = !!visit().getItem(YES); } catch (e) {}
   async function fallback(err) {
     A.mic = 'off';
-    const yes = await offer();
-    if (!yes) throw err;
+    // The PM route keeps what it records. A made-up reading may only land on the sample plant, never on a machine someone added.
+    const hook0 = pageSample();
+    noSample = !hook0 && !!window.AceRoute && !A.sampleFor({ seconds: 1 });
+    if (noSample) { note("The mic isn't available here, so this machine can't be recorded. The sample plant's machines play a sample reading.", 6000); throw err; }
+    if (!sampleYes) { const yes = await offer(); if (!yes) throw err; sampleYes = true; try { visit().setItem(YES, '1'); } catch (e) {} }
+    else note('Sample reading. The mic isn\u2019t available here.', 2600);
     const hook = pageSample();
     if (hook) { setTimeout(hook, 0); throw abortErr(); }
     return sampleStream();
@@ -403,7 +464,7 @@
   function soften(el) {
     if (!micDown || !el || el.nodeType !== 1 || el.id === 'aceArtMic') return;
     const t = el.textContent || '';
-    if (t.length < 240 && OFF_RE.test(t.trim()) && !el.children.length) el.textContent = "The mic isn't available here. Tap again for a sample reading.";
+    if (t.length < 240 && OFF_RE.test(t.trim()) && !el.children.length) el.textContent = noSample ? "The mic isn't available here." : "The mic isn't available here. Tap again for a sample reading.";
   }
   function watch() {
     new MutationObserver(ms => { if (!micDown) return; for (const m of ms) { if (m.type === 'characterData') soften(m.target.parentElement); else { soften(m.target); m.addedNodes.forEach(n => { if (n.nodeType === 3) soften(n.parentElement); else if (n.nodeType === 1) { soften(n); n.querySelectorAll && n.querySelectorAll('p,div,span').forEach(soften); } }); } } })

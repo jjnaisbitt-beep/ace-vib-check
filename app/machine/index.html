@@ -14,7 +14,7 @@
   .finding small { display: block; margin-top: 6px; } .finding .over { font-weight: 800; color: var(--alert-ink); }
   .acebox { margin-top: 16px; } .acebox .row { flex-wrap: wrap; gap: 10px; } .acebox svg, .stack svg { flex: none; width: 22px; height: 22px; }
   /* check it (red on a calm machine), then the small tools */
-  .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); gap: 8px; margin-bottom: 24px; } .acts > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
+  .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(3.5rem, 18%), 1fr)); gap: 8px; margin-bottom: 24px; } .acts > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
   .acts .btn { flex-direction: column; gap: 4px; min-height: 64px; min-width: 0; padding: 8px 2px; border-radius: 14px; font-size: .875rem; font-weight: 600; } .acts > .btn { border-color: var(--line-2); }
   .acts .btn svg { flex: none; width: 24px; height: 24px; }
   .acts .main { flex: 1 1 9rem; flex-direction: row; gap: 10px; min-height: 60px; padding: 8px 12px; border-radius: 16px; font-size: 1.0625rem; font-weight: 700; }
@@ -192,12 +192,12 @@
   function renderSpots(m) {
     const el = document.getElementById('spots'), spots = Array.isArray(m.spots) ? m.spots : [];
     if (!spots.length) { el.innerHTML = `<p class="muted">No spots yet. The first check sets them up from the machine type.</p>`; return; }
-    const lim = vibLim(m);
+    const lim = vibLim(m), fx = lastFixed(m);
     el.innerHTML = '<ul class="spots">' + spots.map(s => {
       const last = s.last || null, lv = last ? lvOf(last.level) : 0;
       const pts = (Array.isArray(s.hist) ? s.hist : []).filter(h => h && num(h.val) != null && num(h.t)).map(h => ({ t: num(h.t), v: num(h.val) })), chart = pts.length >= 2;
       const val = !last ? '' : typeof last.val === 'number' ? (chart ? '' : last.val.toFixed(3) + ' in/s') : last.mode === 'mic' ? 'By the phone mic' : last.mode === 'accel' ? 'By the phone motion sensor' : '';
-      const sub = last ? [val, last.t ? AceCards.ago(last.t) : '', s.base ? 'normal saved' : ''].filter(Boolean).join(' \u00b7 ') : '';
+      const sub = last ? [val, last.t ? AceCards.ago(last.t) + (fx && fx.t > last.t ? ', before the fix' : '') : '', s.base ? 'normal saved' : ''].filter(Boolean).join(' \u00b7 ') : '';
       return `<li><div class="sp-top"><b>${esc(s.name || 'Spot')}</b>${AceCards.badge(lv)}</div>${sub ? `<small>${esc(sub)}</small>` : ''}
         ${chart ? spark({ pts, warn: lim.warn, alert: lim.alert, unit: 'in/s', digits: 3, name: (s.name || 'Spot') + ' vibration' }) : ''}</li>`;
     }).join('') + '</ul>';

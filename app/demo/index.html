@@ -17,14 +17,14 @@
   <section class="card demo-hero">
     <img src="demo-plant.svg" alt="Top-down drawing of the sample plant: processing building, boiler house, engine room, cooling tower, cold storage and tank farm" width="1200" height="800">
     <div class="in">
-      <h1>Try it with a sample plant</h1>
-      <p>Valley Foods is a made-up food plant with 12 machines and six months of readings from the PM route, the vibration check and the cost calculator.</p>
+      <h1>Look at a sample plant</h1>
+      <p>Valley Foods is a made-up food plant with 12 machines and six months of made-up readings.</p>
       <p class="muted">It sits next to your own sites and never touches them. A machine you add stays yours, even when the sample goes.</p>
     </div>
   </section>
 
   <div id="actions" class="stack">
-    <button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Load the sample plant</button>
+    <button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Open the sample plant</button>
   </div>
   <p class="muted small" id="msg" role="status"></p>
 
@@ -61,7 +61,7 @@
   function render() {
     const box = $('actions');
     if (window.AceDemo.isLoaded()) {
-      box.innerHTML = '<p class="notice">The sample plant is loaded.</p>' +
+      box.innerHTML = '<p class="notice">The sample plant is on this phone.</p>' +
         '<button class="btn btn-primary btn-lg btn-block" id="openBtn" type="button">Open it</button>' +
         '<button class="btn btn-block" id="resetBtn" type="button">Start it over</button>' +
         '<button class="btn btn-block" id="removeBtn" type="button">Remove sample</button>';
@@ -77,11 +77,11 @@
         await AceDemo.remove(); say(''); render(); done('Sample plant removed.', own);
       };
     } else {
-      box.innerHTML = '<button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Load the sample plant</button>';
+      box.innerHTML = '<button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Open the sample plant</button>';
       $('loadBtn').onclick = async e => {
-        e.currentTarget.disabled = true; say('Loading the sample plant...');
+        e.currentTarget.disabled = true; say('Opening the sample plant...');
         try { await AceDemo.load(); location.href = HUB; }
-        catch (err) { e.currentTarget.disabled = false; say('Could not load the sample: ' + err.message); }
+        catch (err) { e.currentTarget.disabled = false; say('The sample plant did not open: ' + err.message); }
       };
     }
   }

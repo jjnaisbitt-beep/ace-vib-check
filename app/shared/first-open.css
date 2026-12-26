@@ -16,7 +16,7 @@ main[data-fo="first"] > .hello, main[data-fo="first"] > section:not(.fo-host):no
 .fo-say, .fo-get { gap: 8px; } .fo-do { gap: 10px; }
 .fo-art { flex: 1 1 0; min-height: 72px; position: relative; }
 .fo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fo-unread { max-width: 560px; margin: 0 auto 8px; }
+.fo-unread { margin: 0 0 8px; }
 
 /* the answer scale */
 .fo-scale { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr)); gap: 10px 0; margin: 0; padding: 14px 6px 12px; list-style: none;

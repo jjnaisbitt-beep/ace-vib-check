@@ -33,7 +33,7 @@
   #machines, #sites { scroll-margin-top: calc(var(--header-h) + env(safe-area-inset-top) + 4px); }
   .hm-line { display: flex; align-items: center; gap: 4px 10px; min-height: 48px; margin: 0 0 4px 2px; }
   .hm-where { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .9375rem; line-height: 1.3; color: var(--ink-2); }
-  .hm-where b { color: var(--ink); overflow-wrap: anywhere; } .hm-where time { white-space: nowrap; }
+  .hm-where b { text-wrap: balance; color: var(--ink); overflow-wrap: anywhere; } .hm-where time { white-space: nowrap; }
   .hm-mark { display: inline-flex; align-items: center; min-height: 30px; padding: 2px 12px; border: 1.5px dashed var(--control-line); border-radius: 999px; color: var(--ink); font-size: .875rem; font-weight: 700; text-decoration: none; position: relative; }
   .hm-mark::after { content: ''; position: absolute; inset: -9px -4px; }   /* 48 px to the thumb */
   .hm-gear { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -8px; border-radius: 12px; color: var(--ink-2); }
@@ -47,6 +47,7 @@
   .hm-do small { display: block; margin-top: 1px; font-size: .875rem; font-weight: 500; color: var(--ink-2); white-space: nowrap; } .hm-do .btn:has(> i) { padding-bottom: 14px; } .hm-do .late small { color: var(--lv4-ink); font-weight: 700; }
   .hm-do .btn > i { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; background: linear-gradient(var(--ink-2), var(--ink-2)) 0 0 / var(--done) 100% no-repeat var(--line-2); }   /* how far the open route is */
   @container (max-width: 25rem) { .hm-do svg { display: none; } .hm-do .btn { padding: 8px; } }   /* two short buttons side by side: the words need the room */
+  @container (max-width: 21.5rem) { .hm-do .btn { font-size: 1rem; letter-spacing: -.01em; } }
   @container (max-width: 18.4rem) { .hm-do > div { grid-template-columns: minmax(0, 1fr); } .hm-do svg { display: block; } }
 
   .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 2px 10px; }
@@ -60,7 +61,7 @@
   .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
   .search input { padding-left: 44px; min-height: 52px; border-radius: 14px; }
   .hm-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; min-height: 48px; font-weight: 700; }
-  #machines .mc-groups { margin-top: 4px; } #machList:not(:empty) + .btn { margin-top: 12px; }
+  #machines .mc-groups { margin-top: 4px; }
   .hm-sites { list-style: none; margin: 0; padding: 0; }
   .hm-sites li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
   .hm-sites .grow { flex: 1 1 11rem; min-width: 0; } .hm-sites b, .hm-sites small { display: block; overflow-wrap: anywhere; } .hm-sites small { color: var(--muted); }
@@ -108,7 +109,7 @@
       <label class="sr-only" for="q">Search machines</label><input id="q" type="search" placeholder="Search machines" autocomplete="off" enterkeyhint="search"></div>
     <div class="hm-filter" id="filters" role="status" hidden></div>
     <div id="machList"></div>
-    <button class="btn btn-block" type="button" id="csvBtn">Download a spreadsheet of this site</button>
+    <div class="hm-next" id="listNext"><a class="btn" href="report/" id="repBtn"></a><button class="btn" type="button" id="csvBtn">Download a spreadsheet</button></div>
   </section>
 
   <section id="sites" aria-labelledby="sitesH">
@@ -239,7 +240,9 @@
     // Then what to do about them: send the list, or print the report. On the sample plant, the way to a real machine.
     const read = site.machines.some(m => S.condition(m).n);
     $('aceStrip').innerHTML = (need.length ? `<a class="btn" id="sendAce" href="mailto:">${ic('send', 22)}${need.length === 1 ? 'Send this to Ace' : 'Send these to Ace'}</a>` : '') +
-      (read ? `<a class="btn" href="report/">${ic('report', 22)}Report</a>` : '') + (site.demo ? '<button class="btn" type="button" id="goReal">Check a real machine</button>' : '');
+      (read && need.length ? `<a class="btn" href="report/">${ic('report', 22)}Report</a>` : '') + (site.demo ? '<button class="btn" type="button" id="goReal">Check a real machine</button>' : '');
+    $('repBtn').hidden = !read || !!need.length; $('repBtn').innerHTML = ic('report', 22) + 'Report';   // nothing to send: the report button sits under the machines
+    $('attention').hidden = !$('aceStrip').innerHTML;
     if (site.demo) $('goReal').onclick = () => startCheck();
   }
 

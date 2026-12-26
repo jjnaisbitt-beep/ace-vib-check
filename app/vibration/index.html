@@ -175,6 +175,9 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   #res>.resL{grid-column:1}#res>.resR{grid-column:2;position:sticky;top:calc(var(--header-h) + 16px)}
 }
 #res>.resL,#res>.resR{min-width:0}
+/* short phones with a message above START: the message tightens and START steps down, so START and its one link stay above the tabs */
+@media (max-height:760px){.stcard{padding:8px 12px;gap:10px;margin-bottom:var(--s3)}.stcard p{font-size:var(--t-sm)}.stico{width:32px;height:32px}.stico svg{width:18px;height:18px}
+  #check:has(#noMic:not([hidden])){--go-size:clamp(150px,min(46vw,22vh),200px)}#check:has(#noMic:not([hidden])) .stage{padding-top:0;min-height:0}}
 /* tablet portrait: room to spare, so the three steps sit under the chips (as in landscape) and the spot chips grow for a gloved thumb */
 @media (min-width:700px) and (orientation:portrait) and (min-height:900px){
   #check>#howSide{display:block;margin-top:var(--s5);padding:var(--s4) var(--s5);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}

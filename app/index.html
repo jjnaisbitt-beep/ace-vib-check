@@ -142,6 +142,7 @@
   }
   @media (prefers-reduced-motion: reduce) { .press:active { transform: none; } .rise { animation: none; } }
 </style>
+<link rel="stylesheet" href="shared/ace-levels.css">
 </head>
 <body><main class="ace-main home" id="main">
   <div class="hello"><div class="grow"><p class="eyebrow" id="helloDate"></p><h1 id="hello">Hello</h1><p id="helloSub"></p></div>
@@ -199,6 +200,7 @@
 
   <p class="foot"><a href="settings/">Settings and backup</a> · <a href="../accuracy/">What a phone can measure</a></p>
 </main>
+<script src="shared/ace-icons.js"></script>
 <script src="shared/store.js"></script>
 <script src="shared/shell.js" data-page="home" data-title="Home"></script>
 <script src="route/vib.js"></script>
@@ -335,6 +337,7 @@
       <span class="meta">${esc(S.TOOL_NAMES[e.tool] || 'Reading')} · ${when(e.t)}</span></span>${UI.level(e.level)}</a></li>`).join('');
   }
 
+  const pic = m => window.AceIcons ? `<span class="ic-box">${AceIcons.svg(m.type || 'motor', { size: 32 })}</span>` : '';   // the machine's own drawing
   function renderAttention(site) {
     const all = S.attention(site.id), need = all.filter(x => needs(x.cond)), overdue = site.machines.filter(isOverdue);
     $('attCount').textContent = need.length ? need.length + (need.length === 1 ? ' machine' : ' machines') : '';
@@ -343,7 +346,7 @@
       h += '<ul class="list cards att" id="attUl">' + need.slice(0, 8).map(x => {
         const m = x.machine, c = x.cond;
         return `<li class="s${Math.max(c.n, c.over ? c.over.n : 0)}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-          <span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
+          ${pic(m)}<span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
           <span class="right">${UI.level(c)}</span></a></li>`;
       }).join('') + '</ul>';
       if (need.length > 8) h += `<button class="btn btn-ghost btn-block" type="button" id="attMore">See all ${need.length}</button>`;
@@ -394,7 +397,7 @@
     if (!rows.length) { $('machList').innerHTML = `<div class="empty">No machines match. <button class="btn btn-sm btn-ghost" type="button" id="clearF">Show all</button></div>`; $('clearF').onclick = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); }; return; }
     $('machList').innerHTML = `<p class="muted small" style="margin:0 2px 8px">${rows.length} of ${site.machines.length}</p><ul class="list cards" id="machUl">` + rows.map(({ machine: m, cond: c }) =>
       `<li class="s${c.n}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-        <span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
+        ${pic(m)}<span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
         <span class="right">${UI.level(c)}<small>${c.t ? when(c.t) : (isOverdue(m) ? 'overdue' : 'not checked')}</small></span></a></li>`).join('') + '</ul>';
   }
 

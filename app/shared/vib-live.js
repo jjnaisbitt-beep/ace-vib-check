@@ -67,7 +67,7 @@
 
   const CSS = '.acevl{--bg:#121212;--tx:#fff;--dim:#bdbdbd;--trk:#2c2c30;--ln:rgba(255,255,255,.10);--red:#ff2d4f;--warn:#ffcf5c;' +
       'display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top top" "bar bar" "warn warn" "num sig" "meter meter" "mcap mcap" "wvh wvh" "wv wv" "sph sph" "sp sp" "stop stop";' +
-      'column-gap:10px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:18px;padding:12px 14px 12px;margin:10px 0;' +
+      'column-gap:10px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:18px;padding:12px 14px 12px;margin:10px 0;overflow-x:clip;' +
       '--ff:var(--font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);font-family:var(--ff);transition:box-shadow .5s ease,border-color .5s ease;-webkit-user-select:none;user-select:none}' +
     '.acevl.lt{--bg:#fff;--tx:#17181a;--dim:#5f6166;--trk:#e4e5e8;--ln:rgba(0,0,0,.10);--red:#bf1e2e;--warn:#8a5a00;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.06)}' +
     '.acevl-top{grid-area:top;display:flex;align-items:center;gap:8px;font:600 .9rem/1.3 var(--ff);min-height:24px}' +

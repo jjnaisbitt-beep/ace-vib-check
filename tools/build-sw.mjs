@@ -10,7 +10,7 @@ import { join, relative, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MAX_BYTES = 1.5 * 1024 * 1024;              // skip big binaries; they load on demand instead
-const SKIP_DIRS = new Set(['tests', 'test', '__tests__', 'node_modules']);
+const SKIP_DIRS = new Set(['tests', 'test', '__tests__', 'node_modules', 'start']);
 const SKIP_FILES = [/^\./, /\.test\.[cm]?js$/, /\.spec\.[cm]?js$/, /\.map$/, /\.(stl|py|psd|ai|zip|mov|mp4)$/i, /^Thumbs\.db$/i];
 const START = '// <ace-precache>', END = '// </ace-precache>';
 

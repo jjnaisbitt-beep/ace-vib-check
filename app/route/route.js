@@ -536,7 +536,7 @@
       const first = list[0];
       hero = `<section class="card rt-hero"><h1>${esc(S.siteLabel(s))}</h1>
         <div class="rt-meta">${s.id === SAMPLE_ID ? 'Sample plant · ' : ''}${list.length} machine${list.length === 1 ? '' : 's'} on this route${past[0] ? ' · last walked ' + esc(S.ago(past[0].finished)) : ''}</div>${dueHtml(s)}
-        ${first ? `<div class="rt-first"><span class="glyph">${svg('machine', 1.6)}</span><span class="grow"><small>Starts at</small><b>${esc(mName(first))}</b></span></div>` : ''}
+        ${first ? `<div class="rt-first"><span class="glyph">${window.AceIcons ? AceIcons.svg(first.type || 'motor', { size: 28 }) : svg('machine', 1.6)}</span><span class="grow"><small>Starts at</small><b>${esc(mName(first))}</b></span></div>` : ''}
         <button class="btn btn-primary btn-lg btn-block" data-act="start"${list.length ? '' : ' disabled'}>Start route</button></section>`;
     }
     const mRow = (m, i) => {
@@ -677,7 +677,7 @@
   // Who this machine is, at a glance: only on arrival (its first spot, nothing recorded yet) and on Status.
   function aboutHtml(s, run, m) {
     const p = prevOf(s, run, m.id), spec = [m.hp && m.hp + ' HP', m.rpm && m.rpm + ' RPM'].filter(Boolean).map(esc).join(' · ');
-    return `<div class="rt-about rt-mrow"><span class="glyph">${svg('machine', 1.6)}</span><div class="grow"><div class="rt-meta">${[metaLine(m), spec].filter(Boolean).join(' · ')}</div>
+    return `<div class="rt-about rt-mrow"><span class="glyph">${window.AceIcons ? AceIcons.svg(m.type || 'motor', { size: 28 }) : svg('machine', 1.6)}</span><div class="grow"><div class="rt-meta">${[metaLine(m), spec].filter(Boolean).join(' · ')}</div>
       ${p ? `<div class="rt-last"><span class="when">Last route ${esc(fmtDate(p.run.finished))}:</span> ${stTag(p.it.status)}${p.it.action ? ' <span class="act">' + esc(p.it.action) + '</span>' : ''}</div>` : ''}</div>
       <button class="btn btn-sm${m.hp ? '' : ' rt-addhp'}" type="button" data-act="edit-machine" data-id="${esc(m.id)}" data-walk="1" aria-label="${m.hp ? 'Edit machine' : 'Add HP (edit machine)'}">${m.hp ? 'Edit' : 'Add HP'}</button></div>${condHtml(m)}`;
   }

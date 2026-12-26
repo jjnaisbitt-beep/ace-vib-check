@@ -167,6 +167,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.gowrap::before{animation:none}}
 </style>
+<link rel="stylesheet" href="../shared/ace-levels.css">
 </head>
 <body>
 <main class="ace-main" id="vib">
@@ -343,6 +344,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   </section>
   <button class="link" id="setBtn">Vibration settings</button>
 </main>
+<script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
 <script src="../shared/vib-live.js"></script>
@@ -816,7 +818,7 @@ function machineState(m){ let lv = 0, t = 0;
   return { lv, t, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
 // When the PM route last read this machine with the sensor (its route history lines that hold a sensor reading), or 0.
 const routeReadT = m => Math.max(0, ...(m.log || []).filter(e => e && e.tool === 'route' && e.data && (e.data.vib || (Array.isArray(e.data.points) && e.data.points.length))).map(e => e.t || 0));
-const art = (m, n) => { try { return window.AceArt ? `<span class="art">${window.AceArt.thumb(typeOf(m), { level:n, size:52 })}</span>` : ''; } catch(e){ return ''; } };   // the list still works without its drawings
+const art = m => window.AceIcons ? `<span class="ic-box">${AceIcons.svg(typeOf(m), { size:32 })}</span>` : '';   // the list still works without its drawings
 function renderHome(){
   const st = S.currentSite(); D.machines.forEach(ensureSpots);
   $('empty').hidden = D.machines.length > 0; $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
@@ -824,7 +826,7 @@ function renderHome(){
   $('list').hidden = !D.machines.length;
   $('findRow').hidden = D.machines.length < 7;   // a search box only when the list is long
   $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m), c = S.condition(m), n = c.n || ((m.log || []).some(e => e && e.fixed) ? 0 : st.lv);   // the badge is the machine's condition today, the same one every other screen shows
-    return `<li data-find="${esc(((m.name || '') + ' ' + (m.tag || '')).toLowerCase())}"><button class="mcard item m" data-i="${i}" style="--lvc:${n ? LVVAR(n) : 'transparent'}">${art(m, n)}<span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? 'checked ' + esc(fmtDate(st.t)) : routeReadT(m) ? 'checked on the PM route ' + esc(fmtDate(routeReadT(m))) : 'no vibration check yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}${c.over ? ' · <b class="unsent">readings say ' + esc(c.over.label) + '</b>' : ''}${st.unsent ? ' · <b class="unsent">not sent to Ace</b>' : ''}</small></span>${n ? AceUI.level(n) : ''}${CHEV}</button></li>`; }).join('');
+    return `<li data-find="${esc(((m.name || '') + ' ' + (m.tag || '')).toLowerCase())}"><button class="mcard item m" data-i="${i}" style="--lvc:${n ? LVVAR(n) : 'transparent'}">${art(m)}<span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? 'checked ' + esc(fmtDate(st.t)) : routeReadT(m) ? 'checked on the PM route ' + esc(fmtDate(routeReadT(m))) : 'no vibration check yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}${c.over ? ' · <b class="unsent">readings say ' + esc(c.over.label) + '</b>' : ''}${st.unsent ? ' · <b class="unsent">not sent to Ace</b>' : ''}</small></span>${n ? AceUI.level(n) : ''}${CHEV}</button></li>`; }).join('');
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
   filterList(); show('home'); }
 function filterList(){ const q = ($('find').value || '').trim().toLowerCase(); let shown = 0;

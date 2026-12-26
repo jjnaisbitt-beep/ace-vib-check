@@ -1,0 +1,43 @@
+/* Levels as a shape plus the word, never color alone: ring (not checked), disc with check (GOOD), check (OKAY), triangle (WATCH IT),
+   diamond with wrench (FIX SOON), square with handset (CALL ACE). Drawn by CSS from the same drawings as ace-icons.js, so every .lv pill and
+   .dot in the app gets one with no markup change. Link it after ace.css and after a page's own <style>. */
+:root {
+  /* level colors for a shape on a plain card, 3:1 or better in both themes */
+  --lvc0: var(--muted); --lvc1: var(--lv1); --lvc2: #64932A; --lvc3: #B97700; --lvc4: var(--lv4); --lvc5: var(--lv5);
+  --lvs0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.26 14.14A9.5 9.5 0 0 1 18.48 18.95M14.78 21.08A9.5 9.5 0 0 1 9.22 21.08M5.52 18.95A9.5 9.5 0 0 1 2.74 14.14M2.74 9.86A9.5 9.5 0 0 1 5.52 5.05M9.22 2.92A9.5 9.5 0 0 1 14.78 2.92M18.48 5.05A9.5 9.5 0 0 1 21.26 9.86' stroke-width='2.4'/%3E%3C/svg%3E");
+  --lvs1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM8.29 11.31L10.64 13.66L15.85 7.77A1.4 1.4 0 0 1 17.95 9.63L11.75 16.63A1.4 1.4 0 0 1 9.71 16.69L6.31 13.29A1.4 1.4 0 0 1 8.29 11.31Z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+  --lvs2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12.8 9.3 18.5 20.5 6' stroke-width='4.6'/%3E%3C/svg%3E");
+  --lvs3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.46 2.61Q12 -.2 13.54 2.61L22.86 19.59Q24.4 22.4 21.2 22.4L2.8 22.4Q-.4 22.4 1.14 19.59ZM13.4 8.3L13.4 13.6A1.4 1.4 0 0 1 10.6 13.6L10.6 8.3A1.4 1.4 0 0 1 13.4 8.3ZM10.4 18.1a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+  --lvs4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 1.4Q12 -1 14.4 1.4L22.6 9.6Q25 12 22.6 14.4L14.4 22.6Q12 25 9.6 22.6L1.4 14.4Q-1 12 1.4 9.6ZM17.2 9a3.9 3.9 0 0 1-5 4.7l-3 3a1.75 1.75 0 0 1-2.4-2.4l3-3a3.9 3.9 0 0 1 4.7-5l-2.1 2.1.5 2.2 2.2.5z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+  --lvs5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 2.8Q1 1 2.8 1L21.2 1Q23 1 23 2.8L23 21.2Q23 23 21.2 23L2.8 23Q1 23 1 21.2ZM4.56 5.76C6 3.72 7.92 3.6 8.88 5.28L10.44 8.16C11.04 9.36 10.56 10.2 9.36 11.16C10.2 12.84 11.16 13.8 12.84 14.64C13.8 13.44 14.64 12.96 15.84 13.56L18.72 15.12C20.4 16.08 20.28 18 18.24 19.44C14.88 21.72 2.28 9.12 4.56 5.76Z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) { :root { --lvc1: #43A047; --lvc2: var(--lv2); --lvc3: var(--lv3); --lvc4: #F26A1B; } }
+.lv:not(:has(svg)):not(:empty)::before, .ace-app .dot:is([class*="lv"], [class*="L"]) { -webkit-mask: var(--lvs, var(--lvs0)) center / contain no-repeat; mask: var(--lvs, var(--lvs0)) center / contain no-repeat; }
+.lv:not(:has(svg)):not(:empty)::before { content: ''; flex: none; width: 1.15em; height: 1.15em; background: currentColor; }
+.ace-app .dot:is([class*="lv"], [class*="L"]) { width: 16px; height: 16px; border-radius: 0; background: var(--lvc, var(--lvc0)); box-shadow: none; }
+:is(.lv, .dot):is(.lv1, .L1) { --lvs: var(--lvs1); --lvc: var(--lvc1); } :is(.lv, .dot):is(.lv2, .L2) { --lvs: var(--lvs2); --lvc: var(--lvc2); } :is(.lv, .dot):is(.lv3, .L3) { --lvs: var(--lvs3); --lvc: var(--lvc3); }
+:is(.lv, .dot):is(.lv4, .L4) { --lvs: var(--lvs4); --lvc: var(--lvc4); } :is(.lv, .dot):is(.lv5, .L5) { --lvs: var(--lvs5); --lvc: var(--lvc5); }
+.ace-app .chip[aria-pressed="true"]:not(.on) .dot:is([class*="lv"], [class*="L"]) { background: currentColor; }
+/* on the site map's dark chips */
+.sm-chip { --lvc1: #66BB6A; --lvc2: #9CCC65; --lvc3: #E8A100; --lvc4: #F26A1B; --lvc5: #FF5A68; --lvc0: #C9CACD; }
+/* the route's three taps keep their words and get the matching shape */
+.st:is(.s-OK, .s-WATCH, .s-ALERT, .s-NC):not(:has(svg))::before { content: ''; display: inline-block; vertical-align: -.2em; margin-right: 5px; width: 1.15em; height: 1.15em; background: currentColor; -webkit-mask: var(--lvs) center / contain no-repeat; mask: var(--lvs) center / contain no-repeat; }
+.st.s-OK { --lvs: var(--lvs1); } .st.s-WATCH { --lvs: var(--lvs3); } .st.s-ALERT { --lvs: var(--lvs5); } .st.s-NC { --lvs: var(--lvs0); }
+/* the site you are at is not a grade: a plain ring, filled when it is the one */
+.ace-app .ace-sheet [data-s] .dot { width: 12px; height: 12px; border-radius: 50%; background: none; -webkit-mask: none; mask: none; border: 2px solid var(--control-line); }
+.ace-app .ace-sheet [data-s] .dot.lv1 { background: var(--ink); border-color: var(--ink); }
+/* a machine's own picture beside its name */
+.ic { display: block; flex: none; }
+.ic-box { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 13px; background: var(--surface-2); color: var(--ink-2); }
+/* room for the picture on a phone: names stay whole, the level goes under the name on the walk order */
+.mcards { grid-template-columns: minmax(0, 1fr); } .mcard .grow { min-width: 0; } .mcard .grow b { white-space: normal; }
+/* vibration list: picture, name and level on the first line, the small line gets the full width */
+.mlist .mcard { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding-right: 14px; }
+.mlist .mcard .ic-box { grid-row: 1 / span 2; } .mlist .mcard .grow { display: contents; } .mlist .mcard .grow b { grid-column: 2; align-self: end; } .mlist .mcard .lv { grid-column: 3; grid-row: 1; }
+.mlist .mcard .grow small { grid-column: 2 / -1; align-self: start; } .mlist .mcard .chev { display: none; }
+@media (max-width: 479px) {
+  .rt-mrow2 { display: grid !important; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 4px 10px !important; }
+  .rt-mrow2 .num, .rt-mrow2 .crit, .rt-mrow2 .btn { grid-row: 1 / span 2; align-self: center; } .rt-mrow2 .num { grid-column: 1; } .rt-mrow2 .grow { grid-column: 2; grid-row: 1; min-width: 0; } .rt-mrow2 .crit { grid-column: 3; } .rt-mrow2 .btn { grid-column: 4; }
+  .rt-mrow2 .st { grid-column: 2; grid-row: 2; justify-self: start; }
+}
+@media (forced-colors: active) { .lv::before, .ace-app .dot { forced-color-adjust: none; } }

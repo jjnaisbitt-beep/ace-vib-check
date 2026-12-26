@@ -1118,17 +1118,19 @@
       save(); U.close(); render();
     };
   }
+  // Start route asks only who walks it, and only when this phone doesn't know yet (Settings keeps it). The route's name is
+  // today's date; it can be changed on Review.
   function startSheet() {
-    const sh = U.sheet('Start the route', `<form autocomplete="off">
-      <div class="field"><label for="srName">Route name</label><input id="srName" value="${esc('PM route ' + fmtDate(Date.now()))}"></div>
-      <div class="field"><label for="srBy">Done by</label><input id="srBy" value="${esc(S.settings().who || '')}" placeholder="Your name"></div>
-      <button class="btn btn-primary btn-lg btn-block" type="submit">Start</button></form>`);
+    const sh = U.sheet('Who is walking?', `<form autocomplete="off">
+      <div class="field"><label for="srBy">Your name</label><input id="srBy" value="${esc(S.settings().who || '')}" placeholder="Your name" autocomplete="name"></div>
+      <p class="hint" style="margin-top:0">It goes on the report. Asked once on this phone.</p>
+      <button class="btn btn-primary btn-lg btn-block" type="submit">Start route</button></form>`);
     sh.querySelector('form').onsubmit = e => {
       e.preventDefault();
       const by = sh.querySelector('#srBy').value.trim();
       if (by && !S.settings().who) S.setSettings({ who: by });
-      const run = startRun({ name: sh.querySelector('#srName').value.trim() || undefined, by });
-      U.close(); st.view = 'walk'; st.runId = run.id; st.mId = null; render(); window.scrollTo(0, 0);
+      const run = startRun({ by });
+      U.close(); st.view = 'walk'; st.runId = run.id; st.mId = null; st.step = null; st.spot = null; render(); window.scrollTo(0, 0);
     };
   }
   function listSheet(run) {
@@ -1445,13 +1447,13 @@
   }
   function helpSheet() {
     U.sheet('How the PM route works', `<ol style="padding-left:20px;line-height:1.5">
-      <li><b>Set up once per site.</b> Add the machines in the order you walk them and pick the check points you record at each one.</li>
-      <li><b>Start the route.</b> At each machine, tap <b>GOOD</b>, <b>WATCH IT</b>, <b>CALL ACE</b> or <b>Not checked</b>, type the readings, add a note and photos, then tap <b>Next machine</b>. Tapped the wrong one? Tap the right one.</li>
-      <li><b>Vibration.</b> Plug in the USB sensor, put it on the bearing and tap <b>Record 10 s</b> at the bottom, or pick a WAV file. The phone works out the overall in in/s and gives it a vibration grade (GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE). The machine status stays your call: once you tap one, the readings never change it.</li>
-      <li><b>Machines with several spots.</b> Tap <b>Record 10 s</b>, then type the meter reading for that spot: the next spot is picked once the meter is in. No meter? Tap <b>Record 10 s</b> again for the next spot. Typing the meter first works too. Spots are set on the vibration check.</li>
-      <li><b>Side by side with a handheld meter.</b> Type its overall in <b>Meter reading</b>. The sensor never overwrites it, and both go in the spreadsheet.</li>
-      <li><b>Stop any time.</b> Everything saves as you go. Open the page again and it goes straight back to the machine you were at.</li>
-      <li><b>Finish.</b> Write a short summary, tap <b>Finish route</b>, send anything flagged to Ace, then open the Ace report and save it as a PDF.</li></ol>
+      <li><b>Set up once per site.</b> Add the machines in the order you walk them and pick the checks you take at each one.</li>
+      <li><b>One step at a time.</b> Each machine has its spots, then its checks, then its status. The big button at the bottom always says what comes next.</li>
+      <li><b>Record a spot.</b> Plug in the USB sensor, put it on the bearing and tap <b>Record</b>. The wave, the spectrum and the level show live for 10 seconds, then the reading gets its grade: GOOD, OKAY, WATCH IT, FIX SOON or CALL ACE.</li>
+      <li><b>Meter beside it.</b> Type the handheld meter's number on the keypad and tap <b>Save</b>. The sensor never overwrites it. No meter? Tap <b>Skip</b>.</li>
+      <li><b>Status.</b> The readings set it until you tap one. Machine not running? Tap <b>Not running?</b> and pick why.</li>
+      <li><b>Stop any time.</b> Everything saves as you go. Open the page again and it goes straight back to where you were.</li>
+      <li><b>Finish.</b> Review shows what is left and what is flagged. Then open the report, send the flagged machines to Ace and download the data.</li></ol>
       <p class="muted">Readings are screening, not a diagnosis. For anything on WATCH IT or CALL ACE, Ace can review the data and send a tech: <a href="${ACE_TEL}">${ACE_PHONE}</a>.</p>`);
   }
 

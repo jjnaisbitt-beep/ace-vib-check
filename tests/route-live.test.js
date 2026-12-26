@@ -2,7 +2,7 @@
  * a reading is never lost or filed under the wrong machine (close, Back or a tap outside mid-recording = Stop, nothing saved;
  * replacing a reading asks first and keeps the old one until the new one is saved; the sensor going quiet stops at once),
  * the tech's status holds, the meter reading stays apart from the sensor and is exported, the input details are kept,
- * the bar's Record 10 s makes it four taps a machine, and an open route reopens straight away after a reload.
+ * the bar's Record records on the walk itself, and an open route reopens straight away after a reload.
  * Also AceVibLive's onSilence and signal().
  * Run: NODE_PATH=path/to/node_modules node tests/route-live.test.js
  * Signals are made up (AceVibLive.sampleSignal), no customer data.
@@ -151,7 +151,7 @@ test('route: the sensor going quiet stops at once and says to plug it back in', 
 });
 
 // ---------- 7 + 2 + C. four taps, the tech's status holds, input details ----------
-test('route: Next, Record 10 s, Temperature, Pass: four taps a machine, the status set by the readings', async () => {
+test('route: Record, then the checks (Temperature, Pass): the status set by the readings, no status tap', async () => {
   const P = await load('');
   P.start();
   // machine 1: Record 10 s in the bar starts at once (no second tap in the sheet)

@@ -82,6 +82,8 @@ small, .small { font-size: .85rem; } .muted { color: var(--muted); }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 @media (max-width: 380px) { .grid3 { grid-template-columns: 1fr 1fr; } }
 .divider { height: 1px; background: var(--line); margin: 14px 0; border: 0; }
+/* hidden always hides, even on a button or a flex row (a .btn with hidden showed anyway) */
+[hidden] { display: none !important; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 18px; border-radius: 12px;
   border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); font: 600 1rem var(--font); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }

@@ -463,7 +463,7 @@ test('live view: microphone denied stops cleanly, nothing saved, START stays STA
   const p = await open(ph, 'app/vibration/?m=m1', { sensor: true, deny: true });
   click(p, '#goBtn'); await sleep(100);
   assert.ok(p.$('live').hidden && !p.$('live').children.length, 'live view gone'); assert.ok(!p.$('how').hidden);
-  assert.equal(p.$('goBtn').textContent, 'START'); assert.ok(!p.$('goBtn').disabled); assert.match(p.$('noMic').textContent, /Microphone access is off/); assert.ok(!p.$('pickLink').hidden);
+  assert.equal(p.$('goBtn').textContent, 'START'); assert.ok(!p.$('goBtn').disabled); assert.match(p.$('noMic').textContent, /Microphone access is off/); assert.ok(!p.$('pickLink').hidden !== !p.$('sampleBtn').hidden, 'one way forward besides START: the sample reading or a saved recording');
   assert.ok(p.$('res').hidden); assert.ok(!data(ph).sites[0].machines[0].spots[0].hist, 'no history'); assert.deepEqual(await blobKeys(ph), []);
   p.clean(); p.close();
   const r = await open(ph, 'app/route/?m=m1', { sensor: true, deny: true });

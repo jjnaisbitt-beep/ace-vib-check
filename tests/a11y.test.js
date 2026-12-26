@@ -187,7 +187,7 @@ test('toast: one polite live region holds every toast', async () => {
   const live = d.querySelectorAll('[aria-live]'); assert.equal(live.length, 1, 'one live region');
   assert.equal(live[0].getAttribute('aria-live'), 'polite'); assert.equal(live[0].getAttribute('role'), 'status');
   w.AceUI.toast('Saved'); w.AceUI.toast('Saved again');
-  const t = d.querySelectorAll('.ace-live .ace-toast'); assert.equal(t.length, 2);
+  const t = d.querySelectorAll('.ace-live .ace-toast'); assert.equal(t.length, 1, 'one toast at a time: the new one takes the old one\'s place');
   assert.equal(d.querySelector('.ace-toast:last-of-type').textContent, 'Saved again');
   p.assertClean('toast');
 });

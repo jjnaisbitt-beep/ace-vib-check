@@ -110,7 +110,11 @@ async function check(p, sig) {
   // Changed on purpose in round 4: from WATCH IT up the last sentence says what Ace will check (no instructions to act on), OKAY says
   // "Nothing to do.", and the details note a one-channel scale. Checked in their own tests; the comparison takes them out.
   const nextFree = v => v.replace(/ (Recommendation|What Ace will check): .*$/, ' [next step]');
-  return Object.defineProperty({ word: t('rWord'), num: t('rNum'), hear: ratioFree(t('rHear')), why: nextFree(t('rWhy').replace(/^Don't open guards or touch a running machine\. Ace will review this\. /, '')), detail: ratioFree(t('rDetail')).replace(' · scale not confirmed (one channel)', ''), ref: t('rRef').replace(/^(ISO 10816-1 vibration zones for small machines|Small machine zones in the older ISO 10816-1, now replaced by ISO 20816-1)\./, 'ISO zones.'), match: t('rMatch').replace(/It is not a guarantee.*$/, ''), say: t('rSay').replace('Nothing to do yet.', 'Nothing to do.'), warn: p.$('rMic').hidden ? '' : t('rMic') }, 'rawWhy', { value: t('rWhy'), enumerable: false });
+  // Changed on purpose in the showcase (critics S8): no percent match. "Strong match for X (95%)." is now "Looks most like X.",
+  // "Possible match for X (60%)." is "Could be X.", and the pattern box names the top two without numbers. Compared by name.
+  const patFree = v => v.replace(/^(?:Strong|Looks most like)(?: match for)? (.+?)(?: \(\d+%\))?\. /, '[likely $1] ').replace(/^(?:Possible|Could be)(?: match for)? (.+?)(?: \(\d+%\))?\. /, '[maybe $1] ');
+  const patNames = () => [...p.$('rMatch').querySelectorAll('.mrow > span:not(.mbar)')].slice(0, 2).map(e => e.textContent).join(' | ');
+  return Object.defineProperty({ word: t('rWord'), num: t('rNum'), hear: patFree(ratioFree(t('rHear'))), why: nextFree(t('rWhy').replace(/^Don't open guards or touch a running machine\. Ace will review this\. /, '')), detail: ratioFree(t('rDetail')).replace(' · scale not confirmed (one channel)', ''), ref: t('rRef').replace(/^(ISO 10816-1 vibration zones for small machines|Small machine zones in the older ISO 10816-1, now replaced by ISO 20816-1)\./, 'ISO zones.'), match: patNames(), say: t('rSay').replace('Nothing to do yet.', 'Nothing to do.'), warn: p.$('rMic').hidden ? '' : t('rMic') }, 'rawWhy', { value: t('rWhy'), enumerable: false });
 }
 const store = p => JSON.parse(p.w.localStorage.getItem('ace-reliability-v1'));
 
@@ -141,7 +145,7 @@ test('sensor: 2x-dominant fan motor gives the same result on both pages (FIX SOO
   const v = parseFloat(b.num); assert.ok(v >= 0.11 && v <= 0.18, 'overall ' + b.num);
   assert.match(b.hear, /at 2x running speed/);
   assert.match(b.ref, /^Source: /);
-  assert.match(b.match, /Pattern match/);
+  assert.ok(b.match.length > 0, 'a pattern is named'); assert.doesNotMatch(N.$('rMatch').textContent, /\d+\s*%/, 'no percent match on screen');
   sensorNew = b; ctx.note(`${b.word} ${b.num}; ${b.detail}`); ctx.note(b.hear);
 });
 
@@ -229,7 +233,7 @@ test('Send to Ace falls back to an email link to the address in settings', async
   // no name yet: the first tap asks for it once, in the field above the button
   N.$('sendBtn').click(); await sleep(20);
   assert.ok(N.$('sendHelp').hidden, 'nothing sent before the name is asked'); assert.ok(!N.$('whoRow').hidden); assert.equal(N.w.document.activeElement, N.$('rWho'));
-  assert.match(N.$('sendNote').textContent, /send it to j\.naisbitt@aceelectricmotor\.com \(the address is copied/);
+  assert.match(N.$('sendNote').textContent, /Goes to j\.naisbitt@aceelectricmotor\.com from your email app \(the address is copied/);
   N.$('rWho').value = 'Sample Tech'; N.$('sendBtn').click(); await sleep(20);
   assert.equal(N.w.AceStore.settings().who, 'Sample Tech', 'the name is kept for next time');
   assert.ok(!N.$('sendHelp').hidden);
@@ -437,8 +441,11 @@ test('microphone blocked: a clear message above START, START stays START, and a 
   assert.equal(P.$('goBtn').textContent, 'START'); assert.ok(!P.$('goBtn').disabled);
   assert.match(P.$('how').textContent, /Tap START/);
   assert.ok(P.$('noMic').compareDocumentPosition(P.$('goBtn')) & 4, 'the explanation is above the button');
-  assert.ok(!P.$('pickLink').hidden && P.$('pickLink').className === 'link', 'opening a saved recording is a small link');
-  let picked = 0; P.$('pick').click = () => { picked++; }; P.$('pickLink').click(); assert.equal(picked, 1, 'the link opens the file chooser');
+  // One way forward besides START (showcase, polish 05-states): the sample reading here; a saved recording opens from the "..." menu
+  // (and from the small link where no sample is offered).
+  assert.ok(!P.$('sampleBtn').hidden && P.$('pickLink').hidden, 'one small link under START: the sample reading');
+  assert.equal(P.$('goBtn').dataset.sub, 'TRY AGAIN');
+  let picked = 0; P.$('pick').click = () => { picked++; }; P.$('morePick').click(); assert.equal(picked, 1, '"Check a saved recording" in the ... menu opens the file chooser');
   P.$('goBtn').click(); await sleep(50); assert.equal(picked, 1, 'START tries the microphone again, not the file chooser');
   assert.equal(P.$('goBtn').textContent, 'START');
 });
@@ -503,7 +510,7 @@ test('WATCH IT: big Send to Ace, Done plain, no Call Ace', async () => {
   assert.equal(N.$('sendBtn').parentNode, N.$('rAct'), 'WATCH IT: Send to Ace sits right under the result band');
   assert.ok(N.$('rBox').compareDocumentPosition(N.$('sendBtn')) & 4, 'under the band');
   ['rHear', 'rWhy', 'rRef', 'rMatch', 'rTrend'].forEach(id => assert.ok(N.$('sendBtn').compareDocumentPosition(N.$(id)) & 4, 'Send to Ace comes before ' + id));
-  assert.ok(N.$('rMatch').textContent.match(/\d+%/) || true, 'pattern match keeps its percentage');
+  assert.doesNotMatch(N.$('rMatch').textContent, /\d+\s*%/, 'the pattern is named in words, with no percent (critics S8)');
 });
 test('FIX SOON and CALL ACE: big Send to Ace plus Call Ace (tel:+12094646428)', async () => {
   N.$('doneBtn').click(); await addMachine(N, 'Bad motor', 'motor', 1730); setMode(N, 'sensor');
@@ -513,11 +520,17 @@ test('FIX SOON and CALL ACE: big Send to Ace plus Call Ace (tel:+12094646428)', 
   assert.equal(N.$('callBtn').getAttribute('href'), 'tel:+12094646428'); assert.match(N.$('callBtn').textContent, /Call Ace \(209\) 464-6428/);
   N.$('againBtn').click();
   b = await check(N, scaled(sensorSignal(), 2));
-  assert.equal(b.word, 'CALL ACE'); assert.ok(!N.$('callBtn').hidden); assert.equal(N.$('sendBtn').className, 'big');
+  // CALL ACE (showcase ruling): Call Ace first, as a white button inside the red card; then Send to Ace, outlined. Never two red buttons.
+  assert.equal(b.word, 'CALL ACE'); assert.ok(!N.$('callBtn').hidden); assert.equal(N.$('sendBtn').className, 'plain');
+  assert.equal(N.$('callBtn').className, 'lvcall'); assert.ok(N.$('rBox').contains(N.$('callBtn')), 'Call Ace sits in the CALL ACE card');
+  assert.equal(N.w.document.querySelectorAll('#res .big:not([hidden])').length, 0, 'no red button beside the red card');
   assert.match(N.$('sendNote').textContent, /machine's name, your name and its past readings/);
-  assert.ok(N.$('sendBtn').compareDocumentPosition(N.$('callBtn')) & 4, 'Call Ace right after Send to Ace');
-  assert.ok(N.$('callBtn').compareDocumentPosition(N.$('rHear')) & 4 && N.$('rAct').contains(N.$('callBtn')), 'CALL ACE: Call Ace above the explanation too');
-  assert.match(N.$('rMatch').textContent, /\d+%/, 'pattern match percentage kept');
+  assert.ok(N.$('callBtn').compareDocumentPosition(N.$('sendBtn')) & 4, 'Send to Ace right after Call Ace');
+  assert.ok(N.$('sendBtn').compareDocumentPosition(N.$('rHear')) & 4 && N.$('rAct').contains(N.$('sendBtn')), 'CALL ACE: Send above the explanation too');
+  assert.doesNotMatch(N.$('rMatch').textContent, /\d+\s*%/, 'no percent match (critics S8)');
+  // back to FIX SOON: Call Ace leaves the card and is a plain button again
+  N.$('againBtn').click(); b = await check(N, sensorSignal());
+  assert.equal(b.word, 'FIX SOON'); assert.equal(N.$('callBtn').className, 'plain call'); assert.ok(!N.$('rBox').contains(N.$('callBtn')));
   // more than double the last reading: "N times higher", not "up 1100%"
   N.$('againBtn').click();
   b = await check(N, scaled(sensorSignal(), 6));

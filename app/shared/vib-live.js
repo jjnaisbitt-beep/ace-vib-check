@@ -67,26 +67,29 @@
 
   const CSS = '.acevl{--bg:#121212;--tx:#fff;--dim:#bdbdbd;--trk:#2c2c30;--ln:rgba(255,255,255,.10);--red:#ff2d4f;--warn:#ffcf5c;' +
       'display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top top" "bar bar" "warn warn" "num sig" "meter meter" "mcap mcap" "wvh wvh" "wv wv" "sph sph" "sp sp" "stop stop";' +
-      'column-gap:10px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:18px;padding:12px 14px 12px;margin:10px 0;' +
+      'container-type:inline-size;column-gap:10px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:18px;padding:12px 14px 12px;margin:10px 0;' +
       '--ff:var(--font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);font-family:var(--ff);transition:box-shadow .5s ease,border-color .5s ease;-webkit-user-select:none;user-select:none}' +
     '.acevl.lt{--bg:#fff;--tx:#17181a;--dim:#5f6166;--trk:#e4e5e8;--ln:rgba(0,0,0,.10);--red:#bf1e2e;--warn:#8a5a00;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.06)}' +
-    '.acevl-top{grid-area:top;display:flex;align-items:center;gap:8px;font:600 .9rem/1.3 var(--ff);min-height:24px}' +
-    '.acevl-tag{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.acevl-top{grid-area:top;display:flex;align-items:center;gap:8px;font:600 .9rem/1.3 var(--ff);min-height:24px;min-width:0}' +
+    '.acevl-tag{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-weight:700;overflow:hidden;white-space:nowrap}'+
+    '.acevl-tag b{font:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}.acevl-verb{flex:none}' +
     '.acevl-tag::before{content:"";flex:none;width:10px;height:10px;border-radius:5px;background:var(--red);box-shadow:0 0 0 0 var(--red);animation:acevl-rec 1.6s ease-out infinite}' +
     '.acevl.idle .acevl-tag::before,.acevl.done .acevl-tag::before{animation:none;background:var(--dim)}' +
-    '.acevl-left{flex:none;color:var(--dim);font-variant-numeric:tabular-nums;font-weight:600}' +
+    '.acevl-left{flex:none;color:var(--dim);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}' +
     '.acevl-bar{grid-area:bar;height:3px;border-radius:2px;background:var(--trk);overflow:hidden;margin:8px 0 10px}' +
     '.acevl-bar i{display:block;height:100%;width:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s linear}' +
     '.acevl.idle .acevl-bar i{width:30%;animation:acevl-wait 1.2s ease-in-out infinite;transform:none}' +
-    '.acevl-sig{grid-area:sig;align-self:start;justify-self:end;display:flex;align-items:center;gap:6px;margin:6px 0 0;font:600 .8rem/1.25 var(--ff);color:var(--dim);white-space:nowrap}' +
+    '.acevl-sig{grid-area:sig;align-self:start;justify-self:end;display:flex;align-items:center;gap:6px;margin:8px 0 0;font:600 .8rem/1.25 var(--ff);color:var(--dim);white-space:nowrap;text-align:right}'+
+    '.acevl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.acevl.done .acevl-verb{display:none}.acevl-sig .l2{display:block;font-weight:500}.acevl-sig .l1{display:block}' +
     '.acevl-sig::before{content:"";flex:none;width:8px;height:8px;border-radius:4px;background:var(--dim);opacity:.7}' +
     '.acevl-sig.ok::before{background:var(--tx);opacity:1}' +
     '.acevl-sig.bad{grid-area:warn;justify-self:stretch;white-space:normal;text-align:left;font-size:.95rem;font-weight:700;color:var(--warn);background:rgba(255,207,92,.10);border:1px solid rgba(255,207,92,.35);border-radius:12px;padding:8px 10px;margin:0 0 8px}' +
     '.acevl.lt .acevl-sig.bad{background:#fff6e0;border-color:#e8c26b}' +
     '.acevl-sig.bad::before{width:10px;height:10px;border-radius:5px;background:var(--warn);opacity:1}' +
-    '.acevl-num{grid-area:num;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;min-width:0}' +
+    '.acevl-num{grid-area:num;display:flex;flex-direction:column;align-items:flex-start;min-width:0}' +
     '.acevl-val{font:800 2.6rem/1.05 var(--ff);letter-spacing:-.01em;font-variant-numeric:tabular-nums}' +
-    '.acevl-unit{font:600 .95rem/1.2 var(--ff);color:var(--dim)}' +
+    '.acevl-unit{font:600 .85rem/1.2 var(--ff);color:var(--dim);white-space:nowrap}'+
+    '@container (max-width:300px){.acevl-val{font-size:2.25rem}.acevl-top{font-size:.85rem}}' +
     '.acevl-meter{grid-area:meter;position:relative;height:30px;margin:6px 0 0}' +
     '.acevl-zones{position:absolute;left:0;right:0;top:9px;height:12px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}' +
     '.acevl-zones i{border-radius:3px;background:var(--trk);transition:background-color .35s ease,opacity .4s ease}' +
@@ -180,7 +183,16 @@
     const q = s => el.querySelector(s);
     const sigEl = q('.acevl-sig'), leftEl = q('.acevl-left'), barI = q('.acevl-bar i'), barEl = q('.acevl-bar'), valEl = q('.acevl-val'),
       fillEl = q('.acevl-fill'), ndlEl = q('.acevl-ndl'), wrEl = q('.acevl-wr'), srEl = q('.acevl-sr'), mcap = q('.acevl-mcap').children;
-    q('.acevl-tag').textContent = o.label || (mode === 'mic' ? 'Listening' : 'Recording');
+    // The label's leading "Recording" / "Listening" is its own part: a narrow card (a 360 phone, the route's inner card) drops it,
+    // since the pulsing dot already says so, and the machine and spot keep the room. Never wraps; a very long name ends in "...".
+    (function setTag(label) { const tag = q('.acevl-tag'), m0 = /^(Recording|Listening)(\s*·\s*|\s+)(.+)$/.exec(label);
+      tag.textContent = '';
+      if (m0) { const v = doc.createElement('span'); v.className = 'acevl-verb'; v.textContent = m0[1] + (m0[2].trim() ? ' · ' : ' '); tag.appendChild(v); }
+      const b = doc.createElement('b'); b.textContent = m0 ? m0[3] : label; tag.appendChild(b); tag.title = label;
+    })(o.label || (mode === 'mic' ? 'Listening' : 'Recording'));
+    // drop the verb only when the name would otherwise be cut (checked again when the card changes size)
+    function fitTag() { const v = q('.acevl-verb'), b = q('.acevl-tag b'); if (!v || !b) return; v.style.display = '';
+      if (b.scrollWidth > b.clientWidth + 1) v.style.display = 'none'; }
     if (showLevel) { q('.acevl-unit').textContent = mode === 'mic' ? 'dB sound, so far' : 'in/s rms, so far';
       mcap[0].textContent = mode === 'mic' ? 'Sound, not vibration' : 'Level so far'; mcap[1].textContent = mode === 'mic' ? '' : 'Graded at the end'; }
     let fTopSensor = viewTop(o.rpm, o.sr);
@@ -462,7 +474,11 @@
       if (micIn) return;
       const c0 = silent ? NO_SIGNAL : sigCheck();
       const t = c0.key === 'ok' && found ? 'Signal good · sensor found' : c0.text, cl = 'acevl-sig ' + (c0.key === 'ok' ? 'ok' : 'bad');
-      if (t !== lastSig || sigEl.className !== cl) { lastSig = t; sigEl.textContent = t; sigEl.className = cl; }
+      if (t !== lastSig || sigEl.className !== cl) { lastSig = t; sigEl.className = cl;
+        // "Signal good · sensor found" sits as two short lines beside the number, so it never wraps or pushes the number
+        const parts = c0.key === 'ok' ? t.split(' · ') : [t];
+        if (parts.length === 2) { sigEl.textContent = ''; const box = doc.createElement('span'); parts.forEach((x, i) => { const sp2 = doc.createElement('span'); sp2.className = 'l' + (i + 1); if (i) { const sep = doc.createElement('span'); sep.className = 'acevl-sr'; sep.textContent = ' · '; sp2.appendChild(sep); } sp2.appendChild(doc.createTextNode(x.charAt(0).toUpperCase() + x.slice(1))); box.appendChild(sp2); }); sigEl.appendChild(box); }
+        else sigEl.textContent = t; }
     }
     // signal check on the last half second of the channel in use
     function sigCheck() {
@@ -481,7 +497,7 @@
       if (!force && --sizeCheck > 0 && szW) return;
       sizeCheck = 30;
       szW = size(wv, 340, 110); const g2 = size(wvg, 340, 110); szG = g2; szS = size(sp, 340, 150);
-      if (szW.changed || g2.changed) { gridKey = ''; }
+      if (szW.changed || g2.changed) { gridKey = ''; try { fitTag(); } catch (e) { /* words only */ } }
     }
     function frame(eased) {
       if (dead || done) return;

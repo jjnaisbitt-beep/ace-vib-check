@@ -71,6 +71,11 @@ small, .small { font-size: .85rem; } .muted { color: var(--muted); }
 .ace-header .title { margin: 0 auto 0 0; line-height: 1.2; font-weight: 800; font-size: var(--t-lg); letter-spacing: -.015em; white-space: nowrap; flex: 0 0 auto; min-width: 0; }
 .ace-header .title small { display: block; font-weight: 500; color: var(--muted); font-size: .75rem; letter-spacing: 0; }
 @media (max-width: 479px) { .ace-header .title small { display: none; } }   /* the logo already says Ace */
+/* a very narrow phone or large text: the title steps down a size, then to its short form (shell.js fitChip); never "Vibration c..." */
+.ace-header .title .t-short { display: none; }
+.ace-header .title.tight { font-size: var(--t-md); letter-spacing: -.02em; }
+.ace-header .title.short .t-short { display: inline; }
+.ace-header .title.short .t-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .site-chip { flex: 0 1 auto; min-width: var(--tap); max-width: 56%; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 12px; border-radius: 999px;
   border: 1px solid var(--control-line); background: var(--surface-2); color: var(--ink); font: 700 .85rem var(--font); cursor: pointer; overflow: hidden;
   transition: background var(--dur-ui) var(--ease-out), transform var(--dur-tap) var(--ease-out); }

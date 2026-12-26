@@ -516,7 +516,7 @@ test('FIX SOON and CALL ACE: big Send to Ace plus Call Ace (tel:+12094646428)', 
   assert.equal(b.word, 'CALL ACE'); assert.ok(!N.$('callBtn').hidden); assert.equal(N.$('sendBtn').className, 'big');
   assert.match(N.$('sendNote').textContent, /machine's name, your name and its past readings/);
   assert.ok(N.$('sendBtn').compareDocumentPosition(N.$('callBtn')) & 4, 'Call Ace right after Send to Ace');
-  assert.ok(N.$('callBtn').compareDocumentPosition(N.$('rHear')) & 4 && N.$('callBtn').parentNode === N.$('rAct'), 'CALL ACE: Call Ace above the explanation too');
+  assert.ok(N.$('callBtn').compareDocumentPosition(N.$('rHear')) & 4 && N.$('rAct').contains(N.$('callBtn')), 'CALL ACE: Call Ace above the explanation too');
   assert.match(N.$('rMatch').textContent, /\d+%/, 'pattern match percentage kept');
   // more than double the last reading: "N times higher", not "up 1100%"
   N.$('againBtn').click();
@@ -550,7 +550,7 @@ test('Add a machine has a Tag field; the tag is saved on the shared machine and 
 });
 test('dark mode text uses the -ink tokens; no faded text on level colors', async () => {
   const src = fs.readFileSync(NEW_PAGE, 'utf8');
-  assert.match(src, /\.link\{[^}]*color:var\(--accent-ink\)/); assert.match(src, /\.seg button\{[^}]*color:var\(--accent-ink\)/);
+  assert.match(src, /\.link\{[^}]*color:var\(--accent-ink\)/);   // the Sensor / Phone mic switch is now the quiet ace.css .seg2 in the How sheet
   assert.match(src, /\.danger\{color:var\(--alert-ink\)/); assert.match(src, /\.plain\{[^}]*border:1px solid var\(--control-line\)/);
   assert.doesNotMatch(src, /\.result \.(where|num)\{[^}]*opacity/);
   assert.deepEqual(N.errors, [], 'no console errors through the new tests');

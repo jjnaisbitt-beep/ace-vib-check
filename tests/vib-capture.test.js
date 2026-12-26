@@ -122,7 +122,9 @@ test('live view draws while it records, with seconds left and a signal check, an
   await waitFor(() => A.$('live') && !A.$('live').hidden && /s left/.test(A.$('live').textContent), 5000, 'live panel with seconds left');
   const mid = A.$('live').textContent;
   assert.ok(A.$('how').hidden, 'the how-to steps make room for the live view');
-  assert.ok(!LEVEL_WORDS.test(mid) && !/in\/s rms|\d\.\d{3} in\/s/.test(mid), 'no level or overall number while recording: ' + mid);
+  // Showcase: the running number may show while it records (live data); a level word or a grade colour may not, until the end.
+  assert.ok(!LEVEL_WORDS.test(mid), 'no level word while recording: ' + mid);
+  assert.ok(![...A.$('live').querySelectorAll('*')].some(el => /var\(--lv[1-5]/.test(el.getAttribute('style') || '')), 'no grade colour while recording');
   await waitFor(() => /Signal good/.test(A.$('live').textContent), 5000, 'signal check says good');
   const sig = A.$('live').querySelector('.acevl-sig');
   assert.ok(sig && sig === A.$('live').querySelector('.acevl').firstElementChild, 'the signal check is the first line of the live panel');
@@ -316,14 +318,23 @@ test('Stop in the live panel ends the reading, saves nothing and goes back to re
   assert.deepEqual(P.errors, []);
 });
 
-test("sensor mode: the phone's own microphone is called out during the recording", async () => {
+test("sensor mode: the phone's own microphone is called out during the recording, after the channel check, not from its name alone", async () => {
+  // one channel and a phone label: the phone's own microphone answered
   const P = await load('', { gap: 30, label: 'iPhone Microphone' });
   await addMachine(P, 'Wrong input motor', 1780);
-  P.state.next = sensorSig(); P.$('goBtn').click();
+  const s1 = sensorSig(); P.state.next = { sr: s1.sr, x: s1.x }; P.$('goBtn').click();
   await waitFor(() => /s left/.test(P.$('live').textContent), 5000, 'recording');
-  await sleep(400);
-  assert.match(P.$('live').querySelector('.acevl-sig').textContent, /phone's own microphone, not the sensor/);
+  await waitFor(() => /phone's own microphone, not the sensor/.test(P.$('live').querySelector('.acevl-sig').textContent), 3000, 'phone mic called out');
   await waitFor(() => !P.$('res').hidden, 20000, 'result');
+  // two channels in the sensor's 1.99 ratio are the sensor, whatever the input's name says (some phones name a USB input oddly)
+  const Q = await load('', { gap: 30, label: 'iPhone Microphone' });
+  await addMachine(Q, 'Odd name motor', 1780);
+  Q.state.next = sensorSig(); Q.$('goBtn').click();
+  await waitFor(() => /s left/.test(Q.$('live').textContent), 5000, 'recording');
+  await sleep(1200);
+  assert.doesNotMatch(Q.$('live').querySelector('.acevl-sig').textContent, /phone's own microphone/, 'no phone mic banner for the sensor\'s two channels');
+  await waitFor(() => !Q.$('res').hidden, 20000, 'result');
+  assert.notEqual(Q.$('rWord').textContent, 'NOT GRADED', 'graded as the sensor');
 });
 
 test('PM route: Record 10 seconds shows the live view while recording, then the reading', async () => {
@@ -466,7 +477,7 @@ test('no HP on the machine: the result says the strictest limits were used; Add 
   await addMachine(p, 'Sample no-HP motor', 1780);
   const s = sensorSig(), big = { sr: s.sr, x: s.x.map(v => v * 4), x2: s.x2.map(v => v * 4) };
   await reading(p, big);
-  assert.notEqual(p.$('rWord').textContent, 'GOOD'); assert.ok(!p.$('rHp').hidden); assert.match(p.$('rHp').textContent, /Size \(HP\) not set, so this may read high\. Add HP/);
+  assert.notEqual(p.$('rWord').textContent, 'GOOD'); assert.ok(!p.$('rHp').hidden); assert.match(p.$('rHp').textContent, /No HP set, may read high · Add HP/);
   p.$('rHpBtn').click(); assert.ok(!p.$('edit').hidden, 'edit screen'); p.$('eHp').value = '50';
   p.$('editForm').dispatchEvent(new p.w.Event('submit', { cancelable: true })); await waitFor(() => !p.$('check').hidden, 3000, 'check');
   await reading(p, big);

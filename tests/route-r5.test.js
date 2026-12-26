@@ -342,7 +342,7 @@ test('R6: direction and mounting come from each spot, and a tap is remembered fo
   const b = await P.record(sig(1), 'm1', 'b');
   assert.equal(b.vib.dir, 'A'); assert.ok(!b.vib.mount);
   // spot C: tap H and Magnet in the sheet, for C only
-  P.click('.rt-spot[data-spot="c"]'); P.click('.rt-vib [data-act="vib"]'); await sleep(10);
+  P.click('.rt-spot[data-spot="c"]'); P.click('[data-act="vib"]'); await sleep(10);
   assert.equal(P.q('.ace-sheet [data-dir="H"]').getAttribute('aria-pressed'), 'false', 'the machine-wide H is not C\'s');
   P.click('.ace-sheet [data-dir="H"]'); P.click('.ace-sheet [data-mount="magnet"]');
   P.state.next = sig(1); P.click('.ace-sheet [data-rec]');

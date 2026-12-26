@@ -10,11 +10,11 @@
 const STEP_OF = [
   [/data-act="status"|data-act="next"|\.rt-bar \[data-act="review"\]|\[data-hint\]|#rtNc|\[data-nc\]|#rtNotes|#rtAction|data-act="photo"|\[data-thumbs\]|data-act="record-it"/, 'status'],
   [/data-rd=|data-act="pf"|\.rt-readings|data-last=/, 'checks'],
-  [/#rtMeter|for="rtMeter|\.rt-meter|data-side|data-act="meter-save"|data-act="skip"/, 'meter'],
+  [/#rtMeter|for="rtMeter|\.rt-meter|data-side|data-act="meter-save"/, 'meter'],
   [/data-act="rec10"/, 'spot'],
   [/\.rt-vib|data-act="vib"\]|data-act="nc-ask"|data-act="meter-only"/, 'reading'],
   [/data-act="prev"/, 'first'],
-  [/\.rt-mrow/, 'about']
+  [/\.rt-mrow|\.rt-cond/, 'about']
 ];
 const ev = (w, el) => { if (el) el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); return !!el; };
 function stepFind(w, sel) {
@@ -32,17 +32,17 @@ function stepFind(w, sel) {
     if (step() === 'meter' && /edit-machine/.test(sel) && d.querySelector('.rt-vib [data-act="edit-machine"]')) return d.querySelector('.rt-vib [data-act="edit-machine"]');
     ev(w, d.querySelector('.rt-rail [data-step="status"]'));
   }
-  else if (want === 'reading') { if (step() === 'status' || step() === 'checks') ev(w, spotPill()); }
+  else if (want === 'reading') { if (step() === 'status' || step() === 'checks') ev(w, spotPill()); if (!here() && step() === 'spot' && /data-act/.test(sel)) ev(w, d.querySelector('.rt-bar [data-act="more"]')); }   // WAV file, not running and meter only are under More
   else if (want === 'meter') {
     if (step() === 'status' || step() === 'checks') ev(w, spotPill());
-    if (!here() && step() === 'spot') ev(w, d.querySelector('.rt-machine [data-act="meter-only"]'));
+    if (!here() && step() === 'spot') { ev(w, d.querySelector('.rt-bar [data-act="more"]')); ev(w, d.querySelector('.ace-sheet [data-act="meter-only"]')); }
   } else if (want === 'spot') {
     // Record 10 s: on a spot's result step it moves on to the next spot with no reading (Skip), or records this one again.
     if (step() === 'status' || step() === 'checks') ev(w, spotPill());
     if (!here() && step() === 'meter') {
       // Right after a reading there (the walk waiting for its meter) and with a spot left, that is Skip; otherwise this spot again
       // (Record on a spot with only a meter value, Record again on a recorded one).
-      const skip = d.querySelector('.rt-bar [data-act="skip"]'), sub = (d.querySelector('.rt-bar [data-act="meter-save"] .sub') || {}).textContent || '';
+      const skip = d.querySelector('.rt-bar [data-act="meter-save"]'), sub = (d.querySelector('.rt-bar [data-act="meter-save"]') || { dataset: {} }).dataset.next || '';
       const card = d.querySelector('.rt-meter'), after = R && R.after && card && R.after.spotId === card.dataset.spot;
       if (after && skip && !/Next: (checks|status)$/.test(sub)) ev(w, skip);
       else return d.querySelector('.rt-machine [data-act="rec-again"]');

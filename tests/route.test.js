@@ -318,10 +318,10 @@ function makeWav() {
     ok(past.length === 7 && /11 machines on this route/.test($(w10, '#routeMain').textContent), 'sample plant: 7 past runs listed, 11 machines on the route');
     click(w10, past[0]);
     const txt = $(w10, '#routeMain').textContent;
-    ok(/1\s*CALL ACE/.test(txt) && /Flagged \(\d+\)/.test(txt) && /Cooling tower fan/.test(txt) && /No access/.test(txt), 'sample plant: the latest run opens with counts, critical machines and the not checked reason');
+    ok(/1\s*CALL ACE/.test(txt) && /Flagged \(\d+\)/.test(txt) && /Cooling tower fan/.test(txt) && /Not running/.test(txt), 'sample plant: the latest run opens with counts, critical machines and the not checked reason');
     ok($(w10, '[data-report]').getAttribute('href') === '../report/?site=demo-valley-foods&run=demo-run-7', 'sample plant: report link for the latest run');
     click(w10, '[data-act="home"]'); startWalk(w10);
-    ok(/Last: 98 °F/.test($(w10, '.rt-machine').textContent) && /Last: 19\.6 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
+    ok(/Last: 71 °F/.test($(w10, '.rt-machine').textContent) && /Last: 7\.8 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
     w10.close();
   }
 

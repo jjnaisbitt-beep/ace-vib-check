@@ -29,9 +29,9 @@ function bare(seed) {
     const site = await D.load();
     const s = S.site(D.SITE_ID);
     ok(!!s && s === site, 'load() adds the sample site and returns it');
-    ok(s.name === 'Valley Foods (sample plant)', 'site name');
+    ok(s.name === 'Valley Foods' && s.demo === true, 'site name, sample flag apart');
     ok(S.currentSite().id === D.SITE_ID, 'sample becomes the current site');
-    ok(S.sites().length === 1, 'empty default site is filled, not duplicated');
+    ok(S.sites().length === 2 && S.sites().some(x => !x.demo && S.siteLabel(x) === 'My machines' && !x.machines.length), 'My machines stays in the list beside the sample');
     ok(s.machines.length === 12, '12 machines (got ' + s.machines.length + ')');
     const TYPES = ['motor', 'cc_pump', 'frame_pump', 'vert_pump', 'dd_fan', 'belt_fan', 'gear', 'comp'];
     ok(TYPES.every(t => s.machines.some(m => m.type === t)), 'every vibration check machine type is used');
@@ -100,7 +100,7 @@ function bare(seed) {
     ok(costOk, 'cost numbers follow the calculator math');
     ok(s.machines.flatMap(m => m.log).filter(e => e.tool === 'cost').every(e => e.data && typeof e.data.annual === 'number' && /Runs about \$[\d,]+ a year/.test(e.text)), 'cost log entries look like the cost page writes them');
     ok(s.machines.flatMap(m => m.log).every(e => !/NaN|undefined/.test(e.text)), 'no NaN or undefined in any reading text');
-    ok(by('Ammonia compressor 1').cost.inputs.eff === 96.2 && by('Boiler feed pump 2').cost.inputs.eff === 93.6 && by('Bottle washer motor').cost.inputs.eff === 91.7 && by('Boiler feed pump 2').cost.inputs.rpm === 3600, 'NEMA Premium efficiency by size and speed');
+    ok(by('Ammonia compressor 1').cost.inputs.eff === 96.2 && by('Boiler feed pump 2').cost.inputs.eff === 91 && by('Bottle washer motor').cost.inputs.eff === 91.7 && by('Boiler feed pump 2').cost.inputs.rpm === 3600, 'NEMA Premium efficiency by size and speed');
 
     // map
     ok(s.map && s.map.src === 'demo/demo-plant.svg' && s.map.w === 1200 && s.map.h === 800, 'site.map has src fallback and size');

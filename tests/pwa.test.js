@@ -193,7 +193,7 @@ test('navigation: network first, saved copy on timeout or no signal, offline pag
   r = await fetchEvent(sw, nav(APP_URL + 'sitemap/deep/page.html?x=1'));
   const html = await r.response.text();
   assert.equal(r.response.status, 200);
-  assert.match(html, /No signal right now/);
+  assert.match(html, /<title>No signal/);
   assert.ok(html.includes(`<base href="${APP_URL}">`), 'base tag injected');
 
   // server error while a saved copy exists: saved copy

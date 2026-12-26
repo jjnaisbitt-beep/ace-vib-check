@@ -59,11 +59,14 @@
 
   function build(sites, S) {
     const rows = [HEAD];
+    // Made-up machines are marked in the site column, and left out of a file of several sites that holds real ones too.
+    const made = (s, m) => !!(s.demo && m.demo), skip = (sites || []).length > 1 && sites.some(s => (s.machines || []).some(m => !made(s, m)));
     (sites || []).forEach(site => (site.machines || []).forEach(m => {
+      if (skip && made(site, m)) return;
       const c = S.condition(m), last = {};
       (m.log || []).forEach(e => { if (e && e.tool && (!last[e.tool] || (e.t || 0) > last[e.tool])) last[e.tool] = e.t || 0; });
       const crit = m.route && /^[ABC]$/.test(m.route.crit) ? m.route.crit : '';
-      rows.push([S.siteLabel(site), site.customer || '', m.name || '', m.tag || '', TYPES[m.type] || m.type || '', m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
+      rows.push([S.siteLabel(site) + (made(site, m) ? ' (SAMPLE, made-up data)' : ''), site.demo && !m.demo ? '' : site.customer || '', m.name || '', m.tag || '', TYPES[m.type] || m.type || '', m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
         c.n ? c.label : 'Not checked', c.tool ? (S.TOOL_NAMES[c.tool] || '') : '', day(c.t), c.n >= 3 ? String(c.text || '').replace(/\s+/g, ' ') : '']
         .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m), lastVib(m), lastRoute(m, site)]));
     }));

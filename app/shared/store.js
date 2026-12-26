@@ -139,10 +139,30 @@
     d.sites.push(s); d.current.site = s.id; save(); return s;
   }
   function updateSite(id, patch) { const s = site(id); if (s) { Object.assign(s, patch); save(); } return s; }
+  // The sample plant never takes a person's own machines with it: whatever has no demo:true moves to "My machines" first (made if
+  // there is none), each with its own history, spots and recordings (kept by machine), and the route runs it was walked on.
+  // Returns the site they went to, or null. (app/demo/demo.js does the same for its own Remove; this covers Delete anywhere else.)
+  function keepOwn(s) {
+    const own = s && s.demo && Array.isArray(s.machines) ? s.machines.filter(m => m && !m.demo) : []; if (!own.length) return null;
+    let to = get().sites.find(x => x !== s && !x.demo && !x.name); if (!to) get().sites.push(to = { id: site('main') ? uid() : 'main', name: '', machines: [] });
+    const ids = new Set(own.map(m => m.id));
+    const runs = (Array.isArray(s.routes) ? s.routes : []).filter(r => r && !r.demo && Array.isArray(r.items) && r.items.some(i => i && ids.has(i.machineId)))
+      .map(r => Object.assign({}, r, { items: r.items.filter(i => i && ids.has(i.machineId)) }));
+    if (runs.length) to.routes = (Array.isArray(to.routes) ? to.routes : []).concat(runs.filter(r => !(to.routes || []).some(x => x && x.id === r.id)));
+    own.forEach(m => { delete m.map; s.machines.splice(s.machines.indexOf(m), 1); to.machines.push(m); });   // its place on the sample drawing means nothing elsewhere
+    return to;
+  }
+  // What to say in front of anything that leaves the phone. '' for real machines. A person's own machine in the sample plant is never called made up.
+  function sampleNote(s, machines) {
+    if (!s || !s.demo) return ''; const list = machines || s.machines || [], own = list.filter(m => m && !m.demo).map(m => m.name || 'Machine');
+    if (!own.length) return 'SAMPLE, made-up data. '; if (own.length === list.length) return '';
+    return own.join(', ') + (own.length > 1 ? ' are' : ' is') + ' real. The rest is SAMPLE, made-up data. ';
+  }
   function removeSite(id) {
+    const kept = keepOwn(site(id));
     const d = get(); d.sites = d.sites.filter(s => s.id !== id);
     if (!d.sites.length) d.sites.push({ id: 'main', name: '', machines: [] });
-    if (d.current.site === id) d.current.site = d.sites[0].id; save();
+    if (d.current.site === id) d.current.site = kept ? kept.id : d.sites[0].id; save();
   }
   const siteLabel = s => (s && s.name) || 'My machines';
 
@@ -373,7 +393,7 @@
   }
 
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
-    sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel,
+    sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
     log, condition, lastChecked, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
   return api;

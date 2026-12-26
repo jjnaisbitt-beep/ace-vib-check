@@ -220,4 +220,42 @@ test('N2: a reading read from the longest clean stretch matches the clean overal
   assert.equal(rl.dropout, undefined); assert.deepEqual(rl, rl0);
 });
 
+// ---------- 6 and 7. S14, S13: one spot history from every tool; the comparison and the trend agree ----------
+function spotCase() {
+  const S = fresh(), now = Date.now(), s = S.currentSite();
+  const m = S.addMachine(s.id, { name: 'Sample fan', hp: 20, spots: [{ id: 'main', name: 'Motor', hist: [], last: null }, { id: 'fan', name: 'Fan end', hist: [] }] });
+  const sp = m.spots[0];
+  // the vibration check: Jul 5 0.021, then Dec 20 0.030 (hist and log line), a phone-mic check after it, an ungraded one
+  [[now - 170 * DAY, 0.021, 1], [now - 6 * DAY, 0.030, 1]].forEach(([t, val, level]) => { sp.hist.push({ t, level, mode: 'sensor', val }); S.log(m.id, Object.assign(vibE(t, 'main', level, 'sensor', { value: val }), { t })); });
+  sp.hist.push({ t: now - 5 * DAY, level: 1, mode: 'mic' }); sp.hist.push({ t: now - 4 * DAY, level: 0, mode: 'sensor', ungraded: 'mismatch' });
+  sp.last = { t: now - 5 * DAY, level: 1, mode: 'mic' };
+  // the PM route, Dec 23: Motor 0.051 (graded), Fan end 0.40; then Finish route
+  s.routes = [{ id: 'r1', name: 'Walk', started: now - 3 * DAY, finished: now - 3 * DAY + 600e3, checks: [], items: [{ machineId: m.id, status: 'WATCH', t: now - 3 * DAY,
+    points: [{ spotId: 'main', spot: 'Motor', vib: { t: now - 3 * DAY, overall: 0.051, level5: 2, mode: 'sensor' } }, { spotId: 'fan', spot: 'Fan end', vib: { t: now - 3 * DAY + 60e3, overall: 0.40, level5: 4, mode: 'sensor' } }] }] }];
+  S.save();
+  return { S, m, now, s };
+}
+test('S13: route spot readings are in the spot history the vibration page reads, after Finish route, without being stored twice', () => {
+  const { S, m, now } = spotCase(), h = S.spotHistory(m, 'main');
+  assert.deepEqual(h.map(p => [p.source, p.mode, p.val]), [['check', 'sensor', 0.021], ['check', 'sensor', 0.03], ['check', 'mic', null], ['route', 'sensor', 0.051]], 'check and route, oldest first; log twins listed once; ungraded left out');
+  assert.equal(S.spotLast(m, 'fan').val, 0.40); assert.equal(S.spotLast(m, 'fan').level, 4); assert.equal(S.spotLast(m, 'fan').source, 'route');
+  assert.equal(S.spotHistory(m, 'main', { all: true }).length, 5, 'all: true keeps the ungraded one');
+  assert.equal(m.spots[0].hist.length, 4, 'nothing copied into the spot');
+  assert.equal(D.collect([S.currentSite()]).filter(r => r.machineId === m.id).length, 6, 'the ZIP still has each reading once (2 check, 1 mic, 1 ungraded, 2 route)');
+  void now;
+});
+test('S14: the reading a new check is compared with is the trend\'s point before now: same spot, same mode, from either tool', () => {
+  const { S, m, now } = spotCase(), prev = S.lastComparable(m, 'main', 'sensor', now);
+  assert.equal(prev.val, 0.051, 'the route reading of Dec 23, not the phone-mic check or an older check');
+  const trend = S.spotHistory(m, 'main', { mode: 'sensor', before: now });
+  assert.deepEqual(trend[trend.length - 1], prev, 'the trend ends with the same reading');
+  assert.deepEqual(trend.map(p => p.val), [0.021, 0.03, 0.051]);
+  assert.equal(S.lastComparable(m, 'main', 'mic', now).mode, 'mic');
+  assert.equal(S.lastComparable(m, 'main', 'sensor', now - 4 * DAY).val, 0.03, 'before a time: older ones only');
+  assert.equal(S.lastComparable(m, 'nowhere', 'sensor', now), null);
+  // an older record: spot.last only, no hist
+  const S2 = fresh(), m2 = S2.addMachine('main', { name: 'Sample old', spots: [{ id: 'main', name: 'Motor', last: { t: now - DAY, level: 'WATCH', val: 0.09 } }] });
+  assert.deepEqual(S2.lastComparable(m2, 'main', 'sensor', now), { t: now - DAY, mode: 'sensor', val: 0.09, level: 3, source: 'check' });
+});
+
 run();

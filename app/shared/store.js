@@ -334,7 +334,58 @@
     if (!worst) return Object.assign({}, none, over ? { over } : {});
     return Object.assign({}, LEVELS[worst.level], { t: worst.t, tool: worst.tool, text: worst.text || '' }, over ? { over } : {});
   }
-  const lastChecked = m => (m && m.log && m.log.length) ? Math.max.apply(null, m.log.map(e => e.t || 0)) : null;
+  // ---- one spot's readings, from every tool ----
+  // spotHistory(m, spotId, { mode, before, all, site }) -> [{ t, mode:'sensor'|'mic', val, level, source:'check'|'route', runId?, ungraded? }], oldest first.
+  // The vibration check's own points (spot.hist, or spot.last on older records), its history lines for the spot (m.log tool 'vib' with
+  // data.spot; none means the first spot, 'main'), and the PM route's readings at the spot (site.routes[].items[].points[], or an older
+  // whole-machine it.vib on a one-spot machine). Nothing is copied or stored: exports and condition() see each reading once, as before.
+  // One reading seen twice (a check's history point and its log line, within 2 s, same mode) is listed once. val: in/s rms for a
+  // graded sensor reading, else null. Ungraded readings (phone mic on a sensor check, not running, mismatched channels) are left out
+  // unless all is true. mode keeps one mode; before keeps readings older than that time.
+  // spotLast(m, spotId, opts): the newest of those. lastComparable(m, spotId, mode, before): the newest graded reading at that spot in
+  // that mode before that time: the one a new reading is compared with ("down 57% from 0.051"), and the trend's point before "now".
+  function spotHistory(m, spotId, opts) {
+    opts = opts || {}; if (!m) return [];
+    const sid = filled(spotId) ? String(spotId) : 'main', spots = Array.isArray(m.spots) ? m.spots.filter(isObj) : [], sp = spots.find(x => String(x.id) === sid) || null;
+    const out = [], num = v => (filled(v) && isFinite(Number(v)) ? Number(v) : null), lvl = v => (typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0);
+    const add = p => { if (!(p.t > 0)) return; if (out.some(q => q.mode === p.mode && Math.abs(q.t - p.t) < 2000)) return; out.push(p); };
+    if (sp) (Array.isArray(sp.hist) ? sp.hist : sp.last ? [sp.last] : []).filter(isObj).forEach(h => {
+      const mode = h.mode === 'mic' ? 'mic' : 'sensor', ung = h.ungraded || (h.notRunning ? 'notRunning' : '');
+      add(Object.assign({ t: Number(h.t) || 0, mode, val: mode === 'sensor' && !ung ? num(h.val) : null, level: ung ? 0 : lvl(h.level), source: 'check' }, ung ? { ungraded: ung } : {}));
+    });
+    (Array.isArray(m.log) ? m.log : []).forEach(e => {
+      if (!isObj(e) || e.tool !== 'vib' || !isObj(e.data) || e.data.summary) return; const d = e.data;
+      if ((filled(d.spot) ? String(d.spot) : 'main') !== sid) return;
+      const mode = d.mode === 'mic' ? 'mic' : 'sensor', ung = d.ungraded || '';
+      add(Object.assign({ t: Number(e.t) || 0, mode, val: mode === 'sensor' && !ung && (d.unit == null || d.unit === 'in/s') ? num(filled(d.overall) ? d.overall : d.value) : null, level: ung ? 0 : lvl(e.level), source: 'check' }, ung ? { ungraded: ung } : {}));
+    });
+    const site = opts.site || find(m.id).site, one = spots.length <= 1;
+    (site && Array.isArray(site.routes) ? site.routes : []).filter(isObj).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!isObj(it) || it.machineId !== m.id) return;
+      const pts = Array.isArray(it.points) && it.points.length ? it.points.filter(isObj) : (one && isObj(it.vib) ? [{ spotId: spots[0] ? spots[0].id : 'main', vib: it.vib }] : []);
+      pts.forEach(p => {
+        const v = p.vib; if (!isObj(v) || String(filled(p.spotId) ? p.spotId : 'main') !== sid) return;
+        const mode = v.mode === 'mic' || v.ungraded === 'mic' ? 'mic' : 'sensor', ung = v.ungraded || (v.notRunning ? 'notRunning' : '') || (gradedVib(v) ? '' : 'none');
+        add(Object.assign({ t: Number(v.t) || Number(it.t) || Number(run.started) || 0, mode, val: ung ? null : num(v.overall), level: ung ? 0 : lvl(Number(v.level5) || 0), source: 'route', runId: run.id || '' }, ung ? { ungraded: ung } : {}));
+      });
+    }));
+    return out.filter(p => (opts.all || !p.ungraded) && (!opts.mode || p.mode === opts.mode) && (opts.before == null || p.t < opts.before)).sort((a, b) => a.t - b.t);
+  }
+  const spotLast = (m, spotId, opts) => { const h = spotHistory(m, spotId, opts); return h.length ? h[h.length - 1] : null; };
+  function lastComparable(m, spotId, mode, before) {
+    const md = mode === 'mic' ? 'mic' : 'sensor', h = spotHistory(m, spotId, { mode: md, before: before == null ? Infinity : before }).filter(p => md === 'mic' || p.val != null);
+    return h.length ? h[h.length - 1] : null;
+  }
+  // When the machine was last really checked: a reading or a walk with a level, a vibration reading (graded or not), a PM done,
+  // or a Not checked walk that still took sensor readings. A note, a photo, a cost, a map pin, "Mark as fixed" or a Not checked
+  // walk with no reading is not a check. null when never.
+  const isCheck = e => { if (!isObj(e) || !(e.t > 0)) return false; const d = isObj(e.data) ? e.data : {};
+    if (e.level > 0) return true;
+    if (e.tool === 'vib') return !e.fixed && !d.summary;
+    if (e.tool === 'work') return d.event === 'done';
+    if (e.tool === 'route') return e.status !== 'NC' ? !!e.status : !!(d.vib || filled(d.overall) || (Array.isArray(d.points) && d.points.length));
+    return false; };
+  const lastChecked = m => { const t = (m && Array.isArray(m.log) ? m.log : []).filter(isCheck).map(e => e.t); return t.length ? Math.max.apply(null, t) : null; };
   // Machines that need someone, worst first.
   function attention(siteId) {
     const list = (siteId ? (site(siteId) || { machines: [] }).machines.map(m => ({ machine: m, site: site(siteId) })) : allMachines())
@@ -401,6 +452,6 @@
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
+    log, condition, lastChecked, spotHistory, spotLast, lastComparable, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
   return api;
 });

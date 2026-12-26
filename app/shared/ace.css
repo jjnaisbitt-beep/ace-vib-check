@@ -278,6 +278,15 @@ body.ace-rec .ace-nav { display: none; }
 body.ace-rec.ace-app { padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
 @media (min-width: 900px) { body.ace-rec .ace-nav { display: grid; pointer-events: none; opacity: .35; } body.ace-rec.ace-app { padding-bottom: 24px; } }
 
+/* press feedback where it was missing (polish 02 motion, the parts our screens lacked): rows, tiles, count buttons and tabs answer the
+   finger at once; only transform and colour change, so nothing shifts. */
+button, .btn, .chip, .item, .tool, .stat-btn, .ace-nav a, summary { -webkit-tap-highlight-color: transparent; }
+a[href], button, summary, .item { touch-action: manipulation; }
+.item:active { background-color: color-mix(in srgb, var(--ink) 10%, var(--surface)); box-shadow: inset 4px 0 0 var(--ink); }
+.tool, .stat-btn { transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
+.tool:active, .stat-btn:active { transform: scale(.97); transition-duration: 0s; }
+.ace-nav a svg { transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
+.ace-nav a:active svg { transform: scale(.88); transition-duration: 0s; }
 /* people who ask for less motion get none */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

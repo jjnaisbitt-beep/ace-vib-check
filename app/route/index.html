@@ -272,6 +272,12 @@
   @media (max-width: 699px) and (max-height: 760px) { .rt-keys { --rt-key: 46px; gap: 5px; } .rt-mbox input { height: 50px !important; } .rt-rail { margin: 6px 0 8px; } .rt-pill { min-height: 44px; }
     .rt-machine[data-step="meter"] .rt-step { padding: 10px 12px 12px; } .rt-mlab { margin-bottom: 2px; } .rt-mtool summary { min-height: 30px; }
     .rt-res .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rt-res .why { -webkit-line-clamp: 1 !important; } .rt-res .rt-det > summary { min-height: 32px; } }
+  /* small phones (polish fb0ab8d): the walk takes the whole screen, so the meter's keypad and the live view fit without scrolling.
+     The app bar steps aside during the walk (the walk's own top bar names the machine); not in the preview, where it says nothing is kept. */
+  @media (max-width: 699px) and (max-height: 700px) {
+    html:not(.aceart-mem) body.rt-walking { --header-h: 0px; } html:not(.aceart-mem) body.rt-walking .ace-header { display: none; }
+    .rt-keys { --rt-key: 42px; } .rt-res { padding-top: 8px; padding-bottom: 6px; } .rt-res .why { display: none; } .rt-res .rt-det summary { white-space: nowrap; min-height: 34px; padding: 4px 0; } .rt-rail { margin: 2px 0 4px; } .rt-how .chip { padding: 0 6px; } .rt-mount { flex: 1 1 0; min-width: 0; width: 0; padding-left: 12px; }
+  }
   /* landscape tablet: the meter step side by side (reading left, keypad right), so it fits under the bar */
   @media (min-width: 960px) and (max-height: 920px) {
     body.rt-walking { --rt-max: 980px; }

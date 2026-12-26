@@ -328,7 +328,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   </section>
 
   <section id="sum" hidden>
-    <div class="result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale" id="sScale"></div></div>
+    <div class="lvhero result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale5" id="sScale" aria-hidden="true"></div></div>
     <p class="hear" id="sHear"></p>
     <p class="why" id="sWhy"></p>
     <div id="sRows"></div>
@@ -1951,9 +1951,10 @@ function machineRead(list){
 function showSummary(){
   const list = cur.spots.map(x => round.res[x.id]).filter(Boolean); if(!list.length) return;
   const M = machineRead(list), [bg] = LVC[M.lv];
-  $('sBox').className = 'result L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${cur.name} · ${list.length} spots`;
+  // the whole machine in its level colour, like each spot's card (polish fix: it was gray at every level)
+  $('sBox').className = 'lvhero result reveal L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${list.some(x => x.sample) ? 'SAMPLE · ' : ''}${cur.name} · ${list.length} spots`;
   const sens = list.filter(x => x.r.mode === 'sensor'); $('sNum').textContent = sens.length ? `highest ${Math.max(...sens.map(x => x.r.overall)).toFixed(3)} in/s` : 'Phone mic';
-  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.lv ? 'on' : ''}"></i>`).join('');
+  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i === M.lv ? 'on' : i < M.lv ? 'past' : ''}"></i>`).join('');
   $('sHear').textContent = M.hear; $('sWhy').textContent = M.lv >= 3 && M.why && M.why.indexOf(SAFE) !== 0 ? SAFE + ' ' + M.why : M.why;
   $('sRows').innerHTML = list.map(x => `<div class="srow"><span class="dot L${x.r.status}"></span><b>${esc(x.spot)}</b><span><span class="lv lv${x.r.status}">${WORD[x.r.status]}</span><br><small>${x.r.mode === 'sensor' ? x.r.overall.toFixed(3) + ' in/s' : 'phone mic'}</small></span></div>`).join('');
   $('sHelp').hidden = true; last.sum = { M, list }; whoRow('sWhoRow', 'sWhoIn', false); $('sNote').innerHTML = sendTo();

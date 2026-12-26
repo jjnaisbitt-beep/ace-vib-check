@@ -331,7 +331,7 @@ test('PM route: Record 10 seconds shows the live view while recording, then the 
     current: { site: 's1' }, settings: { mail: 'x@example.com', who: 'Tech', company: '', phone: '' } };
   const R = await load('', { route: true, store: seed });
   const click = sel => R.w.document.querySelector(sel).dispatchEvent(new R.w.MouseEvent('click', { bubbles: true }));
-  click('[data-act="start"]'); R.w.document.querySelector('.ace-sheet form').dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));
+  click('[data-act="start"]'); const sf = R.w.document.querySelector('.ace-sheet form'); if (sf) sf.dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));   // starts at once when the phone knows who walks
   click('[data-act="vib"]');
   assert.ok(R.w.document.querySelector('[data-live]').hidden, 'no live view before recording');
   R.state.next = sensorSig(); click('[data-rec]');
@@ -351,12 +351,12 @@ test('PM route: Stop saves nothing and Record is ready again', async () => {
   const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [] }] }], current: { site: 's1' }, settings: {} };
   const R = await load('', { route: true, store: seed, gap: 30 });
   const click = sel => R.w.document.querySelector(sel).dispatchEvent(new R.w.MouseEvent('click', { bubbles: true }));
-  click('[data-act="start"]'); R.w.document.querySelector('.ace-sheet form').dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));
+  click('[data-act="start"]'); const sf = R.w.document.querySelector('.ace-sheet form'); if (sf) sf.dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));   // starts at once when the phone knows who walks
   click('[data-act="vib"]'); R.state.next = sensorSig(); click('[data-rec]');
   await waitFor(() => R.w.document.querySelector('[data-live] .acevl-stop'), 5000, 'route Stop');
   click('[data-live] .acevl-stop');
   await waitFor(() => !R.w.document.querySelector('[data-rec]').hidden, 3000, 'Record back');
-  assert.match(R.w.document.querySelector('[data-recmsg]').textContent, /Nothing was saved/);
+  assert.match(R.w.document.querySelector('.ace-sheet [data-recmsg]').textContent, /Nothing was saved/);
   await sleep(500);
   const it = (JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes[0].items || [])[0];
   assert.ok(!it || !it.vib, 'no reading saved');
@@ -366,7 +366,7 @@ test('PM route: no file store keeps the reading and says the recording was not s
   const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [] }] }], current: { site: 's1' }, settings: {} };
   const R = await load('', { route: true, store: seed, idb: false, gap: 0 });
   const click = sel => R.w.document.querySelector(sel).dispatchEvent(new R.w.MouseEvent('click', { bubbles: true }));
-  click('[data-act="start"]'); R.w.document.querySelector('.ace-sheet form').dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));
+  click('[data-act="start"]'); const sf = R.w.document.querySelector('.ace-sheet form'); if (sf) sf.dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));   // starts at once when the phone knows who walks
   click('[data-act="vib"]'); R.state.next = sensorSig(); click('[data-rec]');
   await waitFor(() => /recording wasn't saved/.test((R.w.document.querySelector('.rt-vib') || {}).textContent || ''), 20000, 'not-saved line on the walk');
   const it = JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes[0].items[0];

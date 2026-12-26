@@ -124,7 +124,8 @@ test('F1: spots are big chips; Record 10 s and the meter box apply to the picked
   assert.equal(lv5(b.vib), 5, 'spot B reads CALL ACE');
   assert.equal(P.picked().spot, 'b', 'stays on B after the reading');
   assert.match(P.q('label[for="rtMeter"]').textContent, /Meter at SAMPLE Motor NDE/, 'the meter box is B\'s');
-  assert.doesNotMatch(P.toast(), /Next:/); assert.match(P.toast(), /Type its meter reading, or tap Record 10 s for SAMPLE Pump DE/);
+  // the walk shows B's result and meter box itself (no toast): Save names the next spot
+  assert.equal(P.q('.rt-machine').dataset.step, 'meter'); assert.match(P.q('.rt-bar [data-act="meter-save"]').textContent, /Next: SAMPLE Pump DE/);
   P.setVal('#rtMeter', '0.300'); await sleep(20);
   assert.equal(P.picked().spot, 'c', 'moved on to spot C once the meter was typed');
   assert.equal(P.q('#rtMeter').value, '', 'C\'s meter box is empty');
@@ -163,7 +164,7 @@ test('F1: spots are big chips; Record 10 s and the meter box apply to the picked
   assert.equal(m.spot, 'Machine'); assert.ok(/^vib:\w+:m2:main:\d+$/.test(m.vib.wav));
   const it2 = P.itemOf('m2');
   assert.deepEqual(it2.meter, { val: 0.07, unit: 'in/s', tool: 'Betavib LT', point: '' }); assert.equal(it2.vib.wav, m.vib.wav);
-  assert.match(P.toast(), /^Vibration 0\.\d{3} in\/s rms, grade (OKAY|WATCH IT)\.$/);
+  assert.match(P.q('.rt-vib').textContent.replace(/\s+/g, ' '), new RegExp(m.vib.overall.toFixed(3) + ' in/s rms .*Vibration grade (OKAY|WATCH IT)'), 'the result step shows the reading (no toast needed)');
   // spreadsheet: one row per spot on the spot machine, one row on the other
   P.click('.rt-bar [data-act="review"]'); P.click('[data-act="finish"]'); await sleep(20); if (P.q('.ace-sheet [data-yes]')) { P.click('.ace-sheet [data-yes]'); await sleep(20); }
   let csv = null; P.w.__aceRouteSaveFile = async bl => { csv = await new Promise(r => { const fr = new P.w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(bl); }); };
@@ -280,7 +281,7 @@ test('F3: the typed Vibration box is hidden when the phone records with the sens
   const Q = await load('', { store: st });
   assert.equal(Q.q('[data-rd="Vibration"]').value, '0.085', 'a value already typed still shows');
   Q.state.next = sig(1); Q.click('.rt-bar [data-act="rec10"]'); await sleep(20);
-  assert.match(Q.q('.ace-sheet h2').textContent, /^Vibration: /, 'no Replace question: nothing is replaced');
+  assert.ok(!Q.q('.ace-sheet') && Q.q('.rt-step.is-rec'), 'no Replace question: nothing is replaced');
   await waitFor(() => Q.itemOf('m2').vib, 20000, 'reading'); await sleep(60);
   const it = Q.itemOf('m2');
   assert.deepEqual(it.points[0].meter, { val: 0.085, unit: 'in/s', tool: 'Betavib LT', point: '' }, 'typed value is now the meter reading');

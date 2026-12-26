@@ -645,7 +645,9 @@
     main.after(bar);   // right after the walk, so the focus order runs page, then the bar
     paintStatus(run, m);
     if (step === 'status') drawThumbs(run, m);
-    if (st.animate) { const p = main.querySelector('.rt-step'); if (p) p.classList.add('rt-in'); st.animate = false; }
+    if (st.animate) { const p = main.querySelector('.rt-step'); if (p) p.classList.add('rt-in'); st.animate = false; try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ } }
+    // the current pill stays in view on a narrow rail
+    const on = main.querySelector('.rt-rail .on'); if (on && on.scrollIntoView && on.parentNode.scrollWidth > on.parentNode.clientWidth) { try { on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* old browsers */ } }
   }
 
   // The rail: one pill per spot, then Checks, then Status. Done pills carry a tick on the grade colour; a pill that needs another
@@ -656,10 +658,11 @@
     const pills = steps.map((x, i) => {
       const on = i === si, n = i + 1;
       if (x.k === 'spot') {
-        const p = pointFor(it, m, x.id, false), v = p && p.vib, ok = recorded(v), bad = v && !ok, left = missing && missing.missing.some(y => y.id === x.id) && !bad;
+        // left out: a spot with no reading that the walk has already gone past
+        const p = pointFor(it, m, x.id, false), v = p && p.vib, ok = recorded(v), bad = v && !ok, left = missing && i < si && missing.missing.some(y => y.id === x.id) && !bad;
         const g = ok ? (graded(v) ? vibLevel(v.overall, v.twoXoverOneX, m) || 0 : 0) : null;
-        return `<button type="button" class="rt-pill rt-spot${ok ? ' done' : ''}${bad || left ? ' warn' : ''}${on ? ' on' : ''}" data-act="spot" data-spot="${esc(x.id)}" aria-pressed="${(step === 'spot' || step === 'meter') && x.id === sp.id}"${on ? ' aria-current="step"' : ''}>
-          <span class="n${g != null ? ' g' + g : ''}">${ok ? '✓' : bad || left ? '!' : n}</span><b>${esc(x.name)}</b><small class="sr"> ${chipLine(m, p)}</small></button>`;
+        return `<button type="button" class="rt-pill rt-spot${ok ? ' done' : ''}${bad || left ? ' warn' : ''}${on ? ' on' : ''}" data-act="spot" data-spot="${esc(x.id)}" aria-pressed="${x.id === sp.id}"${on ? ' aria-current="step"' : ''}>
+          <span class="n${g != null ? ' g' + g : ''}">${ok ? '✓' : bad || left ? '!' : n}</span> <b>${esc(x.name)}</b><small class="sr"> ${chipLine(m, p)}</small></button>`;
       }
       if (x.k === 'checks') {
         const any = otherChecks(run, m, it).some(c => has(it.readings[c.label]));
@@ -674,7 +677,7 @@
   function aboutHtml(s, run, m) {
     const p = prevOf(s, run, m.id), spec = [m.hp && m.hp + ' HP', m.rpm && m.rpm + ' RPM'].filter(Boolean).map(esc).join(' · ');
     return `<div class="rt-about rt-mrow"><span class="glyph">${svg('machine', 1.6)}</span><div class="grow"><div class="rt-meta">${[metaLine(m), spec].filter(Boolean).join(' · ')}</div>
-      ${p ? `<div class="rt-last">Last route ${esc(fmtDate(p.run.finished))}: ${stTag(p.it.status)}${p.it.action ? ' <span class="act">' + esc(p.it.action) + '</span>' : ''}</div>` : ''}</div>
+      ${p ? `<div class="rt-last"><span class="when">Last route ${esc(fmtDate(p.run.finished))}:</span> ${stTag(p.it.status)}${p.it.action ? ' <span class="act">' + esc(p.it.action) + '</span>' : ''}</div>` : ''}</div>
       <button class="btn btn-sm${m.hp ? '' : ' rt-addhp'}" type="button" data-act="edit-machine" data-id="${esc(m.id)}" data-walk="1" aria-label="${m.hp ? 'Edit machine' : 'Add HP (edit machine)'}">${m.hp ? 'Edit' : 'Add HP'}</button></div>${condHtml(m)}`;
   }
   const spotKick = (m, it, sp) => { const all = spotsFor(m, it), i = all.findIndex(x => x.id === sp.id); return all.length > 1 ? 'Spot ' + (i + 1) + ' of ' + all.length : 'Vibration'; };
@@ -694,7 +697,7 @@
     if (busy) return `<div class="rt-kick">${esc(spotKick(m, it, sp))}</div><h3>${esc(spotTitle(m, it, sp))}</h3>
       <div class="rt-vib rt-zone"><div class="rt-slot busy" role="status">Working out the reading…</div></div>`;
     if (recNow) return `<div class="rt-kick">${esc(spotKick(m, it, sp))} · recording</div><h3>${esc(spotTitle(m, it, sp))}</h3>
-      <p class="lead">Hold the sensor still. It saves by itself at 10 s.</p>
+      <p class="lead">Hold still. It saves by itself at 10 s.</p>
       <div class="rt-vib rt-zone"><div class="rt-slot live" data-live></div><p class="hint" data-recmsg role="status"></p></div>`;
     return `${first ? aboutHtml(s, run, m) : ''}
       <div class="rt-kick">${esc(spotKick(m, it, sp))}</div><h3>${esc(spotTitle(m, it, sp))}</h3>
@@ -702,11 +705,11 @@
       <div class="rt-how"><span class="lab" id="rtDirL">Direction</span><div class="rt-chips" role="group" aria-labelledby="rtDirL">${DIRS.map(([d, t]) => `<button type="button" class="chip" data-act="way" data-k="dir" data-v="${d}" aria-pressed="${w0.dir === d}">${t}</button>`).join('')}</div>
         <label class="sr" for="rtMount">Mounting</label><select id="rtMount" class="rt-mount" data-way="mount"><option value="">Mounting</option>${MOUNTS.map(([k, t]) => `<option value="${k}"${w0.mount === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="rt-vib rt-zone">${v ? vibHtml(m, it, pt, multi ? sp : null) : ''}
-        <div class="rt-slot idle" data-live><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${v && !recorded(v) ? 'Plug in the USB sensor' : 'Ready to record 10 s'}</b><br>${v && !recorded(v) ? 'A phone mic hears sound, not vibration.' : 'The live wave shows here while it records.'}</p>${inputPill()}</div></div>
+        <div class="rt-slot idle" data-slot><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${v && !recorded(v) ? 'Plug in the USB sensor' : 'Ready to record 10 s'}</b><br>${v && !recorded(v) ? 'A phone mic hears sound, not vibration.' : 'The live wave shows here while it records.'}</p>${inputPill()}</div></div>
         <p class="${msg && msg.warn ? 'notice warn rt-warn' : 'hint'}" data-recmsg role="status">${msg ? esc(msg.text) : ''}</p>
-        <div class="rt-quiet"><button class="btn btn-ghost" type="button" data-act="nc-ask">Machine not running?</button>
-          <button class="btn btn-ghost" type="button" data-act="meter-only">${v && !recorded(v) ? 'Type the meter only' : 'Meter only'}</button>
-          <button class="btn btn-ghost" type="button" data-act="vib">Use a WAV file</button></div></div>`;
+        <div class="rt-quiet"><button class="btn btn-ghost" type="button" data-act="nc-ask">Not running?</button>
+          <button class="btn btn-ghost" type="button" data-act="meter-only">Meter only</button>
+          <button class="btn btn-ghost" type="button" data-act="vib">WAV file</button></div></div>`;
   }
   // The keypad: big keys for gloves. Each key edits the box and fires input, so the half-typed rules of meterNum hold.
   const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
@@ -714,11 +717,13 @@
     const pt = pointFor(it, m, sp.id, false), multi = spotsFor(m, it).length > 1, v = pt && pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
     const mt = (pt && pt.meter) || {}, tool = mt.tool || setup(s).meterTool || METER_DEF;
     const point = mt.point != null ? mt.point : multi ? sp.name : (rinfo(m).meterPoint || '');
-    const tile = v ? vibHtml(m, it, pt, multi ? sp : null)
-      : `<div class="rt-res none"><span class="band"></span><div class="grow"><div class="k">${esc(sp.name !== 'Machine' ? sp.name : 'This machine')}</div><div class="why">No sensor reading here yet.</div><div class="rt-side" data-side>${sideHtml(pt)}</div></div>${canListen() ? '<button class="btn btn-sm" type="button" data-act="rec-again">Record</button>' : ''}</div>`;
+    const busy = st.busy && st.busy.mId === m.id && st.busy.spotId === sp.id;
+    const tile = busy ? `<div class="rt-res busy"><span class="band"></span><div class="grow"><div class="k">${esc(multi ? sp.name + ': sensor' : 'Sensor reading')}</div><div class="v rt-work">Working out the reading…</div></div></div>`
+      : v ? vibHtml(m, it, pt, multi ? sp : null)
+      : `<div class="rt-res none"><span class="band"></span><div class="grow"><div class="k">${esc(sp.name !== 'Machine' ? sp.name : 'This machine')}</div><div class="why">No sensor reading here yet.</div><div class="rt-side" data-side>${sideHtml(pt)}</div></div>${canListen() ? `<button class="btn btn-sm" type="button" data-act="rec-again" aria-label="Record 10 seconds of vibration on ${esc(mName(m) + (multi ? ', ' + sp.name : ''))}">Record</button>` : ''}</div>`;
     return `<div class="rt-vib">${tile}</div>
       <div class="rt-meter" data-mid="${esc(m.id)}" data-spot="${esc(sp.id)}">
-        <div class="rt-mlab"><label for="rtMeter">${esc(tool.split(' ')[0] || 'Meter')} reading${multi || sp.name !== 'Machine' ? ' at ' + esc(sp.name) : ''} <small class="sr">(in/s, from the handheld meter, kept apart from the sensor)</small></label>
+        <div class="rt-mlab"><label for="rtMeter">${multi || sp.name !== 'Machine' ? 'Meter at ' + esc(sp.name) : 'Meter reading'}<span class="sr"> (in/s) from the handheld meter, kept apart from the sensor</span></label>
           <details class="rt-mtool"><summary>${esc(tool)}${point ? ' · ' + esc(point) : ''} <span aria-hidden="true">✎</span><span class="sr"> Change meter or point</span></summary>
             <div class="grid2"><div class="field"><label for="rtMeterTool">Which meter</label><input id="rtMeterTool" data-meter="tool" autocomplete="off" value="${esc(tool)}"></div>
               <div class="field"><label for="rtMeterPt">Point and direction</label><input id="rtMeterPt" data-meter="point" autocomplete="off" value="${esc(point)}" placeholder="Motor DE, H"></div></div></details></div>
@@ -827,7 +832,7 @@
     const where = pointText(v), taken = hhmm(v.t || it.t);
     const k = `${sp ? esc(sp.name) + ': sensor' : 'Sensor reading'}${taken ? ' · taken ' + esc(taken) + (where ? ', ' + esc(where) : '') : ''}`;
     const warns = (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
-    const again = `<div class="rt-again">${inSpot ? '' : '<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again">Record again</button>'}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
+    const again = `<div class="rt-again">${inSpot ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again" aria-label="Record again: 10 seconds of vibration on ${esc(mName(m) + (sp ? ', ' + sp.name : ''))}">Record again</button>`}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
     const num = isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '0.000';
     const side = `<div class="rt-side" data-side>${sideHtml(pt)}</div>`;
     if (v.notRunning) return `<div class="rt-res g0"><span class="band"></span><div class="grow"><div class="k">${k}</div><div class="v">${num} <small>in/s rms · not graded</small></div>${side}</div></div>
@@ -1274,10 +1279,11 @@
         try { await Promise.race([Promise.resolve(lv.reveal({ level: pre.level, word: WORD[pre.level], value: pre.out.overall, unit: 'in/s rms' })), wait(2500)]); } catch (e) { /* the reveal is only a show */ }
       }
       stopLive(); if (mine()) st.rec = null;
+      // While the phone works the reading out, the walk already shows the spot's result step: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id };
-      if (st.view === 'walk' && st.mId === m.id) render();
+      if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }
       try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, pre }); }
-      finally { st.busy = null; }
+      finally { if (st.busy) { st.busy = null; if (st.view === 'walk' && st.mId === m.id && !(st.rec && !st.rec.done)) render(); } }
     } catch (e) {
       stopLive(); if (mine()) st.rec = null; st.busy = null; document.removeEventListener('visibilitychange', onVis);
       const off = ctl.hidden || document.hidden;
@@ -1654,14 +1660,16 @@
       return !!card && card.dataset.mid === m.id && card.dataset.spot === String(sp.id); })();
     const rec = recorded(pt.vib), meterIn = !!(pt.meter && has(pt.meter.val)) && !typingHere;
     const nextId = nextSpot(it2, m, sp.id), next = multi && rec && !notRunning && nextId !== sp.id ? spots.find(x => x.id === nextId) : null;
-    const here = st.view === 'walk' && st.mId === m.id && st.runId === run.id;
+    // On the walk at this machine and still on this spot (the tech may have skipped on while it was worked out).
+    const here = st.view === 'walk' && st.mId === m.id && st.runId === run.id && (st.spot === String(sp.id) || !(st.busy && st.busy.mId === m.id));
     let goNow = false;
+    if (!here && st.view === 'walk' && st.mId === m.id) { st.busy = null; refresh(); }
     if (here) {
       // The walk shows the result step for this spot (its meter box), or the record step again for a reading that needs another go.
       // A stopped machine goes to its status.
       if (next && meterIn) { setAfter(run, null); st.spot = nextId; goNow = true; }
       else { st.spot = sp.id; setAfter(run, rec && !notRunning ? { mId: m.id, spotId: sp.id } : null); }
-      st.step = notRunning ? 'status' : null; st.animate = true;
+      st.step = notRunning ? 'status' : null; st.animate = true; st.busy = null;
       refresh();
     }
     const lv = pt.vib.level5, where = multi ? sp.name + ': ' : '';
@@ -1895,7 +1903,7 @@
             const ids = spotsFor(m2, it2).map(x => x.id);
             st.spot = ids.includes(walk.spot) ? walk.spot : null;
             if (st.spot && walk.after && walk.after.mId === m2.id && walk.after.spotId === st.spot) setAfter(r2, walk.after);   // still waiting for its meter
-            else { const p0 = st.spot && it2 ? pointFor(it2, m2, st.spot, false) : null; if (p0 && recorded(p0.vib) && st.step !== 'status' && st.step !== 'checks') st.spot = null; setAfter(r2, null); }
+            else { const p0 = st.spot && it2 ? pointFor(it2, m2, st.spot, false) : null; if (p0 && recorded(p0.vib)) st.spot = null; setAfter(r2, null); }
             if (st.step === 'spot' || st.step === 'meter') st.step = null;
           }
         }

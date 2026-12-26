@@ -184,7 +184,7 @@ test('1: No keeps the tech\'s GOOD, is not asked again; Review, the mail to Ace,
   const mail = decodeURIComponent(P.q('[data-ace-mail]').getAttribute('href'));
   assert.match(mail, /SAMPLE Furnace fan: GOOD \(marked by the tech\)\. Readings: CALL ACE at SAMPLE Motor DE, SAMPLE Motor NDE\./);
   assert.ok(P.q('[data-ace-call]'), 'CALL ACE readings: the call button too');
-  assert.match(txt(P.q('.rt-ace').parentElement), /Readings: CALL ACE at SAMPLE Motor DE, SAMPLE Motor NDE/);
+  assert.match(txt(P.q('#routeMain')), /Readings: CALL ACE at SAMPLE Motor DE, SAMPLE Motor NDE/);
   const d = P.data(), runId = d.sites[0].routes[0].id;
   assert.equal(P.w.AceStore.condition(P.w.AceStore.machine('m1')).n, 1, 'the stored condition keeps the tech\'s call');
   assert.equal(P.w.AceStore.condition(P.w.AceStore.machine('m1')).over.n, 5, '... and says what the readings say');
@@ -314,12 +314,12 @@ test('4: Add HP on the walk card header mid-walk; the walk comes back on its spo
   const hb = P.q('.rt-machine .rt-mrow [data-act="edit-machine"]');
   assert.ok(hb, 'on the header before any reading'); assert.equal(txt(hb), 'Add HP');
   await P.record(sig(1), 'm1', 'a');
-  assert.equal(P.picked().spot, 'a'); assert.match(P.q('.rt-bar [data-act="rec10"]').getAttribute('aria-label'), /SAMPLE Motor NDE/);
+  assert.equal(P.picked().spot, 'a'); assert.match(P.q('.rt-bar [data-act="meter-save"]').textContent, /Next: SAMPLE Motor NDE/);
   P.click('.rt-machine .rt-mrow [data-act="edit-machine"]'); await sleep(20);
   P.q('#mfHp').value = '150'; P.q('.ace-sheet form').dispatchEvent(new P.w.Event('submit', { bubbles: true, cancelable: true })); await sleep(40);
   assert.equal(P.picked().spot, 'a', 'back on A, still waiting for its meter');
   assert.match(P.q('label[for="rtMeter"]').textContent, /Meter at SAMPLE Motor DE/);
-  assert.equal(txt(P.q('.rt-machine .rt-mrow [data-act="edit-machine"]')), 'Edit machine', 'HP set: the button says Edit machine');
+  assert.ok(!P.w.document.querySelector('.rt-vib [data-act="edit-machine"]') && P.data().sites[0].machines[0].hp === 150, 'HP set: no Add HP left on the reading');
   P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]'); await sleep(20);
   assert.ok(!(P.q('.ace-sheet h2') && /Replace/.test(P.q('.ace-sheet h2').textContent)), 'no Replace question');
   await waitFor(() => { const p = pt(P, 'm1', 'b'); return p && p.vib; }, 20000, 'reading on B');

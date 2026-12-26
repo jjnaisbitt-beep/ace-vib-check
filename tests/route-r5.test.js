@@ -118,7 +118,7 @@ test('R1: sensor first, then the meter: the walk stays on the spot until its met
   assert.equal(P.picked().spot, 'a', 'stays on A');
   assert.match(P.q('label[for="rtMeter"]').textContent, /Meter at SAMPLE Motor DE/);
   assert.doesNotMatch(P.toast(), /Next:/);
-  assert.match(P.q('.rt-bar [data-act="rec10"]').getAttribute('aria-label'), /SAMPLE Motor NDE/, 'Record 10 s now names the next spot');
+  assert.match(P.q('.rt-bar [data-act="meter-save"]').textContent, /Next: SAMPLE Motor NDE/, 'Save now names the next spot');
   P.setVal('#rtMeter', '0.081'); await sleep(20);
   assert.equal(pt(P, 'm1', 'a').meter.val, 0.081, 'the meter value is on A, the spot it was typed for');
   assert.ok(!pt(P, 'm1', 'b'), 'nothing on B');
@@ -186,7 +186,7 @@ test('R2: typing in the meter box while a reading saves: the box is not redrawn,
   const put0 = P.w.AceStore.blobs.put.bind(P.w.AceStore.blobs);
   P.w.AceStore.blobs.put = async (k, v) => { if (/^vib:/.test(k)) await gate; return put0(k, v); };
   P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]');
-  await waitFor(() => !P.q('.ace-sheet'), 20000, 'sheet closed');
+  await waitFor(() => P.q('.rt-res.busy'), 20000, 'recorded; the reading is being worked out and saved');
   const box = typeIn(P, '#rtMeter', '0.');
   assert.ok(!pt(P, 'm1', 'a'), '"0." is not saved');
   release();
@@ -357,7 +357,7 @@ test('R7: an RPM typed in the recording sheet while it records is used and kept 
   const seed = SEED(); delete seed.sites[0].machines[1].rpm;
   const P = await load('', { store: seed });
   P.start(); P.click('.rt-bar [data-act="next"]');
-  P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]');
+  P.state.next = sig(1); P.click('[data-act="vib"]'); P.click('.ace-sheet [data-rec]');   // the recording sheet (Use a WAV file) has the RPM box
   const box = P.q('#vbRpm'); box.value = '1780';
   await waitFor(() => { const p = pt(P, 'm2', 'main'); return p && p.vib; }, 20000, 'reading'); await sleep(50);
   assert.equal(pt(P, 'm2', 'main').vib.rpm, 1780); assert.equal(pt(P, 'm2', 'main').vib.rpmSource, 'record');

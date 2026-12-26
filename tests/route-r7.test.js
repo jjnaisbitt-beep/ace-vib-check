@@ -210,7 +210,7 @@ test('1: Not checked, Not running, and a yes: the readings are marked as taken w
   assert.match(txt(P.q('.rt-vib')), /Marked as taken while stopped/);
   P.click('.rt-top [data-act="review"]'); await sleep(30);
   assert.equal(P.q('[data-over]'), null, 'nothing flagged');
-  P.click('[data-act="goto"]'); await sleep(30);
+  P.click('[data-act="goto"][data-id="m1"]'); await sleep(30);
   P.click('[data-act="status"][data-s="OK"]'); await sleep(40);
   assert.equal(pt(P, 'm1', 'a').vib.level5, 5, 'graded again'); assert.ok(!pt(P, 'm1', 'a').vib.notRunning);
   P.w.close();

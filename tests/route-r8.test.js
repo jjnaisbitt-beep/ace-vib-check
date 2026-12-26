@@ -313,7 +313,7 @@ test('4: a meter value typed while a reading saves stays on its own spot; the st
   P.click('[data-act="status"][data-s="OK"]'); await sleep(30);
   P.state.next = sig(4); const t0 = Date.now();
   P.click('.rt-bar [data-act="rec10"]');
-  await waitFor(() => !P.q('.ace-sheet'), 20000, 'recording sheet closed');
+  await waitFor(() => P.q('.rt-res.busy'), 20000, 'recorded; the reading is being worked out and saved');
   const box = typeIn(P, '#rtMeter', '0.4');
   assert.equal(box.closest('.rt-meter').dataset.spot, 'a');
   await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && p.vib.t >= t0; }, 20000, 'saved');
@@ -342,7 +342,7 @@ test('4: the "Machine stopped?" question also waits for the meter box', async ()
   P.click('[data-act="status"][data-s="NC"]'); await sleep(30);
   P.state.next = ambient(9); const t0 = Date.now();
   P.click('.rt-bar [data-act="rec10"]');
-  await waitFor(() => !P.q('.ace-sheet'), 20000, 'recording sheet closed');
+  await waitFor(() => P.q('.rt-res.busy'), 20000, 'recorded; the reading is being worked out and saved');
   const box = typeIn(P, '#rtMeter', '0.02');
   await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && p.vib.t >= t0; }, 20000, 'saved');
   await sleep(150);

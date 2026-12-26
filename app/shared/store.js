@@ -252,8 +252,9 @@
   function lookedLevel(run, it) {
     let worst = 0; const r = (it && it.readings) || {};
     (run.checks || []).forEach(c => { if (!c || c.label === 'Vibration' || !filled(r[c.label])) return; const x = r[c.label]; let s = 1;
-      if (c.type === 'pass') { if (x === 'fail') s = 3; }
-      else if (c.type === 'number' && !isNaN(Number(x))) { const n = Number(x), hi = c.dir !== 'low';
+      if (c.type === 'pass') { if (x !== 'pass' && x !== 'fail') return; if (x === 'fail') s = 3; }
+      else if (c.type === 'number') { if (String(x).trim() === '' || !isFinite(Number(x))) return;   // typed "abc" is not a reading
+        const n = Number(x), hi = c.dir !== 'low';
         if (filled(c.alert) && (hi ? n >= +c.alert : n <= +c.alert)) s = 5; else if (filled(c.warn) && (hi ? n >= +c.warn : n <= +c.warn)) s = 3; }
       if (s > worst) worst = s; });
     return worst;

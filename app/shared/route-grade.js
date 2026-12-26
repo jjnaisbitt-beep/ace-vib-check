@@ -97,23 +97,35 @@
     if (mp) it.meter = clone(mp.meter); else delete it.meter;
     if (anyVib) { if (pick && graded(pick.vib)) it.readings.Vibration = Number(pick.vib.overall).toFixed(3); else delete it.readings.Vibration; }
   }
-  // The status the readings point to (one of the three, or '' when nothing is read yet).
+  // The status the readings point to (one of the three, or '' when the readings say nothing yet).
+  // A reading counts only when it can be graded: a number check needs a number (typed "abc" is not a reading) and a limit
+  // (warn or alert; a number with no limit, like grease added, is kept as data and says nothing about condition); a pass check
+  // needs pass or fail; Vibration is graded on the machine's own limits. Any reading past a limit flags WATCH IT or CALL ACE on its own.
+  // GOOD needs more: at least one graded reading in limits, and when the run has a Vibration check, a vibration reading on this
+  // machine. A normal temperature alone never says GOOD over a vibration reading nobody took; the tech taps the status then.
+  const isNum = x => String(x).trim() !== '' && isFinite(Number(x));
   function autoStatus(run, it) {
-    let worst = '', any = false;
+    let worst = '', spoke = false, vibCheck = false, vibRead = false;
     const m = S().machine(it.machineId), r = it.readings || {};
     (run.checks || []).forEach(c0 => {
-      const c = checkLimits(c0, m), x = r[c.label]; if (!has(x)) return; any = true; let s = 'OK';
-      if (isDefaultVib(c0)) { const lv = vibLevel(x, null, m); s = lv >= 5 ? 'ALERT' : lv >= 3 ? 'WATCH' : 'OK'; if (RANK[s] > RANK[worst]) worst = s; return; }
-      if (c.type === 'pass') { if (x === 'fail') s = 'WATCH'; }
-      else if (c.type === 'number' && !isNaN(Number(x))) {
+      if (!c0) return;
+      const c = checkLimits(c0, m), x = r[c.label], isVib = c0.label === 'Vibration'; if (isVib) vibCheck = true;
+      if (!has(x)) return; let s = 'OK';
+      if (isDefaultVib(c0)) { if (!isNum(x)) return; vibRead = spoke = true; const lv = vibLevel(x, null, m); s = lv >= 5 ? 'ALERT' : lv >= 3 ? 'WATCH' : 'OK'; if (RANK[s] > RANK[worst]) worst = s; return; }
+      if (c.type === 'pass') { if (x !== 'pass' && x !== 'fail') return; if (x === 'fail') s = 'WATCH'; }
+      else if (c.type === 'number') {
+        if (!isNum(x) || !(isNum(c.warn) || isNum(c.alert))) return;
         const n = Number(x), hi = c.dir !== 'low';
-        if (has(c.alert) && (hi ? n >= +c.alert : n <= +c.alert)) s = 'ALERT';
-        else if (has(c.warn) && (hi ? n >= +c.warn : n <= +c.warn)) s = 'WATCH';
-      }
+        if (isNum(c.alert) && (hi ? n >= +c.alert : n <= +c.alert)) s = 'ALERT';
+        else if (isNum(c.warn) && (hi ? n >= +c.warn : n <= +c.warn)) s = 'WATCH';
+        if (isVib) vibRead = true;
+      } else return;
+      spoke = true;
       if (RANK[s] > RANK[worst]) worst = s;
     });
-    if (graded(it.vib) && it.vib.twoXoverOneX > 3 && RANK[worst] < RANK.WATCH) { worst = 'WATCH'; any = true; }
-    return any ? worst : '';
+    if (graded(it.vib)) { vibRead = true; if (it.vib.twoXoverOneX > 3 && RANK[worst] < RANK.WATCH) worst = 'WATCH'; }
+    if (worst && worst !== 'OK') return worst;
+    return spoke && (!vibCheck || vibRead) ? 'OK' : '';
   }
   // The readings set the status only until the tech taps one. Once tapped (it.picked) the tech's call holds. A status set from the
   // readings follows them up and down. A status saved before this version (neither flag) is only ever raised; Not checked is left alone.

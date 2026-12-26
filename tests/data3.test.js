@@ -119,4 +119,24 @@ test('S15: a mic GOOD does not lower a route sensor CALL ACE at that spot either
   assert.equal(S.condition(m).label, 'CALL ACE');
 });
 
+// ---------- 3. S11: route readings that can't be graded set no status; GOOD needs a vibration reading when the run has one ----------
+function routeGrade(S) { const root = { AceStore: S, AceVib }; const fn = new Function('self', require('fs').readFileSync(path.join(__dirname, '..', 'app', 'shared', 'route-grade.js'), 'utf8')); fn(root); return root.AceRouteGrade; }
+test('S11: "abc", or a normal temperature alone, does not make "Readings say GOOD"; a reading past a limit still flags on its own', () => {
+  const S = fresh(), RG = routeGrade(S), m = S.addMachine('main', { name: 'Sample pump', hp: 20 });
+  const VIBC = { label: 'Vibration', unit: 'in/s', type: 'number', warn: '0.07', alert: '0.18', dir: 'high' };
+  const temp = { label: 'Temperature', unit: '°F', type: 'number', warn: '', alert: '' }, tempL = { label: 'Temperature', unit: '°F', type: 'number', warn: '150', alert: '180', dir: 'high' };
+  const run = (checks) => ({ checks });
+  assert.equal(RG.autoStatus(run([VIBC, temp]), { machineId: m.id, readings: { Temperature: 'abc' } }), '', 'typed abc: no status');
+  assert.equal(RG.autoStatus(run([tempL]), { machineId: m.id, readings: { Temperature: 'abc' } }), '', 'typed abc with limits: no status');
+  assert.equal(RG.autoStatus(run([VIBC, temp]), { machineId: m.id, readings: { Temperature: '98' } }), '', 'a number with no limit says nothing');
+  assert.equal(RG.autoStatus(run([VIBC, tempL]), { machineId: m.id, readings: { Temperature: '98' } }), '', 'a normal temperature does not stand in for the vibration reading');
+  assert.equal(RG.autoStatus(run([tempL]), { machineId: m.id, readings: { Temperature: '98' } }), 'OK', 'no vibration on this run: a graded temperature in limits is GOOD');
+  assert.equal(RG.autoStatus(run([VIBC, tempL]), { machineId: m.id, readings: { Temperature: '190' } }), 'ALERT', 'a reading past its limit flags without vibration');
+  assert.equal(RG.autoStatus(run([VIBC, tempL]), { machineId: m.id, readings: { Temperature: '98', Vibration: '0.03' } }), 'OK', 'with the vibration reading: GOOD');
+  assert.equal(RG.autoStatus(run([VIBC, { label: 'Visual check', type: 'pass' }]), { machineId: m.id, readings: { 'Visual check': 'yes' } }), '', 'a pass check needs pass or fail');
+  assert.equal(RG.autoStatus(run([VIBC, { label: 'Visual check', type: 'pass' }]), { machineId: m.id, readings: { 'Visual check': 'fail' } }), 'WATCH');
+  // applyAuto: a typed "abc" leaves the item without a status
+  const it = { machineId: m.id, readings: { Temperature: 'abc' } }; RG.applyAuto(run([VIBC, tempL]), it); assert.ok(!it.status && !it.autoSet);
+});
+
 run();

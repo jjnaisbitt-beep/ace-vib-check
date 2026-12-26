@@ -17,7 +17,11 @@
   .hello { display: flex; align-items: center; gap: 12px; margin: 4px 2px 16px; }
   .hello h1 { margin: 0; font-size: 1.75rem; font-weight: 850; letter-spacing: -.02em; line-height: 1.1; }
   .hello p#helloSub .cust { color: var(--muted); font-weight: 500; }
-  .hello p#helloSub { margin: 4px 0 0; color: var(--ink-2); font-size: .98rem; font-weight: 600; }
+  .hello p#helloSub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; color: var(--ink-2); font-size: 1rem; font-weight: 650; }
+  /* the sample plant says so once, small and honest; tapping it opens the sample page (remove it there) */
+  .smark { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 10px; border-radius: 999px; border: 1.5px dashed color-mix(in srgb, var(--accent-ink) 60%, var(--line-2));
+    color: var(--accent-ink); font-size: .74rem; font-weight: 750; letter-spacing: .01em; text-decoration: none; white-space: nowrap; }
+  .smark b { font-weight: 850; letter-spacing: .06em; }
   .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex: none; border-radius: 14px;
     border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); }
   .press { transition: transform var(--dur-tap, 120ms) var(--ease-out, ease), background var(--dur-ui, 200ms) var(--ease-out, ease), border-color var(--dur-ui, 200ms) var(--ease-out, ease); -webkit-tap-highlight-color: transparent; }
@@ -34,14 +38,23 @@
   .sum-head small { display: block; color: var(--muted); font-size: .9rem; margin-top: 2px; }
   .healthbar { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-3, var(--line)); margin: 0 0 14px; }
   .healthbar i { display: block; height: 100%; border-radius: 2px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  @media (min-width: 640px) { .stats { grid-template-columns: repeat(var(--n, 7), 1fr); } }
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .stats .more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  @media (min-width: 640px) { .stats { gap: 8px; } }
   .stat-btn { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 68px; padding: 10px 4px 8px; border-radius: 14px;
     border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; text-align: center; }
   .stat-btn::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--k, transparent); }
   .stat-btn b { font-size: 1.5rem; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; color: var(--ki, var(--ink)); }
   .stat-btn span { font-size: .68rem; font-weight: 800; letter-spacing: .05em; color: var(--ink-2); text-transform: uppercase; line-height: 1.15; }
   .stat-btn.zero b { color: var(--muted); font-weight: 600; }
+  .stat-btn.zero { background: transparent; }
+  /* Not checked, Overdue, All: small pills under the five levels, still one tap to filter */
+  .stats .more .stat-btn { flex: 1 1 0; flex-direction: row; gap: 7px; min-height: 44px; padding: 6px 12px; border-radius: 999px; }
+  .stats .more .stat-btn::before { display: none; }
+  .stats .more .stat-btn b { font-size: 1.02rem; order: 2; }
+  .stats .more .stat-btn span { font-size: .78rem; letter-spacing: .02em; text-transform: none; font-weight: 700; }
+  .stats .more .stat-btn[data-f="overdue"] { border-color: color-mix(in srgb, var(--lv4) 55%, var(--line)); }
+  .stats .more .stat-btn[data-f="overdue"] b { color: var(--lv4-ink, var(--lv4)); }
   .stat-btn.zero::before { opacity: .3; }
   .stat-btn[data-f="5"] { --k: var(--lv5); --ki: var(--lv5-ink, var(--alert-ink)); } .stat-btn[data-f="4"] { --k: var(--lv4); --ki: var(--lv4-ink, var(--lv4)); }
   .stat-btn[data-f="3"] { --k: var(--lv3); --ki: var(--lv3-ink, var(--watch-ink)); } .stat-btn[data-f="2"] { --k: var(--lv2); --ki: var(--lv2-ink, var(--ok-ink)); }
@@ -49,7 +62,7 @@
   .stat-btn[data-f="overdue"] { --k: var(--lv4); } .stat-btn[data-f="all"] { background: var(--surface-3, var(--surface-2)); }
   @media (max-width: 400px) {
     .sum { padding: 16px 14px; } .sum-head { gap: 12px; } .sum-num { min-width: 56px; height: 56px; font-size: 2rem; border-radius: 16px; }
-    .sum-head b { font-size: 1.08rem; } .stats { gap: 6px; } .stat-btn span { font-size: .62rem; letter-spacing: .02em; }
+    .sum-head b { font-size: 1.08rem; } .sum-head small { font-size: .84rem; } .stats { gap: 5px; } .stat-btn { min-height: 64px; padding: 9px 2px 7px; } .stat-btn span { font-size: .6rem; letter-spacing: 0; }
     .tool.hero { min-height: 128px; padding: 14px; } .tool.hero b { font-size: 1.05rem; } .tool.hero .sub { font-size: .8rem; }
   }
   .due { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 12px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2);
@@ -59,6 +72,9 @@
   .due span { flex: 1; }
   .due small { color: var(--muted); font-weight: 600; }
   .due b { color: var(--muted); font-size: 1.3rem; }
+  .due[hidden] { display: none; }
+  .due .go { flex: none; font-style: normal; font-weight: 800; font-size: .9rem; color: var(--accent-ink); border: 1.5px solid currentColor; border-radius: 999px; padding: 7px 13px; }
+  .due.open { border-color: color-mix(in srgb, var(--ace-red) 55%, var(--line)); background: color-mix(in srgb, var(--ace-red) 9%, var(--surface)); }
 
   /* main actions: two big thumb tiles, three small ones */
   .tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 0 6px; }
@@ -92,6 +108,15 @@
   .cards .item .grow b { font-size: 1.02rem; font-weight: 750; }
   .cards .chev { width: 18px; height: 18px; }
   .att .item { align-items: flex-start; }
+  .mico { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--ink-2);
+    background: var(--surface-2); border: 1px solid var(--line); }
+  .mico svg { display: block; }
+  .cards .item .grow b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  @media (max-width: 400px) { .mico { width: 38px; height: 38px; border-radius: 10px; } .mico svg { width: 26px; height: 26px; } .cards .item { gap: 10px; } }
+  .mico.l5 { color: var(--lv5-ink, var(--alert-ink)); background: color-mix(in srgb, var(--lv5) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv5) 35%, var(--line)); }
+  .mico.l4 { color: var(--lv4-ink, var(--lv4)); background: color-mix(in srgb, var(--lv4) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv4) 35%, var(--line)); }
+  .mico.l3 { color: var(--lv3-ink, var(--watch-ink)); background: color-mix(in srgb, var(--lv3) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv3) 35%, var(--line)); }
+  .mico.l0 { border-style: dashed; }
   .att .find { display: block; color: var(--ink-2); font-size: .9rem; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #machUl .over { display: block; color: var(--alert-ink); font-weight: 700; margin-top: 2px; }
   .att .meta, .recent .meta { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
@@ -111,6 +136,7 @@
   .site-row .grow b { display: block; }
   .site-row .grow small { color: var(--muted); }
   .here { display: inline-block; font-size: .7rem; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ace-red) 14%, transparent); color: var(--accent-ink); margin-left: 6px; vertical-align: 2px; }
+  .here.samp { background: none; border: 1.5px dashed color-mix(in srgb, var(--accent-ink) 60%, var(--line-2)); padding: 1px 7px; }
   .ace-strip { margin-top: 12px; padding: 16px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--lv3) 40%, var(--line)); background: color-mix(in srgb, var(--lv3) 9%, var(--surface)); }
   .ace-strip.hot { border-color: color-mix(in srgb, var(--lv5) 45%, var(--line)); background: color-mix(in srgb, var(--lv5) 9%, var(--surface)); }
   .ace-strip p { margin: 0 0 12px; font-weight: 800; font-size: 1.05rem; }
@@ -125,6 +151,19 @@
   .hero h1 { font-size: 1.5rem; }
   .hero p { color: var(--ink-2); max-width: 30em; margin: 0 auto 18px; }
   .hero .btn { margin-top: 10px; }
+  /* first open (empty app) */
+  .fo-first { padding: 18px 18px 14px; border-radius: 22px; text-align: left; }
+  .fo-art svg { display: block; width: 100%; max-width: 340px; height: auto; margin: 0 auto 10px; }
+  .fo-first h2 { margin: 0; font-size: 1.45rem; font-weight: 850; letter-spacing: -.015em; line-height: 1.15; }
+  .fo-sub { margin: 6px 0 12px; color: var(--ink-2); }
+  .fo-scale { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .fo-scale li { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; font-size: .66rem; font-weight: 800; letter-spacing: .03em; line-height: 1.15; color: var(--ink-2); }
+  .fo-mk svg { display: block; width: 34px; height: 34px; }
+  .fo-ends { display: flex; justify-content: space-between; margin: 6px 2px 16px; font-size: .78rem; color: var(--muted); }
+  .fo-first .btn { margin-top: 8px; min-height: 52px; border-radius: 14px; }
+  .fo-first .btn-lg { margin-top: 0; min-height: 58px; font-size: 1.08rem; }
+  .fo-note { margin: 10px 0 0; text-align: center; font-size: .84rem; color: var(--muted); }
+  main[data-empty="1"] #sites, main[data-empty="1"] .tools .tool.hero { display: none; }
   .foot { text-align: center; margin: 22px 0 6px; font-size: .85rem; color: var(--muted); }
   .foot a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 10px; }
   .ace-main .btn-sm { min-height: var(--tap); }
@@ -138,7 +177,6 @@
     .dash .col-b > section:first-child .sec-head { margin-top: 0; }
     .dash .col-a .tools { margin-top: 0; }
     #machUl, #siteList { grid-template-columns: 1fr 1fr; }
-    .dash .stats { grid-template-columns: repeat(4, 1fr); }
   }
   @media (prefers-reduced-motion: reduce) { .press:active { transform: none; } .rise { animation: none; } }
 </style>
@@ -154,7 +192,6 @@
   <div class="col-a">
   <section id="summary" class="card sum rise" aria-labelledby="sumH">
     <div class="sum-head" id="sumHead"><span class="sum-num" id="sumNum" aria-hidden="true"></span><div class="grow"><b id="sumH">Site summary</b><small id="sumSub"></small></div></div>
-    <div class="healthbar" id="healthbar" aria-hidden="true"></div>
     <div class="stats" id="stats"></div>
     <a class="due press" id="routeDue" href="route/" hidden></a>
   </section>
@@ -200,6 +237,7 @@
   <p class="foot"><a href="settings/">Settings and backup</a> · <a href="../accuracy/">What a phone can measure</a></p>
 </main>
 <script src="shared/store.js"></script>
+<script src="shared/icons.js"></script>
 <script src="shared/shell.js" data-page="home" data-title="Home"></script>
 <script src="route/vib.js"></script>
 <script src="shared/route-grade.js"></script>
@@ -236,28 +274,47 @@
     const due = last ? last + every * DAY : null, today = new Date(); today.setHours(0, 0, 0, 0);
     return { every, last: last || null, due, late: !!due && due < today.getTime() };
   }
+  // A PM route walk started and not finished: how far it got (machines left off the route don't count).
+  function openRoute(site) {
+    const run = (Array.isArray(site && site.routes) ? site.routes : []).find(r => r && !r.finished && Array.isArray(r.items));
+    if (!run) return null;
+    const ids = new Set(site.machines.filter(m => !(m.route && m.route.skip)).map(m => m.id));
+    run.items.forEach(i => i && i.machineId && site.machines.some(m => m.id === i.machineId) && ids.add(i.machineId));
+    const done = run.items.filter(i => i && ids.has(i.machineId) && ['OK', 'WATCH', 'ALERT', 'NC'].includes(i.status)).length;
+    return { done, total: ids.size, started: toMs(run.started) || Date.now() };
+  }
   const odays = site => { const r = routeInfo(site); return r ? r.every : OVERDUE_DAYS; };
   const isOverdue = m => { const t = lastReading(m); return !!t && Date.now() - t > odays(S.find(m.id).site) * DAY; };
   const shortDate = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const hasPhotoNote = m => (m.log || []).some(e => e && e.tool === 'hub' && e.data && e.data.photo && Date.now() - (e.t || 0) < 60 * DAY);
   const when = t => t ? esc(S.ago(t)) : 'never';
   const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
+  // "Valley Foods (sample plant)" -> "Valley Foods" (the shell's chip does the same)
+  const shortName = n => { const t = String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || String(n || '').trim(); };
+  const isSample = site => !!(site && (site.demo || site.id === 'demo-valley-foods' || /\(sample/i.test(String(site.name || ''))));
   function hour() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
   // A status the tech tapped (GOOD, or Not checked) held a FIX SOON or CALL ACE reading down (AceStore.condition's over): it still needs a look.
   const needs = c => c.n >= 3 || !!c.over;
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE' };
   const overSay = c => 'Readings say ' + c.over.label;
   const overWhy = c => overSay(c) + '. ' + (c.over.status === 'NC' ? 'Marked not checked on the PM route.' : 'The tech marked it ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route.');
-  const machineSub = m => [m.tag, typeLabel(m.type), m.location].filter(Boolean).map(esc).join(' · ');
+  // Machine type picture from the shared icon set (shared/icons.js), tinted by level; nothing when the set isn't there.
+  function mIcon(m, n) {
+    try { const I = window.AceIcons; if (!I || typeof I.machine !== 'function') return ''; return `<span class="mico l${n || 0}" role="img" aria-label="${esc(typeLabel(m.type))}" title="${esc(typeLabel(m.type))}">${I.machine(m.type || 'motor', { size: 30 })}</span>`; }
+    catch (e) { return ''; }
+  }
+  const machineSub = m => [m.tag, window.AceIcons ? '' : typeLabel(m.type), m.location].filter(Boolean).map(esc).join(' · ');
 
   // ---------- render ----------
   function render() {
     const site = S.currentSite(), ms = site.machines, anyMachines = S.allMachines().length > 0;
     const who = (S.settings().who || '').trim().split(/\s+/)[0];
     $('hello').textContent = hour() + (who ? ', ' + who : '');
-    const cust = String(site.customer || '').trim(), same = cust.toLowerCase() === S.siteLabel(site).trim().toLowerCase();
+    // The site once: "Valley Foods (sample plant)" and customer "Valley Foods (sample)" read as "Valley Foods" plus one small sample mark.
+    const name = shortName(S.siteLabel(site)), cust = shortName(site.customer), same = !cust || cust.toLowerCase() === name.toLowerCase();
     $('helloDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    $('helloSub').innerHTML = esc(S.siteLabel(site)) + (cust && !same ? ' <span class="cust">· ' + esc(cust) + '</span>' : '');
+    $('helloSub').innerHTML = `<span>${esc(name)}${same ? '' : ' <span class="cust">· ' + esc(cust) + '</span>'}</span>`
+      + (isSample(site) ? '<a class="smark" href="demo/" title="Sample plant: open the sample page to remove it"><b>SAMPLE</b> made-up readings</a>' : '');
     document.querySelector('main').dataset.empty = anyMachines ? '0' : '1';
     $('welcome').hidden = anyMachines;
     if (!anyMachines) renderWelcome();
@@ -268,14 +325,50 @@
     renderTools(anyMachines); renderSites(); paintMail(site);
   }
 
+  // Empty app: what it does in one picture and one line, the five answers, and one red button that goes straight to START.
+  const LVW = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
+  const SHAPE = { 1: '<circle cx="17" cy="17" r="15"/>', 2: '<rect x="3" y="3" width="28" height="28" rx="8"/>', 3: '<path d="M17 3.5 32 30.5H2Z" stroke-width="3" stroke-linejoin="round"/>',
+    4: '<path d="M17 2 32 17 17 32 2 17Z" stroke-width="2" stroke-linejoin="round"/>', 5: '<path d="M11 2h12l9 9v12l-9 9H11l-9-9V11Z"/>' };
+  const lvMark = n => `<span class="fo-mk" style="color:var(--lv${n})"><svg viewBox="0 0 34 34" aria-hidden="true"><g fill="currentColor" stroke="currentColor" stroke-width="0">${SHAPE[n]}</g><text x="17" y="${n === 3 ? 27 : 23}" text-anchor="middle" font-size="16" font-weight="800" fill="${n === 2 ? '#10240f' : n === 3 ? '#2b1d00' : '#fff'}">${n}</text></svg></span>`;
+  const foWave = ph => { let d = ''; for (let i = 0; i <= 28; i++) d += (i ? 'L' : 'M') + (248 + 48 * i / 28).toFixed(1) + ' ' + (72 - 15 * Math.sin(ph + i / 28 * Math.PI * 2.5)).toFixed(1); return d; };
+  const foArt = () => `<svg viewBox="4 0 304 146" role="img" aria-label="A sensor on a motor, plugged into a phone"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 134h204" stroke="var(--line-2)" stroke-width="2"/>
+      <g fill="var(--surface)" stroke="var(--muted)" stroke-width="2.5"><path d="M46 120h28l5 14H41zM116 120h28l5 14h-38z"/><rect x="66" y="38" width="38" height="20" rx="4"/>
+        <path d="M30 58h-7a11 11 0 0 0-11 11v40a11 11 0 0 0 11 11h7z"/><rect x="30" y="54" width="126" height="70" rx="9"/><path d="M156 62h6a9 9 0 0 1 9 9v36a9 9 0 0 1-9 9h-6z"/><rect x="171" y="82" width="24" height="14" rx="2"/></g>
+      <path d="M43 68h100M43 78.5h100M43 89h100M43 99.5h100M43 110h100" stroke="var(--line-2)" stroke-width="2.5"/>
+      <path d="M145 26C145 2 212-4 214 60s10 84 48 82q10-1 10-9" stroke="var(--ink)" stroke-width="2.5"/>
+      <rect x="132" y="26" width="26" height="27" rx="6" fill="var(--ink)"/>
+      <rect x="240" y="8" width="64" height="124" rx="13" fill="var(--surface)" stroke="var(--ink)" stroke-width="2.5"/>
+      <g stroke-width="3"><path d="${foWave(4.2)}" stroke="var(--control-line, var(--line-2))"/><path d="${foWave(2.1)}" stroke="var(--ink-2)"/><path d="${foWave(0)}" stroke="var(--accent-ink)"/></g></g></svg>`;
   function renderWelcome() {
-    $('welcome').innerHTML = `<div class="card hero"><img src="shared/ace-logo.png" alt="">
-      <h2>Welcome to Ace Reliability</h2>
-      <p>Keep every motor, pump and fan on your plant in one place. Check them with your phone, walk your PM route, and send anything that worries you to Ace in one tap.</p>
-      <button class="btn btn-primary btn-lg btn-block" type="button" id="firstAdd">Add your first machine</button>
-      <a class="btn btn-block" href="demo/" id="tryDemo">Try with sample data</a>
-      <a class="btn btn-block btn-ghost" href="vibration/">Start a vibration check</a></div>`;
+    $('welcome').innerHTML = `<div class="card fo-first"><div class="fo-art">${foArt()}</div>
+      <h2>Check a motor, pump or fan in 10 seconds</h2><p class="fo-sub">Hold the sensor or your phone on it. Get one answer:</p>
+      <ol class="fo-scale" aria-label="The five answers, best to worst">${[1, 2, 3, 4, 5].map(n => `<li>${lvMark(n)}<span>${LVW[n].replace(' ', '<br>')}</span></li>`).join('')}</ol>
+      <p class="fo-ends"><span>Nothing to do</span><span>Get help now</span></p>
+      <a class="btn btn-primary btn-lg btn-block press" href="vibration/" id="firstCheck">Check a machine</a>
+      <a class="btn btn-block press" href="demo/" id="tryDemo">Look at a sample plant</a>
+      <button class="btn btn-ghost btn-block" type="button" id="firstAdd">Add your first machine</button>
+      <p class="fo-note">No sensor? The phone's mic works too, with a rougher answer.</p></div>`;
     $('firstAdd').onclick = addMachineSheet;
+    $('firstCheck').onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); startCheck(); };
+    $('tryDemo').onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); openSample(e.currentTarget); };
+  }
+  const go = u => (window.__aceNav || (x => location.assign(x)))(u);
+  // Straight to START: with nothing saved it makes "Machine 1" (a plain motor, as the add form would); Edit machine renames it.
+  function startCheck() {
+    try {
+      const site = S.currentSite();
+      const m = site.machines[0] || S.addMachine(site.id, { name: 'Machine 1', type: 'motor' });
+      go(UI.toolUrl('vib', m.id));
+    } catch (e) { go('vibration/'); }
+  }
+  // One tap: load the sample plant here and show it. If that fails, the sample page has its own button.
+  function openSample(btn) {
+    if (btn.getAttribute('aria-busy')) return;
+    btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Loading the sample plant...';
+    const got = window.AceDemo ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'demo/demo.js'; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+    got.then(() => window.AceDemo.load()).then(() => { render(); window.scrollTo && window.scrollTo(0, 0); UI.toast('Sample plant loaded. The readings are made up.'); })
+      .catch(() => go('demo/'));
   }
 
   function counts(site) {
@@ -285,18 +378,21 @@
   }
 
   function renderSummary(site) {
-    const c = counts(site), total = site.machines.length || 1;
+    const c = counts(site), total = site.machines.length;
     renderHeadline(site, c);
-    $('healthbar').innerHTML = [5, 4, 3, 2, 1].map(n => c[n] ? `<i style="width:${c[n] / total * 100}%;background:${S.LEVELS[n].color}"></i>` : '').join('') +
-      (c.nc ? `<i style="width:${c.nc / total * 100}%;background:var(--lv0);opacity:.5"></i>` : '');
-    const cells = [5, 4, 3, 2, 1].map(n => [String(n), c[n], S.LEVELS[n].label, `<span class="dot lv${n}"></span>`])
-      .concat([['nc', c.nc, 'Not checked', '<span class="dot"></span>']]).concat(c.overdue ? [['overdue', c.overdue, 'Overdue', '']] : []);
-    $('stats').innerHTML = cells.map(([k, v, label, dot]) =>
-      `<button type="button" class="stat-btn press${v ? '' : ' zero'}" data-f="${k}" aria-label="${v} ${esc(label)}${k === 'overdue' ? ', no reading in ' + odays(site) + ' days' : ''}"><b>${v}</b><span>${esc(label)}</span></button>`).join('') +
-      `<button type="button" class="stat-btn press" data-f="all" aria-label="${site.machines.length} machines in all"><b>${site.machines.length}</b><span>All</span></button>`;
-    $('stats').style.setProperty('--n', cells.length + 1);
+    // One clean row: the five levels, worst first. Under it, small pills: Not checked, Overdue (when any), All.
+    const tile = (k, v, label, cls) => `<button type="button" class="stat-btn press${v || k === 'all' ? '' : ' zero'}${cls || ''}" data-f="${k}" aria-label="${v} ${esc(label)}${k === 'overdue' ? ', no reading in ' + odays(site) + ' days' : k === 'all' ? ' machines' : ''}"><b>${v}</b><span>${esc(label)}</span></button>`;
+    $('stats').innerHTML = [5, 4, 3, 2, 1].map(n => tile(String(n), c[n], S.LEVELS[n].label)).join('') +
+      `<div class="more">${tile('nc', c.nc, 'Not checked')}${c.overdue ? tile('overdue', c.overdue, 'Overdue') : ''}${tile('all', total, 'All')}</div>`;
     $('stats').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    const ri = routeInfo(site), due = $('routeDue');
+    const ri = routeInfo(site), due = $('routeDue'), open = openRoute(site);
+    if (open) {   // a walk that was started and not finished comes first: one tap back to it
+      due.hidden = false; due.classList.add('late'); due.classList.add('open');
+      due.innerHTML = ic('<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/>')
+        + `<span>Route in progress<br><small>${open.done} of ${open.total} done · started ${esc(S.ago(open.started))}</small></span><em class="go">Keep going</em>`;
+      return;
+    }
+    due.classList.remove('open');
     due.hidden = !ri; due.classList.toggle('late', !!(ri && (ri.late || !ri.last)));
     if (ri) due.innerHTML = ri.last
       ? (ri.late ? `<span>Route overdue<br><small>Was due ${esc(shortDate(ri.due))} · every ${ri.every} days</small></span>` : `<span>Route due ${esc(shortDate(ri.due))}<br><small>Every ${ri.every} days · last walked ${esc(shortDate(ri.last))}</small></span>`)
@@ -304,6 +400,11 @@
     if (ri) due.innerHTML = ic('<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/>') + due.innerHTML + '<b aria-hidden="true">›</b>';
   }
 
+  // Under the headline: the site's size and when anything was last checked (the counts are in the tiles, not repeated here).
+  function subLine(site) {
+    const last = Math.max(0, ...site.machines.map(m => lastReading(m) || 0));
+    return site.machines.length + (site.machines.length === 1 ? ' machine' : ' machines') + (last ? ' · checked ' + S.ago(last) : '');
+  }
   // The headline: how many machines need a look, in the color of the worst one.
   function renderHeadline(site, c) {
     const need = S.attention(site.id).filter(x => needs(x.cond)), worst = need.reduce((w, x) => Math.max(w, x.cond.n, x.cond.over ? x.cond.over.n : 0), 0);
@@ -312,11 +413,11 @@
     if (need.length) {
       num.textContent = need.length;
       $('sumH').textContent = need.length === 1 ? '1 machine needs a look' : need.length + ' machines need a look';
-      $('sumSub').textContent = [5, 4, 3].filter(n => c[n]).map(n => c[n] + ' ' + S.LEVELS[n].label).join(' · ') || 'Readings say worse than the status';
+      $('sumSub').textContent = [5, 4, 3].some(n => c[n]) ? subLine(site) : 'Readings say worse than the status';
     } else if (checked) {
       num.innerHTML = ic('<path d="M20 6 9 17l-5-5"/>');
       $('sumH').textContent = 'All clear';
-      $('sumSub').textContent = 'Every checked machine is GOOD or OKAY.';
+      $('sumSub').textContent = 'Every checked machine is GOOD or OKAY. ' + subLine(site);
     } else {
       num.textContent = '0';
       $('sumH').textContent = 'No readings yet';
@@ -343,7 +444,7 @@
       h += '<ul class="list cards att" id="attUl">' + need.slice(0, 8).map(x => {
         const m = x.machine, c = x.cond;
         return `<li class="s${Math.max(c.n, c.over ? c.over.n : 0)}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-          <span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
+          ${mIcon(m, Math.max(c.n, c.over ? c.over.n : 0))}<span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
           <span class="right">${UI.level(c)}</span></a></li>`;
       }).join('') + '</ul>';
       if (need.length > 8) h += `<button class="btn btn-ghost btn-block" type="button" id="attMore">See all ${need.length}</button>`;
@@ -356,7 +457,7 @@
     // Ace shows up where there is trouble: Send at WATCH IT and up, Call from FIX SOON. Nothing pushy when all is well.
     const hot = need.some(x => x.cond.n >= 4 || (x.cond.over && x.cond.over.n >= 4));
     $('aceStrip').innerHTML = need.length ? `<div class="ace-strip${hot ? ' hot' : ''}" role="group" aria-label="Get help from Ace">
-      <p>${need.length} ${need.length === 1 ? 'machine needs' : 'machines need'} a look<small>${hot ? 'Send the list or call. Ace can look at it today and send a tech if needed.' : 'Send the list and an Ace analyst will look it over.'}</small></p>
+      <p>${hot ? 'Get Ace on it' : 'Have Ace look it over'}<small>${need.length === 1 ? 'Send this one' : 'Send all ' + need.length}${hot ? ' or call. Ace can look at it today and send a tech if needed.' : ' and an Ace analyst will look it over.'}</small></p>
       <div class="row"><a class="btn btn-primary" id="sendAce" href="mailto:">Send these to Ace</a>${hot ? '<a class="btn" id="callAce" href="tel:+12094646428">Call Ace (209) 464-6428</a>' : ''}</div></div>` : '';
     const more = $('attMore'); if (more) more.onclick = () => { filter = 'watchup'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
     const so = $('showOverdue'); if (so) so.onclick = () => { filter = 'overdue'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
@@ -394,7 +495,7 @@
     if (!rows.length) { $('machList').innerHTML = `<div class="empty">No machines match. <button class="btn btn-sm btn-ghost" type="button" id="clearF">Show all</button></div>`; $('clearF').onclick = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); }; return; }
     $('machList').innerHTML = `<p class="muted small" style="margin:0 2px 8px">${rows.length} of ${site.machines.length}</p><ul class="list cards" id="machUl">` + rows.map(({ machine: m, cond: c }) =>
       `<li class="s${c.n}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-        <span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
+        ${mIcon(m, c.n)}<span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
         <span class="right">${UI.level(c)}<small>${c.t ? when(c.t) : (isOverdue(m) ? 'overdue' : 'not checked')}</small></span></a></li>`).join('') + '</ul>';
   }
 
@@ -402,8 +503,9 @@
     const cur = S.currentSite();
     $('siteList').innerHTML = S.sites().map(s => {
       const c = S.attention(s.id).filter(x => needs(x.cond)).length;
-      return `<li class="site-row" data-site="${esc(s.id)}"><span class="grow"><b>${esc(S.siteLabel(s))}${s.id === cur.id ? '<span class="here">CURRENT</span>' : ''}</b>
-        <small>${[s.customer, s.machines.length + (s.machines.length === 1 ? ' machine' : ' machines'), c ? c + ' need attention' : ''].filter(Boolean).map(esc).join(' · ')}</small></span>
+      const nm = shortName(S.siteLabel(s)), cu = shortName(s.customer);
+      return `<li class="site-row" data-site="${esc(s.id)}"><span class="grow"><b>${esc(nm)}${isSample(s) ? '<span class="here samp">SAMPLE</span>' : ''}${s.id === cur.id ? '<span class="here">CURRENT</span>' : ''}</b>
+        <small>${[cu && cu.toLowerCase() !== nm.toLowerCase() ? cu : '', s.machines.length + (s.machines.length === 1 ? ' machine' : ' machines'), c ? c + ' need attention' : ''].filter(Boolean).map(esc).join(' · ')}</small></span>
         ${s.id === cur.id ? '' : `<button class="btn btn-sm" type="button" data-act="switch">Switch</button>`}
         <button class="btn btn-sm" type="button" data-act="edit">Edit</button>
         <button class="btn btn-sm btn-ghost" type="button" data-act="delete" aria-label="Delete ${esc(S.siteLabel(s))}">Delete</button></li>`;
@@ -499,23 +601,32 @@
   }
 
   // ---------- send to Ace ----------
+  // Cut a finding at the last full sentence that fits (never mid-word).
+  function clip(t, max) {
+    const x = String(t).replace(/\s+/g, ' ').trim(); if (x.length <= max) return x;
+    const cut = x.slice(0, max), dot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    if (dot > 40) return cut.slice(0, dot + 1);
+    return cut.slice(0, cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : max).replace(/[,;:\s]+$/, '') + '...';
+  }
   function mailBody(site) {
     const st = S.settings(), c = counts(site), need = S.attention(site.id).filter(x => needs(x.cond));
     const L = [`Hi Ace team,`, '', `Here is where things stand at ${S.siteLabel(site)}${site.customer ? ' (' + site.customer + ')' : ''} as of ${new Date().toLocaleDateString()}.`, ''];
+    if (isSample(site)) L.push('(This is the made-up sample plant, not a real site. The readings are samples.)', '');
     if (need.length) {
       L.push('Needs attention:');
-      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}${x.over ? ' (' + overSay(x).toLowerCase() + ')' : ''}. ${x.text ? String(x.text).replace(/\s+/g, ' ').slice(0, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
+      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}${x.over ? ' (' + overSay(x).toLowerCase() + ')' : ''}. ${x.text ? clip(x.text, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
       if (need.length > 12) L.push(`...and ${need.length - 12} more.`);
     } else L.push('Nothing needs attention right now.');
     L.push('', `${site.machines.length} machines: ${[5, 4, 3, 2, 1].filter(n => c[n]).map(n => c[n] + ' ' + S.LEVELS[n].label).join(', ') || 'none checked yet'}${c.nc ? ', ' + c.nc + ' not checked' : ''}${c.overdue ? ', ' + c.overdue + ' overdue' : ''}.`);
     L.push('', need.length ? 'Can someone take a look and call me?' : 'Just keeping you in the loop.', '');
-    [st.who, st.company, st.phone].filter(Boolean).forEach(x => L.push(x));
+    const sig = [st.who, st.company, st.phone].filter(Boolean);
+    if (sig.length) sig.forEach(x => L.push(x)); else if (need.length) L.push('Please reply to this email.');
     let body = L.join('\r\n'); if (body.length > 1800) body = body.slice(0, 1790) + '...';
     return body;
   }
   function paintMail(site) {
     const st = S.settings(), need = S.attention(site.id).filter(x => needs(x.cond)).length;
-    const subject = `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' attention' : 'machine condition update'}`;
+    const subject = `${isSample(site) ? '[Sample] ' : ''}${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' attention' : 'machine condition update'}`;
     const a = $('sendAce'); if (!a) return;
     a.href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(site))}`;
   }
@@ -527,7 +638,7 @@
     const site = S.currentSite();
     if (!window.AceCSV) { UI.toast('The spreadsheet tool did not load. Open the app once with a signal, then try again.'); return; }
     window.AceCSV.download(window.AceCSV.fileName(S.siteLabel(site)), window.AceCSV.build([site], S));
-    UI.toast('Spreadsheet saved to your downloads');
+    UI.toast('Spreadsheet sent to your downloads');
   };
   $('moveMachine').onclick = () => moveSheet();
   $('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderMachines(S.currentSite()); });

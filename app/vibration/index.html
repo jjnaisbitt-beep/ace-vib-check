@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-cards.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
 <style>
 /* Vibration check. One big answer, no reading required: pick a machine, tap START, get a level from GOOD to CALL ACE.
    Layout and colors come from ../shared/ace.css; this block only adds what this tool needs. */
@@ -36,16 +36,12 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 .result:not(.lvhero) .word{font-size:clamp(44px,14vw,72px);font-weight:800;line-height:1;letter-spacing:-.01em}
 .result:not(.lvhero) .num{font-size:1.1rem;margin-top:12px;font-weight:600}
 .scale{display:flex;gap:4px;margin:14px auto 0;max-width:260px}.scale i{flex:1;height:8px;border-radius:4px;background:rgb(255 255 255/.38)}.scale i.on{background:currentColor}
-/* machine list: cards with a level stripe (ace.css .mcards), two columns on a tablet */
-.mlist{margin:0 0 12px}
-.mlist .mcard .dot{width:14px;height:14px}
-.mlist .mcard small b.unsent{font-weight:800}
-.mlist .mcard .lv{flex:none}
+/* machine list: the rows come from ../shared/ace-cards.js */
+#list{margin:0 0 12px}
 .searchbar{margin:0 0 var(--s3)}.searchbar input{margin:0!important;min-height:48px;border-radius:14px;padding-left:42px;background:var(--surface) no-repeat 14px 50%/18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")}
 .homeacts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s2) 0}.homeacts .plain{margin:0;min-height:52px}
 .homeacts .plain:only-child,.homeacts .plain:first-child:nth-last-child(1){grid-column:1/-1}
-@media (min-width:700px){.mlist.mcards{grid-template-columns:1fr 1fr}#home .vh1{font-size:2rem}}
-@media (min-width:1200px){.mlist.mcards{grid-template-columns:1fr 1fr 1fr}}
+@media (min-width:700px){#home .vh1{font-size:2rem}}
 /* check screen: Back and "..." on top, machine, spot step and chips, input chip, then START as the hero in the space left */
 :root{--go-size:clamp(184px,min(62vw,31vh),260px)}
 .check{display:flex;flex-direction:column;min-height:calc(100dvh - var(--header-h) - var(--nav-h) - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
@@ -178,9 +174,8 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <main class="ace-main" id="vib">
   <section id="home" data-mo="off">
     <h1 class="vh1">Which machine?</h1>
-    <p class="lead" id="homeLead">Tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.</p>
     <div class="searchbar" id="findRow" hidden><input id="find" type="search" placeholder="Find a machine" aria-label="Find a machine" autocomplete="off" enterkeyhint="search"></div>
-    <ul class="mcards mlist" id="list"></ul>
+    <div id="list"></div>
     <p class="note" id="findNone" hidden>No machine matches that.</p>
     <div class="homeacts"><button class="plain" id="addBtn">+ Add a machine</button><button class="plain" id="ovrBtn" hidden>Site overview</button></div>
     <p class="note" id="empty">Add each machine once. After that, tap its name to check it.</p>
@@ -353,6 +348,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 </main>
 <script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
+<script src="../shared/ace-cards.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
 <script src="../shared/st-states.js"></script>
 <script src="../shared/vib-live.js"></script>
@@ -819,7 +815,6 @@ function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach
 // A short buzz where the phone allows it (Android; iPhones ignore it).
 const buzz = p => { try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){ /* not offered */ } };
 const LVVAR = n => `var(--lv${n || 0})`;
-const CHEV = '<svg class="i chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
 function machineState(m){ let lv = 0, t = 0;
   (m.spots || []).forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } });
@@ -828,21 +823,21 @@ function machineState(m){ let lv = 0, t = 0;
   return { lv, t, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
 // When the PM route last read this machine with the sensor (its route history lines that hold a sensor reading), or 0.
 const routeReadT = m => Math.max(0, ...(m.log || []).filter(e => e && e.tool === 'route' && e.data && (e.data.vib || (Array.isArray(e.data.points) && e.data.points.length))).map(e => e.t || 0));
-const art = m => window.AceIcons ? `<span class="ic-box">${AceIcons.svg(typeOf(m), { size:32 })}</span>` : '';   // the list still works without its drawings
 function renderHome(){
   const st = S.currentSite(); D.machines.forEach(ensureSpots);
   $('empty').hidden = D.machines.length > 0; $('addBtn').className = D.machines.length ? 'plain' : 'big';   // nothing here yet: adding one is the one thing to do
   $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
-  $('homeLead').textContent = D.machines.length ? `${S.siteLabel(st)}: tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.` : 'Tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.';
   $('list').hidden = !D.machines.length;
   $('findRow').hidden = D.machines.length < 7;   // a search box only when the list is long
-  $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m), c = S.condition(m), n = c.n || ((m.log || []).some(e => e && e.fixed) ? 0 : st.lv);   // the badge is the machine's condition today, the same one every other screen shows
-    return `<li data-find="${esc(((m.name || '') + ' ' + (m.tag || '')).toLowerCase())}"><button class="mcard item m" data-i="${i}" style="--lvc:${n ? LVVAR(n) : 'transparent'}">${art(m)}<span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? 'checked ' + esc(fmtDate(st.t)) : routeReadT(m) ? 'checked on the PM route ' + esc(fmtDate(routeReadT(m))) : 'no vibration check yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}${c.over ? ' · <b class="unsent">readings say ' + esc(c.over.label) + '</b>' : ''}${st.unsent ? ' · <b class="unsent">not sent to Ace</b>' : ''}</small></span>${n ? AceUI.level(n) : ''}${CHEV}</button></li>`; }).join('');
+  // The level is the machine's condition today, the same one every other screen shows. Worst first, then the ones never checked, then the rest.
+  $('list').innerHTML = AceCards.list(D.machines.map((m, i) => { const st = machineState(m), c = S.condition(m), n = c.n || ((m.log || []).some(e => e && e.fixed) ? 0 : st.lv);
+    return AceCards.of(m, { level:n, t:c.t || st.t, cls:'m', data:{ i }, need:n >= 3 || !!c.over, note:c.over ? 'Readings say ' + c.over.label + '.' : st.unsent ? 'Not sent to Ace yet.' : '' }); }), {});
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
   filterList(); show('home'); }
-function filterList(){ const q = ($('find').value || '').trim().toLowerCase(); let shown = 0;
-  $('list').querySelectorAll('li').forEach(li => { const on = !q || li.dataset.find.includes(q); li.hidden = !on; if(on) shown++; });
-  $('findNone').hidden = !q || shown > 0; }
+function filterList(){ const q = ($('find').value || '').trim().toLowerCase().split(/\s+/).filter(Boolean); let shown = 0;
+  $('list').querySelectorAll('.m').forEach(b => { const m = D.machines[+b.dataset.i], hay = [m.name, m.tag, m.location].join(' ').toLowerCase(), on = q.every(w => hay.includes(w)); b.closest('li').hidden = !on; if(on) shown++; });
+  $('list').querySelectorAll('section').forEach(x => { const left = x.querySelectorAll('li:not([hidden])').length; x.hidden = !left; x.querySelector('.mc-gh span').textContent = left; });
+  $('findNone').hidden = !q.length || shown > 0; }
 $('find').oninput = filterList;
 $('addBtn').onclick = () => { $('aName').value = ''; $('aTag').value = ''; $('aRpm').value = ''; $('aHp').value = ''; $('aType').value = 'motor'; show('add'); $('aName').focus(); };
 // HP from a form field: a positive number, or null (no size: the strictest, small machine limits).

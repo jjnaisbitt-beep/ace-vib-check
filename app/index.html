@@ -26,202 +26,104 @@
 /* Old Vibration Check share links put the site in the hash (#site=...). Send them to the vibration tool. */
 (function () { if (/(^|[#&])site=/.test(location.hash)) { var u = 'vibration/' + location.hash; (window.__aceNav || function (x) { location.replace(x); })(u); } })();
 </script>
-<link rel="stylesheet" href="shared/ace.css"><link rel="stylesheet" href="shared/ace-motion.css"><script src="shared/ace-motion.js"></script><link rel="stylesheet" href="shared/st-states.css"><title>Home | Ace Reliability</title>
+<link rel="stylesheet" href="shared/ace.css"><link rel="stylesheet" href="shared/ace-motion.css"><script src="shared/ace-motion.js"></script><link rel="stylesheet" href="shared/ace-cards.css"><link rel="stylesheet" href="shared/st-states.css"><link rel="stylesheet" href="shared/first-open.css"><title>Home | Ace Reliability</title>
 <style>
-  /* Home: the first screen in a demo. One glance: which site, what needs a look, what to do next.
-     New tokens come from ace.css (--surface-3, --lv*-ink, --dur-ui, --ease-out); fallbacks keep it right on an older ace.css. */
-  .ace-main.home { max-width: 760px; }
-  @media (min-width: 1100px) { .ace-main.home { max-width: 1120px; } }
-  .eyebrow { margin: 0 0 2px; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .hello { display: flex; align-items: center; gap: 12px; margin: 4px 2px 16px; }
-  .hello h1 { margin: 0; font-size: 1.75rem; font-weight: 850; letter-spacing: -.02em; line-height: 1.1; }
-  .hello p#helloSub .cust { color: var(--muted); font-weight: 500; }
-  .hello p#helloSub { margin: 4px 0 0; color: var(--ink-2); font-size: .98rem; font-weight: 600; }
-  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex: none; border-radius: 14px;
-    border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); }
-  .press { transition: transform var(--dur-tap, 120ms) var(--ease-out, ease), background var(--dur-ui, 200ms) var(--ease-out, ease), border-color var(--dur-ui, 200ms) var(--ease-out, ease); -webkit-tap-highlight-color: transparent; }
-  .press:active { transform: scale(.97); }
+  /* Home: which site, how many machines need a look, the one thing to do, then the worst machine. Prefix hm-. */
+  .ace-main.home { max-width: 760px; padding-top: 8px; }
+  #machines, #sites { scroll-margin-top: calc(var(--header-h) + env(safe-area-inset-top) + 4px); }
+  .hm-line { display: flex; align-items: center; gap: 4px 10px; min-height: 48px; margin: 0 0 4px 2px; }
+  .hm-where { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .9375rem; line-height: 1.3; color: var(--ink-2); }
+  .hm-where b { color: var(--ink); overflow-wrap: anywhere; } .hm-where time { white-space: nowrap; }
+  .hm-mark { display: inline-flex; align-items: center; min-height: 30px; padding: 2px 12px; border: 1.5px dashed var(--control-line); border-radius: 999px; color: var(--ink); font-size: .875rem; font-weight: 700; text-decoration: none; position: relative; }
+  .hm-mark::after { content: ''; position: absolute; inset: -9px -4px; }   /* 48 px to the thumb */
+  .hm-gear { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -8px; border-radius: 12px; color: var(--ink-2); }
+  .hm-gear:active { background: var(--surface-2); }
+  #summary { margin-bottom: 12px; padding: 14px; }
 
-  /* summary: the headline number, the bar, the level counts */
-  .sum { padding: 18px; border-radius: 22px; }
-  .sum-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-  .sum-num { flex: none; min-width: 64px; height: 64px; padding: 0 10px; border-radius: 18px; display: flex; align-items: center; justify-content: center;
-    font-size: 2.3rem; font-weight: 850; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: #fff; background: var(--lv0); }
-  .sum-num.n1 { background: var(--lv1); } .sum-num.n3 { background: var(--lv3); color: #2b1d00; } .sum-num.n4 { background: var(--lv4); } .sum-num.n5 { background: var(--lv5); box-shadow: 0 6px 18px color-mix(in srgb, var(--lv5) 35%, transparent); }
-  .sum-num svg { width: 34px; height: 34px; }
-  .sum-head b { display: block; font-size: 1.2rem; font-weight: 800; line-height: 1.2; }
-  .sum-head small { display: block; color: var(--muted); font-size: .9rem; margin-top: 2px; }
-  .healthbar { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-3, var(--line)); margin: 0 0 14px; }
-  .healthbar i { display: block; height: 100%; border-radius: 2px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  @media (min-width: 640px) { .stats { grid-template-columns: repeat(var(--n, 7), 1fr); } }
-  .stat-btn { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 68px; padding: 10px 4px 8px; border-radius: 14px;
-    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; text-align: center; }
-  .stat-btn::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--k, transparent); }
-  .stat-btn b { font-size: 1.5rem; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; color: var(--ki, var(--ink)); }
-  .stat-btn span { font-size: .68rem; font-weight: 800; letter-spacing: .05em; color: var(--ink-2); text-transform: uppercase; line-height: 1.15; }
-  .stat-btn.zero b { color: var(--muted); font-weight: 600; }
-  .stat-btn.zero::before { opacity: .3; }
-  .stat-btn[data-f="5"] { --k: var(--lv5); --ki: var(--lv5-ink, var(--alert-ink)); } .stat-btn[data-f="4"] { --k: var(--lv4); --ki: var(--lv4-ink, var(--lv4)); }
-  .stat-btn[data-f="3"] { --k: var(--lv3); --ki: var(--lv3-ink, var(--watch-ink)); } .stat-btn[data-f="2"] { --k: var(--lv2); --ki: var(--lv2-ink, var(--ok-ink)); }
-  .stat-btn[data-f="1"] { --k: var(--lv1); --ki: var(--lv1-ink, var(--ok-ink)); } .stat-btn[data-f="nc"] { --k: var(--lv0); }
-  .stat-btn[data-f="overdue"] { --k: var(--lv4); } .stat-btn[data-f="all"] { background: var(--surface-3, var(--surface-2)); }
-  @media (max-width: 400px) {
-    .sum { padding: 16px 14px; } .sum-head { gap: 12px; } .sum-num { min-width: 56px; height: 56px; font-size: 2rem; border-radius: 16px; }
-    .sum-head b { font-size: 1.08rem; } .stats { gap: 6px; } .stat-btn span { font-size: .62rem; letter-spacing: .02em; }
-    .tool.hero { min-height: 128px; padding: 14px; } .tool.hero b { font-size: 1.05rem; } .tool.hero .sub { font-size: .8rem; }
-  }
-  .due { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 12px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2);
-    color: var(--ink); text-decoration: none; font-weight: 700; }
-  .due.late { border-color: var(--lv4); background: color-mix(in srgb, var(--lv4) 10%, var(--surface)); }
-  .due svg { width: 22px; height: 22px; flex: none; color: var(--accent-ink); }
-  .due span { flex: 1; }
-  .due small { color: var(--muted); font-weight: 600; }
-  .due b { color: var(--muted); font-size: 1.3rem; }
+  /* the two things to do: check one (red), walk them all (outlined) */
+  .hm-do { container-type: inline-size; margin-bottom: 20px; } .hm-do > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .hm-do .btn { position: relative; overflow: hidden; min-width: 0; min-height: 64px; padding: 8px 12px; border-radius: 16px; font-size: 1.0625rem; font-weight: 700; line-height: 1.2; }
+  .hm-do svg { flex: none; width: 24px; height: 24px; }
+  .hm-do small { display: block; margin-top: 1px; font-size: .875rem; font-weight: 500; color: var(--ink-2); white-space: nowrap; } .hm-do .btn:has(> i) { padding-bottom: 14px; } .hm-do .late small { color: var(--lv4-ink); font-weight: 700; }
+  .hm-do .btn > i { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; background: linear-gradient(var(--ink-2), var(--ink-2)) 0 0 / var(--done) 100% no-repeat var(--line-2); }   /* how far the open route is */
+  @container (max-width: 25rem) { .hm-do svg { display: none; } .hm-do .btn { padding: 8px; } }   /* two short buttons side by side: the words need the room */
+  @container (max-width: 18.4rem) { .hm-do > div { grid-template-columns: minmax(0, 1fr); } .hm-do svg { display: block; } }
 
-  /* main actions: two big thumb tiles, three small ones */
-  .tools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 0 0 6px; }
-  .tool { grid-column: span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 12px 8px; border-radius: 16px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); text-align: center; }
-  .tool svg { width: 26px; height: 26px; color: var(--accent-ink); flex: none; }
-  .tool b { font-size: .95rem; font-weight: 750; line-height: 1.2; }
-  .tool .sub { display: none; font-size: .84rem; color: var(--muted); line-height: 1.3; }
-  .tool.hero { grid-column: span 3; align-items: flex-start; justify-content: flex-end; text-align: left; min-height: 136px; padding: 16px; border-radius: 22px; gap: 4px; }
-  .tool.hero .ico { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 14px; margin-bottom: auto;
-    background: color-mix(in srgb, var(--ace-red) 14%, transparent); }
-  .tool.hero b { font-size: 1.15rem; font-weight: 800; }
-  .tool.hero .sub { display: block; }
-  .tool.go { background: var(--ace-red); border-color: var(--ace-red); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 30%, transparent); }
-  .tool.go svg { color: #fff; } .tool.go .ico { background: rgb(255 255 255 / .18); } .tool.go .sub { color: rgb(255 255 255 / .88); }
-  @media (min-width: 640px) { .tool .sub { display: block; } .tool:not(.hero) { min-height: 104px; } }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 2px 10px; }
+  .sec-head h2 { flex: 1; margin: 0; } .sec-head h2 span { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  #attention, #machines, #sites { margin-bottom: 32px; }
+  .hm-next { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .hm-next .btn { flex: 1 1 auto; min-height: 52px; padding: 6px 14px; border-radius: 14px; } .hm-next .btn:first-child:not(:last-child) { flex-grow: 2; }
+  .hm-next svg { flex: none; width: 22px; height: 22px; color: var(--ink-2); }
 
-  .sec-head { display: flex; align-items: baseline; gap: 10px; margin: 24px 2px 10px; }
-  .sec-head h2 { flex: 1; margin: 0; font-size: 1.2rem; font-weight: 800; }
-  .sec-head small { color: var(--muted); font-weight: 600; }
-  .sec-head .btn { align-self: center; }
-
-  /* rows as separate cards with a level stripe */
-  .cards.list { border: 0; background: none; overflow: visible; display: grid; gap: 8px; border-radius: 0; }
-  .cards.list > li + li { border-top: 0; }
-  .cards.list > li { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
-  .cards.list > li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--lv0); opacity: .55; }
-  .cards.list > li.s1::before { background: var(--lv1); opacity: 1; } .cards.list > li.s2::before { background: var(--lv2); opacity: 1; } .cards.list > li.s3::before { background: var(--lv3); opacity: 1; }
-  .cards.list > li.s4::before { background: var(--lv4); opacity: 1; } .cards.list > li.s5::before { background: var(--lv5); opacity: 1; }
-  .cards .item { padding: 12px 14px 12px 18px; min-height: 64px; }
-  .cards .item .grow b { font-size: 1.02rem; font-weight: 750; }
-  .cards .chev { width: 18px; height: 18px; }
-  .att .item { align-items: flex-start; }
-  .att .find { display: block; color: var(--ink-2); font-size: .9rem; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #machUl .over { display: block; color: var(--alert-ink); font-weight: 700; margin-top: 2px; }
-  .att .meta, .recent .meta { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
-  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
-  .right small { color: var(--muted); font-size: .78rem; }
-  .recent .item { min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
-  .recent .val { font-variant-numeric: tabular-nums; }
-
-  .filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 10px -2px 4px; scrollbar-width: none; }
-  .filters::-webkit-scrollbar { display: none; }
-  .filters .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-  .search { position: relative; }
+  .search { position: relative; margin-bottom: 12px; }
   .search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
   .search input { padding-left: 44px; min-height: 52px; border-radius: 14px; }
-  .site-row { display: flex; align-items: center; gap: 8px 10px; padding: 12px 14px 12px 18px; min-height: 64px; flex-wrap: wrap; }
-  .site-row .grow { flex: 1 1 160px; }
-  .site-row .grow b { display: block; }
-  .site-row .grow small { color: var(--muted); }
-  .here { display: inline-block; font-size: .7rem; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ace-red) 14%, transparent); color: var(--accent-ink); margin-left: 6px; vertical-align: 2px; }
-  .ace-strip { margin-top: 12px; padding: 16px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--lv3) 40%, var(--line)); background: color-mix(in srgb, var(--lv3) 9%, var(--surface)); }
-  .ace-strip.hot { border-color: color-mix(in srgb, var(--lv5) 45%, var(--line)); background: color-mix(in srgb, var(--lv5) 9%, var(--surface)); }
-  .ace-strip p { margin: 0 0 12px; font-weight: 800; font-size: 1.05rem; }
-  .ace-strip p small { display: block; font-weight: 500; font-size: .9rem; color: var(--ink-2); margin-top: 2px; }
-  .ace-strip .row { flex-wrap: wrap; }
-  .ace-strip .btn { flex: 1 1 160px; min-height: 52px; border-radius: 14px; }
-  .ace-strip .btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 28%, transparent); }
-  .quiet { text-align: center; margin: 28px 0 0; color: var(--ink-2); }
-  .quiet a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 6px; font-weight: 700; }
-  .hero { text-align: center; padding: 26px 18px; }
-  .hero img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 10px; }
-  .hero h1 { font-size: 1.5rem; }
-  .hero p { color: var(--ink-2); max-width: 30em; margin: 0 auto 18px; }
-  .hero .btn { margin-top: 10px; }
-  .foot { text-align: center; margin: 22px 0 6px; font-size: .85rem; color: var(--muted); }
-  .foot a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 10px; }
-  .ace-main .btn-sm { min-height: var(--tap); }
-  .hello h1, .hello p, .site-row .grow b, .site-row .grow small, .att .find { overflow-wrap: anywhere; }
-  .rise { animation: rise var(--dur-screen, 280ms) var(--ease-out, ease) both; }
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .hm-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; min-height: 48px; font-weight: 700; }
+  #machines .mc-groups { margin-top: 4px; } #machList:not(:empty) + .btn { margin-top: 12px; }
+  .hm-sites { list-style: none; margin: 0; padding: 0; }
+  .hm-sites li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
+  .hm-sites .grow { flex: 1 1 11rem; min-width: 0; } .hm-sites b, .hm-sites small { display: block; overflow-wrap: anywhere; } .hm-sites small { color: var(--muted); }
+  .hm-sites .here { display: inline-block; margin-top: 4px; font-weight: 700; color: var(--ink-2); padding: 2px 10px; border-radius: 999px; background: var(--surface-2); }
+  .hm-sites div { display: flex; gap: 8px; margin-left: auto; }
+  @media (max-width: 599px) { .hm-sites .grow, .hm-sites div { flex: 1 1 100%; } .hm-sites .btn { flex: 1 1 0; min-width: 0; padding: 0 8px; } }
+  .quiet { text-align: center; margin: 24px 0 0; color: var(--ink-2); } .quiet a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 6px; font-weight: 700; white-space: nowrap; }
+  .foot { text-align: center; margin: 8px 0 6px; font-size: .875rem; color: var(--muted); } .foot a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 10px; }
 
-  /* wide screens: dashboard in two columns, machine cards two across */
-  @media (min-width: 1100px) {
-    .dash { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
-    .dash .col-b > section:first-child .sec-head { margin-top: 0; }
-    .dash .col-a .tools { margin-top: 0; }
-    #machUl, #siteList { grid-template-columns: 1fr 1fr; }
-    .dash .stats { grid-template-columns: repeat(4, 1fr); }
-  }
-  @media (prefers-reduced-motion: reduce) { .press:active { transform: none; } .rise { animation: none; } }
+  /* what Home hides while the first screen is up (first-open.js sets data-fo on main) */
+  main[data-fo="first"] > :is(.hm-line, .dash) { display: none; }
+  main[data-fo="unread"] #goCheck { display: none; } main[data-fo="unread"] .hm-do > div { grid-template-columns: minmax(0, 1fr); }
+
+  @media (min-width: 600px) { .hm-do .btn { min-height: 72px; font-size: 1.25rem; } .hm-do small { font-size: 1rem; } #summary { padding: 18px; } }
+  @media (min-width: 1100px) { .ace-main.home { max-width: 1120px; }
+    .dash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; } .home:not([data-fo="first"]) .dash { margin-bottom: 8px; }
+    main[data-fo="unread"] .dash { display: block; } }
 </style>
 <link rel="stylesheet" href="shared/ace-levels.css">
 <link rel="stylesheet" href="shared/ace-style.css">
 </head>
 <body><main class="ace-main home" id="main">
-  <div class="hello"><div class="grow"><p class="eyebrow" id="helloDate"></p><h1 id="hello">Hello</h1><p id="helloSub"></p></div>
-    <a class="icon-btn press" href="settings/" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></a>
-  </div>
-
+  <div class="hm-line hello"><p class="hm-where" id="helloSub"></p><a class="hm-gear" href="settings/" aria-label="Settings" id="gear"></a></div>
   <section id="welcome" hidden></section>
 
   <div class="dash">
   <div class="col-a">
-  <section id="summary" class="card sum rise" aria-labelledby="sumH">
-    <div class="sum-head" id="sumHead"><span class="sum-num" id="sumNum" aria-hidden="true"></span><div class="grow"><b id="sumH">Site summary</b><small id="sumSub"></small></div></div>
-    <div class="healthbar" id="healthbar" aria-hidden="true"></div>
-    <div class="stats" id="stats"></div>
-    <a class="due press" id="routeDue" href="route/" hidden></a>
-  </section>
-
-  <section aria-labelledby="toolsH">
-    <h2 id="toolsH" class="sr-only">Tools</h2>
-    <div class="tools" id="tools"></div>
-  </section>
+  <section id="summary" class="card" aria-label="Site health"><div id="stats"></div></section>
+  <section id="tools" class="hm-do" aria-label="What to do"><div>
+    <a class="btn btn-primary" id="goCheck" href="vibration/"></a><a class="btn" id="routeDue" href="route/"></a></div></section>
   </div>
 
   <div class="col-b">
   <section id="attention" aria-labelledby="attH">
-    <div class="sec-head"><h2 id="attH">Needs attention</h2><small id="attCount"></small></div>
+    <div class="sec-head" id="attHead"><h2 id="attH">Needs attention</h2></div>
     <div id="attList"></div>
-    <div id="aceStrip"></div>
-  </section>
-
-  <section id="recent" aria-labelledby="recH" hidden>
-    <div class="sec-head"><h2 id="recH">Latest readings</h2></div>
-    <ul class="list cards recent" id="recentUl"></ul>
+    <div class="hm-next" id="aceStrip"></div>
   </section>
   </div>
   </div>
 
   <section id="machines" aria-labelledby="machH">
-    <div class="sec-head"><h2 id="machH">Machines</h2><button class="btn btn-sm btn-primary" type="button" id="addMachine">Add a machine</button></div>
-    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-      <label class="sr-only" for="q">Search machines</label><input id="q" type="search" placeholder="Search name, tag or location" autocomplete="off"></div>
-    <div class="filters" id="filters" role="group" aria-label="Filter by condition"></div>
+    <div class="sec-head"><h2 id="machH">Machines</h2><button class="btn btn-sm" type="button" id="addMachine">Add a machine</button></div>
+    <div class="search" id="findRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <label class="sr-only" for="q">Search machines</label><input id="q" type="search" placeholder="Search machines" autocomplete="off" enterkeyhint="search"></div>
+    <div class="hm-filter" id="filters" role="status" hidden></div>
     <div id="machList"></div>
-    <button class="btn btn-block" type="button" id="csvBtn" style="margin-top:12px">Download a spreadsheet of this site</button>
+    <button class="btn btn-block" type="button" id="csvBtn">Download a spreadsheet of this site</button>
   </section>
 
   <section id="sites" aria-labelledby="sitesH">
     <div class="sec-head"><h2 id="sitesH">Sites</h2><button class="btn btn-sm" type="button" id="addSite">Add a site</button></div>
-    <p class="muted small" style="margin:0 2px 10px">A site is a plant or customer location. Each one keeps its own machines, map and route.</p>
-    <ul class="list cards" id="siteList"></ul>
-    <div class="row" style="margin-top:10px"><button class="btn grow" type="button" id="moveMachine">Move a machine to another site</button></div>
+    <ul class="list hm-sites" id="siteList"></ul>
+    <button class="btn btn-block" style="margin-top:10px" type="button" id="moveMachine">Move a machine to another site</button>
   </section>
 
   <p class="quiet" id="quiet">Questions? Call Ace, <a href="tel:+12094646428" id="callAceQuiet">(209) 464-6428</a></p>
-
-  <p class="foot"><a href="settings/">Settings and backup</a> · <a href="../accuracy/">What a phone can measure</a></p>
+  <p class="foot"><span class="fo-only"><a href="#" id="firstAdd">Add a machine by hand</a></span><a href="settings/">Settings and backup</a><a href="../accuracy/">What a phone can measure</a></p>
 </main>
 <script src="shared/ace-icons.js"></script>
 <script src="shared/store.js"></script>
+<script src="shared/ace-cards.js"></script>
+<script src="shared/first-open.js"></script>
 <script src="shared/shell.js" data-page="home" data-title="Home"></script>
 <script src="shared/st-states.js"></script>
 <script src="route/vib.js"></script>
@@ -236,16 +138,9 @@
   const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
     ['dd_fan', 'Direct-drive fan'], ['belt_fan', 'Belt-driven fan or blower'], ['gear', 'Gearbox drive'], ['comp', 'Air compressor']];
   const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, 'Machine'])[1];
-  const ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  // The first two are the main actions (big tiles); the others are small tiles.
-  const TOOLS = [
-    ['vibration/', 'Check a machine', 'Live, with the Ace sensor or your phone.', '<path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/>', 'go'],
-    ['route/', 'Walk the route', 'Mark each one GOOD, WATCH IT or CALL ACE.', '<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/>', 'hero'],
-    ['sitemap/', 'Site map', 'Every machine on your plant map.', '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>'],
-    ['cost/', 'Running cost', 'What each motor costs a year.', '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/>'],
-    ['report/', 'Report', 'Ace condition report, print or PDF.', '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>']
-  ];
-  let filter = 'all', query = '';
+  const ic = (name, size) => window.AceIcons ? AceIcons.svg(name, { size: size || 24 }) : '';
+  // filter: 'rest' (everything that is not already in Needs attention above), 'all', '5'..'1', 'nc' or 'overdue'.
+  let filter = 'rest', query = '', allAtt = false;
   window.__aceHandlesSite = true;
 
   // ---------- helpers ----------
@@ -265,52 +160,44 @@
   const hasPhotoNote = m => (m.log || []).some(e => e && e.tool === 'hub' && e.data && e.data.photo && Date.now() - (e.t || 0) < 60 * DAY);
   const when = t => t ? esc(S.ago(t)) : 'never';
   const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
-  function hour() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
   // A status the tech tapped (GOOD, or Not checked) held a FIX SOON or CALL ACE reading down (AceStore.condition's over): it still needs a look.
   const needs = c => c.n >= 3 || !!c.over;
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE' };
   const overSay = c => 'Readings say ' + c.over.label;
   const overWhy = c => overSay(c) + '. ' + (c.over.status === 'NC' ? 'Marked not checked on the PM route.' : 'The tech marked it ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route.');
-  const machineSub = m => [m.tag, typeLabel(m.type), m.location].filter(Boolean).map(esc).join(' · ');
 
   // ---------- render ----------
+  const goto = id => $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   function render() {
-    const site = S.currentSite(), ms = site.machines, anyMachines = S.allMachines().length > 0;
-    const who = (S.settings().who || '').trim().split(/\s+/)[0];
-    $('hello').textContent = hour() + (who ? ', ' + who : '');
-    const cust = String(site.customer || '').trim(), same = cust.toLowerCase() === S.siteLabel(site).trim().toLowerCase();
-    $('helloDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    $('helloSub').innerHTML = esc(S.siteLabel(site)) + (cust && !same ? ' <span class="cust">· ' + esc(cust) + '</span>' : '');
-    document.querySelector('main').dataset.empty = anyMachines ? '0' : '1';
-    $('welcome').hidden = anyMachines;
-    if (!anyMachines) renderWelcome();
-    $('summary').hidden = !anyMachines; $('attention').hidden = !anyMachines; $('recent').hidden = true;
-    $('machines').hidden = !anyMachines;
-    if (anyMachines) { renderSummary(site); renderAttention(site); renderRecent(site); renderFilters(site); renderMachines(site); }
-    if (!anyMachines) $('aceStrip').innerHTML = '';
-    renderTools(anyMachines); renderSites(); paintMail(site);
+    const site = S.currentSite(), view = renderFirstOpen(site);
+    document.querySelector('main').dataset.moScreen = 'home-' + (view === 'first' ? 'first' : 'site');
+    $('helloSub').innerHTML = `<b>${esc(S.siteLabel(site).replace(/\s*\([^)]*\)\s*$/, '') || S.siteLabel(site))}</b><time>${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}</time>` +
+      (site.demo ? '<a class="hm-mark" href="demo/" aria-label="Sample plant, made-up readings">Sample</a>' : '');
+    $('gear').innerHTML = ic('settings');
+    const on = view !== 'first';
+    ['summary', 'tools', 'attention', 'machines', 'sites'].forEach(id => { $(id).hidden = !on; }); if (!site.machines.length) $('summary').hidden = $('attention').hidden = true;
+    if (!on) return;
+    renderSummary(site); renderDo(site); renderAttention(site); renderMachines(site); renderSites(); paintMail(site);
   }
 
-  // First open: START in one tap. With no machine saved yet this makes "Machine 1" (a plain motor, the add form's own defaults); Edit machine renames it.
-  function startCheck(e) {
-    if (e) e.preventDefault(); let site = S.currentSite();
+  // First open: what a stranger sees until there is a reading (shared/first-open.js). Returns 'first', 'unread', 'sample' or ''.
+  function renderFirstOpen(site) {
+    const own = S.allMachines().filter(x => !x.site.demo), m = site.machines.find(x => !lastReading(x));
+    return AceFirstOpen.render($('welcome'), { isSample: !!site.demo, quietSample: true, hasMachines: own.length > 0, hasReading: own.length > 0 && !site.machines.length || own.some(x => S.condition(x.machine).n || lastReading(x.machine)),
+      topMachine: m ? { id: m.id, name: m.name } : null, onCheck: startCheck, onSample: openSample });
+  }
+  // START in one tap. With no machine saved yet this makes "Machine 1" (a plain motor, the add form's own defaults); Edit machine renames it.
+  function startCheck(top) {
+    let site = S.currentSite(), id = top && top.id;
     if (site.demo) { site = S.sites().find(s => !s.demo) || S.addSite({ name: '' }); S.setCurrentSite(site.id); }
-    location.href = site.machines.length ? 'vibration/' : UI.toolUrl('vib', S.addMachine(site.id, { name: 'Machine 1', type: 'motor' }).id);
+    if (!site.machines.length) id = S.addMachine(site.id, { name: 'Machine 1', type: 'motor' }).id;
+    else if (site.machines.length === 1) id = site.machines[0].id;
+    location.href = id ? UI.toolUrl('vib', id) : 'vibration/';
   }
   // The sample plant opens right here, in one tap. If that fails, its own page still has the button.
-  function openSample(e) {
-    e.preventDefault(); const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); b.textContent = 'Opening the sample plant...';
+  function openSample() {
     const got = window.AceDemo ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'demo/demo.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    got.then(() => window.AceDemo.load()).then(() => { render(); window.scrollTo(0, 0); }).catch(() => { location.href = 'demo/'; });
-  }
-  function renderWelcome() {
-    $('welcome').innerHTML = `<div class="card hero"><img src="shared/ace-logo.png" alt="">
-      <h2>Welcome to Ace Reliability</h2>
-      <p>Keep every motor, pump and fan on your plant in one place. Check them with your phone, walk your PM route, and send anything that worries you to Ace in one tap.</p>
-      <button class="btn btn-primary btn-lg btn-block" type="button" id="firstAdd">Add your first machine</button>
-      <a class="btn btn-block" href="demo/" id="tryDemo">Try with sample data</a>
-      <a class="btn btn-block btn-ghost" id="firstCheck" href="vibration/">Start a vibration check</a></div>`;
-    $('firstAdd').onclick = addMachineSheet; $('firstCheck').onclick = startCheck; $('tryDemo').onclick = openSample;
+    return got.then(() => window.AceDemo.load()).then(() => { render(); window.scrollTo(0, 0); }).catch(() => { location.href = 'demo/'; });
   }
 
   function counts(site) {
@@ -318,142 +205,86 @@
     site.machines.forEach(m => { const n = S.condition(m).n; if (n) c[n]++; else c.nc++; if (isOverdue(m)) c.overdue++; });
     return c;
   }
+  const needList = site => S.attention(site.id).filter(x => needs(x.cond));
 
   function renderSummary(site) {
-    const c = counts(site), total = site.machines.length || 1;
-    renderHeadline(site, c);
-    $('healthbar').innerHTML = [5, 4, 3, 2, 1].map(n => c[n] ? `<i style="width:${c[n] / total * 100}%;background:${S.LEVELS[n].color}"></i>` : '').join('') +
-      (c.nc ? `<i style="width:${c.nc / total * 100}%;background:var(--lv0);opacity:.5"></i>` : '');
-    const cells = [5, 4, 3, 2, 1].map(n => [String(n), c[n], S.LEVELS[n].label, `<span class="dot lv${n}"></span>`])
-      .concat([['nc', c.nc, 'Not checked', '<span class="dot"></span>']]).concat(c.overdue ? [['overdue', c.overdue, 'Overdue', '']] : []);
-    $('stats').innerHTML = cells.map(([k, v, label, dot]) =>
-      `<button type="button" class="stat-btn press${v ? '' : ' zero'}" data-f="${k}" aria-label="${v} ${esc(label)}${k === 'overdue' ? ', no reading in ' + odays(site) + ' days' : ''}"><b>${v}</b><span>${esc(label)}</span></button>`).join('') +
-      `<button type="button" class="stat-btn press" data-f="all" aria-label="${site.machines.length} machines in all"><b>${site.machines.length}</b><span>All</span></button>`;
-    $('stats').style.setProperty('--n', cells.length + 1);
-    $('stats').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    const ri = routeInfo(site), due = $('routeDue');
-    due.hidden = !ri; due.classList.toggle('late', !!(ri && (ri.late || !ri.last)));
-    if (ri) due.innerHTML = ri.last
-      ? (ri.late ? `<span>Route overdue<br><small>Was due ${esc(shortDate(ri.due))} · every ${ri.every} days</small></span>` : `<span>Route due ${esc(shortDate(ri.due))}<br><small>Every ${ri.every} days · last walked ${esc(shortDate(ri.last))}</small></span>`)
-      : `<span>Route due now<br><small>Every ${ri.every} days · not walked yet</small></span>`;
-    if (ri) due.innerHTML = ic('<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/>') + due.innerHTML + '<b aria-hidden="true">›</b>';
+    $('stats').replaceChildren(AceCards.health(counts(site), { need: needList(site).length, heading: 'h1', overdueText: 'no reading in ' + odays(site) + ' days',
+      onFilter: k => { setFilter(k); goto('machines'); } }));
   }
 
-  // The headline: how many machines need a look, in the color of the worst one.
-  function renderHeadline(site, c) {
-    const need = S.attention(site.id).filter(x => needs(x.cond)), worst = need.reduce((w, x) => Math.max(w, x.cond.n, x.cond.over ? x.cond.over.n : 0), 0);
-    const checked = site.machines.length - c.nc, num = $('sumNum');
-    num.className = 'sum-num' + (need.length ? ' n' + Math.max(3, worst) : checked ? ' n1' : '');
-    if (need.length) {
-      num.textContent = need.length;
-      $('sumH').textContent = need.length === 1 ? '1 machine needs a look' : need.length + ' machines need a look';
-      $('sumSub').textContent = [5, 4, 3].filter(n => c[n]).map(n => c[n] + ' ' + S.LEVELS[n].label).join(' · ') || 'Readings say worse than the status';
-    } else if (checked) {
-      num.innerHTML = ic('<path d="M20 6 9 17l-5-5"/>');
-      $('sumH').textContent = 'All clear';
-      $('sumSub').textContent = 'Every checked machine is GOOD or OKAY.';
-    } else {
-      num.textContent = '0';
-      $('sumH').textContent = 'No readings yet';
-      $('sumSub').textContent = 'Check a machine or walk the route to start.';
-    }
+  // The two buttons. The route one says where the route stands: in progress, overdue or due.
+  function renderDo(site) {
+    const one = site.machines.length === 1 ? site.machines[0] : null, go = $('goCheck'), rt = $('routeDue');
+    go.href = one ? UI.toolUrl('vib', one.id) : 'vibration/'; go.innerHTML = ic('vibration') + '<span>Check a machine</span>';
+    go.onclick = site.machines.length ? null : e => { e.preventDefault(); startCheck(); };
+    const run = (Array.isArray(site.routes) ? site.routes : []).find(r => r && !r.finished && Array.isArray(r.items)), ri = routeInfo(site);
+    let word = 'Walk the route', sub = '', pct = 0;
+    if (run) {   // the same count the route page shows: machines on the walk, and those with a status
+      const walk = site.machines.filter(m => !(m.route && m.route.skip) || run.items.some(i => i.machineId === m.id));
+      const done = walk.filter(m => (run.items.find(i => i.machineId === m.id) || {}).status).length;
+      word = 'Route in progress'; sub = `${done} of ${walk.length}`; pct = walk.length ? done / walk.length * 100 : 0;
+    } else if (ri) sub = !ri.last ? 'Due now' : ri.late ? 'Was due ' + shortDate(ri.due) : 'Due ' + shortDate(ri.due);
+    rt.classList.toggle('late', !run && !!ri && (ri.late || !ri.last));
+    rt.innerHTML = `${ic('route')}<span>${word}${sub ? `<span class="sr-only">, </span><small>${esc(sub)}</small>` : ''}</span>${run ? `<i style="--done:${pct}%"></i>` : ''}`;
   }
 
-  // The last few readings at this site, newest first, from any tool.
-  function renderRecent(site) {
-    const rows = [];
-    site.machines.forEach(m => (m.log || []).forEach(e => { if (e && e.level != null && S.LEVELS[e.level] && e.t) rows.push({ m, e }); }));
-    rows.sort((a, b) => b.e.t - a.e.t);
-    const top = rows.slice(0, 5);
-    $('recent').hidden = !top.length;
-    $('recentUl').innerHTML = top.map(({ m, e }) => `<li class="s${e.level}"><a class="item" href="${UI.machineUrl(m.id)}"><span class="grow"><b>${esc(m.name)}</b>
-      <span class="meta">${esc(S.TOOL_NAMES[e.tool] || 'Reading')} · ${when(e.t)}</span></span>${UI.level(e.level)}</a></li>`).join('');
-  }
-
-  const pic = m => window.AceIcons ? `<span class="ic-box">${AceIcons.svg(m.type || 'motor', { size: 32 })}</span>` : '';   // the machine's own drawing
+  // One machine as a row (shared/ace-cards.js draws it). The level is the machine's condition, worked out in the store.
+  const rowOf = (m, c, x) => AceCards.of(m, Object.assign({ level: c.n, t: c.t, need: needs(c), href: UI.machineUrl(m.id) }, x));
   function renderAttention(site) {
-    const all = S.attention(site.id), need = all.filter(x => needs(x.cond)), overdue = site.machines.filter(isOverdue);
-    $('attCount').textContent = need.length ? need.length + (need.length === 1 ? ' machine' : ' machines') : '';
-    let h = '';
-    if (need.length) {
-      h += '<ul class="list cards att" id="attUl">' + need.slice(0, 8).map(x => {
-        const m = x.machine, c = x.cond;
-        return `<li class="s${Math.max(c.n, c.over ? c.over.n : 0)}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-          ${pic(m)}<span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
-          <span class="right">${UI.level(c)}</span></a></li>`;
-      }).join('') + '</ul>';
-      if (need.length > 8) h += `<button class="btn btn-ghost btn-block" type="button" id="attMore">See all ${need.length}</button>`;
-    } else {
-      const checked = site.machines.some(m => S.condition(m).n);
-      h += `<div class="notice">${checked ? 'Nothing needs attention right now. Every machine with a recent reading is GOOD or OKAY.' : 'No readings at this site yet. Start with a PM route or a vibration check and anything that needs a look will show up here.'}</div>`;
-    }
-    if (overdue.length) h += `<div class="notice warn" style="margin-top:10px">${overdue.length} ${overdue.length === 1 ? 'machine has' : 'machines have'} no reading in ${odays(site)} days. <button class="btn btn-sm btn-ghost" type="button" id="showOverdue">Show</button></div>`;
-    $('attList').innerHTML = h;
-    // Ace shows up where there is trouble: Send at WATCH IT and up, Call from FIX SOON. Nothing pushy when all is well.
-    const hot = need.some(x => x.cond.n >= 4 || (x.cond.over && x.cond.over.n >= 4));
-    $('aceStrip').innerHTML = need.length ? `<div class="ace-strip${hot ? ' hot' : ''}" role="group" aria-label="Get help from Ace">
-      <p>${need.length} ${need.length === 1 ? 'machine needs' : 'machines need'} a look<small>${hot ? 'Send the list or call. Ace can look at it today and send a tech if needed.' : 'Send the list and an Ace analyst will look it over.'}</small></p>
-      <div class="row"><a class="btn btn-primary" id="sendAce" href="mailto:">Send these to Ace</a>${hot ? '<a class="btn" id="callAce" href="tel:+12094646428">Call Ace (209) 464-6428</a>' : ''}</div></div>` : '';
-    const more = $('attMore'); if (more) more.onclick = () => { filter = 'watchup'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
-    const so = $('showOverdue'); if (so) so.onclick = () => { filter = 'overdue'; renderFilters(site); renderMachines(site); $('machines').scrollIntoView({ behavior: 'smooth' }); };
+    const need = needList(site), cut = !allAtt && need.length > 8;
+    $('attHead').hidden = !need.length;
+    $('attList').innerHTML = !need.length ? '' : AceCards.list((cut ? need.slice(0, 6) : need).map(({ machine: m, cond: c }) => rowOf(m, c, { note: c.over && c.n < 3 ? overWhy(c) : AceCards.first(c.text) })), { group: false, id: 'attUl' }) +
+      (cut ? `<button class="btn btn-block" style="margin-top:10px" type="button" id="attMore">Show all ${need.length}</button>` : '');
+    if (cut) $('attMore').onclick = () => { allAtt = true; renderAttention(site); paintMail(site); };
+    // Then what to do about them: send the list, or print the report. On the sample plant, the way to a real machine.
+    const read = site.machines.some(m => S.condition(m).n);
+    $('aceStrip').innerHTML = (need.length ? `<a class="btn" id="sendAce" href="mailto:">${ic('send', 22)}${need.length === 1 ? 'Send this to Ace' : 'Send these to Ace'}</a>` : '') +
+      (read ? `<a class="btn" href="report/">${ic('report', 22)}Report</a>` : '') + (site.demo ? '<button class="btn" type="button" id="goReal">Check a real machine</button>' : '');
+    if (site.demo) $('goReal').onclick = () => startCheck();
   }
 
-  function renderTools(anyMachines) {   // with no machines yet the welcome card holds the one red button
-    $('tools').innerHTML = TOOLS.map(([href, name, line, path, kind]) => kind
-      ? `<a class="tool hero press${kind === 'go' && anyMachines ? ' go' : ''}" data-mo="off" href="${href}"><span class="ico">${ic(path)}</span><b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`
-      : `<a class="tool press" href="${href}">${ic(path)}<b>${esc(name)}</b><span class="sub">${esc(line)}</span></a>`).join('');
-  }
-
-  const FILTERS = [['all', 'All'], ['5', 'CALL ACE'], ['4', 'FIX SOON'], ['3', 'WATCH IT'], ['2', 'OKAY'], ['1', 'GOOD'], ['nc', 'Not checked'], ['overdue', 'Overdue']];
-  function renderFilters(site) {
-    const extra = filter === 'watchup' ? [['watchup', 'WATCH IT and worse']] : [];
-    $('filters').innerHTML = FILTERS.concat(extra).map(([k, l]) =>
-      `<button type="button" class="chip" data-f="${k}" aria-pressed="${filter === k}">${/^\d$/.test(k) ? `<span class="dot lv${k}"></span>` : ''}${esc(l)}</button>`).join('');
-    $('filters').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; renderFilters(site); renderMachines(site); });
-  }
-
+  function setFilter(k) { filter = k; query = ''; $('q').value = ''; renderMachines(S.currentSite()); }
   function matches(m, c) {
-    if (filter === 'nc' && c.n) return false;
-    if (filter === 'overdue' && !isOverdue(m)) return false;
-    if (filter === 'watchup' && !needs(c)) return false;
-    if (/^\d$/.test(filter) && c.n !== +filter) return false;
-    if (query) { const hay = [m.name, m.tag, m.location, typeLabel(m.type), m.notes].join(' ').toLowerCase(); if (!query.split(/\s+/).every(w => hay.includes(w))) return false; }
-    return true;
+    if (query) { const hay = [m.name, m.tag, m.location, typeLabel(m.type), m.notes].join(' ').toLowerCase(); return query.split(/\s+/).every(w => hay.includes(w)); }
+    return filter === 'rest' ? !needs(c) : filter === 'nc' ? !c.n : filter === 'overdue' ? isOverdue(m) : /^\d$/.test(filter) ? c.n === +filter : true;
   }
   function renderMachines(site) {
+    const all = site.machines.length, need = needList(site).length, plain = !query && (filter === 'rest' || filter === 'all');
     const rows = S.attention(site.id).filter(x => matches(x.machine, x.cond));
     rows.sort((a, b) => b.cond.n - a.cond.n || String(a.machine.name).localeCompare(String(b.machine.name), undefined, { numeric: true }));
-    if (!site.machines.length) {
-      $('machList').innerHTML = `<div class="card empty"><p>No machines at ${esc(S.siteLabel(site))} yet.</p><button class="btn btn-primary" type="button" id="emptyAdd">Add a machine</button></div>`;
-      $('emptyAdd').onclick = addMachineSheet; return;
+    $('machH').innerHTML = !all ? 'Machines' : filter === 'rest' && !query && need ? rows.length ? `Other machines <span>${rows.length}</span>` : 'Machines' : `Machines <span>${all}</span>`;
+    $('findRow').hidden = all < 7; $('q').placeholder = `Search all ${all} machines`; $('csvBtn').hidden = !all;
+    // What the list is narrowed to, and the way back.
+    const f = $('filters'); f.hidden = plain || !rows.length;
+    f.innerHTML = f.hidden ? '' : query ? `<span>${rows.length} of ${all} match</span>` : `<span>${rows.length} of ${all}: ${esc(filter === 'nc' ? 'Not checked' : filter === 'overdue' ? 'Overdue' : S.LEVELS[filter].label)}</span><button class="btn btn-sm" type="button" data-f="all">Show all</button>`;
+    const back = f.querySelector('[data-f]'); if (back) back.onclick = () => setFilter('all');
+    if (!all) { $('machList').innerHTML = `<div class="card empty"><p>No machines at ${esc(S.siteLabel(site))} yet.</p></div>`; return; }
+    if (!rows.length) {
+      if (plain) { $('machList').innerHTML = ''; return; }
+      $('machList').replaceChildren(AceStates.panel(query ? 'search-empty' : 'filter-empty', { inline: true, query: $('q').value.trim(), onPrimary: () => setFilter('all') })); return;
     }
-    if (!rows.length) { const q0 = $('q').value.trim(), all = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); };
-      $('machList').replaceChildren(AceStates.panel(q0 ? 'search-empty' : 'filter-empty', { inline: true, query: q0, onPrimary: all })); return; }
-    $('machList').innerHTML = `<p class="muted small" style="margin:0 2px 8px">${rows.length} of ${site.machines.length}</p><ul class="list cards" id="machUl">` + rows.map(({ machine: m, cond: c }) =>
-      `<li class="s${c.n}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-        ${pic(m)}<span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
-        <span class="right">${UI.level(c)}<small>${c.t ? when(c.t) : (isOverdue(m) ? 'overdue' : 'not checked')}</small></span></a></li>`).join('') + '</ul>';
+    $('machList').innerHTML = AceCards.list(rows.map(({ machine: m, cond: c }) => rowOf(m, c, { note: c.over ? overSay(c) + '.' : '' })), { id: 'machUl', group: plain, heading: 'h3' });
   }
 
   function renderSites() {
-    const cur = S.currentSite();
-    $('siteList').innerHTML = S.sites().map(s => {
-      const c = S.attention(s.id).filter(x => needs(x.cond)).length;
-      return `<li class="site-row" data-site="${esc(s.id)}"><span class="grow"><b>${esc(S.siteLabel(s))}${s.id === cur.id ? '<span class="here">CURRENT</span>' : ''}</b>
-        <small>${[s.customer, s.machines.length + (s.machines.length === 1 ? ' machine' : ' machines'), c ? c + ' need attention' : ''].filter(Boolean).map(esc).join(' · ')}</small></span>
-        ${s.id === cur.id ? '' : `<button class="btn btn-sm" type="button" data-act="switch">Switch</button>`}
+    const cur = S.currentSite(), sites = S.sites();
+    $('siteList').innerHTML = sites.map(s => {
+      const c = needList(s).length, n = s.machines.length;
+      return `<li data-site="${esc(s.id)}"><span class="grow"><b>${esc(S.siteLabel(s))}</b>
+        <small>${[s.customer, n + (n === 1 ? ' machine' : ' machines'), c ? c + (c === 1 ? ' needs a look' : ' need a look') : ''].filter(Boolean).map(esc).join(' · ')}</small>${s.id === cur.id && sites.length > 1 ? '<small class="here">You are here</small>' : ''}</span>
+        <div>${s.id === cur.id ? '' : `<button class="btn btn-sm" type="button" data-act="switch">Switch</button>`}
         <button class="btn btn-sm" type="button" data-act="edit">Edit</button>
-        <button class="btn btn-sm btn-ghost" type="button" data-act="delete" aria-label="Delete ${esc(S.siteLabel(s))}">Delete</button></li>`;
+        <button class="btn btn-sm btn-ghost" type="button" data-act="delete" aria-label="Delete ${esc(S.siteLabel(s))}">Delete</button></div></li>`;
     }).join('');
     $('siteList').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const id = b.closest('[data-site]').dataset.site, act = b.dataset.act;
       if (act === 'switch') switchSite(id); else if (act === 'edit') editSite(id); else deleteSite(id);
     });
-    $('moveMachine').disabled = !S.allMachines().length || S.sites().length < 2;
+    $('moveMachine').hidden = sites.filter(s => !s.demo).length < 2 || !S.allMachines().some(x => !x.site.demo);
   }
 
   function switchSite(id) {
-    const s = S.setCurrentSite(id); filter = 'all';
+    const s = S.setCurrentSite(id); filter = 'rest'; allAtt = false;
     window.dispatchEvent(new CustomEvent('ace:site', { detail: s }));
     UI.toast('Now showing ' + S.siteLabel(s)); window.scrollTo && window.scrollTo(0, 0);
   }
@@ -484,7 +315,7 @@
     const keys = ['map:' + s.id, s.map && s.map.blob].concat((Array.isArray(s.routes) ? s.routes : []).flatMap(r => (r && Array.isArray(r.items) ? r.items : []).flatMap(it => (it && Array.isArray(it.photos) ? it.photos : []))))
       .concat(s.machines.flatMap(m => (m.log || []).map(e => e && e.data && e.data.photo).concat((Array.isArray(m.spots) ? m.spots : []).map(x => x && x.photoKey))))
       .filter(k => typeof k === 'string' && /^(map|photo|note|spot):/.test(k));
-    S.removeSite(id); filter = 'all'; render(); UI.toast('Site deleted');
+    S.removeSite(id); filter = 'rest'; allAtt = false; render(); UI.toast('Site deleted');
     keys.forEach(k => { try { Promise.resolve(S.blobs.del(k)).catch(() => {}); } catch (er) {} });
   }
 
@@ -526,7 +357,7 @@
       const hours = num(v('fHours')), days = num(v('fDays'));
       if ((hours != null && (hours < 0 || hours > 24)) || (days != null && (days < 0 || days > 7))) { sh.querySelector('#fErr').textContent = 'Hours a day goes up to 24 and days a week up to 7.'; return; }
       const m = S.addMachine(site.id, { name: v('fName'), tag: v('fTag'), type: v('fType'), hp: num(v('fHp')), rpm: num(v('fRpm')), hoursPerDay: hours, daysPerWeek: days, location: v('fLoc'), notes: v('fNotes') });
-      UI.close(); filter = 'all'; render();
+      UI.close(); filter = 'rest'; allAtt = false; render();
       const done = UI.sheet(m.name + ' added', `<p>What next?</p><div class="stack">
         <a class="btn btn-primary btn-block" href="${UI.toolUrl('vib', m.id)}">Check its vibration now</a>
         <a class="btn btn-block" href="${UI.machineUrl(m.id)}">Open the machine page</a>
@@ -552,13 +383,14 @@
   }
   function paintMail(site) {
     const st = S.settings(), need = S.attention(site.id).filter(x => needs(x.cond)).length;
-    const subject = S.sampleNote(site, S.attention(site.id).filter(x => x.cond.n >= 3).map(x => x.machine)) + `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' attention' : 'machine condition update'}`;
+    const subject = S.sampleNote(site, S.attention(site.id).filter(x => x.cond.n >= 3).map(x => x.machine)) + `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' a look' : 'machine condition update'}`;
     const a = $('sendAce'); if (!a) return;
     a.href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(site))}`;
   }
 
   // ---------- wire up ----------
   $('addMachine').onclick = addMachineSheet;
+  $('firstAdd').onclick = e => { e.preventDefault(); addMachineSheet(); };
   $('addSite').onclick = newSite;
   $('csvBtn').onclick = () => {
     const site = S.currentSite();
@@ -568,12 +400,12 @@
   };
   $('moveMachine').onclick = () => moveSheet();
   $('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderMachines(S.currentSite()); });
-  window.addEventListener('ace:site', () => { filter = 'all'; render(); });
+  window.addEventListener('ace:site', () => { filter = 'rest'; allAtt = false; render(); });
   S.on((d, src) => { if (src === 'remote') render(); });
   window.AceHub = { render, addMachineSheet, moveSheet, mailBody, routeInfo };
   // PM route readings graded on an older HP or type (changed where they couldn't be graded) are graded again before any condition shows.
   try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the page */ }
   render();
-  if (location.hash === '#sites') setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);
+  if (location.hash === '#sites' && !$('sites').hidden) setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);
 })();
 </script></body></html>

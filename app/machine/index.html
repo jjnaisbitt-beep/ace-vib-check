@@ -2,84 +2,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Machine | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/ace-cards.css"><link rel="stylesheet" href="../shared/st-states.css"><title>Machine | Ace Reliability</title>
 <style>
-  /* level hero: the machine's condition first, in its own color (new tokens from ace.css, with fallbacks) */
-  .mhead { --k: var(--lv0); --ki: var(--ink-2); position: relative; overflow: hidden; padding: 18px; border-radius: 22px;
-    background: color-mix(in srgb, var(--k) 11%, var(--surface)); border-color: color-mix(in srgb, var(--k) 40%, var(--line)); }
-  .mhead.c1 { --k: var(--lv1); --ki: var(--lv1-ink, var(--ok-ink)); } .mhead.c2 { --k: var(--lv2); --ki: var(--lv2-ink, var(--ok-ink)); }
-  .mhead.c3 { --k: var(--lv3); --ki: var(--lv3-ink, var(--watch-ink)); } .mhead.c4 { --k: var(--lv4); --ki: var(--lv4-ink, var(--lv4)); }
-  .mhead.c5 { --k: var(--lv5); --ki: var(--lv5-ink, var(--alert-ink)); box-shadow: 0 8px 26px color-mix(in srgb, var(--lv5) 18%, transparent); }
-  .mhead::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--k); }
-  .mhead .sub { color: var(--muted); font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin: 2px 0 4px; overflow-wrap: anywhere; }
-  .mhead h1 { margin: 0 0 14px; font-size: 1.75rem; font-weight: 850; letter-spacing: -.02em; line-height: 1.12; overflow-wrap: anywhere; }
-  .finding { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
-  .finding > .lv { font-size: .95rem; padding: 7px 14px; letter-spacing: .05em; }
-  .finding p { flex: 1 1 100%; margin: 4px 0 0; color: var(--ink); font-size: 1rem; }
-  .finding small { display: block; color: var(--muted); margin-top: 4px; font-size: .82rem; }
-  .finding .over { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; font-weight: 800; font-size: .85rem;
-    color: var(--lv5-ink, var(--alert-ink)); background: color-mix(in srgb, var(--lv5) 12%, transparent); border: 1px solid color-mix(in srgb, var(--lv5) 40%, transparent); }
-  .press { transition: transform var(--dur-tap, 120ms) var(--ease-out, ease), background var(--dur-ui, 200ms) var(--ease-out, ease); -webkit-tap-highlight-color: transparent; }
-  .press:active { transform: scale(.97); }
-  /* one main action, then five small tool tiles */
-  .acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 18px; }
-  .acts .btn { flex-direction: column; gap: 4px; min-height: 68px; padding: 8px 2px; border-radius: 14px; font-size: .75rem; font-weight: 700; border-color: var(--line-2); background: var(--surface); }
-  .acts .btn svg { width: 22px; height: 22px; color: var(--accent-ink); flex: none; }
-  .acts .btn.main { grid-column: 1 / -1; flex-direction: row; gap: 10px; min-height: 58px; font-size: 1.08rem; font-weight: 800; border-radius: 16px; }
-  .acts .btn.main.btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 30%, transparent); }
-  .acts .btn-primary svg { color: #fff; }
-  @media (min-width: 640px) { .acts .btn { font-size: .85rem; } }
-  .np { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 10px; }
-  .np .field { margin: 0; }
-  .np .full { grid-column: 1 / -1; }
+  /* One machine: the answer and what to do about it first, then its readings, its history and its nameplate. */
+  .mhead .mh-top { display: flex; align-items: flex-start; gap: 14px; }
+  .mhead .art { flex: none; display: grid; place-items: center; width: 64px; height: 64px; }
+  .mhead .grow { padding-top: 2px; } .mhead h1 { margin: 0; overflow-wrap: anywhere; }
+  .mhead .sub { margin: 4px 0 0; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .finding { margin-top: 14px; } .mh-ans { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; width: 100%; min-height: 48px; }
+  .finding p { font-size: 1rem; } .finding p b { display: block; font-size: 1.125rem; line-height: 1.3; margin-bottom: 2px; }
+  .finding small { display: block; margin-top: 6px; } .finding .over { font-weight: 800; color: var(--alert-ink); }
+  .acebox { margin-top: 16px; } .acebox .row { flex-wrap: wrap; gap: 10px; } .acebox svg, .stack svg { flex: none; width: 22px; height: 22px; }
+  /* check it (red on a calm machine), then the small tools */
+  .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); gap: 8px; margin-bottom: 24px; } .acts > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
+  .acts .btn { flex-direction: column; gap: 4px; min-height: 64px; min-width: 0; padding: 8px 2px; border-radius: 14px; font-size: .875rem; font-weight: 600; } .acts > .btn { border-color: var(--line-2); }
+  .acts .btn svg { flex: none; width: 24px; height: 24px; }
+  .acts .main { flex: 1 1 9rem; flex-direction: row; gap: 10px; min-height: 60px; padding: 8px 12px; border-radius: 16px; font-size: 1.0625rem; font-weight: 700; }
+  .ace-main > .card { margin-bottom: 14px; }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 10px; } .sec-head h2 { flex: 1; margin: 0; }
+  .np { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .np .field { margin: 0; } .np .full { grid-column: 1 / -1; }
   .np input.saved, .np textarea.saved, .np select.saved { border-color: var(--ok); }
-  .sec-head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
-  .sec-head h2 { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 800; }
-  .ace-main > .card { border-radius: 18px; }
+  /* history: the answer on the left, the day on the right, one plain line under it */
   .tl { list-style: none; margin: 0; padding: 0; }
-  .tl li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .tl li:first-child { border-top: 0; padding-top: 2px; }
-  .tl .ticon { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; color: var(--ink-2); }
-  .tl .ticon svg { width: 20px; height: 20px; }
-  .tl .tbody { flex: 1; min-width: 0; }
-  .tl .ttop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--muted); font-weight: 600; }
-  .tl .ttext { margin: 3px 0 0; overflow-wrap: anywhere; }
-  .spots .item { min-height: 56px; cursor: default; }
-  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .kv div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-  .kv b { display: block; font-size: 1.2rem; }
-  .kv span { font-size: .78rem; color: var(--muted); font-weight: 600; }
-  .danger { color: var(--alert-ink); }
-  .acebox { margin-top: 16px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--k, var(--lv0)) 30%, var(--line)); }
-  .acebox .btn { min-height: 52px; border-radius: 14px; white-space: nowrap; padding: 0 14px; }
-  .acebox .btn-primary { box-shadow: 0 6px 18px color-mix(in srgb, var(--ace-red) 28%, transparent); }
-  .acebox #fixedBtn { background: transparent; }
-  .acebox .row { flex-wrap: wrap; margin-bottom: 10px; }
-  .acebox .row .btn { flex: 1 1 150px; }
-  .acebox .btn svg { width: 22px; height: 22px; flex: none; }
-  .fixednote { margin: 10px 0 0; font-size: .9rem; color: var(--ink-2); }
+  .tl li { padding: 12px 0; border-top: 1px solid var(--line); } .tl li:first-child { border-top: 0; padding-top: 0; }
+  .tl .ttop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; } .tl .ttop .mc-word { font-size: 1rem; } .tl .mc-word svg { flex: none; }
+  .tl time { color: var(--ink-2); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+  .tl .ttext { margin: 3px 0 0; font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; } .tl small { display: block; margin-top: 2px; color: var(--muted); }
   .tl .tphoto { display: block; margin-top: 8px; max-width: min(100%, 280px); max-height: 220px; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
-  .spark { display: block; width: 100%; height: auto; color: var(--ink); margin: 6px 0 2px; overflow: visible; }
-  .spark .sl { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  .spark .sp { fill: currentColor; }
-  .spark .lim { stroke-width: 1.5; stroke-dasharray: 6 4; }
-  .spark .lim.w { stroke: var(--watch-ink); } .spark .lim.a { stroke: var(--alert-ink); }
-  .spark text { font: 800 10px var(--font); letter-spacing: .03em; }
-  .spark text.w { fill: var(--watch-ink); } .spark text.a { fill: var(--alert-ink); }
-  .sparkcap { font-size: .85rem; color: var(--ink-2); margin: 0 0 4px; }
-  .trend { padding: 10px 0; border-top: 1px solid var(--line); }
-  .trend:first-child { border-top: 0; padding-top: 0; }
-  .trend h3 { margin: 0; font-size: 1rem; }
-  .spots li { display: block; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 10px; }
+  .kv div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .kv b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; } .kv span { color: var(--muted); }
+  .danger { color: var(--alert-ink); }
+  /* a spot or a route check: name, answer, chart */
+  .spots { list-style: none; margin: 0; padding: 0; } .spots li, .trend { padding: 14px 0; border-top: 1px solid var(--line); }
+  .spots li:first-child, .trend:first-child { border-top: 0; padding-top: 0; } .spots li:last-child, .trend:last-child { padding-bottom: 0; }
+  .sp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; } .sp-top b { font-size: 1.0625rem; overflow-wrap: anywhere; min-width: 0; } .spots small { color: var(--muted); } .trend h3 { margin: 0; font-size: 1.0625rem; }
+  .spark { display: block; width: 100%; max-width: 560px; height: auto; color: var(--ink); margin: 8px 0 4px; overflow: visible; }
+  .spark .sl { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; } .spark .sp { fill: currentColor; }
+  .spark .lim { stroke-width: 1.5; stroke-dasharray: 6 4; } .spark .lim.w { stroke: var(--watch-ink); } .spark .lim.a { stroke: var(--alert-ink); }
+  .spark text { font: 700 13px var(--font); } .spark text.w { fill: var(--watch-ink); } .spark text.a { fill: var(--alert-ink); }
+  .sparkcap { font-size: .9375rem; color: var(--ink-2); margin: 0; font-variant-numeric: tabular-nums; }
   @media (min-width: 640px) {
-    .list.spots { display: grid; grid-template-columns: 1fr 1fr; }
-    .list.spots > li + li { border-top: 0; } .list.spots > li:nth-child(even) { border-left: 1px solid var(--line); } .list.spots > li:nth-child(n+3) { border-top: 1px solid var(--line); }
-    #rtList { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
-    #rtList .trend:nth-child(2) { border-top: 0; padding-top: 0; }
+    .spots:has(li + li), #rtList:has(.trend + .trend) { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; } .spots li, #rtList .trend { border: 0; padding: 0; }
+    .mhead .art { width: 72px; height: 72px; }
   }
-  .spots .sparkwrap { padding: 0 14px 10px; }
-  .photo-pick { display: flex; flex-direction: column; gap: 8px; }
-  .photo-pick img { max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain; align-self: flex-start; }
+  .photo-pick { display: flex; flex-direction: column; gap: 8px; } .photo-pick img { max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain; align-self: flex-start; }
 </style>
 <link rel="stylesheet" href="../shared/ace-levels.css">
 <link rel="stylesheet" href="../shared/ace-style.css">
@@ -87,6 +54,7 @@
 <body><main class="ace-main" id="main"><p class="muted">Loading machine...</p></main>
 <script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
+<script src="../shared/ace-cards.js"></script>
 <script src="../route/vib.js"></script>
 <script src="../shared/route-grade.js"></script>
 <script src="../shared/shell.js" data-page="machine" data-title="Machine"></script>
@@ -100,27 +68,18 @@
   const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
     ['dd_fan', 'Direct-drive fan'], ['belt_fan', 'Belt-driven fan or blower'], ['gear', 'Gearbox drive'], ['comp', 'Air compressor']];
   const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, 'Machine'])[1];
-  const P = {
-    vib: '<path d="M2 12h3l2-6 3 12 3-9 2 5 2-2h5"/>',
-    route: '<path d="M5 19c4 0 3-7 7-7s3 7 7 7"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M9 5h11M9 9h7"/><path d="m4 4 1.5 1.5L8 3"/>',
-    map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>',
-    cost: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3.2 6 1.8 6 4.8 0 1.3-1.3 2.3-3 2.3-1.5 0-2.7-.7-3.1-1.8M12 6v1.6M12 16.9v1.6"/>',
-    report: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/>',
-    hub: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-    fixed: '<path d="M20 6 9 17l-5-5"/>',
-    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
-  };
-  const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.hub}</svg>`;
-  const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'NOT CHECKED' };
-  const VIB_LIM = { warn: 0.07, alert: 0.18 };   // in/s rms, the vibration check's WATCH IT and CALL ACE points
+  const NAMES = { vib: 'vibration', map: 'sitemap', hub: 'note', camera: 'photo', fixed: 'wrench', mail: 'send' };
+  const ic = (k, size) => window.AceIcons ? AceIcons.svg(AceIcons.has(NAMES[k] || k) ? NAMES[k] || k : 'note', { size: size || 24 }) : '';
+  const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'Not checked' };
+  // The WATCH IT and CALL ACE lines of this machine's own size, the same ones its readings are graded on (route/vib.js).
+  const vibLim = m => { const c = window.AceVib && AceVib.limitsFor ? AceVib.limitsFor(m).cuts : [0, 0.07, 0, 0.18]; return { warn: c[1], alert: c[3] }; };
   let photoUrls = [];
   const lvOf = v => typeof v === 'number' ? v : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0;
   const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
   const money = v => '$' + Math.round(v).toLocaleString('en-US');
-  // "3 days ago, Dec 20" so the date shows on a phone too (no hover needed).
-  const when = t => { const a = S.ago(t), d = new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); return /ago|now/.test(a) && Date.now() - t > 36e5 * 20 ? a + ', ' + d : a; };
+  const day = t => new Date(t).toLocaleDateString(undefined, Object.assign({ month: 'short', day: 'numeric' }, new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }));
+  // What it is, its tag and where it stands. The site is in the bar; it is only named here when the bar shows another one.
+  const subLine = (m, site) => [typeLabel(m.type), m.tag, m.location, site.id === S.currentSite().id ? '' : S.siteLabel(site)].filter(Boolean).join(' \u00b7 ');
   let showAll = false;
   window.__aceHandlesSite = true;
   // Switching site from the header: stay if this machine is at that site, otherwise go to that site's machine list.
@@ -144,27 +103,27 @@
     document.title = m.name + ' | Ace Reliability';
     const c = S.condition(m), fx = lastFixed(m), need = needsAce(c);
     // A status the tech tapped (or Not checked) held a FIX SOON or CALL ACE reading down: say what the readings say, never "fine".
-    const lead = c.over && c.n < 3 ? esc(overLine(c))
-      : c.n >= 3 && c.text ? esc(c.text) : c.n ? (c.text ? esc(c.text) : 'Latest reading looks fine.')
-      : fx ? 'Marked fixed. The next check sets its condition.' : 'No readings yet. Run a vibration check or mark it on your PM route.';
-    const aceBox = need ? `<div class="acebox" id="aceBox">
-          <div class="row"><a class="btn btn-primary" id="mailOne" href="#">${ic('mail')}Send to Ace</a>${c.n >= 4 ? `<a class="btn" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>` : ''}</div>
-          <button class="btn btn-block" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button></div>` : '';
+    const say = c.over && c.n < 3 ? overLine(c)
+      : c.n ? c.text || 'The latest reading is ' + S.LEVELS[c.n].label + '.'
+      : fx ? 'Marked fixed. The next check sets its condition.' : 'No readings yet. Check it now, or mark it on your next route.';
+    const head = AceCards.first(say), rest = say.replace(/\s+/g, ' ').trim().slice(head.length).trim();
+    const call = `<a class="btn${c.n === 5 ? ' btn-primary' : ''}" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>`, send = `<a class="btn${c.n === 5 ? '' : ' btn-primary'}" id="mailOne" href="#">${ic('mail')}Send to Ace</a>`;
+    const aceBox = need ? `<div class="acebox" id="aceBox"><div class="row">${c.n === 5 ? call + send : c.n === 4 || (c.over && c.over.n >= 4) ? send + call : send}</div></div>` : '';
     main.innerHTML = `
       <section class="card mhead c${c.n}" id="head">
-        <p class="sub">${[typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site).replace(/\s*\([^)]*\)\s*$/, '') || S.siteLabel(site)].filter(Boolean).map(esc).join(' · ')}</p>
-        <h1 id="mName">${esc(m.name)}</h1>
-        <div class="finding">${UI.level(c)}${c.over ? `<span class="over" id="overSay">readings say ${esc(c.over.label)}</span>` : ''}<p>${lead}${c.t ? `<small>${esc(S.TOOL_NAMES[c.tool] || '')} · ${esc(S.ago(c.t))}</small>` : fx ? `<small>${esc(S.ago(fx.t))}</small>` : ''}</p></div>
+        <div class="mh-top"><span class="art">${ic(m.type || 'motor', 44)}</span><div class="grow"><h1 id="mName">${esc(m.name)}</h1><p class="sub">${esc(subLine(m, site))}</p></div></div>
+        <div class="finding"><div class="mh-ans">${c.n ? UI.level(c) : AceCards.badge(0)}${AceCards.trend(m, c.n)}</div>${c.over ? `<span class="over" id="overSay">Readings say ${esc(c.over.label)}</span>` : ''}
+          <p>${rest ? `<b>${esc(head)}</b>${esc(rest)}` : esc(head)}${c.t ? `<small>${esc([S.TOOL_NAMES[c.tool], AceCards.ago(c.t)].filter(Boolean).join(', '))}</small>` : fx ? `<small>${esc(AceCards.ago(fx.t))}</small>` : ''}</p></div>
         ${aceBox}
       </section>
 
       <div class="acts" id="acts">
-        <a class="btn main press${need ? '' : ' btn-primary'}" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}Check this machine</a>
-        <a class="btn press" href="${UI.toolUrl('route', m.id)}" aria-label="PM route">${ic('route')}Route</a>
-        <a class="btn press" href="${UI.toolUrl('cost', m.id)}" aria-label="Running cost">${ic('cost')}Cost</a>
-        <a class="btn press" href="${UI.toolUrl('map', m.id)}" aria-label="Site map">${ic('map')}Map</a>
-        <a class="btn press" href="../report/?m=${encodeURIComponent(m.id)}">${ic('report')}Report</a>
-        <button class="btn press" type="button" id="noteBtn" aria-label="Photo note">${ic('camera')}Photo</button>
+        <div><a class="btn main${need ? '' : ' btn-primary'}" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}${need ? 'Check again' : 'Check this machine'}</a>${need ? `<button class="btn main" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button>` : ''}</div>
+        <a class="btn" href="${UI.toolUrl('route', m.id)}">${ic('route')}Route</a>
+        <a class="btn" href="${UI.toolUrl('cost', m.id)}">${ic('cost')}Cost</a>
+        <a class="btn" href="${UI.toolUrl('map', m.id)}">${ic('map')}Map</a>
+        <a class="btn" href="../report/?m=${encodeURIComponent(m.id)}">${ic('report')}Report</a>
+        <button class="btn" type="button" id="noteBtn" aria-label="Photo or note">${ic('camera')}Photo</button>
       </div>
 
       <section class="card" aria-labelledby="vH"><div class="sec-head"><h2 id="vH">Vibration spots</h2></div><div id="spots"></div></section>
@@ -176,7 +135,7 @@
 
       <section class="card" aria-labelledby="cH"><div class="sec-head"><h2 id="cH">Running cost</h2></div><div id="cost"></div></section>
 
-      <section class="card" aria-labelledby="nH"><div class="sec-head"><h2 id="nH">Nameplate and details</h2><small class="muted">Saves as you type</small></div>
+      <section class="card" aria-labelledby="nH"><div class="sec-head"><h2 id="nH">Nameplate</h2><small class="muted">Saves as you type</small></div>
         <form class="np" id="np" onsubmit="return false">
           ${fld('name', 'Name', m.name, 'full', '')}
           <div class="field full"><label for="f_type">Type</label><select id="f_type" data-k="type">${TYPES.map(([k, l]) => `<option value="${k}"${k === m.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}${TYPES.find(t => t[0] === m.type) ? '' : `<option value="${esc(m.type)}" selected>${esc(m.type)}</option>`}</select></div>
@@ -188,7 +147,7 @@
         </form></section>
 
       <section class="card" aria-labelledby="mH"><div class="sec-head"><h2 id="mH">Manage</h2></div>
-        <div class="stack">${need ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Share with Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
+        <div class="stack">${need ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Send to Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
         <button class="btn btn-block btn-ghost danger" type="button" id="delBtn">Delete this machine</button></div></section>`;
     renderTimeline(m); renderSpots(m); renderRouteTrends(m, site); renderCost(m); paintMail(m, site, c); wire(m);
   }
@@ -198,12 +157,6 @@
     return `<div class="field ${cls || ''}"><label for="f_${k}">${esc(label)}</label><input id="f_${k}" data-k="${k}"${numeric ? ` data-num="1" inputmode="${mode}"` : ''} value="${esc(v == null ? '' : v)}" autocomplete="off"></div>`;
   }
 
-  function badgeFor(e) {
-    if (e.fixed) return '<span class="lv lv1">FIXED</span>';
-    if (S.LEVELS[e.level]) return UI.level(e.level);
-    if (e.status && ROUTE_WORD[e.status]) return `<span class="lv lv0">${ROUTE_WORD[e.status]}</span>`;
-    return '';
-  }
   const lastFixed = m => (m.log || []).filter(e => e && e.fixed).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || null;
   const photoKey = e => e && e.data && typeof e.data.photo === 'string' && /^note:/.test(e.data.photo) ? e.data.photo : '';
   const iconFor = e => e.fixed ? 'fixed' : photoKey(e) ? 'camera' : e.tool;
@@ -221,29 +174,32 @@
     const el = document.getElementById('timeline');
     const list = m.log.slice().sort((a, b) => (b.t || 0) - (a.t || 0));
     if (!list.length) { el.innerHTML = '<p class="muted" style="margin:0">Nothing yet. Every reading, route mark and cost from any tool shows up here.</p>'; return; }
-    const shown = showAll ? list : list.slice(0, 8);
+    const shown = showAll ? list : list.slice(0, 5), c = S.condition(m);
     photoUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (er) {} }); photoUrls = [];
     el.innerHTML = '<ul class="tl" id="tlUl">' + shown.map(e => {
-      const who = e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || 'Note';
-      return `<li data-tool="${esc(e.tool || '')}"${e.fixed ? ' data-fixed="1"' : ''}><span class="ticon" title="${esc(who)}">${ic(iconFor(e))}</span><div class="tbody">
-        <div class="ttop">${badgeFor(e)}<span>${esc(who)}</span><span>${e.t ? esc(when(e.t)) : ''}</span></div>
-        ${e.text ? `<p class="ttext">${esc(e.text)}</p>` : ''}${photoKey(e) ? `<img class="tphoto" data-photo="${esc(photoKey(e))}" alt="${esc('Photo note' + (e.text ? ': ' + String(e.text).slice(0, 80) : ''))}">` : ''}</div></li>`;
+      const n = !e.fixed && S.LEVELS[e.level] ? e.level : 0, who = e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || 'Note';
+      const top = n || (!e.fixed && ROUTE_WORD[e.status]) ? AceCards.badge(n, n ? '' : ROUTE_WORD[e.status]) : `<span class="mc-word">${ic(iconFor(e), 20)}${esc(who)}</span>`;
+      // The latest finding stands in full at the top of the page; here its first sentence is enough.
+      const text = e.text ? (e.t === c.t && e.text === c.text ? AceCards.first(e.text) : String(e.text).replace(/^Marked fixed: /, '')) : '';
+      return `<li data-tool="${esc(e.tool || '')}"${e.fixed ? ' data-fixed="1"' : ''}><div class="ttop">${top}${e.t ? `<time>${esc(day(e.t))}</time>` : ''}</div>
+        ${text ? `<p class="ttext">${esc(text)}</p>` : ''}${/^</.test(top) && top.indexOf(esc(who)) < 0 ? `<small>${esc(who)}</small>` : ''}${photoKey(e) ? `<img class="tphoto" data-photo="${esc(photoKey(e))}" alt="${esc('Photo note' + (e.text ? ': ' + String(e.text).slice(0, 80) : ''))}">` : ''}</li>`;
     }).join('') + '</ul>' +
-      (list.length > shown.length ? `<button class="btn btn-ghost btn-block" type="button" id="tlMore">Show all ${list.length}</button>` : '');
+      (list.length > shown.length ? `<button class="btn btn-block" type="button" id="tlMore">Show all ${list.length}</button>` : '');
     const more = document.getElementById('tlMore'); if (more) more.onclick = () => { showAll = true; renderTimeline(m); };
     loadPhotos(el);
   }
 
   function renderSpots(m) {
     const el = document.getElementById('spots'), spots = Array.isArray(m.spots) ? m.spots : [];
-    if (!spots.length) { el.innerHTML = `<p class="muted">No vibration spots yet. The first check sets them up from the machine type.</p><a class="btn btn-block" href="${UI.toolUrl('vib', m.id)}">Start a vibration check</a>`; return; }
-    el.innerHTML = '<ul class="list spots">' + spots.map(s => {
+    if (!spots.length) { el.innerHTML = `<p class="muted">No spots yet. The first check sets them up from the machine type.</p>`; return; }
+    const lim = vibLim(m);
+    el.innerHTML = '<ul class="spots">' + spots.map(s => {
       const last = s.last || null, lv = last ? lvOf(last.level) : 0;
-      const val = last && typeof last.val === 'number' ? last.val.toFixed(3) + ' in/s' : last && last.mode === 'mic' ? 'phone mic' : last && last.mode === 'accel' ? 'phone motion sensor' : '';
-      const pts = (Array.isArray(s.hist) ? s.hist : []).filter(h => h && num(h.val) != null && num(h.t)).map(h => ({ t: num(h.t), v: num(h.val) }));
-      return `<li><div class="item"><span class="dot lv${lv}"></span><span class="grow"><b>${esc(s.name || 'Spot')}</b>
-        <small>${last ? [val, last.t ? S.ago(last.t) : ''].filter(Boolean).map(esc).join(' · ') : 'not checked yet'} · ${s.base ? 'normal saved' : 'no normal yet'}</small></span>
-        ${UI.level(lv)}</div>${pts.length >= 2 ? `<div class="sparkwrap">${spark({ pts, warn: VIB_LIM.warn, alert: VIB_LIM.alert, unit: 'in/s', digits: 3, name: (s.name || 'Spot') + ' vibration' })}</div>` : ''}</li>`;
+      const pts = (Array.isArray(s.hist) ? s.hist : []).filter(h => h && num(h.val) != null && num(h.t)).map(h => ({ t: num(h.t), v: num(h.val) })), chart = pts.length >= 2;
+      const val = !last ? '' : typeof last.val === 'number' ? (chart ? '' : last.val.toFixed(3) + ' in/s') : last.mode === 'mic' ? 'By the phone mic' : last.mode === 'accel' ? 'By the phone motion sensor' : '';
+      const sub = last ? [val, last.t ? AceCards.ago(last.t) : '', s.base ? 'normal saved' : ''].filter(Boolean).join(' \u00b7 ') : '';
+      return `<li><div class="sp-top"><b>${esc(s.name || 'Spot')}</b>${AceCards.badge(lv)}</div>${sub ? `<small>${esc(sub)}</small>` : ''}
+        ${chart ? spark({ pts, warn: lim.warn, alert: lim.alert, unit: 'in/s', digits: 3, name: (s.name || 'Spot') + ' vibration' }) : ''}</li>`;
     }).join('') + '</ul>';
   }
 
@@ -251,7 +207,7 @@
   // A small line of the last readings with the WATCH IT and CALL ACE limits drawn where they are known.
   function spark(o) {
     const pts = o.pts.slice().sort((a, b) => a.t - b.t).slice(-24), vals = pts.map(p => p.v);
-    const W = 320, H = 76, L = 4, R = 64, T = 8, B = 8;
+    const W = 320, H = 88, L = 5, R = 78, T = 9, B = 9;
     const lims = [['w', 'WATCH IT', num(o.warn)], ['a', 'CALL ACE', num(o.alert)]].filter(x => x[2] != null);
     let lo = Math.min(...vals, ...lims.map(x => x[2])), hi = Math.max(...vals, ...lims.map(x => x[2]));
     if (o.zero !== false && lo > 0 && lo < hi * 0.6) lo = 0;
@@ -260,13 +216,14 @@
     const x = i => L + (pts.length < 2 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1)), y = v => T + (hi - v) * (H - T - B) / (hi - lo);
     const f = v => v.toFixed(o.digits != null ? o.digits : (Math.abs(v) < 10 ? 1 : 0));
     let svg = '';
-    lims.forEach(([k, lab, v]) => { const yy = y(v).toFixed(1); svg += `<line class="lim ${k}" x1="${L}" x2="${W - R + 4}" y1="${yy}" y2="${yy}"/><text class="${k}" x="${W - R + 8}" y="${(+yy + 3.5).toFixed(1)}">${lab}</text>`; });
+    const ly = lims.map(x => y(x[2]) + 4.5); if (ly.length > 1 && ly[0] - ly[1] < 16) { const mid = Math.max(20, Math.min(H - 10, (ly[0] + ly[1]) / 2)); ly[0] = mid + 8; ly[1] = mid - 8; }   // two close lines: the words stay apart
+    lims.forEach(([k, lab, v], i) => { const yy = y(v).toFixed(1); svg += `<line class="lim ${k}" x1="${L}" x2="${W - R + 4}" y1="${yy}" y2="${yy}"/><text class="${k}" x="${W - R + 8}" y="${ly[i].toFixed(1)}">${lab}</text>`; });
     svg += `<polyline class="sl" points="${pts.map((p, i) => x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ')}"/>`;
     const li = pts.length - 1; svg += `<circle class="sp" cx="${x(li).toFixed(1)}" cy="${y(pts[li].v).toFixed(1)}" r="4.5"/>`;
     const u = o.unit ? ' ' + o.unit : '', first = pts[0], lastP = pts[li];
     const cap = `Last ${f(lastP.v)}${u}${pts.length > 1 ? `, was ${f(first.v)}${u} on ${new Date(first.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}. ${pts.length} ${pts.length === 1 ? 'reading' : 'readings'}.`;
     const limCap = lims.length ? ' Limits: ' + lims.map(([, lab, v]) => `${lab} at ${f(v)}${u}`).join(', ') + '.' : '';
-    return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.name + '. ' + cap + limCap)}">${svg}</svg><p class="sparkcap">${esc(cap)}</p>`;
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.name + '. ' + cap + limCap)}">${svg}</svg><p class="sparkcap">${esc(pts.length > 1 ? `${f(lastP.v)}${u} now, ${f(first.v)} on ${day(first.t)}` : cap)}</p>`;
   }
   // Numbers from the PM route runs at this site (temperature, amps, ultrasonic, vibration), keyed by check label.
   function routeSeries(m, site) {
@@ -287,7 +244,7 @@
         const v = num(rd[k]); if (v != null) add(c ? c.label : k, t, v, c);
       });
       if (it.vib && num(it.vib.overall) != null && !Object.keys(rd).some(k => /^vibration$/i.test(k) && num(rd[k]) != null))
-        add('Vibration', t, num(it.vib.overall), checks.find(x => /^vibration$/i.test(x.label)) || { label: 'Vibration', unit: 'in/s', warn: VIB_LIM.warn, alert: VIB_LIM.alert });
+        add('Vibration', t, num(it.vib.overall), checks.find(x => /^vibration$/i.test(x.label)) || Object.assign({ label: 'Vibration', unit: 'in/s' }, vibLim(m)));
     });
     series.forEach(s => { if (!s.check) s.check = setup.find(c => c && String(c.label).toLowerCase() === s.label.toLowerCase()) || null; });
     return [...series.values()].filter(s => s.pts.length);
@@ -375,7 +332,7 @@
         S.updateMachine(m.id, { [k]: v });
         inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 1200);
         if (k === 'name') { document.getElementById('mName').textContent = v; document.title = v + ' | Ace Reliability'; }
-        if (k === 'name' || k === 'type' || k === 'tag') { const sub = document.querySelector('.mhead .sub'); const { site } = S.find(m.id); sub.textContent = [typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site)].filter(Boolean).join(' · '); }
+        if (k === 'name' || k === 'type' || k === 'tag' || k === 'location') document.querySelector('.mhead .sub').textContent = subLine(m, S.find(m.id).site);
         const { site } = S.find(m.id), c2 = S.condition(m); paintMail(m, site, c2);
         // A new HP or type grades the PM route readings again (AceStore.updateMachine): show the new condition once the box is left.
         if ((k === 'hp' || k === 'type') && condKey(c2) !== shown) { shown = condKey(c2); redo = true; later(); }

@@ -292,7 +292,14 @@
   // "Valley Foods (sample plant)" -> "Valley Foods" (the shell's chip does the same)
   const shortName = n => { const t = String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || String(n || '').trim(); };
   const isSample = site => !!(site && (site.demo || site.id === 'demo-valley-foods' || /\(sample/i.test(String(site.name || ''))));
-  function hour() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+  // The phone's own clock (local time). Past midnight it is still "Good evening" until 4; the greeting and date are painted again
+  // whenever the app comes back to the front and each minute, so a Home left open since the morning never says "Good morning" at 3 PM.
+  function hour(d) { const h = (d || new Date()).getHours(); return h < 4 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+  function paintHello() {
+    const who = (S.settings().who || '').trim().split(/\s+/)[0], now = new Date();
+    $('hello').textContent = hour(now) + (who ? ', ' + who : '');
+    $('helloDate').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  }
   // A status the tech tapped (GOOD, or Not checked) held a FIX SOON or CALL ACE reading down (AceStore.condition's over): it still needs a look.
   const needs = c => c.n >= 3 || !!c.over;
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE' };
@@ -308,11 +315,9 @@
   // ---------- render ----------
   function render() {
     const site = S.currentSite(), ms = site.machines, anyMachines = S.allMachines().length > 0;
-    const who = (S.settings().who || '').trim().split(/\s+/)[0];
-    $('hello').textContent = hour() + (who ? ', ' + who : '');
+    paintHello();
     // The site once: "Valley Foods (sample plant)" and customer "Valley Foods (sample)" read as "Valley Foods" plus one small sample mark.
     const name = shortName(S.siteLabel(site)), cust = shortName(site.customer), same = !cust || cust.toLowerCase() === name.toLowerCase();
-    $('helloDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     $('helloSub').innerHTML = `<span>${esc(name)}${same ? '' : ' <span class="cust">· ' + esc(cust) + '</span>'}</span>`
       + (isSample(site) ? '<a class="smark" href="demo/" title="Sample plant: open the sample page to remove it"><b>SAMPLE</b> made-up readings</a>' : '');
     document.querySelector('main').dataset.empty = anyMachines ? '0' : '1';
@@ -412,7 +417,8 @@
     num.className = 'sum-num' + (need.length ? ' n' + Math.max(3, worst) : checked ? ' n1' : '');
     if (need.length) {
       num.textContent = need.length;
-      $('sumH').textContent = need.length === 1 ? '1 machine needs a look' : need.length + ' machines need a look';
+      // The big number is the count: the line beside it doesn't say it again (screen readers still hear it, the number is aria-hidden).
+      $('sumH').innerHTML = `<span class="sr-only">${need.length} </span>` + (need.length === 1 ? 'machine needs a look' : 'machines need a look');
       $('sumSub').textContent = [5, 4, 3].some(n => c[n]) ? subLine(site) : 'Readings say worse than the status';
     } else if (checked) {
       num.innerHTML = ic('<path d="M20 6 9 17l-5-5"/>');
@@ -438,7 +444,7 @@
 
   function renderAttention(site) {
     const all = S.attention(site.id), need = all.filter(x => needs(x.cond)), overdue = site.machines.filter(isOverdue);
-    $('attCount').textContent = need.length ? need.length + (need.length === 1 ? ' machine' : ' machines') : '';
+    $('attCount').textContent = '';   // the count is in the summary card's big number; the list below shows them
     let h = '';
     if (need.length) {
       h += '<ul class="list cards att" id="attUl">' + need.slice(0, 8).map(x => {
@@ -648,6 +654,8 @@
   // PM route readings graded on an older HP or type (changed where they couldn't be graded) are graded again before any condition shows.
   try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the page */ }
   render();
+  const helloAgain = () => { if (!document.hidden) try { paintHello(); } catch (e) { /* never stops the page */ } };
+  document.addEventListener('visibilitychange', helloAgain); window.addEventListener('pageshow', helloAgain); setInterval(helloAgain, 60000);
   if (location.hash === '#sites') setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);
 })();
 </script></body></html>

@@ -49,7 +49,11 @@
   const FRAME_MS = 33, FALLBACK_MS = 250, MIC_TOP = 4000, SILENT_MS = 1000, TURNS = 4, MIC_DB0 = -80;
   const SMALL_CUTS = [0.03, 0.07, 0.11, 0.18];
   const NO_SIGNAL = { key: 'none', text: 'No signal: is the sensor plugged in?' };
-  const G_STEPS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+  // Waveform full scales, g: 1-1.5-2-3-5-7 steps, so a strong signal still fills most of the chart (116 g shows on ±150, not ±200).
+  // The sensor's floor is ±0.02 g: a flat or unplugged input stays a thin line instead of noise blown up to fill the chart
+  // (a healthy GOOD machine, about 0.014 g peak at running speed, still fills most of it). Phone mic: relative, 1/100 of these.
+  const G_STEPS = [0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200];
+  const G_FLOOR = { sensor: 0.02, mic: 0.0002 };
   // Sensor spectrum range: about 15 times running speed, rounded up to 50 Hz, 200 to 1000 Hz; 500 Hz when the speed is unknown.
   function viewTop(rpm, sr) {
     const f1 = Number(rpm) > 0 ? Number(rpm) / 60 : 0, top = f1 ? Math.min(1000, Math.max(200, Math.ceil(15 * f1 / 50) * 50)) : 500;
@@ -398,8 +402,11 @@
       const s0 = trig > 0 ? Math.min(trig, sEnd) : sEnd; trigLast = trig;
       // scale: nice steps, up at once, down only when well under for a while
       const pkG = pk * k;
-      if (!waveFull || pkG > waveFull) { let st = G_STEPS[G_STEPS.length - 1]; for (let i = 0; i < G_STEPS.length; i++) if (G_STEPS[i] * (mode === 'mic' ? 0.01 : 1) >= pkG * 1.08) { st = G_STEPS[i] * (mode === 'mic' ? 0.01 : 1); break; } waveFull = st; waveLow = 0; g.clearRect(0, 0, W, H); }
-      else if (pkG < waveFull * 0.35) { if (++waveLow > 20) { waveFull = 0; waveLow = 0; } } else waveLow = 0;
+      // scale: up at once; down after about a third of a second well under it, so it settles fast after a knock or the first second
+      const gk = mode === 'mic' ? 0.01 : 1, floor = G_FLOOR[mode === 'mic' ? 'mic' : 'sensor'];
+      const fit = v => { const want = Math.max(v * 1.08, floor); for (let i = 0; i < G_STEPS.length; i++) if (G_STEPS[i] * gk >= want) return G_STEPS[i] * gk; return G_STEPS[G_STEPS.length - 1] * gk; };
+      if (!waveFull || pkG > waveFull) { waveFull = fit(pkG); waveLow = 0; g.clearRect(0, 0, W, H); }
+      else if (pkG < waveFull * 0.45 && fit(pkG) < waveFull) { if (++waveLow > 10) { waveFull = fit(pkG); waveLow = 0; g.clearRect(0, 0, W, H); } } else waveLow = 0;
       const key = waveFull + '|' + W + 'x' + H + '|' + nW; if (key !== gridKey) { gridKey = key; drawGrid(); }
       if (!(framesN % 6)) wrEl.textContent = mode === 'mic' ? '' : 'peak ' + fmt(pkG) + ' g';
       const yk = amp / (waveFull / k), cols = Math.max(2, Math.floor(W)), per2 = nW / cols;
@@ -415,9 +422,10 @@
         }
       }
       g.stroke();
-      wavePk = pkG;
+      wavePk = pkG; waveClip = mode !== 'mic' && pk + (mean < 0 ? -mean : mean) >= 0.98;
     }
-    let wavePk = 0;
+    let wavePk = 0, waveClip = false;
+    const clipped = () => waveClip;
     function drawSpec(ease) {
       const z = szS, g = gS || (gS = ctx2(sp)); if (!g || !z || !specReady) return;
       if (g.setTransform) g.setTransform(z.r, 0, 0, z.r, 0, 0);
@@ -458,7 +466,8 @@
           const a0 = Math.log(disp[pkK - 1] + 1e-12), b0 = Math.log(disp[pkK] + 1e-12), c0 = Math.log(disp[pkK + 1] + 1e-12), dn = a0 - 2 * b0 + c0, f = (pkK + (dn < 0 ? 0.5 * (a0 - c0) / dn : 0)) * df;
           const h = f1 ? Math.round(f / f1) : 0, near = h >= 1 && h <= 3 && Math.abs(f / f1 - h) < 0.06;
           srEl.textContent = (near ? h + 'x · ' : 'top ') + f.toFixed(1) + ' Hz'; }
-        g.fillStyle = C.dim; g.textAlign = 'right'; g.fillText('scale ' + fmt(top) + ' in/s', W - R, 12);   // the chart's top, not the reading
+        // the chart's top, not the reading; a signal cut off at full scale has no true size, so the label says that instead of a big number
+        g.fillStyle = C.dim; g.textAlign = 'right'; g.fillText(clipped() ? 'cut off: too strong' : 'scale ' + fmt(top) + ' in/s', W - R, 12);
       }
       g.fillStyle = C.dim; g.textAlign = 'center'; const step = niceStep(fTop, W < 400 ? 4 : 6);
       for (let f = 0; f <= fTop + 1e-9; f += step) { const last = f + step > fTop; g.textAlign = f === 0 ? 'left' : last ? 'right' : 'center';

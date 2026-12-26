@@ -947,7 +947,8 @@ function findInput(){ const md = navigator.mediaDevices; if(!md || !md.enumerate
     // A sensor just plugged in while the switch says Phone mic: switch to Sensor and say so.
     if(found && D.mode === 'mic' && !busy){ D.mode = 'sensor'; D.probe = false; save(); if(window.AceUI) AceUI.toast('Sensor found: switched to Sensor'); }
     // Only the phone's own mic is there: START would end "not graded", so the check starts on Phone mic (a sensor plugged in later switches back).
-    else if(!found && D.mode === 'sensor' && !busy && !pickedMode){ D.mode = 'mic'; save(); if(window.AceUI && !$('check').hidden) AceUI.toast('No sensor plugged in: using the phone mic'); }
+    // Only when every input is plainly the phone's own (a USB or unnamed-brand input might be the sensor under another name).
+    else if(!found && D.mode === 'sensor' && !busy && !pickedMode && ins.every(d => phoneMic(d.label))){ D.mode = 'mic'; save(); if(window.AceUI && !$('check').hidden) AceUI.toast('No sensor plugged in: using the phone mic'); }
     if(!$('check').hidden && !busy) renderCheck(); }).catch(() => {}); }catch(e){ /* not offered */ } }
 try{ if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', findInput); }catch(e){ /* not offered */ }
 // ---------- the two sheets: "How to hold it" (with the Sensor / Phone mic switch) and "..." (edit, history, settings) ----------

@@ -262,9 +262,10 @@ test('PM route: the same signal, recorded on the walk, is kept with its recordin
 
 test('report: waveform, spectrum and time-frequency charts for both readings, with the same overall in the caption', async () => {
   const p = await report(P1, '?m=m1');
-  // The card shows one small spectrum per reading; the appendix (Data for every reading) has the full row of three for each.
+  // The card shows one small spectrum per spot (its newest reading, here the route's at the same spot); the appendix (Data for every
+  // reading) has the full row of three for each reading.
   const small = figsOf(p).filter(f => f.dataset.kind === 'spec'), figs = p.$('dataSec') ? figsOf(p, p.$('dataSec')) : [];
-  assert.equal(small.length, 2, 'card: one small spectrum per reading: ' + small.map(cap).join(' | '));
+  assert.equal(small.length, 1, 'card: one small spectrum per spot: ' + small.map(cap).join(' | '));
   small.forEach(f => { assert.equal(f.querySelectorAll('img').length, 1); assert.match(cap(f), /0\.300 in\/s rms/); });
   assert.equal(figs.length, 2, 'appendix: spot reading and route reading: ' + figs.map(cap).join(' | '));
   figs.forEach(f => {
@@ -276,7 +277,7 @@ test('report: waveform, spectrum and time-frequency charts for both readings, wi
   assert.ok(figs.some(f => /PM route/.test(cap(f))) && figs.some(f => /Motor drive end/.test(cap(f))));
   p.clean('machine report');
   const q = await report(P1, '?site=s1');
-  const det = q.$('detailSec'); assert.ok(det && figsOf(q, det).length === 2, 'site report: both in the attention section');
+  const det = q.$('detailSec'); assert.ok(det && figsOf(q, det).length === 1, 'site report: one small spectrum for the one spot in the attention section');
   assert.ok(!/Loading the recording/.test(q.text()), 'placeholders left: ' + q.d.querySelectorAll('.rp-vc-wait').length + ' ' + q.$('chartStatus').textContent + ' ' + figsOf(q).map(cap).join(' | '));
   q.clean('site report');
   const r = await report(P1, `?site=s1&run=${got.runId}`);

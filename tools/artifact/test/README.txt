@@ -2,7 +2,7 @@ Browser checks for the artifact build (Playwright + Chromium from /tmp/pw).
   node tools/build-artifact.mjs
   cd /home/user/ace-app-preview && python3 -m http.server 8660 &   (direct)
   python3 -m http.server 8661 &                                     (same build, framed: cross-origin, storage throws)
-  cd tools/artifact/test/host && python3 -m http.server 8662 &     (host page with the sandboxed iframe)
+  cd /tmp/wt/pack-test/host && python3 -m http.server 8662 &      (host pages with the sandboxed iframe; lib.js writes them)
   cd tools/artifact/test
   node walk.js A-direct-fake 0 fake 390 844              real (fake) mic, top level
   HOSTPAGE=nomodals.html FAKECLAUDE=1 node walk.js B 1 deny 390 844   framed like the viewer, mic refused, fake downloads capability

@@ -1,5 +1,11 @@
 const R = require('module').createRequire('/tmp/pw/shot.js');
 const { chromium } = R('playwright-core'); const sp0 = R('@sparticuz/chromium'); const sp = sp0.default || sp0;
+// The host pages (an iframe sandboxed like the artifact viewer's) are written here, not kept in the repo.
+const fs = require('fs'), HOST = '/tmp/wt/pack-test/host';
+fs.mkdirSync(HOST, { recursive: true });
+const page = sb => '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%;display:block}</style></head><body><iframe id="f" sandbox="' + sb + '" allow="microphone" src="http://localhost:8661/index.html"></iframe></body></html>';
+fs.writeFileSync(HOST + '/index.html', page('allow-scripts allow-popups allow-forms allow-modals'));
+fs.writeFileSync(HOST + '/nomodals.html', page('allow-scripts allow-popups allow-forms'));
 const WAV = '/tmp/wt/design/live/wav/mic-mono-48k.wav';
 async function launch(mic) { // mic: 'fake' | 'deny'
   const args = sp.args.slice();

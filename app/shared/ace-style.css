@@ -1,0 +1,192 @@
+/* Ace Reliability: the last word on style. Link it after every other stylesheet (after tablet.css, and after a page's own <style>).
+   It makes the separate pieces agree and adds nothing new. Numbers in brackets are the rulings in RULINGS.md.
+   Most rules start with .ace-app (shell.js puts it on <body>), so they win without !important. */
+:root {
+  --b-main: 60px; --b-second: 52px; --r-main: 16px; --r-btn: 12px; --r-in: 10px;      /* buttons, and boxes inside a card */
+  --t-title: 1.75rem; --t-section: 1.25rem; --t-group: 1.0625rem; --t-small: max(14px, .875rem);
+  /* level colors for a shape on a plain card, 3:1 or better in both themes */
+  --lvc0: var(--muted); --lvc1: var(--lv1); --lvc2: #64932A; --lvc3: #B97700; --lvc4: var(--lv4); --lvc5: var(--lv5);
+  --lvs0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.26 14.14A9.5 9.5 0 0 1 18.48 18.95M14.78 21.08A9.5 9.5 0 0 1 9.22 21.08M5.52 18.95A9.5 9.5 0 0 1 2.74 14.14M2.74 9.86A9.5 9.5 0 0 1 5.52 5.05M9.22 2.92A9.5 9.5 0 0 1 14.78 2.92M18.48 5.05A9.5 9.5 0 0 1 21.26 9.86' stroke-width='2.4'/%3E%3C/svg%3E");
+  --lvs1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12a11 11 0 1 0 22 0a11 11 0 1 0 -22 0ZM8.29 11.31L10.64 13.66L15.85 7.77A1.4 1.4 0 0 1 17.95 9.63L11.75 16.63A1.4 1.4 0 0 1 9.71 16.69L6.31 13.29A1.4 1.4 0 0 1 8.29 11.31Z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+  --lvs2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12.8 9.3 18.5 20.5 6' stroke-width='4.6'/%3E%3C/svg%3E");
+  --lvs3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.46 2.61Q12 -.2 13.54 2.61L22.86 19.59Q24.4 22.4 21.2 22.4L2.8 22.4Q-.4 22.4 1.14 19.59ZM13.4 8.3L13.4 13.6A1.4 1.4 0 0 1 10.6 13.6L10.6 8.3A1.4 1.4 0 0 1 13.4 8.3ZM10.4 18.1a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+  --lvs4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 1.4Q12 -1 14.4 1.4L22.6 9.6Q25 12 22.6 14.4L14.4 22.6Q12 25 9.6 22.6L1.4 14.4Q-1 12 1.4 9.6ZM17.2 9a3.9 3.9 0 0 1-5 4.7l-3 3a1.75 1.75 0 0 1-2.4-2.4l3-3a3.9 3.9 0 0 1 4.7-5l-2.1 2.1.5 2.2 2.2.5z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+  --lvs5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 2.8Q1 1 2.8 1L21.2 1Q23 1 23 2.8L23 21.2Q23 23 21.2 23L2.8 23Q1 23 1 21.2ZM4.56 5.76C6 3.72 7.92 3.6 8.88 5.28L10.44 8.16C11.04 9.36 10.56 10.2 9.36 11.16C10.2 12.84 11.16 13.8 12.84 14.64C13.8 13.44 14.64 12.96 15.84 13.56L18.72 15.12C20.4 16.08 20.28 18 18.24 19.44C14.88 21.72 2.28 9.12 4.56 5.76Z' fill='%23000' stroke='none' fill-rule='evenodd'/%3E%3C/svg%3E");
+ 
+}
+@media (prefers-color-scheme: dark) { :root { --lvc1: #43A047; --lvc2: var(--lv2); --lvc3: var(--lv3); --lvc4: #F26A1B; } }
+[hidden] { display: none !important; }
+
+/* ---------- [1] the bar people already know: card color and a hairline, not black with a red stripe ---------- */
+.ace-app .ace-header { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line); }
+.ace-app .ace-header .title small { color: var(--muted); }
+.ace-app .ace-header .hback { color: var(--ink); }
+.ace-app .site-chip { background: var(--surface-2); color: var(--ink); border-color: var(--control-line); }
+/* [2] tab bar: the word in ink, only the picture and the marker in Ace red. No fade over the last row. */
+.ace-app .ace-nav a[aria-current="page"], .ace-app .ace-nav a.mo-to { color: var(--ink); }
+.ace-app .ace-nav a[aria-current="page"] svg, .ace-app .ace-nav a.mo-to svg { color: var(--ace-red); background: none; }
+.mo-going body.ace-app .ace-nav a[aria-current="page"]:not(.mo-to), .mo-going body.ace-app .ace-nav a[aria-current="page"]:not(.mo-to) svg { color: var(--muted); }
+.ace-app .ace-nav .mo-ind { display: block !important; background: var(--ace-red); }
+html:not(.mo-on) body.ace-app .ace-nav a[aria-current="page"] { box-shadow: inset 0 3px 0 var(--ace-red); }
+.ace-app .ace-nav::before { display: none; }
+
+/* ---------- [3] red is for the one main action and for CALL ACE ---------- */
+.ace-app { --accent-ink: var(--ink-2); }   /* every small pink link, kicker and icon at once; red words are left to --alert-ink */
+.mc-l5 .mc-word { color: var(--alert-ink); }
+.ace-app .tool:not(.go) svg, .ace-app .acts .btn:not(.btn-primary) svg { color: var(--ink-2); }
+.ace-app :is(#addMachine, .ace-sheet [data-new]) { background: var(--surface); border-color: var(--control-line); color: var(--ink); }
+.ace-app .ace-main a:where(:not([class])):not(.paper a), .ace-app .btn-ghost:not(.danger), .ace-app .hint button { color: var(--ink-2); text-underline-offset: 3px; text-decoration-color: var(--control-line); }
+.ace-app .quiet a:not(.x) { color: var(--ink); }
+.ace-app .rp-runs a { color: var(--ink); font-weight: 700; }
+.ace-app .crit.c-A { border-color: var(--ink); color: var(--ink); }
+.ace-app .rt-bar .btn:not(.btn-primary) { color: var(--ink); border-color: var(--control-line); }
+.ace-app .rt-prog div, .ace-app .bar i { background: var(--ink-2); }
+.ace-app .cta h2, .ace-app details.adv summary::after { color: var(--ink); }
+.ace-app .card.result :is(.basis button, .linkish) { color: #fff; }
+.ace-app .cmp { background: #2A2A2A; }
+/* where Home has its red Check a machine, the list's own button is outlined */
+.ace-app .ace-main:has(.tool.go) .ace-strip .btn-primary { background: var(--surface); border-color: var(--control-line); color: var(--ink); }
+/* START's round cap belongs to START, not to Home's red tile, which has the class "go" as well */
+.ace-app .tool.go.go.go { background: var(--ace-red); font-size: 1rem; overflow: hidden; box-shadow: none; } .ace-app .tool.go.go.go.go::before, .ace-app .tool.go.go.go.go::after { display: none; }
+.ace-app .tool.go.go.go:is(.mo-down, :active) { background: var(--ace-red-dark); padding-top: 8px; box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--ink); }
+/* red or a grade color on anything that is not a grade or the main button reads as a warning */
+.ace-app .spotchips .chip.on { border-color: var(--ink); background: var(--surface-2); color: var(--ink); }   .ace-app .spotchips .chip:is(.on, [aria-pressed]) .dot:is([class*="lv"], [class*="L"]) { background: var(--lvc, var(--lvc0)); }
+.ace-app .stepbar i.on, .ace-app .rt-segs i.cur { background: var(--ink); box-shadow: none; } .ace-app .stepbar i.done { background: var(--ink-2); }
+.ace-app .tool .ico { background: none; } .ace-app .hi { background: var(--surface-2); color: var(--ink-2); } .ace-app .here { background: var(--surface-2); color: var(--ink-2); }
+/* flat: no red glow, no glass, no shine */
+.ace-app :is(.btn-primary, .big:is(button, a), .tool.go, .lvhero, .sum-num, .card.mhead.c5, #save, #print, #dataBtn), .ace-app #vib .big:is(button, a) { box-shadow: none; }
+.lvhero::after { display: none; }
+.ace-app :is(.ace-header, .ace-nav, .rt-bar, .sm-chip, .sm-fab) { -webkit-backdrop-filter: none; backdrop-filter: none; } .ace-app :is(.ace-nav, .rt-bar) { background: var(--surface); }
+.gowrap::before { animation-iteration-count: 3 !important; }   /* START breathes three times, then waits */
+/* the shape and the word already give the level: no colored stripe or cap on the card as well */
+.ace-app :is(.mcard, .cards.list > li, .stat-btn, .sm-tile, .card.mhead, .card.result)::before { display: none; }
+.ace-app :is(.card.mhead, .ace-strip, .ace-strip.hot, .card.result) { border-left: 1px solid var(--line); }
+.ace-app .ace-strip.hot { background: var(--surface); border-color: var(--line); }
+.ace-app .rt-cond { border: 1px solid var(--line); border-radius: var(--r-in); }
+/* a machine that needs help has one red button: Send to Ace, or Call Ace when it reads CALL ACE */
+.ace-app .card.mhead:has(#aceBox) ~ .acts .btn-primary { background: var(--surface); border-color: var(--control-line); color: var(--ink); }
+.ace-app .card.mhead:has(#aceBox) ~ .acts .btn-primary svg { color: var(--ink-2); }
+.ace-app .card.mhead.c5 #callAce { order: -1; background: var(--ace-red); border-color: var(--ace-red); color: #fff; }
+.ace-app .card.mhead.c5 #callAce ~ *, .ace-app .card.mhead.c5 #mailOne:has(~ #callAce) { background: var(--surface); border-color: var(--control-line); color: var(--ink); }
+
+/* ---------- [4] a level is always its shape and its word ---------- */
+.lv:not(:has(svg)):not(:empty)::before, .ace-app .dot:is([class*="lv"], [class*="L"]) { -webkit-mask: var(--lvs, var(--lvs0)) center / contain no-repeat; mask: var(--lvs, var(--lvs0)) center / contain no-repeat; }
+.lv:not(:has(svg)):not(:empty)::before { content: ''; flex: none; width: 1.1em; height: 1.1em; background: currentColor; }
+.ace-app .dot:is([class*="lv"], [class*="L"]) { width: 16px; height: 16px; border-radius: 0; background: var(--lvc, var(--lvc0)); }
+:is(.lv, .dot):is(.lv1, .L1) { --lvs: var(--lvs1); --lvc: var(--lvc1); } :is(.lv, .dot):is(.lv2, .L2) { --lvs: var(--lvs2); --lvc: var(--lvc2); } :is(.lv, .dot):is(.lv3, .L3) { --lvs: var(--lvs3); --lvc: var(--lvc3); }
+:is(.lv, .dot):is(.lv4, .L4) { --lvs: var(--lvs4); --lvc: var(--lvc4); } :is(.lv, .dot):is(.lv5, .L5) { --lvs: var(--lvs5); --lvc: var(--lvc5); }
+.ace-app .chip:is(.on, [aria-pressed="true"]) .dot:is([class*="lv"], [class*="L"]) { background: currentColor; }
+.lv, .ace-app .lv, .ace-app .st { font-size: var(--t-small); letter-spacing: 0; padding: 3px 10px; }
+.ace-app .sm-chip:has(.dot:not(.lv0), .lvs:not(.lvs0)) { text-transform: uppercase; } .ace-app .sm-chip .dot { box-shadow: none; } .sm-chip { --lvc1: #66BB6A; --lvc2: #9CCC65; --lvc3: #E8A100; --lvc4: #F26A1B; --lvc5: #FF5A68; --lvc0: #C9CACD; }
+:is(.st:is(.s-OK, .s-WATCH, .s-ALERT), .mini span:is(.c-OK, .c-WATCH, .c-ALERT)):not(:has(svg))::before { content: ''; display: inline-block; vertical-align: -.16em; margin-right: 5px; width: 1.1em; height: 1.1em; background: currentColor; -webkit-mask: var(--lvs) center / contain no-repeat; mask: var(--lvs) center / contain no-repeat; }
+:is(.st.s-OK, .mini .c-OK) { --lvs: var(--lvs1); } :is(.st.s-WATCH, .mini .c-WATCH) { --lvs: var(--lvs3); } :is(.st.s-ALERT, .mini .c-ALERT) { --lvs: var(--lvs5); }
+/* the site you are at is not a grade */
+.ace-app .ace-sheet .dot.lv1:only-of-type, .ace-app .ace-sheet [data-s] .dot { width: 12px; height: 12px; border-radius: 50%; background: none; -webkit-mask: none; mask: none; border: 2px solid var(--control-line); }
+.ace-app .ace-sheet [data-s] .dot.lv1 { background: var(--ink); border-color: var(--ink); }
+/* first open: the marks inside the shapes are white (dark on yellow), the same as everywhere else, in both themes */
+.fo-scale svg, .fo-ans svg { background: linear-gradient(#fff, #fff) center / 62% 62% no-repeat; }
+.fo-scale li:nth-child(1) svg { color: var(--lvc1) !important; } .fo-scale li:nth-child(2) svg { color: var(--lvc2) !important; background: none; } .fo-scale li:nth-child(4) svg { background-size: 48% 48%; }
+.fo-scale li:nth-child(3) svg { background-image: linear-gradient(#2b1d00, #2b1d00); background-size: 20% 52%; background-position: 50% 74%; }
+
+/* the same white (or dark) marks beside the word in a row, a chip or a map list */
+:is(.mc-l5, .mc-l1) .mc-word svg, :is(.lvs5, .lvs1) svg, .rs-rung:is([data-lv="5"], [data-lv="1"]) svg, .mc-l1 .mc-n svg { background: linear-gradient(#fff, #fff) center / 62% 62% no-repeat; }
+.mc-l4 .mc-word svg, .lvs4 svg, .rs-rung[data-lv="4"] svg { background: linear-gradient(#fff, #fff) center / 48% 48% no-repeat; }
+.mc-l3 .mc-word svg, .lvs3 svg, .rs-rung[data-lv="3"] svg { background: linear-gradient(#2b1d00, #2b1d00) 50% 74% / 20% 52% no-repeat; }
+.ace-app :is(.rs, .rd) { --s1: var(--lvc1); --s2: var(--lvc2); --s3: var(--lvc3); --s4: var(--lvc4); --s5: var(--lvc5); }
+.ace-app .fo-art [stroke="var(--accent-ink)"] { stroke: var(--ace-red); }
+
+/* until ace-cards.js draws the rows: the level sits under the name, so names keep the whole line */
+.ace-app .mlist .mcard { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px 14px; }
+.ace-app .mlist .mcard .ic-box { grid-column: 1; grid-row: 1 / span 3; align-self: start; } .ace-app .mlist .mcard .grow { display: contents; } .ace-app .mlist .mcard .chev { display: none; }
+.ace-app .mlist .mcard .grow b { grid-column: 2; grid-row: 1; white-space: normal; } .ace-app .mlist .mcard .lv { grid-column: 2; grid-row: 2; justify-self: start; } .ace-app .mlist .mcard .grow small { grid-column: 2; grid-row: 3; }
+
+/* ---------- [6] one mark for anything made up ---------- */
+.ace-app .rs .rs-sample, .fo .fo-mark { display: inline-flex; align-items: center; width: max-content; max-width: 100%; min-height: 32px; padding: 4px 14px; border: 1.5px dashed var(--control-line); border-radius: 999px; background: none; color: var(--ink); font: 700 var(--t-small)/1.3 var(--font); }
+.fo a.fo-mark { min-height: var(--tap); }
+.ace-app .acevl-tag { color: inherit; } .ace-app .sample { color: var(--ink-2); }
+
+/* ---------- [7] three button sizes ---------- */
+.ace-app :is(.btn-lg, .big:is(button, a), .rs-go, .fo-go, .st-panel .st-go), .ace-app #vib .big:is(button, a) { min-height: var(--b-main); padding: 8px 18px; border-radius: var(--r-main); font: 700 1.15rem/1.2 var(--font); }
+.ace-app .rs-hot .rs-go { font-size: 1.05rem; }
+.ace-app :is(.plain, .rs-alt, .fo-alt), .ace-app #vib .plain, .ace-app .acevl .acevl-stop { min-height: var(--b-second); padding: 8px 18px; border-radius: 14px; font: 600 1.05rem/1.2 var(--font); }
+.ace-app .btn-sm { border-radius: var(--r-btn); } .ace-app .btn { line-height: 1.2; }
+.ace-app .rt-hero .btn-primary { min-height: var(--b-main); border-radius: var(--r-main); font: 700 1.15rem/1.2 var(--font); }
+.ace-app .st-inline .st-go { min-height: 56px; }
+
+/* ---------- [8] type: one title, one section, one group size; nothing to read under 14 px ---------- */
+.ace-app .hello h1, .ace-app #vib h1, .ace-app .fo h1, .ace-app .st-full .st-title, .ace-app .rt-hero h1, .ace-app .rt-machine h2, .ace-app .card.mhead h1, .ace-app .vh1 { font-size: min(var(--t-title), 11vw); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.ace-app .rt-machine h2 { font-size: min(1.5rem, 9vw); }
+.ace-app #vib #check.busy h1, .ace-app .rs-machine { font-size: min(1.375rem, 8vw); font-weight: 800; letter-spacing: -.01em; }
+.ace-app :is(.sec-head h2, .rt-section-head h2, .card > h2) { font-size: var(--t-section); font-weight: 800; }
+.ace-app :is(.mc-gh, .sm-h h2, .sm-h h3) { font-size: var(--t-group); font-weight: 800; }
+small, .small { font-size: var(--t-small); }
+.ace-app :is(.mini span, .foot, .label, .mbar .label, .tool span, .rp-help, .counts div, .hint, .cap, .ref, .match p, .stat span, .meta, .kv span, .src, .rstat span, .basis, .sm-tile span, .sm-legend, .sm-tag, .here, .ttop, small.muted, .acevl-cap, .eyebrow:not(.lvhero *), .k, .right small) { font-size: var(--t-small); }
+
+/* ---------- [9] numbered steps look the same on the check, on the help panels and on a tablet ---------- */
+@media (max-width: 599px), (max-height: 479px) {
+  .ace-app #vib ol.how { list-style: none; padding: 0; counter-reset: how; font-size: 1.125rem; line-height: 1.4; margin: 0; }
+  .ace-app #vib ol.how li { counter-increment: how; display: block; position: relative; margin: 0; padding: 6px 0 6px 2.6em; }
+  .ace-app #vib ol.how li::before { content: counter(how); position: absolute; left: 0; top: 5px; width: 1.75em; height: 1.75em; box-sizing: border-box; border: 1.5px solid var(--control-line); border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .95em; line-height: 1; }
+}
+.ace-app .stat-btn span { font-size: max(12px, .75rem); letter-spacing: 0; } .ace-app .crit, .ace-app .ace-main small { font-size: var(--t-small); }
+/* the microphone line has done its job once it is recording */
+.ace-app #check.busy .st-reason { display: none; }
+
+/* ---------- [10] help panels sit on the page like the first screen, not in a box ---------- */
+.ace-app .st-fill:not(.st-loading) { --st-bg: var(--bg); background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.ace-app .st-fill:not(.st-loading) .st-art { background: none; border: 0; padding: 0; } .ace-app .st-fill:not(.st-loading) .st-svg { width: 100%; }
+.ace-app .st-fill:not(.st-loading) .st-body { padding: 16px 0 0; } .ace-app .st-fill .st-steps { margin: 8px 0 0; } .ace-app .st-fill:not(.st-loading) .st-acts { padding: 20px 0 0; } .ace-app .st-fill .st-ace { padding: 0; margin-top: 8px; }
+.st-panel .r { stroke: var(--ace-red); } .st-panel :is(.rf, .rf2) { fill: var(--ace-red); }
+@media (min-width: 700px) and (min-height: 480px) {
+  .ace-app .st-fill:not(.st-loading) { min-height: calc(100vh - var(--header-h) - var(--nav-h) - 120px); align-content: center; column-gap: 40px; grid-template-rows: auto; }
+  .ace-app .st-fill:not(.st-loading) .st-art { grid-row: 1 / span 5; align-self: center; }
+}
+
+/* ---------- [11] tools on a phone: the tab bar already says it ---------- */
+@media (max-width: 599px) {
+  .ace-app .tools:not(:has(.hero)) .tool:not(.wide), .ace-app .tool.hero { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 64px; padding: 8px 14px; border-radius: var(--r-main); }
+  .ace-app .tools:not(:has(.hero)) .tool:not(.wide) > span, .ace-app .tool.hero .sub { display: none; } .ace-app .tool svg { width: 24px; height: 24px; flex: none; }
+  .ace-app .tool.hero .ico { width: 24px; height: 24px; margin: 0; flex: none; } .ace-app .tool.hero b { font-size: 1.0625rem; } .ace-app .tool:not(.hero, .wide) b { font-size: .95rem; }
+}
+/* ---------- [12] machine page: the answer first, then full width words ---------- */
+.ace-app .card.mhead .finding { flex-direction: column; align-items: flex-start; gap: 0; } .ace-app .card.mhead .finding p { flex: none; }
+.ace-app .card.mhead { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+.ace-app .card.mhead h1 { color: var(--ink); } .ace-app .card.mhead :is(.sub, .finding small) { color: var(--muted); } .ace-app .card.mhead .finding p { color: var(--ink); margin: 10px 0 0; }
+.ace-app .card.mhead .btn:not(.btn-primary, #callAce) { background: var(--surface); border-color: var(--control-line); color: var(--ink); }
+.ace-app .card.mhead .art { width: 64px; height: 64px; border-radius: 14px; background-color: var(--surface-2); color: var(--ink-2); }
+.ace-app .card.mhead.c5 .art { background: var(--lv5); color: #fff; } .ace-app .card.mhead.c4 .art { background: var(--lv4); color: #fff; } .ace-app .card.mhead.c3 .art { background: var(--lv3); color: #2b1d00; }
+.ace-app .card.mhead .finding .lv { font-size: 1rem; padding: 6px 14px; }
+.ace-app .acebox .row .btn { flex: 1 1 0; padding: 0 10px; min-height: 56px; }
+
+/* ---------- [13] dark instruments: same black, with an edge, so they do not melt into a dark page ---------- */
+.ace-app :is(.card.result, .acevl) { border: 1px solid var(--line); border-radius: var(--radius); }
+.ace-app .rstat { border-radius: var(--r-in); }
+.ace-app .acevl-sig.ok::before { background: #fff; }
+/* ---------- [14] site map: the count lines up with its words, the ring stops after it has been noticed ---------- */
+.ace-app .sm-sum .big, .ace-app .sum-num { background: none; color: var(--ink) !important; -webkit-text-fill-color: currentColor; width: auto; min-width: 1ch; height: auto; padding: 0; font-size: 3rem; line-height: .95; font-weight: 800; letter-spacing: -.03em; text-align: center; }
+.ace-app .sm-fab svg { flex: none; }
+@media (max-width: 599px) { .ace-app .sm-fabs { top: auto; left: 10px; right: 10px; bottom: calc(var(--sm-peek, 150px) + 10px); flex-direction: row; justify-content: center; } .ace-app .sm-credit { margin-bottom: 70px; } }
+.ace-app .sm-pin.lv5 > .k::after { animation-iteration-count: 3; animation-fill-mode: forwards; }
+@media (prefers-color-scheme: light) { .ace-app .sm-stage { background: #DFE1E4; } .ace-app .sm-setup { background: none; } }
+@media (max-width: 599px) and (min-height: 700px) { .ace-app.sm-page { --sm-peek: 226px; } }
+@media (max-width: 599px) and (min-height: 800px) { .ace-app.sm-page { --sm-peek: 316px; } }   /* the drawing is wide, the phone is tall: use the empty half */
+/* sample plant on Home: the mark and the way out, then the normal Home (no second CALL ACE card) */
+.ace-app main[data-fo="sample"] :is(.fo-sample h1, .fo-sub, .fo-card, .fo-gear) { display: none; }
+.ace-app main[data-fo="sample"] > .hello { display: flex; } .ace-app .fo-sample { gap: 10px; margin-bottom: 14px; }
+
+@media screen and (min-width: 600px) { .ace-app .fo-sample { flex-direction: row; align-items: center; justify-content: space-between; } .ace-app .fo-sample .fo-alt { width: auto; } }
+@media screen and (min-width: 900px) and (min-height: 480px) and (orientation: landscape) {   /* tablet.css places Home by row; the sample mark needs one of its own */
+  .ace-app main[data-fo="sample"]:has(> #summary) { grid-template-rows: auto auto auto 1fr; } .ace-app main[data-fo="sample"] > .hello { margin-bottom: 14px; }
+  .ace-app main[data-fo="sample"] > .fo-host { grid-row: 2; } .ace-app main[data-fo="sample"] > #summary:not([hidden]) { grid-row: 3; }
+  .ace-app main[data-fo="sample"]:has(> #summary) > #attention:not([hidden]) { grid-row: 3 / span 2; } .ace-app main[data-fo="sample"] > #attention:not([hidden]) + section { grid-row: 4; }
+}
+/* large text: machine names, START, tab names, the site name and the route's bottom bar stay whole */
+@media (max-width: 599px) {
+  .ace-app .ace-nav a { font-size: max(12px, min(.75rem, 3.3vw)); } .ace-app .site-chip { font-size: max(14px, min(.85rem, 3.9vw)); }
+  .ace-app .ace-header .title { font-size: min(1.125rem, 5vw); } .ace-app .go:not(.tool) { font-size: min(2.25rem, 10.5vw); } .ace-app .rt-top small { font-size: min(var(--t-small), 3.8vw); }
+  .ace-app .rt-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .ace-app .rt-bar.has-rec { grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1.3fr); }
+  .ace-app .rt-bar .btn { min-width: 0; padding: 4px 8px; font-size: min(1.05rem, 4.6vw); }
+  .ace-app .rt-top .btn { font-size: min(1rem, 4.6vw); padding: 0 12px; } .ace-app .rt-top b { font-size: min(1.05rem, 5vw); }
+}
+/* tablets keep their own bigger steps */
+@media screen and (min-width: 600px) and (min-height: 480px) { :root { --b-main: 72px; --b-second: 64px; --t-title: 1.85rem; } .ace-app :is(.btn-lg, .big:is(button, a), .rs-go, .fo-go, .st-panel .st-go), .ace-app #vib .big:is(button, a) { font-size: 1.25rem; } .ace-app .rs-machine { font-size: 1.6rem; } .ace-app .fo h1 { font-size: 2.1rem; } }

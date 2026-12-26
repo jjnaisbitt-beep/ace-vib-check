@@ -293,7 +293,3 @@ button.fact { cursor: pointer; min-height: 40px; position: relative; } button.fa
   .card { box-shadow: none; break-inside: avoid; }
 }
 
-/* ---------- with ace-motion.css: the active tab keeps its pill (no line on top), and the pill moves the moment a tab is tapped ---------- */
-.ace-app .mo-ind { display: none !important; } .mo-on .ace-app .ace-nav a::before { display: none; }
-.ace-app .ace-nav a.mo-to svg { background: color-mix(in srgb, var(--ace-red) 18%, transparent); }
-.mo-going .ace-app .ace-nav a[aria-current="page"]:not(.mo-to) svg { background: none; }

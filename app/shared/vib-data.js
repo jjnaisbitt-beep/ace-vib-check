@@ -186,10 +186,15 @@
     opts = opts || {};
     const label = opts.label || (s => (s && s.name) || 'My machines'), out = [];
     const keep = r => (!opts.machineId || r.machineId === opts.machineId) && (!opts.runId || (r.source === 'route' && r.runId === opts.runId));
-    (Array.isArray(sites) ? sites : []).filter(isObj).forEach(s => {
-      const siteName = label(s), machines = (Array.isArray(s.machines) ? s.machines : []).filter(isObj), byId = new Map(machines.map(m => [m.id, m]));
+    // Made-up readings (the sample plant's own machines): marked in the site column and the folder names, and left out of a file of several sites
+    // that holds real readings too. A machine the person added in the sample plant is real.
+    const all = (Array.isArray(sites) ? sites : []).filter(isObj), made = (s, m) => s.demo === true && !(m && m.id && m.demo !== true);
+    const skip = all.length > 1 && all.some(s => (Array.isArray(s.machines) ? s.machines : []).some(m => isObj(m) && !made(s, m) && ((m.log || []).some(e => e && e.tool === 'vib') || (Array.isArray(m.spots) ? m.spots : []).some(x => x && x.last)))), nameFor = (s, m) => label(s) + (made(s, m) ? ' (SAMPLE, made-up data)' : '');
+    all.forEach(s => {
+      const machines = (Array.isArray(s.machines) ? s.machines : []).filter(isObj), byId = new Map(machines.map(m => [m.id, m]));
       machines.forEach(m => {
-        const base = { site: siteName, siteId: s.id || '', machine: m.name || 'Machine', machineId: m.id || '', hp: num(m.hp) };
+        if (skip && made(s, m)) return;
+        const base = { site: nameFor(s, m), siteId: s.id || '', machine: m.name || 'Machine', machineId: m.id || '', hp: num(m.hp) };
         const spots = (Array.isArray(m.spots) ? m.spots : []).filter(isObj), spotName = new Map(spots.map(x => [x.id, x.name || 'Spot']));
         const mine = [];
         // The vibration check's history lines: one per spot reading. Whole-machine summaries are not readings.
@@ -213,6 +218,7 @@
             return;
           }
           mine.push(reading(Object.assign({}, base, { spotId: x.id || '', spot: x.name || 'Spot', t, mode, overall: mode === 'sensor' ? num(h.val) : null, levelNum: Number(h.level) || 0, wav, cleared: clearedAt(h),
+            limitsKey: limitsKeyOf(h), gradedHp: gradedHpOf(h), twoX: num(h.twoXoverOneX), scale: h.sc === 'A' || h.sc === 'B' ? h.sc : '',   // kept with the reading
             input: inputOf(h.input), dir: str(h.dir || x.dir, 20), mount: str(h.mount || x.mount, 20) })));
         }));
         mine.forEach(r => { if (r.rpm == null && num(m.rpm) > 0) { r.rpm = num(m.rpm); r.rpmSource = r.rpmSource || 'record'; } });
@@ -224,7 +230,8 @@
       // Rows keep the walk order: the run's items in order, then each item's points in order (ord), not names.
       runs.forEach((run, ri) => (Array.isArray(run.items) ? run.items : []).filter(isObj).forEach((it, ii) => routePoints(it).forEach((p, pi) => {
         const m = byId.get(it.machineId) || {}, nc = it.status === 'NC';
-        const common = { site: siteName, siteId: s.id || '', machine: m.name || 'Machine not on this site', machineId: it.machineId || '', hp: num(m.hp),
+        if (skip && made(s, m)) return;
+        const common = { site: nameFor(s, m), siteId: s.id || '', machine: m.name || 'Machine not on this site', machineId: it.machineId || '', hp: num(m.hp),
           spot: p.spot, spotId: p.spotId, source: 'route', route: run.name || '', runId: run.id || '', meter: meterOf(p.meter),
           routeStatus: routeStatusOf(it), ncWhy: ncWhyOf(it),
           ord: [Number(run.started) || Number(run.finished) || 0, ri, ii, pi] };

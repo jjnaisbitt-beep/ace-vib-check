@@ -139,7 +139,20 @@
     d.sites.push(s); d.current.site = s.id; save(); return s;
   }
   function updateSite(id, patch) { const s = site(id); if (s) { Object.assign(s, patch); save(); } return s; }
+  // The sample plant never takes a person's own machines with it: whatever has no demo:true moves to "My machines" first.
+  function keepOwn(s) {
+    const own = s && s.demo ? s.machines.filter(m => !m.demo) : []; if (!own.length) return;
+    let to = get().sites.find(x => x !== s && !x.demo && !x.name); if (!to) get().sites.push(to = { id: site('main') ? uid() : 'main', name: '', machines: [] });
+    own.forEach(m => { delete m.map; moveMachine(m.id, to.id); });
+  }
+  // What to say in front of anything that leaves the phone. '' for real machines. A person's own machine in the sample plant is never called made up.
+  function sampleNote(s, machines) {
+    if (!s || !s.demo) return ''; const own = (machines || s.machines).filter(m => m && !m.demo).map(m => m.name || 'Machine');
+    if (!own.length) return 'SAMPLE, made-up data. '; if (own.length === (machines || s.machines).length) return '';
+    return own.join(', ') + (own.length > 1 ? ' are' : ' is') + ' real. The rest is SAMPLE, made-up data. ';
+  }
   function removeSite(id) {
+    keepOwn(site(id));
     const d = get(); d.sites = d.sites.filter(s => s.id !== id);
     if (!d.sites.length) d.sites.push({ id: 'main', name: '', machines: [] });
     if (d.current.site === id) d.current.site = d.sites[0].id; save();
@@ -373,7 +386,7 @@
   }
 
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
-    sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel,
+    sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
     log, condition, lastChecked, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
   return api;

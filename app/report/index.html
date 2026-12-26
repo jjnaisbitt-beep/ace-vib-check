@@ -172,6 +172,8 @@
     .rp-table thead { display: table-header-group; }
     .rp-photos img { height: 2.3in; }
   }
+  .rp-sample { margin: 0 0 14px; padding: 10px 14px; border: 2px solid var(--r-dark); border-radius: 10px; font-size: 11pt; line-height: 1.35; color: var(--r-dark); }
+  .paper .br-cover .rp-sample { margin: 0 0 14px; padding: 8px 14px; font-size: 11pt; }
 </style>
 <style id="rp-page">
   /* Print page box with page numbers, the job number (when one is typed) in the footer and the Ace logo in the running header
@@ -429,7 +431,9 @@
   // ---------- shared blocks ----------
   function head(title, sub, rows) {
     const set = S.settings();
-    return `<header class="rp-head"><img src="../shared/ace-logo.png" alt="Ace Electric Motor and Pump"><div class="t"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></header>
+    const own = ctx.site && ctx.site.demo ? ctx.site.machines.filter(m => !m.demo).map(mName) : [];
+    const made = ctx.site && ctx.site.demo ? `<p class="rp-sample"><b>SAMPLE REPORT.</b> ${esc(S.siteLabel(ctx.site))} is not a real plant. Every machine, reading and finding here is made up${own.length ? ', except ' + esc(own.join(', ')) : ''}.</p>` : '';
+    return made + `<header class="rp-head"><img src="../shared/ace-logo.png" alt="Ace Electric Motor and Pump"><div class="t"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></header>
       <div class="rp-info">${rows.concat(prepBy() ? [['Prepared by', prepBy()]] : []).concat([['Ace contact', ACE.phone + ' · ' + ACE.web]])
         .map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v || 'Not recorded')}</div>`).join('')}<div id="jobRow" hidden><b>Job number</b><span id="jobOut"></span></div></div>`;
   }
@@ -990,6 +994,7 @@
 
   // ---------- single machine report ----------
   function renderMachine(m, site) {
+    if (site && site.demo && !m.demo) site = Object.assign({}, site, { name: 'My machines', customer: '', address: '', demo: false });   // a real machine added while the sample plant was open
     mode = 'machine'; ctx = { key: 'm:' + m.id, site, m };
     const cond = S.condition(m), last = lastLook(m, site), name = mName(m), stopped = stoppedAt(m, site), ncIt = site && last ? ncLatest(m, site, last) : null;
     const ncSay = ncIt ? String(ncIt.ncReason || ncIt.reason || '').trim() : '';
@@ -1076,10 +1081,10 @@
   window.addEventListener('beforeprint', () => { prevTitle = document.title; const j = safeName($('job').value); document.title = j ? fileName.replace(/^ACE_/, 'ACE_' + j + '_') : fileName; });
   window.addEventListener('afterprint', () => { if (prevTitle) document.title = prevTitle; });
   $('share').addEventListener('click', async () => {
-    const data = { title: document.title, text: shareText };
+    const data = { title: document.title, text: S.sampleNote(ctx.site) + shareText };
     try {
       if (navigator.share) { await navigator.share(data); return; }
-      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareText); UI.toast('Summary copied. Paste it in a text or email.'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(data.text); UI.toast('Summary copied. Paste it in a text or email.'); return; }
       UI.toast('Sharing is not available here. Use Print / Save as PDF.');
     } catch (e) { if (e && e.name !== 'AbortError') UI.toast('Could not share. Use Print / Save as PDF.'); }
   });

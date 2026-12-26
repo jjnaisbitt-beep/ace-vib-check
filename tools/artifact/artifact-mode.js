@@ -422,6 +422,7 @@
   function tag() {   // a small red tag under the Ace logo once the shell has drawn the header (takes no room from the title); top right on a page without one
     const h = document.querySelector('.ace-header');
     let t = document.querySelector('.aceart-tag');
+    if (h && h.querySelector('.site-chip .tag:not([hidden])')) { if (t) t.remove(); return; }   // the site button already says SAMPLE
     if (t && (!h || t.parentNode === h)) return;
     if (!t) { t = document.createElement('span'); t.className = 'aceart-tag'; t.textContent = 'SAMPLE'; t.setAttribute('aria-label', 'Sample: made-up plant and readings'); }
     if (h) { t.classList.remove('aceart-tag-float'); h.append(t); } else { t.classList.add('aceart-tag-float'); document.body.append(t); }

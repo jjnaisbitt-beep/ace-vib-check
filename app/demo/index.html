@@ -11,7 +11,6 @@
   .demo-list li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; }
   .demo-list .lv { flex: none; min-width: 92px; text-align: center; }
 </style>
-<link rel="stylesheet" href="../shared/ace-levels.css">
 </head>
 <body><main class="ace-main">
   <section class="card demo-hero">
@@ -19,26 +18,27 @@
     <div class="in">
       <h1>Try it with a sample plant</h1>
       <p>Valley Foods is a made-up food plant with 12 machines and six months of readings from the PM route, the vibration check and the cost calculator.</p>
-      <p class="muted">It sits next to your own sites and never touches them. Remove it any time.</p>
+      <p class="muted">It sits next to your own sites and never touches them. A machine you add stays yours, even when the sample goes.</p>
     </div>
-  </section>
-
-  <section class="card" id="what">
-    <h2>What you will see</h2>
-    <ul class="demo-list">
-      <li><span class="lv lv5">CALL ACE</span><span>A cold storage fan that started shaking hard</span></li>
-      <li><span class="lv lv4">FIX SOON</span><span>A cooling tower fan getting worse every month</span></li>
-      <li><span class="lv lv3">WATCH IT</span><span>A boiler feed pump bearing running warm</span></li>
-      <li><span class="lv lv1">GOOD</span><span>The rest of the plant, plus two machines nobody has checked yet</span></li>
-    </ul>
   </section>
 
   <div id="actions" class="stack">
     <button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Load the sample plant</button>
   </div>
   <p class="muted small" id="msg" role="status"></p>
+
+  <section class="card" id="what">
+    <h2>What you will see</h2>
+    <ul class="demo-list">
+      <li><span class="lv lv5">CALL ACE</span><span>A freezer fan that iced up and started shaking hard</span></li>
+      <li><span class="lv lv4">FIX SOON</span><span>A cooling tower fan working its base loose, month by month</span></li>
+      <li><span class="lv lv3">WATCH IT</span><span>A boiler feed pump drifting out of line</span></li>
+      <li><span class="lv lv1">GOOD</span><span>A boiler fan repaired on a planned day, after an early warning</span></li>
+    </ul>
+    <p class="muted small">The other six running machines are GOOD or OKAY. Two have not been checked yet.</p>
+  </section>
+
 </main>
-<script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="home" data-title="Sample plant"></script>
 <script src="demo.js"></script>
@@ -50,20 +50,30 @@
   const HUB = '../';
   const UI = () => window.AceUI;
   const say = t => { $('msg').textContent = t; };
+  // What the person put in the sample plant: machines are kept, readings taken on a made-up machine go with it. Both are said out loud.
+  const names = l => l.length < 4 ? l.join(', ').replace(/, ([^,]*)$/, ' and $1') : l.length + ' machines you added';
+  const kept = own => !own.machines.length ? '' : ' ' + names(own.machines) + (own.machines.length > 1 ? ' are yours and move' : ' is yours and moves') + ' to My machines.';
+  const lost = own => !own.readings ? '' : ' You took ' + (own.readings === 1 ? '1 reading on a made-up machine. It goes too.' : own.readings + ' readings on made-up machines. They go too.');
+  const ask = (title, text, own, yes) => UI() ? UI().confirm(title, text + kept(own) + lost(own), yes) : Promise.resolve(true);
+  const done = (text, own) => { if (UI()) UI().toast(text + (own.machines.length ? ' ' + names(own.machines) + (own.machines.length > 1 ? ' are' : ' is') + ' in My machines.' : '')); };
 
   function render() {
     const box = $('actions');
     if (window.AceDemo.isLoaded()) {
       box.innerHTML = '<p class="notice">The sample plant is loaded.</p>' +
         '<button class="btn btn-primary btn-lg btn-block" id="openBtn" type="button">Open it</button>' +
+        '<button class="btn btn-block" id="resetBtn" type="button">Start it over</button>' +
         '<button class="btn btn-block" id="removeBtn" type="button">Remove sample</button>';
-      $('openBtn').onclick = () => { AceStore.setCurrentSite(AceDemo.SITE_ID); location.href = HUB; };
+      $('openBtn').onclick = async () => { await AceDemo.load(); location.href = HUB; };   // load() also makes an old copy fresh again
+      $('resetBtn').onclick = async e => {
+        const b = e.currentTarget, own = AceDemo.mine();   // nothing real is lost, so no question, unless someone took readings on a sample machine
+        if (own.readings && !(await ask('Start the sample plant over?', 'Every made-up reading goes back to how it was.', own, 'Start it over'))) return;
+        b.disabled = true; await AceDemo.reset(); render(); done('The sample plant is fresh again.', own);
+      };
       $('removeBtn').onclick = async () => {
-        const ok = UI() ? await UI().confirm('Remove the sample plant?', 'This deletes Valley Foods and its sample readings. Your own sites stay as they are.', 'Remove sample') : true;
-        if (!ok) return;
-        await AceDemo.remove();
-        if (UI()) UI().toast('Sample plant removed');
-        say(''); render();
+        const own = AceDemo.mine();
+        if (!(await ask('Remove the sample plant?', 'This deletes Valley Foods and its made-up readings. Your own sites stay as they are.', own, 'Remove sample'))) return;
+        await AceDemo.remove(); say(''); render(); done('Sample plant removed.', own);
       };
     } else {
       box.innerHTML = '<button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Load the sample plant</button>';

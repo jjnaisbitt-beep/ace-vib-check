@@ -518,7 +518,7 @@
   }
   function paintMail(site) {
     const st = S.settings(), need = S.attention(site.id).filter(x => needs(x.cond)).length;
-    const subject = `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' attention' : 'machine condition update'}`;
+    const subject = S.sampleNote(site, S.attention(site.id).filter(x => x.cond.n >= 3).map(x => x.machine)) + `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' attention' : 'machine condition update'}`;
     const a = $('sendAce'); if (!a) return;
     a.href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(site))}`;
   }

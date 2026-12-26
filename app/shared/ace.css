@@ -79,7 +79,11 @@ small, .small { font-size: .85rem; } .muted { color: var(--muted); }
 .site-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .site-chip .chev { opacity: .7; }
 .site-chip .tag { flex: none; font: 800 .62rem/1 var(--font); letter-spacing: .06em; padding: 3px 5px; border-radius: 5px; background: var(--surface-3); color: var(--muted); font-style: normal; }
-@media (max-width: 479px) { .site-chip .tag { display: none; } }
+@media (max-width: 479px) {   /* on a phone the SAMPLE tag sits under the name, so made-up data says so on every page */
+  .site-chip:has(.tag:not([hidden])):not(.icon-only) { display: inline-grid; grid-template-columns: auto minmax(0, auto) auto; column-gap: 6px; row-gap: 2px; align-content: center; }
+  .site-chip:has(.tag:not([hidden])) > svg { grid-row: 1 / span 2; } .site-chip:has(.tag:not([hidden])) > span:not(.sr-only) { grid-column: 2; line-height: 1.15; } .site-chip .chev { grid-column: 3; }
+  .site-chip .tag { grid-column: 2; grid-row: 2; justify-self: start; padding: 2px 5px; }
+}
 .site-chip.icon-only { padding: 0; width: var(--tap); justify-content: center; }
 .site-chip.icon-only span:not(.sr-only), .site-chip.icon-only .chev, .site-chip.icon-only .tag { display: none; }
 .ace-nav { position: fixed; inset: auto 0 0 0; z-index: 50; height: calc(var(--nav-h) + env(safe-area-inset-bottom));

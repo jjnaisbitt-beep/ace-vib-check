@@ -68,7 +68,7 @@
     if (!c || !S) return;
     const full = S.siteLabel(S.currentSite());
     c.textContent = shortName(full); chip.title = full;
-    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !/\(sample/i.test(full);
+    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !(S.currentSite().demo || /\(sample/i.test(full));
     fitChip();
   }
   function fitChip() {
@@ -139,6 +139,12 @@
   }
   const AceUI = {
     APP, ROOT, esc,
+    // The sample plant's Send and Call buttons say what they do on a real reading. Nothing made up is ever sent.
+    sampleNote(mail, call) {
+      const sh = AceUI.sheet('This is a sample', `<p>${call ? 'On a real reading this calls Ace at (209) 464-6428.' : 'On a real reading this opens an email to Ace, filled in and ready to send.'}</p><p>These readings are made up. Nothing was sent.</p>
+        <button class="btn btn-primary btn-block" type="button" data-close>OK</button>${mail ? `<a class="btn btn-block" style="margin-top:10px" data-look href="${esc(mail.replace(/([?&]subject=)(?!SAMPLE)/, '$1SAMPLE%3A%20'))}">Look at the email</a>` : ''}`);
+      const a = sh.querySelector('[data-look]'); if (a) a.addEventListener('click', () => setTimeout(AceUI.close, 400));
+    },
     // opts.onClose runs once the sheet is gone, however it closed (Close, Back, a tap outside, Escape, or another sheet opening).
     sheet(heading, html, opts) {
       AceUI.close(); lastFocus = document.activeElement;
@@ -208,6 +214,13 @@
   };
   window.AceUI = AceUI;
   document.addEventListener('keydown', trapKeys);
+  // On the sample plant, Send to Ace and Call Ace open the note above instead of a real email or call.
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('main a[href^="mailto:"], .ace-strip a[href^="tel:"], .acebox a[href^="tel:"], .rt-bar a[href^="mailto:"], [data-ace-call]'); if (!a || !S) return;
+    const id = page === 'machine' && new URLSearchParams(location.search).get('id'), f = id && S.find(id), site = (f && f.site) || S.currentSite();
+    if (!site || !site.demo || (f && f.machine && !f.machine.demo)) return;   // a real machine added in the sample plant sends and calls for real
+    e.preventDefault(); e.stopImmediatePropagation(); const tel = /^tel:/.test(a.getAttribute('href')); AceUI.sampleNote(tel ? '' : a.getAttribute('href'), tel);
+  }, true);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

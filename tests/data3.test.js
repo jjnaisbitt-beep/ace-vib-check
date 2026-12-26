@@ -139,4 +139,22 @@ test('S11: "abc", or a normal temperature alone, does not make "Readings say GOO
   const it = { machineId: m.id, readings: { Temperature: 'abc' } }; RG.applyAuto(run([VIBC, tempL]), it); assert.ok(!it.status && !it.autoSet);
 });
 
+// ---------- 4. S20: the spreadsheet names the spot and shows the value that sets the grade ----------
+test('S20: a CALL ACE route reading at the fan shows as the vibration value, with its spot; every spot listed; mic and pre-fix readings left out', () => {
+  const S = fresh(), now = Date.now(), s = S.currentSite();
+  const m = S.addMachine(s.id, { name: 'Sample evaporator fan', hp: 20, spots: [{ id: 'main', name: 'Motor' }, { id: 'fan', name: 'Fan end' }] });
+  s.routes = [{ id: 'r1', started: now - 2 * DAY, checks: [], items: [{ machineId: m.id, status: 'ALERT', t: now - 2 * DAY, points: [{ spotId: 'fan', spot: 'Fan end', vib: { t: now - 2 * DAY, overall: 0.62, level5: 5, mode: 'sensor' } }] }] }];
+  S.log(m.id, { t: now - 2 * DAY, tool: 'route', status: 'ALERT', text: 'SAMPLE', data: { runId: 'r1', vib: true, points: [{ spotId: 'fan', level5: 5 }] } });
+  S.log(m.id, vibE(now - DAY, 'main', 1, 'sensor', { value: 0.051 }));
+  S.log(m.id, vibE(now, 'main', 1, 'mic'));
+  const row = parseCsv(CSV.build([s], S)).find(r => r.Machine === 'Sample evaporator fan');
+  assert.equal(row.Condition, 'CALL ACE');
+  assert.equal(row['Vibration spot'], 'Fan end'); assert.equal(row['Vibration (in/s rms)'], '0.620'); assert.equal(row['Vibration level'], 'CALL ACE');
+  assert.ok(/^Motor 0\.051 GOOD \(\d{4}-\d\d-\d\d\); Fan end 0\.620 CALL ACE \(/.test(row['Each spot (in/s rms)']), row['Each spot (in/s rms)']);
+  assert.ok(!('Last vibration (in/s rms)' in row));
+  S.log(m.id, { t: now + 5, tool: 'hub', fixed: true, text: 'Fixed' });
+  const row2 = parseCsv(CSV.build([s], S)).find(r => r.Machine === 'Sample evaporator fan');
+  assert.equal(row2['Vibration (in/s rms)'], '', 'readings before Mark as fixed no longer set it');
+});
+
 run();

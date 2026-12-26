@@ -13,6 +13,8 @@
  *  - Print: when the viewer ignores window.print, a soft note.
  *  - Links: folder links (route/) open route/index.html; links outside the app get a short note.
  *  - A small SAMPLE tag in the header.
+ *  - Where storage is only in memory (the viewer blocks it), a slim always-visible line under the header: "Preview: nothing is kept
+ *    after you close or reload." (window.name keeps data across a reload of the frame itself, not a reload of the whole page.)
  */
 (function () {
   'use strict';
@@ -184,13 +186,13 @@
   const factory = {
     open(name, version) {
       const req = fakeReq();
-      if (idbMemory || !realIDB) { idbMemory = true; A.idb = 'memory'; memOpen(req, name, version); return req; }
+      if (idbMemory || !realIDB) { idbMemory = true; A.idb = 'memory'; later(keepNote); memOpen(req, name, version); return req; }
       let r; try { r = version ? realIDB.open(name, version) : realIDB.open(name); }
-      catch (e) { idbMemory = true; A.idb = 'memory'; memOpen(req, name, version); return req; }
+      catch (e) { idbMemory = true; A.idb = 'memory'; later(keepNote); memOpen(req, name, version); return req; }
       r.onupgradeneeded = e => { req.result = r.result; req.transaction = r.transaction; if (req.onupgradeneeded) req.onupgradeneeded(Object.assign({}, { target: req, type: 'upgradeneeded', oldVersion: e.oldVersion, newVersion: e.newVersion })); };
       r.onsuccess = e => { req.result = r.result; req.readyState = 'done'; if (req.onsuccess) req.onsuccess({ target: req, type: 'success' }); };
       r.onblocked = e => { if (req.onblocked) req.onblocked(e); };
-      r.onerror = e => { if (e && e.preventDefault) e.preventDefault(); idbMemory = true; A.idb = 'memory'; memOpen(req, name, version); };
+      r.onerror = e => { if (e && e.preventDefault) e.preventDefault(); idbMemory = true; A.idb = 'memory'; later(keepNote); memOpen(req, name, version); };
       return req;
     },
     deleteDatabase(name) {
@@ -479,7 +481,18 @@
     '#aceArtMic p{margin:0 0 4px;font-weight:700;font-size:1.02rem;line-height:1.35;text-align:center}' +
     '@keyframes aceArtUp{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){#aceArtMic .aceart-card{animation:none}}' +
     '.aceart-tag{position:absolute;z-index:2;left:max(9px,env(safe-area-inset-left));bottom:-9px;pointer-events:none;font:800 10px/1 var(--font,system-ui,sans-serif);letter-spacing:.05em;padding:3px 5px;border-radius:5px;background:var(--ace-red,#BF1E2E);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}' +
-    '.aceart-tag-float{position:fixed;top:calc(6px + env(safe-area-inset-top));left:auto;right:8px;bottom:auto;z-index:60}';
+    '.aceart-tag-float{position:fixed;top:calc(6px + env(safe-area-inset-top));left:auto;right:8px;bottom:auto;z-index:60}' +
+    // Where the viewer keeps nothing (storage only in memory), one slim line along the header's bottom edge says so, always in sight.
+    // The header grows by the line's height (--header-h), so every page's layout makes room for it.
+    'html.aceart-mem{--keep-h:19px;--header-h:calc(32px + 1.5rem + var(--keep-h))}' +
+    'html.aceart-mem .ace-header{padding-bottom:var(--keep-h)}' +
+    '.aceart-keep{position:absolute;left:0;right:0;bottom:0;height:var(--keep-h,19px);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;pointer-events:none;' +
+    'font:600 11.5px/1 var(--font,system-ui,sans-serif);color:var(--muted,#A6A8AD);white-space:nowrap;overflow:hidden;border-top:1px solid color-mix(in srgb,var(--line,#333) 60%,transparent)}' +
+    '.aceart-keep b{flex:none;font:800 9.5px/1 var(--font,system-ui,sans-serif);letter-spacing:.05em;padding:2px 4px;border-radius:4px;background:var(--ace-red,#BF1E2E);color:#fff}' +
+    '.aceart-keep span{overflow:hidden;text-overflow:ellipsis}' +
+    '.aceart-keep-float{position:fixed;top:auto;bottom:calc(var(--nav-h,64px) + env(safe-area-inset-bottom) + 4px);z-index:60;border:0;background:none}' +
+    'html.aceart-mem .ace-header>.aceart-tag{display:none}' +
+    '@media print{.aceart-keep{display:none!important}}';
   (document.head || document.documentElement).append(css);
   function tag() {   // a small red tag under the Ace logo once the shell has drawn the header (takes no room from the title); top right on a page without one
     const h = document.querySelector('.ace-header');
@@ -488,7 +501,21 @@
     if (!t) { t = document.createElement('span'); t.className = 'aceart-tag'; t.textContent = 'SAMPLE'; t.setAttribute('aria-label', 'Sample: made-up plant and readings'); }
     if (h) { t.classList.remove('aceart-tag-float'); h.append(t); } else { t.classList.add('aceart-tag-float'); document.body.append(t); }
   }
-  function ready() { watch(); setTimeout(tag, 0); }
+  // "Nothing is kept" note: only when the data lives in memory (the viewer blocks storage). Real storage keeps everything: no note.
+  const KEEP = 'Preview: nothing is kept after you close or reload.';
+  function keepNote() {
+    if (A.storage === 'real' && A.idb !== 'memory') return;
+    if (!document.body) return;   // ready() and load call again
+    document.documentElement.classList.add('aceart-mem');
+    const h = document.querySelector('.ace-header');
+    let k = document.querySelector('.aceart-keep');
+    if (k && (!h || k.parentNode === h)) return;
+    if (!k) { k = document.createElement('div'); k.className = 'aceart-keep'; k.setAttribute('role', 'note'); k.innerHTML = '<b>SAMPLE</b><span></span>'; k.querySelector('span').textContent = KEEP; }
+    if (h) { k.classList.remove('aceart-keep-float'); h.append(k); } else { k.classList.add('aceart-keep-float'); document.body.append(k); }
+  }
+  A.keepNote = keepNote;
+  function ready() { watch(); setTimeout(tag, 0); setTimeout(keepNote, 0); }
+  window.addEventListener('load', keepNote);
   window.addEventListener('load', tag);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
   window.addEventListener('pagehide', () => { if (nameUsed) flushName(); });

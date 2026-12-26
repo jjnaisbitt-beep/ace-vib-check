@@ -547,7 +547,8 @@
     };
     main.innerHTML = `${hero}
       ${s.machines.length ? `<div class="rt-section-head"><h2>Walk order</h2><button class="btn btn-sm" data-act="add-machine">Add a machine</button></div>
-        <ul class="list">${list.map(mRow).join('') || '<li><p class="empty">Every machine is left off the route.</p></li>'}</ul>
+        <ul class="list">${(st.allOrder || list.length <= 6 ? list : list.slice(0, 4)).map(mRow).join('') || '<li><p class="empty">Every machine is left off the route.</p></li>'}
+          ${!st.allOrder && list.length > 6 ? `<li><button class="item rt-row" type="button" data-act="more-order"><span class="num"></span><span class="grow"><small>${list.length - 4} more · reorder</small></span>${svg('chev')}</button></li>` : ''}</ul>
         <p class="hint">Tap a machine to edit it or leave it off the route. ↑ moves it up the walk. A, B and C show how critical it is: A stops the line.</p>
         ${left.length ? `<details class="card" style="margin-top:12px"><summary>Left off the route (${left.length})</summary><ul class="list">${left.map(m => `<li><button class="item" data-act="edit-machine" data-id="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><small>${metaLine(m)}</small></span></button></li>`).join('')}</ul></details>` : ''}` : ''}
       <div class="rt-section-head"><h2>Route setup</h2></div>
@@ -701,11 +702,11 @@
       <div class="rt-vib rt-zone"><div class="rt-slot live" data-live></div><p class="hint" data-recmsg role="status"></p></div>`;
     return `${first ? aboutHtml(s, run, m) : ''}
       <div class="rt-kick">${esc(spotKick(m, it, sp))}</div><h3>${esc(spotTitle(m, it, sp))}</h3>
-      <p class="lead">${v && !recorded(v) ? 'Check the sensor plug, then record again.' : multi || sp.name !== 'Machine' ? 'Sensor on the ' + esc(/^[A-Z][a-z]+( [a-z]+)*$/.test(sp.name) ? sp.name.toLowerCase() : sp.name) + (/bearing/i.test(sp.name) ? '' : ' bearing') + ', then Record.' : 'Sensor on the bearing housing, then Record.'}</p>
+      <p class="lead">${v && !recorded(v) ? 'Plug in the USB sensor, then record again.' : multi || sp.name !== 'Machine' ? 'Sensor on the ' + esc(/^[A-Z][a-z]+( [a-z]+)*$/.test(sp.name) ? sp.name.toLowerCase() : sp.name) + (/bearing/i.test(sp.name) ? '' : ' bearing') + ', then Record.' : 'Sensor on the bearing housing, then Record.'}</p>
       <div class="rt-how"><span class="lab" id="rtDirL">Direction</span><div class="rt-chips" role="group" aria-labelledby="rtDirL">${DIRS.map(([d, t]) => `<button type="button" class="chip" data-act="way" data-k="dir" data-v="${d}" aria-pressed="${w0.dir === d}">${t}</button>`).join('')}</div>
         <label class="sr" for="rtMount">Mounting</label><select id="rtMount" class="rt-mount" data-way="mount"><option value="">Mounting</option>${MOUNTS.map(([k, t]) => `<option value="${k}"${w0.mount === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div class="rt-vib rt-zone">${v ? vibHtml(m, it, pt, multi ? sp : null) : ''}
-        <div class="rt-slot idle" data-slot><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${v && !recorded(v) ? 'Plug in the USB sensor' : 'Ready to record 10 s'}</b><br>${v && !recorded(v) ? 'A phone mic hears sound, not vibration.' : 'The live wave shows here while it records.'}</p>${inputPill()}</div></div>
+      <div class="rt-vib rt-zone">${v ? vibHtml(m, it, pt, multi ? sp : null, true) : ''}
+        <div class="rt-slot idle${v ? ' again' : ''}" data-slot><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${v && !recorded(v) ? 'Ready to record again' : 'Ready to record 10 s'}</b><br>${v && !recorded(v) ? 'A phone mic hears sound, not vibration.' : 'The live wave shows here while it records.'}</p>${inputPill()}</div></div>
         <p class="${msg && msg.warn ? 'notice warn rt-warn' : 'hint'}" data-recmsg role="status">${msg ? esc(msg.text) : ''}</p>
         <div class="rt-quiet"><button class="btn btn-ghost" type="button" data-act="nc-ask">Not running?</button>
           <button class="btn btn-ghost" type="button" data-act="meter-only">Meter only</button>
@@ -749,12 +750,12 @@
   }
   // The status tile: what sets the status now, in the status colour. Repainted by paintStatus without rebuilding the panel.
   function sayHtml(run, m, it) {
-    const s0 = stOf(it.status), g = grade5(it, m);
+    const s0 = stOf(it.status);
     if (!s0) return `<div class="rt-say s-none" data-say><span class="ico">${svg('play', 2)}</span><div><small>Nothing recorded sets it yet</small><div class="big">Pick a status</div></div></div>`;
     const from = s0 === 'NC' ? 'Not checked' : it.autoSet && !it.picked ? 'Readings say' : 'You marked';
     const word = s0 === 'NC' ? (it.ncReason || 'Not running') : LABEL[s0];
     const cls = { OK: 1, WATCH: 3, ALERT: 5, NC: 0 }[s0];
-    return `<div class="rt-say s${cls}" data-say><span class="ico">${svg(s0 === 'OK' ? 'check' : 'warn', 2.2)}</span><div><small>${esc(from)}</small><div class="big">${esc(word)}</div></div>${g === 4 ? '<span class="rt-say-g">Readings: FIX SOON</span>' : ''}</div>`;
+    return `<div class="rt-say s${cls}" data-say><span class="ico">${svg(s0 === 'OK' ? 'check' : 'warn', 2.2)}</span><div><small>${esc(from)}</small><div class="big">${esc(word)}</div></div></div>`;
   }
   function panelStatus(s, run, m, it, steps, idx, list) {
     const si = steps.findIndex(x => x.k === 'status'), l = spotsLeft(run, m);
@@ -767,8 +768,8 @@
       <div class="field rt-nc" data-nc ${it.status === 'NC' ? '' : 'hidden'}><label for="rtNc">Why not checked</label><select id="rtNc" data-f="ncReason">${NC_REASONS.map(r => `<option${(it.ncReason || 'Not running') === r ? ' selected' : ''}>${r}</option>`).join('')}</select></div>
       ${l ? `<div class="rt-miss"><span class="grow">${esc(l.missing.map(x => x.name).join(', '))} not recorded<small>${l.done} of ${l.total} spots done</small></span><button class="btn btn-sm" type="button" data-act="record-it" data-spot="${esc(l.missing[0].id)}">Record it</button></div>` : ''}
       <div class="rt-extras">
-        <button class="btn" type="button" data-act="note" aria-expanded="${!!(it.notes || it.action || st.noteOpen)}" aria-controls="rtNoteBox">${svg('note')}${it.notes || it.action ? 'Note' : 'Add a note'}</button>
-        <button class="btn" type="button" data-act="photo">${svg('camera')}Add a photo</button></div>
+        <button class="btn" type="button" data-act="note" aria-expanded="${!!(it.notes || it.action || st.noteOpen)}" aria-controls="rtNoteBox">${svg('note')}${it.notes || it.action ? 'Note' : 'Add note'}</button>
+        <button class="btn" type="button" data-act="photo">${svg('camera')}Add photo</button></div>
       <div class="rt-notebox" id="rtNoteBox"${it.notes || it.action || st.noteOpen ? '' : ' hidden'}>
         <div class="field"><label for="rtNotes">What you saw, heard or smelled</label><textarea id="rtNotes" data-f="notes" placeholder="Notes">${esc(it.notes || '')}</textarea></div>
         <div class="field"><label for="rtAction">Recommended action</label><input id="rtAction" data-f="action" placeholder="Like: replace the coupling guard at the next outage" value="${esc(it.action || '')}"></div></div>
@@ -838,8 +839,11 @@
     if (v.notRunning) return `<div class="rt-res g0"><span class="band"></span><div class="grow"><div class="k">${k}</div><div class="v">${num} <small>in/s rms · not graded</small></div>${side}</div></div>
       ${warnBox(v.nrByStatus ? 'Marked as taken while stopped: this reading is kept, not graded.' : 'Machine not running: the recording and its numbers are kept, not graded. The machine is marked Not checked.')}${warns}${again}`;
     // Not the sensor (phone microphone, channels that don't match) or a number that can't be read: kept, not graded.
-    if (!graded(v)) return `<div class="rt-res g0 amber"><span class="band"></span><div class="grow"><div class="k">${k}</div><div class="v">${num} <small>in/s rms · not graded</small></div>${side}</div>${svg('warn', 2)}</div>
-      ${v.micWarn ? '' : warnBox('Saved, not graded. Record again with the sensor.')}${warns}${again}`;
+    // The why sits in the tile itself (a banner too, in words: never small grey text).
+    if (!graded(v)) { const why = v.micWarn || 'Saved, not graded. Record again with the sensor.';
+      return `<div class="rt-res g0 amber"><span class="band"></span><div class="grow"><div class="k">${k}</div><div class="v">${num} <small>in/s rms · not graded</small></div>
+        <div class="rt-warn" role="note">${esc(why)}</div>${side}</div>${svg('warn', 2)}</div>
+      ${v.scaleWarn ? warnBox(v.scaleWarn) : ''}${v.steadyWarn ? warnBox(v.steadyWarn) : ''}${v.recWarn && !v.wav ? warnBox(v.recWarn) : ''}${again}`; }
     const n = vibLevel(v.overall, v.twoXoverOneX, m), calm = n <= 2, lim = AceVib.limitsFor(m);
     // The vibration grade has five words (GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE); the machine status (its own step) is the tech's call.
     return `<div class="rt-res g${n}"><span class="band"></span><div class="grow"><div class="k">${k}</div><div class="v">${num} <small>in/s rms</small></div>
@@ -1271,14 +1275,20 @@
     const mine = () => st.rec === ctl;
     try {
       const r = await listen(10, f => { if (lv) lv.progress(f); }, (d, d2, sr) => { if (lv) { if (lv.setSr) lv.setSr(sr); lv.push(d, d2); } }, ctl);
-      ctl.done = true; document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('visibilitychange', onVis);
       if (r.label) lastInput = r.label;
+      // Done: the panel says so and the bar stops offering Stop (the reading is being kept).
+      if (mine()) { const k = main.querySelector('.rt-step.is-rec .rt-kick'), b = document.querySelector('.rt-bar [data-act="rec-stop"]');
+        const ld = main.querySelector('.rt-step.is-rec .lead'); if (ld) ld.textContent = 'Got it. Next: the meter reading.';
+        if (k) k.textContent = spotKick(m, it0, sp) + ' · done'; if (b) b.outerHTML = '<button class="btn rt-stop" type="button" disabled>Saving the reading…</button>'; }
       let pre = null; try { pre = preGrade(p, r, m); } catch (e) { pre = null; }
       // The live view lands on the grade (the scale colours in, the word drops in), then the result step takes over.
       if (lv && typeof lv.reveal === 'function' && pre && pre.level) {
         try { await Promise.race([Promise.resolve(lv.reveal({ level: pre.level, word: WORD[pre.level], value: pre.out.overall, unit: 'in/s rms' })), wait(2500)]); } catch (e) { /* the reveal is only a show */ }
       }
-      stopLive(); if (mine()) st.rec = null;
+      // Stopped or left during the reveal: saves nothing, as any stop does.
+      if (ctl.stopped) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; }
+      ctl.done = true; stopLive(); if (mine()) st.rec = null;
       // While the phone works the reading out, the walk already shows the spot's result step: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id };
       if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }
@@ -1680,7 +1690,8 @@
       : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : "Not graded: the sensor channels don't match. Check the plug and record again.")
       : !lv ? where + 'Saved, not graded.'
       : here && !moved && !goNow ? '' : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
-    if (said || moved) U.toast(said + (moved ? ' ' + moved : '') + then, moved ? 6000 : undefined);
+    const shown = here && st.spot === String(sp.id) && NOT_SENSOR[pt.vib.ungraded];
+    if ((said && !shown) || moved) U.toast((shown ? '' : said) + (moved ? ' ' + moved : '') + then, moved ? 6000 : undefined);
     checkStorage();
     // The tech tapped a status before this reading and the readings now point worse: ask once. A status tapped after a reading is
     // never questioned (the tech's call stands while alarm limits are being set).
@@ -1964,6 +1975,7 @@
       case 'meter-only': if (run && m) { setAfter(run, null); st.step = 'meter'; st.animate = true; render(); const box = main.querySelector('#rtMeter'); if (box) { try { box.focus({ preventScroll: true }); } catch (er) { box.focus(); } } } break;
       case 'record-it': if (run && m) { setAfter(run, null); st.spot = b.dataset.spot; st.step = 'spot'; st.animate = true; render(); window.scrollTo(0, 0); } break;
       case 'nc-ask': if (run && m) ncSheet(run, m); break;
+      case 'more-order': st.allOrder = true; render(); break;
       case 'note': { const box = main.querySelector('#rtNoteBox'); if (!box) break; box.hidden = !box.hidden; st.noteOpen = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { const t = box.querySelector('textarea'); if (t) t.focus(); } break; }
       case 'rec-stop': if (st.rec && !st.rec.done) cancelRec(); break;
       case 'rec-again': if (run && m) { finishTyping(); const card = main.querySelector('.rt-meter'); recordInline(run, m, (card && card.dataset.spot) || st.spot); } break;
@@ -2032,7 +2044,7 @@
         const r = getRun(st.runId, s); if (!r) break;
         const todo = walkList(s, r).filter(x => !(item(r, x.id) || {}).status).length;
         if (todo && !(await U.confirm('Finish with ' + todo + ' not done?', (todo > 1 ? 'They will be' : 'It will be') + ' listed as not checked.', 'Finish'))) break;
-        finishRun(r); render(); window.scrollTo(0, 0); U.toast('Route finished');
+        finishRun(r); render(); window.scrollTo(0, 0);
         break;
       }
       case 'reopen': {

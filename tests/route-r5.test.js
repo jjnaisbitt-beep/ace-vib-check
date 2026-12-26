@@ -321,7 +321,8 @@ test('R5: a phone-mic reading is not recorded: no check mark, stays picked, says
   const chip = P.q('.rt-spot[data-spot="a"]');
   assert.doesNotMatch(chip.textContent, /✓/); assert.match(chip.textContent, /not graded, record again/);
   assert.match(P.q('#rtSpH').textContent, /0 of 3 recorded/);
-  assert.match(P.toast(), /Not graded: phone mic\. Plug in the sensor and record again\./); assert.doesNotMatch(P.toast(), /Next/);
+  // said on the spot's own step (no toast over it): not graded, phone mic, record again
+  assert.equal(P.q('.rt-machine').dataset.step, 'spot'); assert.match(P.q('.rt-vib .rt-warn').textContent, /phone's own microphone.*record again/); assert.match(P.q('.rt-bar [data-act="rec10"]').textContent, /again/);
   P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]'); await sleep(20);
   assert.ok(!/Replace/.test((P.q('.ace-sheet h2') || {}).textContent || ''), 'no Replace question for a phone-mic reading');
   await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && !p.vib.ungraded; }, 20000, 'sensor reading on A');

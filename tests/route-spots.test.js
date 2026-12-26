@@ -248,7 +248,7 @@ for (const [what, mk, why] of [['two channels not in the sensor\'s ratio', s => 
     assert.match(P.q('.rt-vib').textContent, /not graded/); assert.match(P.q('.rt-vib .rt-warn').textContent, why);
     assert.ok(!P.q('.rt-vib .lv'), 'no grade shown');
     assert.doesNotMatch(P.q('.rt-vib').textContent, /passed only one sensor channel/, 'not worded as one channel (A9)');
-    assert.match(P.toast(), /Not graded: (phone mic\. Plug in the sensor|the sensor channels don't match)/);
+    assert.equal(P.q('.rt-machine').dataset.step, 'spot', 'the walk stays on the spot to record again'); assert.match(P.q('.rt-bar [data-act="rec10"]').textContent, /again/);
     P.w.close();
   });
 }

@@ -168,7 +168,7 @@
     // One spot: as it always was. Several: each spot with its sensor reading and its meter reading.
     if (multi) pts.forEach(p => {
       const v = p.vib, mt = p.meter, bits = [];
-      if (v && typeof v === 'object') bits.push(graded(v) ? 'vibration ' + Number(v.overall).toFixed(3) + ' in/s (' + WORD[vibLevel(v.overall, v.twoXoverOneX, m)] + ')' : 'vibration not graded' + (v.notRunning ? ' (not running)' : ''));
+      if (v && typeof v === 'object') bits.push(graded(v) ? 'vibration ' + Number(v.overall).toFixed(3) + ' in/s (' + WORD[vibLevel(v.overall, v.twoXoverOneX, m)] + (v.sample === true ? ', SAMPLE reading, made up' : '') + ')' : 'vibration not graded' + (v.notRunning ? ' (not running)' : ''));
       if (mt && has(mt.val)) bits.push('meter ' + mt.val + ' in/s' + (mt.tool ? ' (' + mt.tool + ')' : ''));
       if (bits.length) out.push(p.spot + ': ' + bits.join(', '));
     });
@@ -176,8 +176,10 @@
       if (it.vib && typeof it.vib === 'object' && !graded(it.vib) && !it.vib.notRunning) out.push('Vibration not graded');
       if (it.meter && has(it.meter.val)) out.push('Meter ' + it.meter.val + ' in/s' + (it.meter.tool ? ' (' + it.meter.tool + (it.meter.point ? ', ' + it.meter.point : '') + ')' : ''));
     }
+    if (!multi && it.vib && it.vib.sample === true) out.push('SAMPLE reading, made up');
     return out.join(', ');
   }
+  const itemSample = it => (Array.isArray(it.points) && it.points.some(p => p && p.vib && p.vib.sample === true)) || !!(it.vib && it.vib.sample === true);
   function logText(run, it) {
     if (it.status === 'NC') {
       // Readings taken while it ran stay in the line (they are graded and may be flagged); a stopped machine's are not graded.
@@ -195,7 +197,7 @@
     m.log = Array.isArray(m.log) ? m.log : [];
     const keep = o && o.keepT, i = m.log.findIndex(e => e.tool === 'route' && e.data && e.data.runId === run.id);
     if (!it || !it.status) { if (i >= 0) m.log.splice(i, 1); return; }
-    const data = Object.assign({ runId: run.id }, routeSensorData(it)), lv = entryLevel(it);
+    const data = Object.assign({ runId: run.id }, routeSensorData(it), itemSample(it) ? { sample: true } : {}), lv = entryLevel(it);
     if (i >= 0) {
       const e = m.log[i];
       e.status = it.status; e.text = logText(run, it); if (!keep || !e.t) e.t = it.t || Date.now(); e.data = data;

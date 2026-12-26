@@ -741,8 +741,80 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     }
     return out;
   }
+  // ---------- dropped audio ----------
+  // A stalled input (a busy phone, a loose plug) hands over buffers of exact zeros, or holds the last sample, for a while. Real
+  // vibration never repeats one 24-bit (or 16-bit) value for 2 ms, so a run of identical samples that long is a gap, not a reading.
+  // Runs at full scale are clipping, not gaps (the page warns about clipping on its own).
+  // -> { gaps: [[from, to)] sample ranges, missing: fraction of the recording in gaps, inner: interior gap samples, edge: at the start or end }
+  function dropouts(x, sr) {
+    const n = x.length, minRun = Math.max(32, Math.round(0.002 * sr)), gaps = [];
+    let i = 0;
+    while (i < n) {
+      let j = i + 1; const v = x[i];
+      while (j < n && x[j] === v) j++;
+      if (j - i >= minRun && Math.abs(v) < 0.98) gaps.push([i, j]);
+      i = j;
+    }
+    let miss = 0, inner = 0; gaps.forEach(([a, b]) => { miss += b - a; if (a > 0 && b < n) inner += b - a; });
+    return { gaps, missing: n ? miss / n : 0, inner: n ? inner / n : 0, edge: gaps.some(([a, b]) => a === 0 || b === n) };
+  }
+  // The stretches between gaps, each trimmed by 5 ms either side (a filter rings after a step), longest first: [[from, to)].
+  function cleanParts(x, sr, d) {
+    const pad = Math.round(0.005 * sr), out = []; let at = 0;
+    (d || dropouts(x, sr)).gaps.concat([[x.length, x.length]]).forEach(([a, b]) => {
+      const s = at === 0 ? 0 : at + pad, e = a === x.length ? a : a - pad;
+      if (e - s > 0) out.push([s, e]); at = b;
+    });
+    return out.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
+  }
+  // Knock score: kurtosis of the signal above 1 kHz in quarter-second blocks, the median of them (so one bump doesn't count);
+  // about 3 for a smooth machine, higher with sharp impacts (worn bearings, loose parts). Gaps are left out: each clean stretch
+  // is filtered on its own and only whole blocks of clean samples count, so a dropout's edges never read as impacts.
+  // -> { score, blocks, missing, incomplete }. incomplete: under 1 s of clean blocks, or over 30% of the recording missing:
+  // the score then says nothing (3), and the reading should not be diagnosed from it.
+  function knock(x, sr) {
+    const d = dropouts(x, sr), fc = Math.min(1000, sr / 4), w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), a = Math.sin(w0) / Math.SQRT2;
+    const b0 = (1 + c) / 2, b1 = -(1 + c), a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, n = Math.round(sr / 4), ks = [];
+    const parts = d.gaps.length ? cleanParts(x, sr, d).sort((p, q) => p[0] - q[0]) : [[0, x.length]];
+    parts.forEach(([s0, e0]) => {
+      const y = new Float64Array(e0 - s0); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = s0; i < e0; i++) { const v = (b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i - s0] = v; }
+      // a part that starts after a gap: the filter's own start-up is left out too
+      const skip = s0 > 0 ? Math.min(y.length, Math.round(0.005 * sr)) : 0;
+      for (let s = skip; s + n <= y.length; s += n) {
+        let m = 0; for (let i = s; i < s + n; i++) m += y[i]; m /= n;
+        let m2 = 0, m4 = 0; for (let i = s; i < s + n; i++) { const dd = y[i] - m, d2 = dd * dd; m2 += d2; m4 += d2 * d2; } m2 /= n; m4 /= n;
+        ks.push(m2 > 0 ? m4 / (m2 * m2) : 3);
+      }
+    });
+    ks.sort((p, q) => p - q);
+    const incomplete = d.gaps.length > 0 && (ks.length < 4 || d.missing > 0.3) && d.missing < 0.95;
+    return { score: !incomplete && ks.length ? ks[ks.length >> 1] : 3, blocks: ks.length, missing: d.missing, incomplete };
+  }
+  const impactScore = (x, sr) => knock(x, sr).score;
+
+  // Gaps inside the recording (not at its start or end, which the steadiness check below already handles): the reading is
+  // taken from the longest clean stretch (used: [from, to] seconds), and dropout says how much was missing (under 1% missing: the
+  // whole recording, the gap only noted). Under 3 s clean, or over
+  // 30% missing: incomplete true, and the reading is not graded or diagnosed (the page shows "incomplete, record again").
+  // A recording with no gaps inside is read exactly as before.
   function analyzeAuto(x, sr, o) {
     o = o || {};
+    const d = sr >= 1000 ? dropouts(x, sr) : null;
+    if (d && d.inner > 0 && d.missing < 0.95) {
+      // Under 1% missing (a buffer or two lost): the whole recording is read, the gap only noted.
+      if (d.missing <= 0.01) return Object.assign(analyzeAutoClean(x, sr, o), { dropout: { missing: Math.round(d.missing * 1000) / 1000, gaps: d.gaps.length, seconds: Math.round(d.missing * x.length / sr * 100) / 100 } });
+      const [a, b] = cleanParts(x, sr, d)[0] || [0, x.length], clean = b - a, cut = x.subarray ? x.subarray(a, b) : x.slice(a, b);
+      const incomplete = clean < 3 * sr || d.missing > 0.3;
+      const r = analyzeAutoClean(clean >= sr ? cut : x, sr, o);   // under 1 s clean: numbers from the whole recording, only so the fields exist
+      if (clean >= sr) r.used = r.used ? [Math.round((a / sr + r.used[0]) * 10) / 10, Math.round((a / sr + r.used[1]) * 10) / 10] : [Math.round(a / sr * 10) / 10, Math.round(b / sr * 10) / 10];
+      r.dropout = { missing: Math.round(d.missing * 1000) / 1000, gaps: d.gaps.length, seconds: Math.round(d.missing * x.length / sr * 100) / 100 };
+      if (incomplete) r.incomplete = true;
+      return r;
+    }
+    return analyzeAutoClean(x, sr, o);
+  }
+  function analyzeAutoClean(x, sr, o) {
     const fsG = Number(o.fsG) > 0 ? Number(o.fsG) : 115.6, lv = sr >= 1000 ? blockLevels(x, sr, fsG) : null;
     let st = null;
     if (lv) {
@@ -768,7 +840,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     return lowLines(x, sr).prominence < 6;
   }
 
-  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft };
+  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore };
 });
 </script>
 <script>
@@ -800,6 +872,7 @@ function ensureSpots(m){ if(!Array.isArray(m.spots) || !m.spots.length){ const n
 const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
 const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do. Check again next time.', 'Send this to Ace so we can take a look.', 'Send this to Ace and plan a repair.', 'Send this to Ace now.'];
 const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 })[v] || 0;   // older saves used 3 words
+const UNG_SAY = { mic:"the phone's own microphone answered", mismatch:"the two channels don't match the sensor's scales", incomplete:'the sound dropped out during the recording' };
 const wordOf = r => r && r.status ? WORD[r.status] : 'NOT GRADED';
 // Sensor, in/s rms, on limits that follow machine size (AceVib.limitsFor, from the machine's HP; the PM route uses the same function).
 // Up to 20 HP or no HP: older ISO 10816-1 small machines, zone A under 0.028, B to 0.07, C to 0.18, D above; C split at 0.11.
@@ -834,7 +907,7 @@ const LVVAR = n => `var(--lv${n || 0})`;
 const CHEV = '<svg class="i chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
 function machineState(m){ let lv = 0, t = 0;
-  (m.spots || []).forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } });
+  (m.spots || []).forEach(s => { const l = S.spotLast ? S.spotLast(m, s.id) || s.last : s.last; if(l){ lv = Math.max(lv, lvOf(l.level)); t = Math.max(t, l.t); } });   // route readings too (S13)
   // A FIX SOON or CALL ACE reading nobody sent, still the latest graded one at its spot.
   const lastAt = {}; (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.level && e.data && !e.data.summary){ const k = e.data.spot || 'main'; if(!lastAt[k] || e.t >= lastAt[k].t) lastAt[k] = e; } });
   return { lv, t, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
@@ -1179,7 +1252,7 @@ function micAnalyze(w, sp){
   if(b0 && !same) out.probeMismatch = b0.probe ? 'with' : 'without';
   // 1) Knocks and clicks: a healthy machine makes a smooth sound; worn bearings and loose parts add sharp impacts.
   //    Measured as kurtosis of the sound above 1 kHz in quarter-second blocks (median, so one bump does not count).
-  out.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10;
+  const kn = AceVib.knock(w.x, w.sr); out.impact = Math.round(kn.score * 10) / 10; if(kn.incomplete) out.incomplete = true;
   const sImp = knockLevel(out.impact);
   // 2) Louder than this spot's normal (once a normal is saved).
   let sChg = 1;
@@ -1189,15 +1262,8 @@ function micAnalyze(w, sp){
     out.change = Math.round(up * 10) / 10 || 0; out.where = where; sChg = louderLevel(up); }
   out.status = Math.max(sImp, sChg); out.sImp = sImp; out.sChg = sChg;   // rough: a phone mic is not a calibrated sensor
   return out; }
-function impactScore(x, sr){
-  const fc = Math.min(1000, sr / 4), w0 = 2 * Math.PI * fc / sr, c = Math.cos(w0), a = Math.sin(w0) / Math.SQRT2;
-  const b0 = (1 + c) / 2, b1 = -(1 + c), a0 = 1 + a, a1 = -2 * c, a2 = 1 - a, y = new Float64Array(x.length);
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for(let i = 0; i < x.length; i++){ const v = (b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
-  const n = Math.round(sr / 4), ks = [];
-  for(let s = 0; s + n <= y.length; s += n){ let m = 0; for(let i = s; i < s + n; i++) m += y[i]; m /= n;
-    let m2 = 0, m4 = 0; for(let i = s; i < s + n; i++){ const d = y[i] - m, d2 = d * d; m2 += d2; m4 += d2 * d2; } m2 /= n; m4 /= n; ks.push(m2 > 0 ? m4 / (m2 * m2) : 3); }
-  ks.sort((p, q) => p - q); return ks.length ? ks[ks.length >> 1] : 3; }
+// Knock score: AceVib.knock (app/route/vib.js) leaves dropped audio out, so a stalled input never reads as impacts.
+function impactScore(x, sr){ return AceVib.impactScore(x, sr); }
 // What it hears: a finding with numbers, the likely cause, and what to check first.
 // Sensor: splits the shaking (velocity, 10 to 1000 Hz) into running speed, 2x, 3x, higher multiples and 120 Hz electrical.
 // Phone mic: knocks, change from this spot's normal, steady tones, hiss and hum.
@@ -1396,10 +1462,11 @@ function finish(w, micLabel, file, rv, rec, running){
     const fsG = (rv && rv.fsG) || w.fsG || D.fsG;
     r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG }), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
     if(r.mode === 'sensor'){ r.status = sensorLevel(r, cur); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; }
-    if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; } }
+    if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; }
+    if(r.incomplete && !r.ungraded){ r.status = 0; r.ungraded = 'incomplete'; } }   // the sound dropped out: not graded, not diagnosed
   catch(e){ liveStop(); renderCheck(); stateCard(e.message); return; }
   w.input = inputOf(w, micLabel, rec, r);
-  const t = rv ? rv.t : Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : spot.last;
+  const t = rv ? rv.t : Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : rv ? spot.last : (S.lastComparable ? S.lastComparable(cur, spot.id, r.mode, t) : spot.last);   // the same reading the trend ends on (S14)
   const histBefore = sample ? rv.past || [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
   if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
   if(r.ungraded) pt.ungraded = r.ungraded;
@@ -1417,7 +1484,7 @@ function finish(w, micLabel, file, rv, rec, running){
   // Over three times the last check at this spot: "4x last check" (wording only; the levels are worked out as always).
   const kx = r.mode === 'sensor' && !r.ungraded && prev && prev.mode === 'sensor' && prev.val > 0 ? r.overall / prev.val : 0;
   $('rVs').hidden = !(kx > 3); $('rVs').textContent = kx > 3 ? (kx >= 10 ? Math.round(kx) : Math.round(kx * 10) / 10) + '\u00d7 last check' : '';
-  const ins = r.ungraded ? { hear:r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
+  const ins = r.ungraded ? { hear:r.ungraded === 'incomplete' ? "The sound dropped out during the recording, so this isn't graded or diagnosed." : r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
     why:"The machine's level stays as it was. The recording is kept for Ace.", ref:'' } : insight(r, sp, prev); $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm ? [] : patternMatch(r, sp), top = M[0], hear0 = ins.hear;
   // Owner's rule: GOOD and OKAY stay calm, with no failure causes and no standards references (the Source line starts at WATCH IT).
   if(calm) ins.ref = '';
@@ -1432,10 +1499,13 @@ function finish(w, micLabel, file, rv, rec, running){
   $('rWhyBox').open = false; $('rWhyBox').hidden = !(ins.why || ins.ref || M.length); $('rWhySum').textContent = calm ? 'More about this reading' : 'Why we think so';
   // The pattern: "Looks most like" (or "Could be" when the fit is loose) and at most one "Also possible". The fit is kept as data-pct for Ace's tools, never shown.
   $('rMatch').innerHTML = M.length ? '<h3>Pattern</h3>' + M.slice(0, 2).map((x, i) => `<div class="mrow" data-pct="${x.pct}"><em>${i ? 'Also possible' : x.pct >= 50 ? 'Looks most like' : 'Could be'}</em> <span>${esc(x.name)}</span></div>`).join('') + '<p>A pattern, not a diagnosis. Ace can confirm it.</p>' : '';
-  last.match = M; last.ins = ins; last.trend = sample && !rv.past ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
+  last.match = M; last.ins = ins; last.trend = (sample ? (rv.past ? histBefore.concat(pt) : []) : (!rv && S.spotHistory ? S.spotHistory(cur, spot.id, { mode:r.mode, before:t }).concat(r.ungraded ? [] : [pt]) : histBefore.concat(pt))).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   last.sample = sample;
   $('rWhere').textContent = (sample ? SAMPLE + ' · ' : '') + cur.name + ' · ' + spot.name;
-  if(r.ungraded){
+  if(r.ungraded === 'incomplete'){
+    $('rNum').textContent = 'Record again'; $('rSay').textContent = 'Hold the sensor steady for the whole 10 seconds.';
+    $('rDetail').textContent = `${r.mode === 'mic' ? 'Phone mic' : 'Sensor'} · not graded (${(typeof UNG_SAY !== 'undefined' && UNG_SAY.incomplete) || 'the sound dropped out'}) · ${r.seconds} s`;
+  } else if(r.ungraded){
     // The level word already says NOT GRADED: the big line says what to do instead of saying it again.
     $('rNum').textContent = r.ungraded === 'mic' ? 'Plug in the sensor' : 'Check the plug'; $('rSay').textContent = r.ungraded === 'mic' ? 'Or switch to Phone mic and check again.' : 'Then check again.';
     $('rDetail').textContent = `Sensor · not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}) · ${r.seconds} s`;
@@ -1452,7 +1522,7 @@ function finish(w, micLabel, file, rv, rec, running){
   const warns = [];
   if(r.mode === 'sensor' && r.steady === false) warns.push(`The level changed during the reading (from ${Math.min(...r.blocks).toFixed(3)} to ${Math.max(...r.blocks).toFixed(3)} in/s): the machine may have started, stopped or changed load.`
     + (r.used ? ` Only the steady part (${Math.round((r.used[1] - r.used[0]) * 10) / 10} s) was used.` : '') + ' Check again when it runs steady.');
-  if(r.ungraded) warns.push(r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : 'Check the sensor is plugged in all the way, then check again.');
+  if(r.ungraded) warns.push(r.ungraded === 'incomplete' ? 'The sound dropped out part of the time. Close other apps, keep the screen on, and check again.' : r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : 'Check the sensor is plugged in all the way, then check again.');
   // One channel: the scale can't be told. At GOOD or OKAY it changes nothing to act on, so it is only noted in the details.
   else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 3) warns.push("This phone passed only one sensor channel, so the page can't confirm the sensor's scale, and the number may read high. The recording is kept, so Ace can correct the scale later.");
   if(!sensorSeen && !r.ungraded) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
@@ -1835,7 +1905,7 @@ function readMeta(buf){ try{ const v = new DataView(buf), tag = o => String.from
     o += 8 + n + (n & 1); } }catch(e){} return null; }
 
 function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en-US') + (last.who ? ` · ${last.who}` : '');
-  if(r.ungraded) return `${last.machine}, ${last.spot}: not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}). The recording is attached. ${when}`;
+  if(r.ungraded) return `${last.machine}, ${last.spot}: not graded (${UNG_SAY[r.ungraded] || UNG_SAY.mismatch}). The recording is attached. ${when}`;
   if(r.mode === 'mic') return `${last.machine}, ${last.spot} (phone mic): ${WORD[r.status]} (${r.status} of 5)` + (r.change != null ? `, ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` + (r.where === 'overall' ? '' : `, mostly ${bandName(r.where)}`) : '') + ` (knock score ${r.impact}). ${when}`;
   return `${last.machine}, ${last.spot}: ${WORD[r.status]} (${r.status} of 5), ${r.overall.toFixed(3)} in/s rms. ${when}\nBiggest peak ${r.peakHz} Hz` + (r.oneXHz ? `, running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? `, 2x/1x ${r.twoXoverOneX}` : '') + '.'; }
 // Owner's rule for the Ace ask: GOOD and OKAY lead with Done, and sharing is a plain button. WATCH IT leads with a big Send to Ace.

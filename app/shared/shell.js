@@ -126,6 +126,7 @@
     if (scrim) AceUI.close(); else history.back();
   });
   window.addEventListener('hashchange', () => { atMark = mark(); atUrl = document.URL; });
+  const backSync = () => { atMark = mark(); atUrl = document.URL; };   // a page that adds its own history entry (Vibration) says so
   window.addEventListener('pageshow', () => { atMark = mark(); atUrl = document.URL; });
   function trapKeys(e) {
     if (!scrim) return;
@@ -138,7 +139,7 @@
     else if (!e.shiftKey && (a === last || !sh.contains(a))) { e.preventDefault(); first.focus(); }
   }
   const AceUI = {
-    APP, ROOT, esc,
+    APP, ROOT, esc, backSync,
     // The sample plant's Send and Call buttons say what they do on a real reading. Nothing made up is ever sent.
     sampleNote(mail, call) {
       const sh = AceUI.sheet('This is a sample', `<p>${call ? 'On a real reading this calls Ace at (209) 464-6428.' : 'On a real reading this opens an email to Ace, filled in and ready to send.'}</p><p>These readings are made up. Nothing was sent.</p>

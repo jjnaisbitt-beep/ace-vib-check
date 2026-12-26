@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><link rel="stylesheet" href="../shared/ace-result.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
 <style>
 /* Vibration check. One big answer, no reading required: pick a machine, tap START, get a level from GOOD to CALL ACE.
    Layout and colors come from ../shared/ace.css; this block only adds what this tool needs. */
@@ -28,14 +28,6 @@ a.plain.call{font-weight:800}
 .dot.L1,.result.L1{background:var(--lv1)}.dot.L2,.result.L2{background:var(--lv2)}.dot.L3,.result.L3{background:var(--lv3)}.dot.L4,.result.L4{background:var(--lv4)}.dot.L5,.result.L5{background:var(--lv5)}
 html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#276B2A;--lv2-ink:#466F19;--lv3-ink:#8A5A00;--lv4-ink:#B23C00;--lv5-ink:#BF1E2E;--tint:12%;--shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.06);--bg:#F3F3F4;--surface:#FFFFFF;--surface-2:#F7F7F8;--ink:#17181A;--ink-2:#45474B;--muted:#5F6166;--line:#E1E2E5;--line-2:#CDCFD3;--control-line:#858890;--focus:#1A73E8;--ace-red:#BF1E2E;--lv5:#BF1E2E;--alert:#BF1E2E;--accent-ink:#BF1E2E;--ok-ink:#2E7D32;--watch-ink:#8A5A00;--alert-ink:#BF1E2E}
 .unsent{color:var(--alert-ink)}
-/* result card: the shared level hero (ace.css .lvhero), filled with the level colour */
-.result.lvhero{text-align:left}
-.result:not(.lvhero){border-radius:var(--radius);padding:30px 20px 24px;color:#fff;text-align:center;background:var(--lv0);box-shadow:var(--shadow)}
-.result.L2{color:var(--on-lv2)}.result.L3{color:var(--on-lv3)}.result.L1,.result.L4,.result.L5{color:#fff}
-.result:not(.lvhero) .where{font-size:.95rem;margin-bottom:8px}
-.result:not(.lvhero) .word{font-size:clamp(44px,14vw,72px);font-weight:800;line-height:1;letter-spacing:-.01em}
-.result:not(.lvhero) .num{font-size:1.1rem;margin-top:12px;font-weight:600}
-.scale{display:flex;gap:4px;margin:14px auto 0;max-width:260px}.scale i{flex:1;height:8px;border-radius:4px;background:rgb(255 255 255/.38)}.scale i.on{background:currentColor}
 /* machine list: cards with a level stripe (ace.css .mcards), two columns on a tablet */
 .mlist{margin:0 0 12px}
 .mlist .mcard .dot{width:14px;height:14px}
@@ -92,26 +84,17 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 .howbox .note{font-size:var(--t-sm)!important}
 .menu{display:grid;gap:var(--s2)}.menu .plain{justify-content:flex-start;margin:0;min-height:56px;padding:0 16px;font-size:var(--t-md)}.menu .plain .i{color:var(--muted)}
 .sphoto{margin:0 0 12px}.sphoto img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:var(--surface-2)}
-/* result details */
-.hear{font-size:var(--t-md);font-weight:650;line-height:1.4;margin:var(--s4) 2px var(--s1)}.why{font-size:1rem;margin:0 0 8px}.ref{font-size:.82rem;color:var(--muted);margin:0 0 8px}
-.say{font-size:var(--t-md);margin:0 2px var(--s2);font-weight:600;color:var(--ink-2)}
-details.whybox{margin:0 0 var(--s2)}details.whybox summary{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--accent-ink);font-weight:700;font-size:var(--t-sm);cursor:pointer;list-style:none}
-details.whybox summary::-webkit-details-marker{display:none}details.whybox summary .i{width:16px;height:16px;transition:transform var(--dur-ui) var(--ease-out)}details.whybox[open] summary .i{transform:rotate(180deg)}
-details.whybox>div{padding:4px 2px 6px}
-.acts{margin:var(--s4) 0 0}.acts>.big{margin:0 0 var(--s2)}.acts .btnrow{margin:0 0 var(--s2)}.acts .btnrow .plain{margin:0;min-height:52px}
-.acts .quiet{display:flex;justify-content:center;gap:var(--s5);flex-wrap:wrap}
-.acts .quiet .plain,.quiet .plain{width:auto;min-height:var(--tap);border:0;background:none;color:var(--accent-ink);font:700 var(--t-md) var(--font);margin:0;padding:0 8px}
-#rAct{margin-top:var(--s4)}
-#vib #sendNote{font-size:var(--t-xs);margin:0 2px var(--s2)}
-.datacard{display:block;width:100%;margin-top:var(--s4);padding:14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer;box-shadow:var(--shadow);transition:transform var(--dur-tap) var(--ease-out)}
-.datacard:active{transform:scale(.985)}
-.datacard .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.datacard .top b{font-size:var(--t-md)}.datacard .top .i{width:20px;height:20px;color:var(--muted)}
-.datacard .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.datacard figure{margin:0}.datacard canvas{display:block;width:100%;height:56px;background:var(--chart-bg);border-radius:8px}
-.datacard figcaption{font-size:var(--t-xs);color:var(--muted);margin-top:4px;font-weight:600}
-#charts:not([open]){display:none}#charts{border-top:0;margin-top:var(--s3)}
+/* the answer is drawn by ../shared/ace-result.css; here is only what sits around it */
+#res>.topbar,#sum>.topbar{margin-bottom:var(--s1)}
+#rMore>.note,#sMore>.note{margin:0 0 var(--s3)}
+.acts{margin:var(--s5) 0 0}.acts .btnrow{margin:0}.acts .btnrow .plain{margin:0;min-height:52px}
+.acts .quiet{display:flex;justify-content:center;gap:var(--s5);flex-wrap:wrap;margin-top:var(--s2)}
+.acts .quiet .plain{width:auto;min-height:var(--tap);border:0;background:none;color:var(--accent-ink);font:700 var(--t-md) var(--font);margin:0;padding:0 8px}
+#rFacts{margin:0 0 var(--s3)}
+.sent{padding:12px 14px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line);color:var(--ink)!important}
+.who .big{margin:var(--s3) 0}#vib .who .note,.who .note{font-size:var(--t-sm);color:var(--muted);margin:0}
+.whywe h3{font-size:1rem;margin:var(--s4) 0 6px}.whywe p{margin:0 0 6px;font-size:.95rem;line-height:1.45;color:var(--ink-2)}.whywe .ref{font-size:var(--t-sm);color:var(--muted)}
 #vib .facts .fact .link{padding:0;min-height:0;font-size:inherit;text-decoration:underline;color:inherit}
-.match{margin:10px 0 6px}.match h3{font-size:.95rem;margin:0 0 6px}.mrow{display:grid;grid-template-columns:1fr 44px;gap:2px 8px;align-items:center;font-size:.95rem;margin:0 0 8px}.mbar{grid-column:1/3;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.mbar i{display:block;height:100%;background:var(--ace-red)}.mrow b{text-align:right}.match p{font-size:.78rem;color:var(--muted);margin:4px 0 0}
 details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}details.ch summary{font-size:1.05rem;font-weight:700;min-height:48px;display:flex;align-items:center;cursor:pointer}
 .cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}.cv.tr{height:170px}
 #charts.sensor .cv{height:210px;background:#16161b}#charts.sensor .cv.tall{height:230px}
@@ -135,7 +118,6 @@ h2.sub{font-size:1.2rem;margin:22px 0 4px}
 .ocount{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.ocount span{padding:8px 12px;border-radius:18px;font-weight:800;font-size:.92rem}
 .orow{display:grid;grid-template-columns:1fr 110px;gap:4px 12px;align-items:center;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
 .orow b{font-size:1.1rem}.orow small{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}.orow canvas{width:110px;height:40px;background:#121212;border-radius:6px}
-.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:1.05rem}.srow b{flex:1}.srow small{color:var(--muted)}
 .sitem{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}.sitem b{flex:1 1 100%}.sitem .link{padding:6px 0;min-height:48px;margin-right:14px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
@@ -152,7 +134,7 @@ body.typing #vib h1{font-size:1.35rem;margin:0 0 8px}body.typing .ace-main{paddi
 body.typing #vib .note,body.typing #setBtn{display:none}
 body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 /* tablet: use the width. Portrait: centred, bigger START. Landscape: check and START side by side, result in two columns. */
-@media (min-width:700px){:root{--go-size:clamp(240px,30vh,320px)}#check,#res{max-width:680px;margin:0 auto}}
+@media (min-width:700px){:root{--go-size:clamp(240px,30vh,320px)}#check,#res,#sum{max-width:680px;margin:0 auto}}
 @media (min-width:1000px) and (orientation:landscape){
   #vib{max-width:1100px}
   :root{--go-size:clamp(240px,46vh,330px)}
@@ -162,10 +144,12 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   #check>#howSide .howlist{margin:var(--s2) 0 0}#check>#howSide .howlist li{font-size:var(--t-md)}
   #check.busy{display:block;max-width:680px;margin:0 auto}
   #live .acevl-wbox{height:clamp(92px,17vh,150px)}#live .acevl-sp{height:clamp(120px,24vh,210px)}#check>#stage{grid-area:stage;align-self:stretch}#check>#live{grid-area:stage}
-  #res{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:start}
-  #res>.resL{grid-column:1}#res>.resR{grid-column:2;position:sticky;top:calc(var(--header-h) + 16px)}
+  /* the answer stays on the left while what is under it scrolls on the right */
+  #res:not([hidden]),#sum:not([hidden]){max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:start}
+  #res>.topbar,#sum>.topbar{grid-column:1/-1}#res>#rTop,#sum>#sTop{grid-column:1;position:sticky;top:calc(var(--header-h) + 8px)}#res>#rMore,#sum>#sMore{grid-column:2}
+  #rInfo>.rd,#sInfo>.rd{margin-top:0}
 }
-#res>.resL,#res>.resR{min-width:0}
+#rTop,#rMore,#sTop,#sMore{min-width:0}
 /* short phones (360x740 and under): tighten the top so START and its note clear the nav */
 @media (max-height:760px){:root{--go-size:clamp(168px,min(56vw,28vh),240px)}#check.busy>.topbar{display:none}#live .acevl-wbox{height:84px}#live .acevl-sp{height:116px}
   .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
@@ -212,7 +196,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     </form>
     <div class="inrow" id="inRow"><button class="statuschip" id="inChip" type="button" aria-haspopup="dialog"><span class="d"></span><span class="mi" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span id="inTxt">Sensor</span><svg class="i" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <button class="linkchip" id="howBtn" type="button" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.9-2.6L4.4 15a1.6 1.6 0 0 1 2.6-1.8L8 14.5"/></svg>How to hold it</button></div>
-    <p class="micline" id="micLine" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>The phone mic hears sound, not shaking. Good for changes from normal. No in/s number.</span></p>
+    <p class="micline" id="micLine" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span id="micSay"></span></p>
     <div class="howside" id="howSide" aria-hidden="true"><p class="eyebrow">How to hold it</p><ol class="howlist" id="howInline"></ol></div>
     <div id="live" hidden></div>
     <div class="stage" id="stage">
@@ -237,38 +221,17 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   </section>
 
   <section id="res" data-mo="off" hidden>
-   <div class="resL">
     <div class="topbar"><button class="back" id="resBack" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Machines</button>
       <button class="iconbtn" id="resMore" type="button" aria-haspopup="dialog" aria-label="More: edit machine, machine history"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
-    <p class="note" id="rFrom" hidden></p>
-    <div class="lvhero result" id="rBox"><div class="where" id="rWhere"></div><div class="word" id="rWord"></div>
-      <div class="numrow"><span class="num" id="rNum"></span><span class="vs" id="rVs" hidden></span></div><div class="scale5" id="rScale" aria-hidden="true"></div></div>
-    <div class="acts" id="rAct" hidden></div>
-    <p class="hear" id="rHear"></p>
-    <p class="say" id="rSay"></p>
-    <div class="warn" id="rMic" hidden></div>
-    <details class="whybox" id="rWhyBox"><summary><span id="rWhySum">Why we think so</span> <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div>
-      <p class="why" id="rWhy"></p>
-      <p class="ref" id="rRef"></p>
-      <div class="match" id="rMatch"></div></div></details>
-    <div class="acts" id="actHome"><label class="who" id="whoRow" hidden>Your name, so Ace knows who sent it<input id="rWho" autocomplete="name" enterkeyhint="done"></label>
-    <button class="big" id="nextBtn" hidden></button>
-    <button class="big" id="sendBtn">Send to Ace</button>
-    <div class="btnrow" id="actRow"><a class="plain call" id="callBtn" href="tel:+12094646428" hidden>Call Ace <small>(209) 464-6428</small></a>
-    <button class="plain" id="againBtn">Check again</button>
-    <button class="plain" id="doneBtn">Done</button></div>
-    <div class="quiet" id="actQuiet"></div>
-    <p class="note" id="sendNote">Pick your email app and send it to Ace. The recording includes this machine's name, your name and its past readings, so Ace can see the trend.</p>
-    <div id="sendHelp" class="note" hidden></div></div>
-    <div class="facts" id="rFacts"><span class="fact" id="rKeep" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Saved on this phone until you export</span>
-      <span class="fact warn" id="rHp" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>No HP set, may read high · <button class="link" id="rHpBtn" type="button">Add HP</button></span></div>
-    <p class="note" id="rRec" aria-live="polite" hidden></p>
-   </div>
-   <div class="resR">
-    <button class="datacard" id="dataCard" type="button" aria-controls="charts"><div class="top"><b>See the data</b><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div><div class="thumbs">
-      <figure><canvas id="tWave" aria-hidden="true"></canvas><figcaption>Waveform</figcaption></figure>
-      <figure><canvas id="tSpec" aria-hidden="true"></canvas><figcaption>Spectrum</figcaption></figure>
-      <figure><canvas id="tSg" aria-hidden="true"></canvas><figcaption>Time + frequency</figcaption></figure></div></button>
+    <div id="rTop"></div>
+    <div id="rMore">
+      <div id="sendHelp" class="note sent" hidden></div>
+      <p class="note" id="rFrom" hidden></p>
+      <div class="warn" id="rMic" hidden></div>
+      <p class="note" id="rRec" aria-live="polite" hidden></p>
+      <div class="facts" id="rFacts"><span class="fact warn" id="rHp" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>No HP set, may read high · <button class="link" id="rHpBtn" type="button">Add HP</button></span>
+        <span class="fact" id="rKeep" hidden><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Saved on this phone until you export</span></div>
+      <div id="rInfo"></div>
     <details class="ch" id="charts"><summary>See the data: waveform, spectrum, time and frequency</summary>
       <p class="note" id="rDetail"></p>
       <div class="chips" id="zoomChips" role="group" aria-label="Chart range" style="margin:8px 0">
@@ -278,10 +241,22 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
       <canvas class="cv" id="cWave"></canvas><p class="cap" id="cWaveCap">Waveform: the signal over the 10 seconds</p>
       <canvas class="cv" id="cSpec"></canvas><p class="cap" id="cSpecCap"></p>
       <canvas class="cv tall" id="cSg"></canvas><p class="cap" id="cSgCap">Time and frequency: brighter means louder at that pitch and moment</p>
+      <div class="whywe" id="rWhyBox"><h3>Why we think so</h3><p id="rWhy"></p><p class="ref" id="rRef"></p></div>
     </details>
-    <div class="trend" id="rTrend"><h3>Trend at this spot</h3><canvas class="cv tr" id="cTrend"></canvas><p class="cap" id="cTrendCap"></p></div>
-    <div class="quiet"><button class="plain" id="baseBtn" hidden>Make this the new normal</button></div>
-   </div>
+      <div class="acts" id="actHome"><div class="btnrow" id="actRow"></div><div class="quiet" id="actQuiet"></div></div>
+    </div>
+    <!-- Not on screen: rTop and rInfo above are the answer (../shared/ace-result.js). finish() still fills these, because the
+         picture and the email read their words, and the buttons the answer shows (rs-go, rs-alt, Call) press the ones kept here. -->
+    <div hidden>
+      <div class="result" id="rBox"><div id="rWhere"></div><div id="rWord"></div><span id="rNum"></span></div>
+      <div id="rAct"></div>
+      <p id="rHear"></p><p id="rSay"></p><div id="rMatch"></div><canvas class="cv" id="cTrend"></canvas>
+      <button class="big" id="nextBtn" hidden></button><button class="big" id="sendBtn">Send to Ace</button><a class="plain call" id="callBtn" href="tel:+12094646428" hidden>Call Ace (209) 464-6428</a>
+      <button class="plain" id="againBtn">Check again</button><button class="plain" id="doneBtn">Done</button><button class="plain" id="baseBtn" hidden>Make this the new normal</button>
+    </div>
+    <!-- the first Send with no name borrows this box -->
+    <div class="who" id="whoRow" hidden><label for="rWho">Your name, so Ace knows who sent it</label><input id="rWho" autocomplete="name" enterkeyhint="send">
+      <button class="big" type="button" id="whoSend">Send to Ace</button><p class="note" id="sendNote"></p></div>
   </section>
 
   <section id="edit" data-mo="off" hidden>
@@ -311,18 +286,16 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   </section>
 
   <section id="sum" data-mo="off" hidden>
-    <div class="lvhero result" id="sBox"><div class="where" id="sWhere"></div><div class="word" id="sWord"></div><div class="num" id="sNum"></div><div class="scale5" id="sScale" aria-hidden="true"></div></div>
-    <p class="hear" id="sHear"></p>
-    <div id="sRows"></div>
-    <p class="why" id="sWhy"></p>
-    <div id="sActs">
-    <label class="who" id="sWhoRow" hidden>Your name, so Ace knows who sent it<input id="sWhoIn" autocomplete="name" enterkeyhint="done"></label>
-    <button class="big" id="sSend">Send all to Ace</button>
-    <p class="note" id="sNote"></p>
-    <a class="plain call" id="sCall" href="tel:+12094646428" hidden>Call Ace (209) 464-6428</a>
-    <div id="sHelp" class="note" hidden></div>
-    <button class="plain" id="sDone">Done</button>
+    <div class="topbar"><button class="back" id="sumBack" type="button"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Machines</button></div>
+    <div id="sTop"></div>
+    <div id="sMore">
+      <div id="sHelp" class="note sent" hidden></div>
+      <div id="sInfo"></div>
+      <div class="acts" id="sActs"><div class="btnrow" id="sRow"></div></div>
     </div>
+    <!-- not on screen: the answer's buttons press these -->
+    <div hidden id="sPark"><div class="result" id="sBox"><div id="sWord"></div></div><p id="sHear"></p><p id="sWhy"></p>
+      <button class="big" id="sSend">Send all to Ace</button><a class="plain call" id="sCall" href="tel:+12094646428" hidden>Call Ace (209) 464-6428</a><button class="plain" id="sDone">Done</button></div>
   </section>
 
   <section id="set" data-mo="off" hidden>
@@ -357,6 +330,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/st-states.js"></script>
 <script src="../shared/vib-live.js"></script>
 <script src="../shared/lm-live-moment.js"></script>
+<script src="../shared/ace-result.js"></script>
 <script src="../shared/sample-signal.js"></script>
 <script src="../shared/vib-charts.js"></script>
 <script src="../shared/route-grade.js"></script>
@@ -788,7 +762,7 @@ function ensureSpots(m){ if(!Array.isArray(m.spots) || !m.spots.length){ const n
 const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
 const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do. Check again next time.', 'Send this to Ace so we can take a look.', 'Send this to Ace and plan a repair.', 'Send this to Ace now.'];
 const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 })[v] || 0;   // older saves used 3 words
-const wordOf = r => r && r.status ? WORD[r.status] : 'NOT GRADED';
+const wordOf = r => r && r.status ? WORD[r.status] : 'NO READING';
 // Sensor, in/s rms, on limits that follow machine size (AceVib.limitsFor, from the machine's HP; the PM route uses the same function).
 // Up to 20 HP or no HP: older ISO 10816-1 small machines, zone A under 0.028, B to 0.07, C to 0.18, D above; C split at 0.11.
 // A strong 2x (over 3 times the 1x) is at least WATCH IT: looseness, soft foot or misalignment.
@@ -815,7 +789,22 @@ let cur = null, spot = null, last = null;
 
 function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach(s => { const el = $(s), was = el.hidden; el.hidden = s !== id;
     if(s === id && was && el.classList){ el.classList.remove('ace-enter'); void el.offsetWidth; el.classList.add('ace-enter'); } });   // a screen fades in
-  $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
+  $('setBtn').hidden = id !== 'home'; if(screenId !== id){ shownAt = screenId ? performance.now() : -1e4; screenId = id; } if(id !== 'home') backMark(); window.scrollTo(0, 0); }
+// The phone's Back: from a check or a result to the machine list, from Edit to the check, and only then out of this page. The list is the
+// page's own entry; the first screen past it adds one more entry, { aceVib: 1 }, and the screens after that share it. A screen left
+// with its own button leaves the entry behind, and Back passes over it, as the sheets do (../shared/shell.js).
+let screenId = '', shownAt = 0, deep = !!(history.state || {}).aceVib, backUrl = document.URL;
+function backMark(){ if(deep || direct) return; try{ const h = history.state || {}; if(h.aceSheet) history.replaceState({ aceVib:1 }, ''); else history.pushState({ aceVib:1 }, ''); deep = true; backUrl = document.URL; if(window.AceUI && AceUI.backSync) AceUI.backSync(); }catch(e){ /* Back then leaves the page, as before */ } }
+let direct = false;   // opened straight on a machine (?m=): Back goes to where the person came from until a reading starts
+window.addEventListener('popstate', () => { const h = history.state || {}, was = deep, same = document.URL === backUrl; backUrl = document.URL; if(h.aceSheet) return; deep = !!h.aceVib;
+  if(!same || !was || deep) return;
+  if(busy){ stopReading(); backMark(); return; }
+  if(screenId === 'home') return void history.back();
+  if(screenId === 'edit') return openCheck(cur, true);
+  if(last && last.review) $('sendBtn').hidden = $('againBtn').hidden = false;
+  renderHome(); });
+// The second half of a double tap must not press what has just come up under the finger.
+document.addEventListener('click', e => { if(e.isTrusted && e.detail > 0 && performance.now() - shownAt < 400 && e.target.closest('#vib')){ e.preventDefault(); e.stopPropagation(); } }, true);
 // A short buzz where the phone allows it (Android; iPhones ignore it).
 const buzz = p => { try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){ /* not offered */ } };
 const LVVAR = n => `var(--lv${n || 0})`;
@@ -829,7 +818,7 @@ function machineState(m){ let lv = 0, t = 0;
 // When the PM route last read this machine with the sensor (its route history lines that hold a sensor reading), or 0.
 const routeReadT = m => Math.max(0, ...(m.log || []).filter(e => e && e.tool === 'route' && e.data && (e.data.vib || (Array.isArray(e.data.points) && e.data.points.length))).map(e => e.t || 0));
 const art = m => window.AceIcons ? `<span class="ic-box">${AceIcons.svg(typeOf(m), { size:32 })}</span>` : '';   // the list still works without its drawings
-function renderHome(){
+function renderHome(){ direct = false;
   const st = S.currentSite(); D.machines.forEach(ensureSpots);
   $('empty').hidden = D.machines.length > 0; $('addBtn').className = D.machines.length ? 'plain' : 'big';   // nothing here yet: adding one is the one thing to do
   $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
@@ -871,8 +860,12 @@ const HOW = {
 let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
 function openCheck(m, keepSpot){ ensureSpots(m); checkMsg = ''; if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name || 'Machine';
   $('histLink').href = window.AceUI ? AceUI.machineUrl(m.id) : '../machine/?id=' + encodeURIComponent(m.id); renderCheck(); show('check'); findInput();
-  // The first time on this phone, the "How to hold it" sheet opens by itself; after that, only on a tap.
-  if(!V().howSeen && !micBlocked && window.AceUI && !AceUI.isOpen()){ V().howSeen = true; save(); setTimeout(() => { if(!$('check').hidden && !busy && !AceUI.isOpen()) openHow(); }, 350); } }
+  // "How to hold it" stays a button: the line under START says enough for a first reading.
+}
+let goSaid = '';   // said once in that line's place, such as after Stop
+// "Stick the sensor on the fan end. Hold still." A plain spot name reads as words; a tag or a number stays as it was typed.
+function holdLine(){ const n = String(spot.name || 'spot').trim(), low = /^[A-Z][a-z]/.test(n) && !/[A-Z0-9]/.test(n.slice(1)) ? n[0].toLowerCase() + n.slice(1) : n, at = /\d/.test(n) || /^the /i.test(low) ? low : 'the ' + low;
+  return D.mode !== 'mic' ? `${spot.mount === 'hand' ? 'Hold' : 'Stick'} the sensor on ${at}. Hold still.` : D.probe ? `Press the probe tip on ${at}. Hold still.` : 'Hold the phone an inch away. Hold still.'; }
 const PLUS = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const TICK = '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
 const MICI = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -890,7 +883,7 @@ function renderCheck(){
   if(micBlocked) steps[steps.length - 1] = 'Tap <b>PICK</b> to choose a saved recording.';   // listening is off here: the button opens a file instead
   $('how').innerHTML = $('howInline').innerHTML = steps.map(t => `<li><span>${t}</span></li>`).join('');
   $('probeRow').hidden = $('micNote').hidden = !mic; $('probe').checked = !!D.probe;
-  $('micLine').hidden = !mic;
+  $('micLine').hidden = !mic; $('micSay').textContent = (V().autoMic ? 'No sensor plugged in, so this uses the phone mic. ' : '') + 'It hears sound, not vibration, so there is no in/s number.';
   // the machine's tag and place, the spot step and its bar
   $('cSub').textContent = [cur.tag, cur.location || cur.loc].filter(Boolean).join(' · '); $('cSub').hidden = !$('cSub').textContent;
   $('spotStep').textContent = n > 1 ? `Spot ${i + 1} of ${n}` : 'Spot';
@@ -900,7 +893,7 @@ function renderCheck(){
   inChip();
   const b = $('goBtn'); b.disabled = !!busy; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
   b.dataset.sub = micBlocked ? 'A RECORDING' : '10 SECONDS';
-  $('goNote').textContent = micBlocked ? 'Pick a recording saved from the sensor.' : mic ? 'Hold the phone an inch from the spot.' : 'Sensor on the spot, then hold still.';
+  $('goNote').textContent = goSaid || (micBlocked ? 'Pick a recording saved from the sensor.' : holdLine());
   // A sample reading is offered with ?sample=1, where this browser can't listen, and where listening didn't start (refused, or no input: some apps block the mic).
   $('sampleBtn').hidden = !(sampleOn || micBlocked || (micErr && !/^(StalledError|HiddenError)$/.test(micErr.name))) || !window.AceVibLive; $('sampleBtn').disabled = false;
   // Something stopped the reading: one drawing, one sentence and the way on (shared/st-states.js), in place of the input row. START stays in reach.
@@ -908,24 +901,33 @@ function renderCheck(){
   $('noMic').hidden = !kind; $('noMic').dataset.kind = kind || ''; $('check').classList.toggle('stopped', !!kind);
   if(kind) $('noMic').replaceChildren(AceStates.panel(kind, { inline:true, show:!micBlocked, primary:false, startLabel:micBlocked ? 'PICK' : 'START', error:micErr, note:checkNote,
     ...(kind === 'signal-weak' || kind === 'signal-strong' ? { secondary:'Record anyway' } : {}),
-    onSecondary:kind === 'signal-weak' || kind === 'signal-strong' ? () => { anyway = true; $('goBtn').click(); } : kind === 'sensor-phone-mic' ? () => { D.mode = 'mic'; save(); stopMsg(''); } : kind === 'machine-off' ? renderHome : kind === 'mic-unsupported' ? null : () => $('pick').click(),
+    onSecondary:kind === 'signal-weak' || kind === 'signal-strong' ? () => { anyway = true; $('goBtn').click(); } : kind === 'sensor-phone-mic' ? () => { pickMode('mic'); stopMsg(''); } : kind === 'machine-off' ? renderHome : kind === 'mic-unsupported' ? null : () => $('pick').click(),
     onAllowed:() => { micErr = null; renderCheck(); } }));
   $('pickLink').hidden = true; }   // the panel offers it
 // ---------- input: Sensor or Phone mic, found by itself where the phone says ----------
 // The chip shows the state. "Sensor ready" once a Digiducer is seen (its name in the phone's input list, or its two channels
 // in a reading); before the phone has said, the last used mode. A tap opens the "How to hold it" sheet, which has the switch.
-let sensorSeen = false, sensorGone = false;
+let sensorSeen = false, sensorGone = false, modeSaid = false;   // modeSaid: the person chose Sensor or Phone mic during this visit
+function pickMode(m){ modeSaid = true; V().autoMic = false; D.mode = m; save(); }
 function inChip(){ const c = $('inChip'), mic = D.mode === 'mic';
   c.classList.toggle('off', mic || !sensorSeen);
   c.querySelector('.d').hidden = mic; c.querySelector('.mi').hidden = !mic;
   $('inTxt').textContent = mic ? (D.probe ? 'Phone mic · probe' : 'Phone mic') : sensorSeen ? 'Sensor ready' : 'Sensor'; }
 const isSensorName = l => /digiducer|333d|333 ?d/i.test(String(l || ''));
+// The phone's own microphone, by a name that says so. "Default" says nothing, so it never decides on its own.
+const ownMic = l => /iphone|ipad|built-?in|internal|speakerphone|earpiece|phone mic/i.test(String(l || '')) && !/digiducer|usb|333|sensor|accel/i.test(String(l || ''));
+// Nothing plugged in, only the phone's own microphone: start on Phone mic, not on a sensor reading that can't come. The choice is the
+// page's, not the person's: it goes back to Sensor as soon as anything else shows up, and the sample plant always plays its sensor readings.
+function autoInput(ins){ const only = ins.length > 0 && ins.every(d => ownMic(d.label)) && !(cur && cur.demo === true);
+  if(only && D.mode !== 'mic' && !modeSaid){ D.mode = 'mic'; V().autoMic = true; save(); }
+  else if(!only && V().autoMic){ D.mode = 'sensor'; V().autoMic = false; save(); } }
 // Names show only once the phone has allowed listening; until then this says nothing and changes nothing.
 function findInput(){ const md = navigator.mediaDevices; if(!md || !md.enumerateDevices) return;
   try{ md.enumerateDevices().then(list => { const ins = (list || []).filter(d => d.kind === 'audioinput'), named = ins.some(d => d.label);
-    if(!named) return;
+    if(!named){ if(V().autoMic && !busy){ autoInput([]); if(!$('check').hidden) renderCheck(); } return; }
     const found = ins.some(d => isSensorName(d.label));
     sensorSeen = found; sensorGone = !found;
+    if(!busy) autoInput(ins);
     // A sensor just plugged in while the switch says Phone mic: switch to Sensor and say so.
     if(found && D.mode === 'mic' && !busy){ D.mode = 'sensor'; D.probe = false; save(); if(window.AceUI) AceUI.toast('Sensor found: switched to Sensor'); }
     if(!$('check').hidden && !busy) renderCheck(); }).catch(() => {}); }catch(e){ /* not offered */ } }
@@ -964,7 +966,7 @@ function brightApply(){ document.documentElement.classList.toggle('bright', !!V(
   b.textContent = V().bright ? 'Dark screen' : 'Bright screen for outdoors'; }
 $('brightBtn').onclick = () => { V().bright = !V().bright; save(); brightApply(); };
 brightApply();
-[...$('mode').children].forEach(b => b.onclick = () => { if(busy) return; D.mode = b.dataset.m; save(); renderCheck(); buzz(8); });
+[...$('mode').children].forEach(b => b.onclick = () => { if(busy) return; pickMode(b.dataset.m); renderCheck(); buzz(8); });
 $('probe').onchange = () => { if(busy){ $('probe').checked = !!D.probe; return; } D.probe = $('probe').checked; save(); renderCheck(); };
 $('spotForm').onsubmit = e => { e.preventDefault(); if(busy) return; const n = $('spotName').value.trim(); if(!n) return;
   spot = { id:uid(), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
@@ -1027,7 +1029,7 @@ let live = null, busy = null;   // busy: { ctl, m, sp } while a reading records
 // liveHold: the live view stays up after the capture ends, until finish() has graded the reading; then live.reveal() shows the
 // grade on the live card (the traces freeze, the number counts to the graded value, the word drops in) before the result screen.
 let liveHold = false;
-// The "How to hold it" sheet (it opens by itself the first time) closes when a reading starts.
+// The "How to hold it" sheet closes when a reading starts.
 function closeHow(){ if(window.AceUI && AceUI.isOpen() && !$('check').contains($('howBox'))) AceUI.close(); }
 function liveStart(o){ closeHow(); liveStop();
   // START opens into the live machine, over this page, so nothing here moves (../shared/lm-live-moment.js). The panel below is the fallback.
@@ -1041,7 +1043,7 @@ function liveStop(){ liveHold = false; if(!busy) $('check').classList.remove('bu
 // The live view sees every chunk. In sensor mode it also gets the channel check: the Digiducer sends the same signal on two
 // channels, one 1.99 times the other (AceVib.pickChannel). Two channels in that ratio are the sensor, whatever the input's
 // name says; only when they are not, and the name is the phone's own microphone, does the live view say so.
-function liveFeed(lv, mode, label){ const chk = { a:[], b:[], n:0, done:mode !== 'sensor' || !lv };   // mode 'sample': no check
+function liveFeed(lv, mode, label, onNone){ const chk = { a:[], b:[], n:0, done:mode !== 'sensor' || !lv };   // mode 'sample': no check
   return (d, d2, sr) => { if(!lv) return; lv.setSr(sr); lv.push(d, d2);
     if(chk.done) return;
     chk.a.push(Float32Array.from(d)); if(d2) chk.b.push(Float32Array.from(d2)); chk.n += d.length;
@@ -1052,17 +1054,23 @@ function liveFeed(lv, mode, label){ const chk = { a:[], b:[], n:0, done:mode !==
     chk.a = chk.b = null;
     const lbl = typeof label === 'function' ? label() : label;
     if(pk && pk.scale){ sensorSeen = true; sensorGone = false; }
-    else if(phoneMic(lbl)) try{ lv.setInput(lbl); }catch(e){ /* only words on the live view */ } }; }
+    else if(phoneMic(lbl)){ try{ lv.setInput(lbl); }catch(e){ /* only words on the live view */ } if(!ownMic(lbl) && onNone) onNone(); } }; }
+// "Default" can be the phone or the sensor. If the phone lists its own microphones and nothing on USB, ten seconds of it would end in
+// NO READING, so it stops at once and says why. Only once a visit: START again runs to the end and keeps the recording for Ace.
+let noneSaid = false;
+function noSensor(ctl){ if(noneSaid) return; try{ navigator.mediaDevices.enumerateDevices().then(list => { const ins = (list || []).filter(d => d.kind === 'audioinput' && d.label), rest = ins.filter(d => !/^(default|communications)\b/i.test(d.label));
+  if(!rest.length || !rest.every(d => ownMic(d.label)) || ctl.stopped || ctl.bad || !ctl.cancel) return; noneSaid = true; ctl.bad = 'sensor-phone-mic'; ctl.cancel(); }).catch(() => {}); }catch(e){ /* not offered */ } }
 // The seconds left show once, in the live panel; the ring on START fills as it goes (START is hidden while the screen is locked).
 function countdown(b, lv){ return p => { b.style.setProperty('--p', Math.round(p * 100)); if(lv) lv.progress(p); }; }
 function lockCheck(ctl){ busy = { ctl, m:cur, sp:spot }; $('spotForm').hidden = true; $('goBtn').disabled = true; $('sampleBtn').disabled = true; return busy; }
 function unlockCheck(){ const b = busy; busy = null; if(!liveHold) $('check').classList.remove('busy'); if(b){ cur = S.machine(b.m.id) || b.m; ensureSpots(cur); spot = cur.spots.find(x => x.id === b.sp.id) || b.sp; } return b; }
 // The reading is in: "Reading it" is on the glass before the heavy work starts. The live screen lets go when the answer is under it.
 async function liveRead(){ if(live && live.reading) await live.reading(); }
+function saidStop(){ goSaid = 'Stopped. Nothing was saved.'; renderCheck(); goSaid = ''; }
 function stopReading(){ if(!busy) return; const c = busy.ctl; if(!c) return; c.stopped = true; if(c.cancel) c.cancel(); }
 let anyway = false;   // "Record anyway": this one reading runs to the end whatever the signal looks like
 $('goBtn').onclick = async () => {
-  if(busy) return;
+  if(busy) return; direct = false; backMark();
   // Sample plant, no sensor plugged in: that machine's own made-up reading, through this same page. forMachine gives null on every real site.
   if(window.AceSampleSignal && cur.demo === true && !(await AceSampleSignal.sensorPlugged())) return playSample();
   if(micBlocked) return $('pick').click();
@@ -1074,12 +1082,12 @@ $('goBtn').onclick = async () => {
     onSilence:() => { ctl.silent = true; if(ctl.stall) ctl.stall(); },
     // A weak or cut-off signal for 2 seconds, or the phone's own mic in sensor mode, stops at once and says so (AceLiveMoment only).
     onBad:anyway ? null : k => { ctl.bad = AceStates.fromSignal(k); if(ctl.cancel) ctl.cancel(); }, onWrongInput:anyway ? null : () => { ctl.bad = 'sensor-phone-mic'; if(ctl.cancel) ctl.cancel(); } });
-  anyway = false;
-  try{ const rec = await listen(10, countdown(b, lv), liveFeed(lv, D.mode, () => inLabel), ctl);
+  const all = anyway; anyway = false;
+  try{ const rec = await listen(10, countdown(b, lv), liveFeed(lv, D.mode, () => inLabel, all ? null : () => noSensor(ctl)), ctl);
     await liveRead(); wakeOff(); liveHold = !!live; const was = unlockCheck(); if(!was || $('check').hidden){ liveStop(); return; }
     finish(rec, rec.label, null, null, rec); }
   catch(e){ wakeOff(); liveStop(); unlockCheck();
-    if(e && e.name === 'AbortError'){ if(ctl.bad) stopMsg(ctl.bad, 'Nothing was saved.'); else renderCheck(); return; }   // Stop: nothing saved, back to ready
+    if(e && e.name === 'AbortError'){ if(ctl.bad) stopMsg(ctl.bad, 'Nothing was saved.'); else saidStop(); return; }   // Stop: nothing saved, back to ready
     console.warn(e); micErr = e && e.name === 'StalledError' && ctl.hid ? { name:'HiddenError' } : e || { name:'Error' }; renderCheck(); }
 };
 // The screen stays on while a reading records (where the browser allows it). If the page is hidden part way (screen off,
@@ -1106,7 +1114,7 @@ async function playSample(){
   micErr = null; checkMsg = ''; checkNote = ''; lockCheck(ctl); buzz(12);
   const lv = liveStart({ mode:sig.mode, seconds:10, fsG:115.6, rpm:m.rpm, cuts:AceVib.limitsFor(m).cuts, label:SAMPLE, sr:sig.sr, onStop:stopReading });
   let rec; try{ rec = await AceSampleSignal.listen(sig, countdown($('goBtn'), lv), liveFeed(lv, 'sample', ''), ctl); }
-  catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
+  catch(e){ liveStop(); unlockCheck(); saidStop(); return; }   // Stop
   await liveRead(); liveHold = !!live; unlockCheck(); if($('check').hidden || cur.id !== m.id || spot.id !== sp.id){ liveStop(); if(!$('check').hidden) renderCheck(); return; }   // left the screen while it ran
   // sample:true: shown like any other, saved nowhere. It plays the last check again, so the sample's own earlier checks are what it is compared with.
   const made = (sp.hist || []).filter(p => p.mode === sig.mode && p.t <= (S.currentSite().created || 0));
@@ -1120,7 +1128,7 @@ $('sampleBtn').onclick = async () => {
   buzz(12);
   const lv = liveStart({ mode:'sensor', seconds:10, fsG:115.6, rpm:m.rpm, cuts:AceVib.limitsFor(m).cuts, label:SAMPLE, sr:sig.sr, onStop:stopReading });
   let rec; try{ rec = await streamSample(sig, countdown(b, lv), liveFeed(lv, 'sample', ''), ctl); }
-  catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
+  catch(e){ liveStop(); unlockCheck(); saidStop(); return; }   // Stop
   await liveRead(); liveHold = !!live; unlockCheck(); if($('check').hidden || cur.id !== m.id || spot.id !== sp.id){ liveStop(); if(!$('check').hidden) renderCheck(); return; }   // left the screen while it ran
   const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; V().mode = 'sensor'; V().probe = false;   // not saved: put back right after
   try{ finish(rec, null, null, { t:Date.now(), who:'', sample:true }); } finally { V().mode = keep.mode; V().fsG = keep.fsG; V().probe = keep.probe; }
@@ -1340,6 +1348,20 @@ function patternMatch(r, sp){
 const timesHigher = k => (k >= 10 ? Math.round(k) : Math.round(k * 10) / 10) + ' times higher';
 const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
 
+// Sharp hits at GOOD or OKAY, on the page's own knock line (6): the level stands, but it goes to Ace.
+const hitsOf = r => !!r && r.mode === 'sensor' && !r.ungraded && r.status > 0 && r.status <= 2 && r.impact >= 6;
+const KEEP = 'Keep guards on. Stay clear of moving parts.';
+const canCheck = why => { const m = String(why || '').split('What Ace will check: ')[1]; return m ? 'Ace can check: ' + m : ''; };
+// What it found, for the screen, the picture and the email: no percentages and no scores. The machine's history keeps the full line
+// (the report reads the pattern from it, and has the same plain words).
+const most = p => p >= 50 ? 'Most of' : p >= 30 ? 'A good part of' : 'Some of';
+const plain = s => String(s || '')
+  .replace(/(\d+)% of the shaking is at 2x running speed( \([\d.]+ Hz\))?(?:, [\d.]+ times the 1x level)?\./g, (a, p, h) => `${most(p)} the vibration is at twice running speed${h || ''}.`)
+  .replace(/(\d+)% of the shaking is at running speed( \([\d.]+ Hz\))?\./g, (a, p, h) => `${most(p)} the vibration is at running speed${h || ''}.`)
+  .replace(/The shaking shows up at many multiples of running speed \([^)]*\)\./g, 'The vibration shows up at many multiples of running speed.')
+  .replace(/(\d+)% of the shaking is a 120 Hz buzz, twice line frequency\./g, (a, p) => `${most(p)} the vibration is a 120 Hz buzz, twice line frequency.`)
+  .replace(/It hears sharp, repeating impacts \([^)]*\)\./g, 'There are sharp, repeating hits.')
+  .replace(/ That's (up|down) \d+% from /g, (a, d) => d === 'up' ? ' Up from ' : ' Down from ').replace(/ That's ([\d.]+) times higher than /g, ' The level is $1 times higher than the ').replace(/\bin\/s\b(?! rms)/g, 'in/s rms');
 // ---------- result ----------
 // A reading that looks stopped: first "Is the sensor on the machine?", then "Is the machine running?". AceUI.confirm takes only
 // the OK label, so this sheet is built here. Resolves 'yes' for "It's running", 'off' for "No, it's off" (sensor not on),
@@ -1404,11 +1426,7 @@ function finish(w, micLabel, file, rv, rec, running){
   const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, hp:hpOf(cur.hp), spot:spot.name, mode:r.mode, fsG:r.ungraded === 'mic' ? null : r.fsG || D.fsG, ...(r.ungraded ? { ungraded:r.ungraded } : {}), probe:!!D.probe, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore,
     input:w.input, ...spotWay(spot) };
   last = { r, t, w, sp, who, meta, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
-  $('rBox').className = 'lvhero result L' + r.status; $('rWord').textContent = wordOf(r);
-  $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i === r.status ? 'on' : i < r.status ? 'past' : ''}"></i>`).join('');
-  // Over three times the last check at this spot: "4x last check" (wording only; the levels are worked out as always).
-  const kx = r.mode === 'sensor' && !r.ungraded && prev && prev.mode === 'sensor' && prev.val > 0 ? r.overall / prev.val : 0;
-  $('rVs').hidden = !(kx > 3); $('rVs').textContent = kx > 3 ? (kx >= 10 ? Math.round(kx) : Math.round(kx * 10) / 10) + '\u00d7 last check' : '';
+  $('rBox').className = 'result L' + r.status; $('rWord').textContent = wordOf(r);
   const ins = r.ungraded ? { hear:r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
     why:"The machine's level stays as it was. The recording is kept for Ace.", ref:'' } : insight(r, sp, prev); $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm ? [] : patternMatch(r, sp), top = M[0], hear0 = ins.hear;
   // Owner's rule: GOOD and OKAY stay calm, with no failure causes and no standards references (the Source line starts at WATCH IT).
@@ -1419,8 +1437,7 @@ function finish(w, micLabel, file, rv, rec, running){
   // The person checking may not be trained: from WATCH IT up, safety comes before any recommendation.
   if(r.status >= 3 && ins.why) ins.why = SAFE + ' ' + ins.why;
   $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
-  // "Why we think so": the reasons, the source and the pattern match, folded away. GOOD and OKAY show it only when there is a note.
-  $('rWhyBox').open = false; $('rWhyBox').hidden = !(ins.why || ins.ref || looksText(M)); $('rWhySum').textContent = calm ? 'More about this reading' : 'Why we think so';
+  $('rWhyBox').hidden = !ins.ref && calm;   // the reasons and their source, at the end of See the data
   $('rMatch').innerHTML = looksText(M) ? `<p>${esc(looksText(M))}</p>` : ''; $('rMatch').dataset.match = JSON.stringify(M);   // no number: it reads as certainty, and is sometimes wrong
   last.match = M; last.ins = ins; last.trend = sample && !rv.past ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
   last.sample = sample;
@@ -1453,10 +1470,10 @@ function finish(w, micLabel, file, rv, rec, running){
   last.quality = { ...q, sr:w.sr, worklet:!!(rec && rec.worklet) };
   $('baseBtn').hidden = !(r.mode === 'mic' && r.status <= 2 && !r.first); $('baseBtn').textContent = 'Make this sound the new normal';   // only a healthy sound becomes normal
   $('charts').open = false; zoom = r.mode === 'sensor' && window.AceVibCharts ? 'low' : 'full';
-  $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace'; whoRow('whoRow', 'rWho', !!rv || sample || !askedWho);
+  $('sendHelp').hidden = true;
   $('sendNote').innerHTML = sendTo() + " The recording includes this machine's name, your name and its past readings, so Ace can see the trend.";
-  $('rFrom').hidden = !rv; $('rFrom').textContent = sample ? SAMPLE + '. Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
-  $('rFrom').className = sample ? 'note sample' : 'note'; $('rRec').hidden = true;
+  $('rFrom').hidden = !rv; $('rFrom').textContent = sample ? 'Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
+  $('rRec').hidden = true;
   const plant = sample && rv.plant;   // the sample plant's own reading: its round goes on spot by spot, and is saved nowhere
   ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv && !plant); if(rv) $('baseBtn').hidden = true;
   if(!rv) Object.keys(round.res).forEach(k => { if(round.res[k].sample) delete round.res[k]; });   // made-up readings never count in a real round
@@ -1466,56 +1483,59 @@ function finish(w, micLabel, file, rv, rec, running){
   $('nextBtn').hidden = !multi || !!r.ungraded;
   hpLine(r);
   $('rKeep').hidden = !!rv || sample;   // the recording stays on this phone until it is exported (Settings), whatever the level
-  layoutActions(r.status, { multi:multi && !r.ungraded, review:!!rv && !plant });
+  $('rFacts').hidden = $('rKeep').hidden && $('rHp').hidden;
   if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
+  layoutActions(r.status, { multi:multi && !r.ungraded, review:!!rv && !plant, hits:hitsOf(r) });
   $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
-  last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30);
-  const mine = last, showRes = () => { if(last !== mine) return; show('res'); $('rBox').classList.add('reveal'); drawTrend(); drawCharts(); setTimeout(() => { if(last === mine) drawThumbs(); }, 40);
-    if(lv && lv.handoff){ lv.handoff(); if(live === lv) liveStop(); }   // the answer is under it now
+  last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 700);   // after the motion, so it stays smooth
+  const mine = last, showRes = () => { if(last !== mine) return;
+    const h = lv && lv.handoff ? lv.handoff() : {};   // the wave the person was watching is the one that settles into the answer
+    show('res'); resultTop(r, w, warns, prev, !!rv && !plant, sample, h); resultInfo(r, ins, M, hear0);
+    if(lv && lv.handoff && live === lv) liveStop();   // the answer is under it now
     if(!rv) buzz(r.status >= 4 ? [30, 60, 30] : r.status ? 20 : 0); };
   // The graded reading first lands on the live card (live.reveal), then the result screen shows.
   const lv = liveHold ? live : null; liveHold = false;
   if(lv && lv.reveal){ let p; try{ p = lv.reveal({ level:r.status, word:wordOf(r), value:r.mode === 'sensor' && !r.ungraded ? r.overall : undefined, unit:r.mode === 'sensor' && !r.ungraded ? 'in/s rms' : r.ungraded ? 'not graded' : undefined }); }catch(e){ p = null; }
     Promise.resolve(p).then(() => { if(live === lv) liveStop(); showRes(); }); }
   else { if(lv && !lv.handoff) liveStop(); showRes(); } }
-// The buttons under a result: exactly one big button, up to two quieter ones in a row, the rest as quiet links.
-// Owner's rule: GOOD and OKAY lead with Done, and sharing is a plain button. WATCH IT leads with a big Send to Ace; FIX SOON and
-// CALL ACE add Call Ace. WATCH IT or worse puts them right under the result band, above the explanation. A machine with spots
-// left leads with the next spot. Ace opening a sent reading gets Done only.
-function layoutActions(lv, o){ const top = lv >= 3 && !o.review, host = $(top ? 'rAct' : 'actHome'), row = $('actRow'), quiet = $('actQuiet');
-  const send = $('sendBtn'), done = $('doneBtn'), again = $('againBtn'), call = $('callBtn'), next = $('nextBtn'), calm = lv <= 2;
-  send.dataset.label = calm ? 'Share this reading' : 'Send to Ace'; send.textContent = send.dataset.label;
+// Which button does what under a result. The answer (../shared/ace-result.js) shows the first ones in its settled order: levels 1 and 2
+// Next spot or Done; 3 and 4 Send to Ace, then Next spot or Done; 5 Call Ace, Send, then Next spot or Done; no reading: Try again.
+// Those sit in rAct, which is not on screen, and the answer presses them. The rest are plain buttons under the details.
+// Ace opening a sent reading gets Done only.
+function layoutActions(lv, o){ const send = $('sendBtn'), done = $('doneBtn'), again = $('againBtn'), call = $('callBtn'), next = $('nextBtn');
+  const act = !o.review && (lv >= 3 || o.hits), step = o.review ? done : !lv ? again : o.multi ? next : done;
+  send.dataset.label = act ? 'Send to Ace' : lv ? 'Share this reading' : 'Send to Ace'; send.textContent = send.dataset.label;
   call.hidden = o.review || lv < 4;
-  let P, R = [], Q = [];
-  if(o.review) P = done;
-  else if(o.multi){ P = next; R = lv >= 4 ? [send, call] : lv === 3 ? [send, again] : [again, send]; Q = lv >= 4 ? [again, done] : [done]; }
-  else if(lv >= 4){ P = send; R = [call, again]; Q = [done]; }
-  else if(lv === 3){ P = send; R = [again, done]; }
-  else { P = done; R = [again, send]; }
-  [send, done, again, call, next].forEach(b => { b.className = b === P ? 'big' : b === call ? 'plain call' : 'plain'; });
-  host.append(P, row, quiet, $('sendNote'), $('sendHelp'));
-  if(P === send) P.before($('whoRow')); else row.after($('whoRow'));   // the name field sits with Send
-  R.forEach(b => row.append(b)); Q.forEach(b => quiet.append(b));
-  [send, done, again, call, next].filter(b => b !== P && !R.includes(b) && !Q.includes(b)).forEach(b => quiet.append(b));   // hidden ones wait here
-  const shown = R.filter(b => !b.hidden).length; row.hidden = !shown; row.style.gridTemplateColumns = shown === 1 ? '1fr' : '';
-  quiet.hidden = ![...quiet.children].some(b => !b.hidden);
-  $('sendNote').hidden = !!o.review || send.hidden;
-  if(last && last.sample) $('sendNote').hidden = true;   // nothing made up is sent
-  $('rAct').hidden = !top; }
-// Small pictures of the three charts on the "See the data" card: each chart drawn as on the full view, its plot area scaled down.
-function drawThumbs(){ if(!last || $('res').hidden) return; const { w, sp, r } = last, sens = sensorCharts(r), dpr = window.devicePixelRatio || 1;
-  [['tWave', 'waveform'], ['tSpec', 'spectrum'], ['tSg', 'timeFreq']].forEach(([id, kind]) => { try{
-    const c = $(id), W = c.clientWidth || 100, H = c.clientHeight || 56, g = c.getContext && c.getContext('2d'); if(!g) return;
-    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
-    const off = document.createElement('canvas'), OW = 360, OH = 220; off.width = OW; off.height = OH; const og = off.getContext && off.getContext('2d'); if(!og) return;
-    og.font = '12px Arial';
-    if(sens) drawSensor(kind, og, OW, OH, w, r, 'low', 1);
-    else if(kind === 'waveform') chartWave(og, OW, OH, w); else if(kind === 'spectrum') chartSpec(og, OW, OH, sp, cur.rpm); else chartSg(og, OW, OH, sp, null, 'full', cur.rpm);
-    const P = sens ? { L:48, T:26, R:10, B:38 } : { L:2, T:2, R:2, B:18 };
-    g.fillStyle = '#121212'; g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(off, P.L, P.T, OW - P.L - P.R, OH - P.T - P.B, 0, 0, c.width, c.height); }catch(e){ /* a picture, never in the way */ } }); }
-$('dataCard').onclick = () => { const d = $('charts'); d.open = !d.open; if(d.open){ drawCharts(); try{ d.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){ /* old browsers */ } } };
-$('resBack').onclick = () => $('doneBtn').click();
+  const top = [act && send, act && lv === 5 && call, step].filter(Boolean), row = [call, again, send, done].filter(b => !top.includes(b));
+  [send, done, again, call, next].forEach(b => { b.className = b === (act ? send : step) ? 'big' : b === call ? 'plain call' : 'plain'; });
+  $('rAct').append(...top); $('actRow').append(...row); if(!top.includes(next)) $('rAct').append(next); $('actQuiet').append($('baseBtn'));
+  const shown = row.filter(b => !b.hidden).length; $('actRow').hidden = !shown; $('actRow').classList.toggle('odd', shown % 2 === 1);
+  $('actQuiet').hidden = $('baseBtn').hidden; $('rAct').hidden = !act; }
+// The answer itself. It only shows what finish() worked out, and its buttons press the page's own.
+const NOREAD = { mic:['That was the phone mic.', "The sensor didn't come through, so there is no vibration reading. Plug it in, then try again."],
+  mismatch:['The sensor signal looks wrong.', 'Unplug it, plug it back in, and try again.'] };
+const CALL = 'Call Ace (209) 464-6428', press = id => () => $(id).click();
+// Send, then show what came of it, just under the first screen.
+const pressSend = (send, help) => async () => { await $(send).onclick(); if(!$(help).hidden) $(help).scrollIntoView({ block:'center' }); };
+const callAce = made => made ? [CALL, () => sampleNote(true)] : [CALL, 'tel:+12094646428'];   // nothing made up calls Ace
+function resultTop(r, w, warns, prev, review, sample, h){
+  const none = r.ungraded ? NOREAD[r.ungraded] : null, act = $('sendBtn').parentNode === $('rAct'), step = none && !review ? $('againBtn') : $('nextBtn').hidden || review ? $('doneBtn') : $('nextBtn');
+  const same = prev && prev.mode === r.mode && !r.ungraded, note = !none && warns.length ? firstSentence(warns[0]) : '';
+  const o = AceResult.actions({ level:r.status, impacts:hitsOf(r) && !review, step:[none && !review ? 'Try again' : step.textContent, press(step.id)], send:act && ['Send to Ace', pressSend('sendBtn', 'sendHelp')], call:act && callAce(sample) });
+  if(r.ungraded === 'mic' && !review){ o.altLabel = 'Use the phone mic'; o.onAlt = () => { pickMode('mic'); openCheck(cur, true); }; }
+  AceResult.show($('rTop'), { level:r.status, word:wordOf(r), machine:cur.name, spot:spot.name, mode:r.mode, sample, impacts:hitsOf(r) && !review,
+    value:r.mode === 'sensor' && !none ? r.overall.toFixed(3) : null, unit:'in/s rms', line:none ? none[0] : r.status === 5 ? 'Do not wait on this one.' : DO[r.status],
+    todo:none ? [none[1], "This machine's level did not change. The recording is kept for Ace."] : '',
+    note, prevLevel:same ? lvOf(prev.level) : 0, prevWhen:same ? prev.t : '', wave:w.x, sr:w.sr, ...h, ...o });
+  if(none || $('rMic').textContent === note) $('rMic').hidden = true; }
+// Under the fold: what it found, the trend with its bands named, the data closed until asked for.
+function resultInfo(r, ins, M, hear){
+  const bad = r.status >= 3, T = last.trend, calm = /^(Nothing to check now|Nothing stands out)/.test(ins.why) ? '' : ins.why, first = /This sound is saved/.test($('rSay').textContent);
+  AceResult.details($('rInfo'), { found:r.ungraded ? '' : [plain(hear), first ? "This sound is saved as this spot's normal." : ''], ...(bad ? looksLike(M) : {}),
+    check:r.ungraded ? '' : bad ? canCheck(ins.why) || ins.why.replace(SAFE, '').trim() : calm, safe:bad ? KEEP : '',
+    trend:T && T.length && !r.ungraded ? { canvas:$('cTrend'), draw:drawTrend, caption:trendCap(T, r.mode) } : null,
+    data:{ node:$('charts'), sub:'Waveform, spectrum, time and frequency' } }); }
+$('resBack').onclick = () => $('doneBtn').click(); $('sumBack').onclick = () => $('sDone').click();
 // No HP on the machine: the strictest (small machine) limits were used, so a bigger machine may read a level too high.
 function hpLine(r){ $('rHp').hidden = !(r && r.mode === 'sensor' && !r.ungraded && r.status >= 2 && !last.review && !last.sample && !hpOf(cur.hp)); }
 $('rHpBtn').onclick = () => { $('editBtn').onclick(); try{ $('eHp').focus(); }catch(e){} };
@@ -1705,21 +1725,22 @@ function drawCharts(){
 }
 
 // ---------- trend at this spot: line and fill take the level color of their height ----------
-const ZONES = [0.03, 0.07, 0.11, 0.18];   // sensor in/s, the same limits as the levels
+const zonesOf = m => AceVib.limitsFor(m).cuts;   // sensor in/s rms: this machine's own limits, the ones its level came from
 function trendScale(pts, mode){
-  if(mode === 'sensor'){ const top = Math.max(0.25, ...pts.map(p => p.val * 1.15)); return { lo:0, top, v:p => p.val, ticks:ZONES, fmt:v => v.toFixed(2),
+  if(mode === 'sensor'){ const top = Math.max(0.25, ...pts.map(p => p.val * 1.15)), ZONES = zonesOf(cur); return { lo:0, top, v:p => p.val, ticks:ZONES, fmt:v => String(v),
     levelAt:v => v < ZONES[0] ? 1 : v < ZONES[1] ? 2 : v < ZONES[2] ? 3 : v <= ZONES[3] ? 4 : 5 }; }
   return { lo:0.5, top:5.5, v:p => p.y != null ? p.y : lvOf(p.level), ticks:[1.5, 2.5, 3.5, 4.5], fmt:v => String(Math.round(v - .5)), levelAt:v => Math.max(1, Math.min(5, Math.round(v))) }; }
-function chartTrend(g, W, H, pts, mode){
-  const L = 40, R = 16, T = 14, B = 20, sc = trendScale(pts, mode), X = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
+// bare: no words on the left axis (the screen names the bands beside the chart). Returns the band edges and the newest level.
+function chartTrend(g, W, H, pts, mode, bare){
+  const L = bare ? 10 : 40, R = 16, T = bare ? 10 : 14, B = bare ? 24 : 20, sc = trendScale(pts, mode), X = i => pts.length < 2 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
   const Y = v => T + (H - T - B) * (1 - (Math.min(v, sc.top) - sc.lo) / (sc.top - sc.lo)), y0 = Y(sc.lo);
   // faint zone bands and their limits
   const edges = [sc.lo, ...sc.ticks, sc.top];
   for(let i = 0; i < 5; i++){ const a = Y(edges[i + 1]), b = Y(edges[i]); if(b <= a) continue; g.fillStyle = LVC[i + 1][0]; g.globalAlpha = .1; g.fillRect(L, a, W - L - R, b - a); }
   g.globalAlpha = 1; g.strokeStyle = CH.grid; g.fillStyle = CH.dim; g.textAlign = 'right'; g.font = '11px Arial';
-  sc.ticks.forEach(v => { const y = Y(v); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.setLineDash([]); if(mode === 'sensor') g.fillText(sc.fmt(v), L - 5, y + 4); });
-  if(mode !== 'sensor') for(let l = 1; l <= 5; l++) g.fillText(String(l), L - 8, Y(l) + 4);
-  g.fillText(mode === 'sensor' ? 'in/s' : 'level', L - 5, T - 2);
+  sc.ticks.forEach(v => { const y = Y(v); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.setLineDash([]); if(mode === 'sensor' && !bare) g.fillText(sc.fmt(v), L - 5, y + 4); });
+  if(mode !== 'sensor' && !bare) for(let l = 1; l <= 5; l++) g.fillText(String(l), L - 8, Y(l) + 4);
+  if(!bare) g.fillText(mode === 'sensor' ? 'in/s' : 'level', L - 5, T - 2);
   // the gradient: each height gets its level's color
   const grad = (alphaTop, alphaBot) => { const gr = g.createLinearGradient(0, y0, 0, T);
     for(let i = 0; i < 5; i++){ const a = (Y(edges[i]) - y0) / (T - y0), b = (Y(edges[i + 1]) - y0) / (T - y0), c = LVC[i + 1][0];
@@ -1734,21 +1755,19 @@ function chartTrend(g, W, H, pts, mode){
   P.forEach(([x, y], i) => { const lv = lvOf(pts[i].level) || 1, newest = i === P.length - 1;
     g.save(); if(newest){ g.shadowColor = LVC[lv][0]; g.shadowBlur = 14; }
     g.beginPath(); g.arc(x, y, newest ? 7 : 4.5, 0, Math.PI * 2); g.fillStyle = LVC[lv][0]; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.restore(); });
-  const [lx, ly] = P[P.length - 1], lp = pts[pts.length - 1]; g.fillStyle = CH.text; g.font = 'bold 13px Arial';
-  g.textAlign = lx > W - 70 ? 'right' : 'left'; g.fillText(mode === 'sensor' ? lp.val.toFixed(3) : WORD[lvOf(lp.level)], lx + (lx > W - 70 ? -11 : 11), Math.max(T + 10, ly - 9));
+  const [lx, ly] = P[P.length - 1], lp = pts[pts.length - 1]; g.fillStyle = CH.text; g.font = bare ? 'bold 16px Arial' : 'bold 13px Arial';
+  if(bare){ const s = mode === 'sensor' ? lp.val.toFixed(3) : '', x = lx > W / 2 ? W - 6 : lx + 14, y = ly < T + 34 ? ly + 26 : ly - 14; g.textAlign = lx > W / 2 ? 'right' : 'left'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#121212'; g.strokeText(s, x, y); g.fillText(s, x, y); g.lineWidth = 1; }
+  else { g.textAlign = lx > W - 70 ? 'right' : 'left'; g.fillText(mode === 'sensor' ? lp.val.toFixed(3) : WORD[lvOf(lp.level)], lx + (lx > W - 70 ? -11 : 11), Math.max(T + 10, ly - 9)); }
   // dates along the bottom, a few at most
-  g.fillStyle = CH.text; g.font = '11px Arial'; const n = pts.length, k = Math.max(1, Math.ceil(n / ((W - L) / 70))); let lastLbl = '';
-  pts.forEach((p, i) => { if(i % k && i !== n - 1) return; const lbl = fmtDate(p.t); if(lbl === lastLbl && i !== n - 1) return; lastLbl = lbl;
-    g.textAlign = n < 2 ? 'center' : i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.fillText(i === n - 1 ? (n > 1 ? 'Now' : lbl) : lbl, X(i) + (n < 2 ? 0 : i === 0 ? -4 : i === n - 1 ? 4 : 0), H - 4); }); g.textAlign = 'left'; }
+  g.fillStyle = CH.text; g.font = bare ? '14px Arial' : '11px Arial'; const n = pts.length, k = Math.max(1, Math.ceil(n / ((W - L) / (bare ? 80 : 70)))); let lastLbl = '';
+  pts.forEach((p, i) => { if(i % k && i !== n - 1) return; if(bare && i !== n - 1 && X(n - 1) - X(i) < 80) return; const lbl = fmtDate(p.t); if(lbl === lastLbl && i !== n - 1) return; lastLbl = lbl;
+    g.textAlign = n < 2 ? 'center' : i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.fillText(i === n - 1 ? (n > 1 ? 'Now' : lbl) : lbl, X(i) + (n < 2 ? 0 : i === 0 ? -4 : i === n - 1 ? 4 : 0), H - 4); }); g.textAlign = 'left'; return { edges:edges.map(Y), at:lvOf(lp.level) }; }
 function trendCap(pts, mode){
-  if(pts.length < 2) return 'First check at this spot. The trend builds with each check.';
+  if(pts.length < 2) return 'First reading here. The next one starts the trend.';
   const a = pts[0], b = pts[pts.length - 1], n = pts.length;
-  if(mode === 'sensor'){ const pc = a.val > 0 ? Math.round((b.val / a.val - 1) * 100) : 0;
-    return `${n} checks since ${fmtDate(a.t)}: ${a.val.toFixed(3)} to ${b.val.toFixed(3)} in/s` + (pc > 100 ? ` (${timesHigher(b.val / a.val)})` : Math.abs(pc) >= 5 ? ` (${pc > 0 ? 'up' : 'down'} ${Math.abs(pc)}%)` : ' (about the same)') + '.'; }
-  const la = lvOf(a.level), lb = lvOf(b.level);
-  return `${n} phone mic checks since ${fmtDate(a.t)}: ${WORD[la]} to ${WORD[lb]}.`; }
-function drawTrend(){ if(!last || !last.trend || !last.trend.length){ $('rTrend').hidden = true; return; }
-  $('rTrend').hidden = false; const c = canvas('cTrend'); if(c) chartTrend(c.g, c.W, c.H, last.trend, last.r.mode); $('cTrendCap').textContent = trendCap(last.trend, last.r.mode); }
+  if(mode === 'sensor') return `${n} readings since ${fmtDate(a.t)}. First ${a.val.toFixed(3)}, now ${b.val.toFixed(3)} in/s rms.`;
+  return `${n} phone mic readings since ${fmtDate(a.t)}. First ${WORD[lvOf(a.level)]}, now ${WORD[lvOf(b.level)]}.`; }
+function drawTrend(){ const c = last && last.trend && last.trend.length ? canvas('cTrend') : null; return c ? chartTrend(c.g, c.W, c.H, last.trend, last.r.mode, true) : null; }
 
 // ---------- picture of the result, sent with the recording so Ace sees what the customer saw ----------
 const LVC = [['#6B6D70', '#fff'], ['#2E7D32', '#fff'], ['#7CB342', '#10240f'], ['#E8A100', '#2b1d00'], ['#E65100', '#fff'], ['#BF1E2E', '#fff']];   // the shared level colors (AceStore.LEVELS)
@@ -1768,14 +1787,14 @@ async function reportPng(){
   const [bg, fg] = LVC[r.status]; g.fillStyle = bg; g.fillRect(0, 56, W, 196); g.fillStyle = fg; g.textAlign = 'center';
   g.font = '18px Arial'; g.fillText($('rWhere').textContent, W / 2, 92);
   g.font = 'bold 64px Arial'; g.fillText(wordOf(r), W / 2, 160);
-  g.font = '20px Arial'; g.fillText($('rNum').textContent + (r.status ? ' · level ' + r.status + ' of 5' : ''), W / 2, 196);
+  g.font = '20px Arial'; g.fillText($('rNum').textContent.replace(/in\/s$/, 'in/s rms') + (r.status ? ' · level ' + r.status + ' of 5' : ''), W / 2, 196);
   for(let i = 1; i <= 5; i++){ g.globalAlpha = i <= r.status ? 1 : .35; panel(g, W / 2 - 150 + (i - 1) * 61, 216, 56, 9, i <= r.status ? fg : '#fff'); } g.globalAlpha = 1;
   g.textAlign = 'left'; let y = 290;
   g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, new Date(last.t).toLocaleString('en-US') + (last.who ? ' · ' + last.who : ''), P, y, IW, 20) + 8;
   if(last.photo){ const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); setTimeout(() => ok(null), 2000); i.src = last.photo; });
     if(im){ const h = 220, w2 = Math.min(IW, im.width * h / im.height); g.save(); g.beginPath(); if(g.roundRect) g.roundRect(P, y, w2, h, 10); else g.rect(P, y, w2, h); g.clip(); g.drawImage(im, P, y, w2, h); g.restore();
       g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; g.fillText('Where the reading was taken', P, y + h + 18); y += h + 34; } }
-  g.fillStyle = '#1d1d1d'; g.font = 'bold 21px Arial'; y = wrapText(g, $('rHear').textContent, P, y, IW, 28) + 6;
+  g.fillStyle = '#1d1d1d'; g.font = 'bold 21px Arial'; y = wrapText(g, plain($('rHear').textContent), P, y, IW, 28) + 6;
   g.font = '17px Arial'; y = wrapText(g, $('rWhy').textContent, P, y, IW, 24) + 4;
   if($('rRef').textContent){ g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rRef').textContent, P, y, IW, 19) + 6; }
   if(looksText(last.match)){ g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, looksText(last.match), P, y + 6, IW, 20) + 4; }
@@ -1803,7 +1822,7 @@ async function reportPng(){
   return new Promise(ok => { if(out.toBlob) out.toBlob(b => ok(b), 'image/png'); else ok(null); }); }
 $('charts').ontoggle = () => { if($('charts').open) drawCharts(); };
 document.querySelectorAll('#zoomChips [data-z]').forEach(b => b.onclick = () => { zoom = b.dataset.z; drawCharts(); });
-let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden){ drawTrend(); if($('charts').open) drawCharts(); } }, 150); });
+let rT; window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if(!$('res').hidden && $('charts').open) drawCharts(); }, 150); });
 
 // 16-bit WAV of what was heard, so Ace can look at the full picture.
 function wavFile(w, name, t, meta){
@@ -1825,24 +1844,17 @@ function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en
   if(r.ungraded) return `${last.machine}, ${last.spot}: not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}). The recording is attached. ${when}`;
   if(r.mode === 'mic') return `${last.machine}, ${last.spot} (phone mic): ${WORD[r.status]} (${r.status} of 5)` + (r.change != null ? `, ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` + (r.where === 'overall' ? '' : `, mostly ${bandName(r.where)}`) : '') + ` (knock score ${r.impact}). ${when}`;
   return `${last.machine}, ${last.spot}: ${WORD[r.status]} (${r.status} of 5), ${r.overall.toFixed(3)} in/s rms. ${when}\nBiggest peak ${r.peakHz} Hz` + (r.oneXHz ? `, running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? `, 2x/1x ${r.twoXoverOneX}` : '') + '.'; }
-// Owner's rule for the Ace ask: GOOD and OKAY lead with Done, and sharing is a plain button. WATCH IT leads with a big Send to Ace.
-// FIX SOON and CALL ACE add a Call Ace button under it.
-function aceButtons(lv, o){ const calm = lv <= 2, send = $(o.send), done = $(o.done), call = $(o.call);
-  send.dataset.label = calm ? o.shareText : o.sendText; send.textContent = send.dataset.label;
-  send.className = !calm && o.lead ? 'big' : 'plain';
-  done.className = calm && o.lead ? 'big' : 'plain';
-  if(calm && o.lead) send.before(done); else (o.after ? $(o.after) : send).after(done);
-  call.hidden = o.review || lv < 4; if($('sendNote') && o.send === 'sendBtn') $('sendNote').hidden = !!o.review; }
 // Sending: the phone's share sheet can't fill the To line, so the address is shown before the tap and copied on the tap.
-const SAFE = "Don't open guards or touch a running machine. Ace will review this.";
+const SAFE = "Don't open guards or touch a running machine.";
 let askedWho = false;
-function whoRow(row, input, hide){ $(row).hidden = hide || !!D.who; $(input).value = ''; }
-// First send with no name: ask once (the field above the button); a second tap sends without one.
-function needName(input){ const v = $(input).value.trim();
-  if(v){ D.who = v.slice(0, 80); save(); return false; }
+// First send with no name: ask once, in a sheet that also says where it goes. A second tap sends without one.
+let whoFor = '';
+function needName(send){ const v = $('rWho').value.trim(); if(window.AceUI && AceUI.isOpen() && !$('whoRow').hidden) AceUI.close();
+  if(v && !D.who){ D.who = v.slice(0, 80); save(); }
   if(D.who || askedWho) return false;
-  askedWho = true; const row = $(input).closest('label'); if(row) row.hidden = false;   // the name field shows at the first Send with no name
-  $(input).focus(); if(window.AceUI) AceUI.toast('Add your name first, so Ace knows who sent it.'); return true; }
+  askedWho = true; whoFor = send; $('whoSend').textContent = $(send).textContent; lend('whoRow', 'Who is sending this?'); $('rWho').focus(); return true; }
+$('whoSend').onclick = () => { if($('whoRow').hidden) return; const b = whoFor === 'sSend' ? ['sSend', 'sHelp'] : ['sendBtn', 'sendHelp']; if(AceUI.isOpen()) AceUI.close(); pressSend(...b)(); };
+$('rWho').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); $('whoSend').click(); } });
 // The name typed at Send goes into the reading and its recording.
 function signWho(x){ if(!x || x.review || x.sample || x.who || !D.who) return; x.who = D.who;
   if(x.meta && x.w){ x.meta.who = D.who; x.file = wavFile(x.w, x.machine + '_' + x.spot, x.t, x.meta); } }
@@ -1853,9 +1865,9 @@ const sampleNote = (call, subject, text) => AceUI.sampleNote(call ? '' : `mailto
 $('callBtn').addEventListener('click', e => { if(last && last.sample){ e.preventDefault(); sampleNote(true); } });
 $('sCall').addEventListener('click', e => { if(last && last.sum && last.sum.list.some(x => x.sample)){ e.preventDefault(); sampleNote(true); } });
 $('sendBtn').onclick = async () => {
-  if(last.sample) return void sampleNote(false, `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`, summary() + '\nMade-up reading from the sample plant.\nHeard: ' + $('rHear').textContent);
-  if(needName('rWho')) return; signWho(last); $('whoRow').hidden = true; copyMail(); if(!last.review) markSent([last]);
-  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (looksText(last.match) ? '\n' + looksText(last.match) : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
+  if(last.sample) return void sampleNote(false, `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`, summary() + '\nMade-up reading from the sample plant.\nHeard: ' + plain($('rHear').textContent));
+  if(needName('sendBtn')) return; signWho(last); copyMail(); if(!last.review) markSent([last]);
+  const text = summary() + '\nHeard: ' + plain($('rHear').textContent) + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (looksText(last.match) ? '\n' + looksText(last.match) : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
   const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : (files.length > 1 && navigator.canShare({ ...data, files:[last.file] })) ? { ...data, files:[last.file] } : null;
     if(ok){ await navigator.share(ok); $('sendHelp').hidden = false; $('sendHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
@@ -1924,7 +1936,7 @@ $('ePhoto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; 
 // ---------- the whole machine: every spot from this visit, read together ----------
 function machineRead(list){
   const ty = typeOf(cur), lv = Math.max(...list.map(x => x.r.status)), byLv = (a, b) => b.r.status - a.r.status || (b.r.overall || 0) - (a.r.overall || 0);
-  const worst = [...list].sort(byLv)[0], val = x => x.r.mode === 'sensor' ? `${x.r.overall.toFixed(3)} in/s` : WORD[x.r.status];
+  const worst = [...list].sort(byLv)[0], val = x => x.r.mode === 'sensor' ? `${x.r.overall.toFixed(3)} in/s rms` : WORD[x.r.status];
   if(lv <= 2) return { lv, worst, hear:`All ${list.length} spots are in good shape.`, why:'Nothing to do now. Check again next time.' };
   let hear = `${worst.spot} is the worst spot, ${WORD[worst.r.status]} at ${val(worst)}.`, why = '';
   const sens = list.filter(x => x.r.mode === 'sensor');
@@ -1942,25 +1954,28 @@ function machineRead(list){
   return { lv, worst, hear, why }; }
 function showSummary(){
   const list = cur.spots.map(x => round.res[x.id]).filter(Boolean); if(!list.length) return;
-  const M = machineRead(list), [bg] = LVC[M.lv];
-  $('sBox').className = 'lvhero result reveal L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${list.some(x => x.sample) ? 'SAMPLE · ' : ''}${cur.name} · ${list.length} spots`;
-  const sens = list.filter(x => x.r.mode === 'sensor'); $('sNum').textContent = sens.length ? `highest ${Math.max(...sens.map(x => x.r.overall)).toFixed(3)} in/s` : 'Phone mic';
-  $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i === M.lv ? 'on' : i < M.lv ? 'past' : ''}"></i>`).join('');
-  $('sHear').textContent = M.hear; $('sWhy').textContent = M.lv >= 3 && M.why && M.why.indexOf(SAFE) !== 0 ? SAFE + ' ' + M.why : M.why;
-  $('sRows').innerHTML = list.map(x => `<div class="srow"><span class="dot L${x.r.status}"></span><b>${esc(x.spot)}</b><span><span class="lv lv${x.r.status}">${WORD[x.r.status]}</span><br><small>${x.r.mode === 'sensor' ? x.r.overall.toFixed(3) + ' in/s' : 'phone mic'}</small></span></div>`).join('');
-  $('sHelp').hidden = true; last.sum = { M, list }; whoRow('sWhoRow', 'sWhoIn', !askedWho); $('sNote').innerHTML = sendTo(); $('sNote').hidden = list.some(x => x.sample);
-  (M.lv >= 3 ? $('sHear') : $('sWhy')).after($('sActs'));   // trouble: Send and Call sit right under the answer, above the reasons
-  aceButtons(M.lv, { send:'sSend', done:'sDone', call:'sCall', after:'sCall', lead:true, sendText:'Send all to Ace', shareText:'Share these readings' });
-  show('sum'); }
+  const M = machineRead(list), sens = list.filter(x => x.r.mode === 'sensor'), made = list.some(x => x.sample), hits = M.lv <= 2 && list.some(x => hitsOf(x.r)), act = M.lv >= 3 || hits;
+  $('sBox').className = 'result L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sHear').textContent = M.hear; $('sWhy').textContent = M.lv >= 3 && M.why && M.why.indexOf(SAFE) !== 0 ? SAFE + ' ' + M.why : M.why;
+  $('sHelp').hidden = true; last.sum = { M, list };
+  const send = $('sSend'), call = $('sCall'), done = $('sDone'); send.textContent = act ? 'Send all to Ace' : 'Share these readings'; send.className = act ? 'big' : 'plain'; done.className = act ? 'plain' : 'big'; call.hidden = M.lv < 4;
+  $('sPark').append(call, send, done); if(M.lv === 4) $('sRow').append(call); if(!act) $('sRow').append(send); $('sRow').hidden = !$('sRow').children.length; $('sRow').classList.add('odd');
+  show('sum'); buzz(8);
+  // Worst spot first; the others keep the order they were checked in.
+  const rows = [...list].sort((a, b) => b.r.status - a.r.status || (b === M.worst) - (a === M.worst)), top = M.worst.r.mode === 'sensor';
+  AceResult.machine($('sTop'), { level:M.lv, machine:cur.name, spot:`Whole machine, ${list.length} spots`, sample:made, impacts:hits, mode:sens.length ? 'sensor' : 'mic', value:top ? M.worst.r.overall.toFixed(3) : null, unit:'in/s rms',
+    line:M.lv >= 3 ? `${M.worst.spot} is the worst spot, so it sets the level.` : M.hear + ' Nothing to do.',
+    spots:rows.map(x => ({ name:x.spot, level:x.r.status, mode:x.r.mode, value:x.r.mode === 'sensor' ? x.r.overall.toFixed(3) : null, worst:M.lv >= 3 && x === M.worst })),
+    ...AceResult.actions({ level:M.lv, impacts:hits, step:['Done', press('sDone')], send:act && ['Send all to Ace', pressSend('sSend', 'sHelp')], call:act && callAce(made) }) });
+  AceResult.details($('sInfo'), M.lv >= 3 ? { found:plain(M.hear.split(/(?<=\.)\s+/).slice(1).join(' ')), ...looksLike(M.worst.match), check:canCheck(M.why), safe:KEEP } : {}); }
 $('sDone').onclick = () => { const sm = last && last.sum;
   if(sm && !sm.asked && !sm.list.some(x => x.sample)){ sm.asked = true; if(askUnsent(sm.M.lv, sm.list.every(x => x.sent), () => $('sSend').click())) return; }
   renderHome(); };
 $('sSend').onclick = async () => {
   if(last.sum.list.some(x => x.sample)) return void sampleNote(false, `Vibration check: ${cur.name}, ${last.sum.list.length} spots · ${WORD[last.sum.M.lv]}`, `${cur.name}: ${WORD[last.sum.M.lv]} (${last.sum.M.lv} of 5)\nMade-up reading from the sample plant.\n${last.sum.M.hear}`);
-  if(needName('sWhoIn')) return; $('sWhoRow').hidden = true; copyMail();
+  if(needName('sSend')) return; copyMail();
   const { M, list } = last.sum; list.forEach(signWho); markSent(list); const when = new Date().toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
   const subject = `Vibration check: ${cur.name}, ${list.length} spots · ${WORD[M.lv]}`;
-  const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s` : ', phone mic') + (x.ins ? `. ${x.ins.hear}` : '')).join('\n');
+  const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s rms` : ', phone mic') + (x.ins ? `. ${plain(x.ins.hear)}` : '')).join('\n');
   const files = list.flatMap(x => [x.png, x.file]).filter(Boolean), data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : navigator.canShare({ ...data, files:files.filter(f => f.type !== 'image/png') }) ? { ...data, files:files.filter(f => f.type !== 'image/png') } : null;
     if(ok){ await navigator.share(ok); $('sHelp').hidden = false; $('sHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
@@ -2098,7 +2113,7 @@ if(S.sites().map(st => st.machines.map(stashPhotos).some(Boolean)).some(Boolean)
 try { if(window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch(e) { /* never stops the page */ }
 { // ?m=MACHINE_ID opens straight on that machine's check (from the hub, machine page, site map or a QR code)
   const qm = new URLSearchParams(location.search).get('m'), f = qm ? S.find(qm) : null;
-  if(f && f.machine){ if(f.site.id !== S.currentSite().id) S.setCurrentSite(f.site.id); openCheck(f.machine); }
+  if(f && f.machine){ if(f.site.id !== S.currentSite().id) S.setCurrentSite(f.site.id); direct = true; openCheck(f.machine); }
   else { renderHome(); if(qm && window.AceUI) AceUI.toast('That machine is not on this phone. Pick one from the list.'); } }
 }
 </script>

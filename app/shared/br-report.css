@@ -1,0 +1,52 @@
+/* The report on a phone screen, and a few page-break rules for paper. Load last on app/report/index.html (after br-cover.css).
+   Under 640 px every table becomes a list: name and level on one line, the rest under it with its column name. Paper keeps its tables. */
+.rp-end { margin: 18px 0 0; padding-top: 8px; border-top: 1px solid var(--r-line, #D5D5D7); font-size: 8.5pt; color: var(--r-ink, #4D4D4D); }
+.paper .tel { white-space: nowrap; }
+@media screen and (max-width: 640px) {
+  .paper .rp-wrap { overflow: visible; }
+  .paper .rp-stack { display: block; min-width: 0; table-layout: auto; }
+  .paper .rp-stack thead { display: none; } .paper .rp-stack :is(tbody, tfoot) { display: block; }
+  .paper .rp-stack tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--r-line); }
+  .paper .rp-stack :is(tbody, tfoot) td { display: block; grid-column: 1 / -1; padding: 0; border: 0; background: none !important; font-size: 15px; line-height: 1.42; text-align: left; white-space: normal; overflow-wrap: break-word; }
+  .paper .rp-stack td small { font-size: 14px; line-height: 1.4; margin-top: 2px; }
+  .paper .rp-stack .rb { font-size: 13px; letter-spacing: 0; padding: 2px 7px; }
+  .paper .rp-stack td:nth-child(1) { grid-column: 1; font-size: 17px; font-weight: 700; } .paper .rp-stack td:nth-child(1) small { font-weight: 400; }
+  .paper .rp-stack td[data-none] { display: none; }
+  /* everything after the name: "Last visit: 0.028 on Nov 25" */
+  .paper .rp-stack:not(#condTable, #runTable, #actTable, #costTable, #histTable) td:nth-child(n+2)[data-h]:not([data-h="Condition"], [data-h="Vibration"])::before { content: attr(data-h) ": "; color: var(--r-ink); }
+  .paper .rp-stack td:is([data-h="Condition"], [data-h="Vibration"], [data-h="Result"]) { grid-column: 2; grid-row: 1; text-align: right; }
+  /* the machine and route lists: name and level, type and date, finding */
+  .paper .rp-stack:is(#condTable, #runTable) td:nth-child(2) { grid-column: 1; grid-row: 2; color: var(--r-ink); } .paper .rp-stack:is(#condTable, #runTable) td:nth-child(4) { grid-column: 2; grid-row: 2; color: var(--r-ink); text-align: right; white-space: nowrap; }
+  /* what to do: name and level, by when in bold, then the action */
+  #actTable td:nth-child(2) { max-width: 44vw; } .paper #actTable td:nth-child(3) { font-size: 16px; margin-top: 3px; } #actTable td:nth-child(3)::before { content: 'By when: '; font-weight: 400; color: var(--r-ink); }
+  /* running cost: name and yearly dollars, the motor's numbers under it */
+  .paper #costTable tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; }
+  .paper #costTable td { order: 3; color: var(--r-ink); font-size: 14px; } .paper #costTable td:nth-child(1) { order: 1; flex: 1 0 calc(100% - 7.5rem); max-width: calc(100% - 7.5rem); color: var(--r-dark); font-size: 16px; }
+  .paper #costTable td:nth-child(5) { order: 2; flex: 0 0 7.5rem; text-align: right; font-size: 17px; font-weight: 700; color: var(--r-dark); font-variant-numeric: tabular-nums; }
+  .paper #costTable tbody td:nth-child(2)::after { content: ' HP'; } .paper #costTable tbody td:nth-child(3)::after { content: ' h a week'; } .paper #costTable tbody td:nth-child(4)::after { content: ' kWh a year'; }
+  .paper #costTable tbody td:nth-child(n+3):nth-child(-n+4)::before { content: '\00B7'; margin: 0 5px; }
+  .paper #costTable tbody td:nth-child(6) { order: 4; flex: 1 0 100%; } .paper #costTable tbody td:nth-child(6)::before { content: 'A premium motor could save '; } .paper #costTable tbody td:nth-child(6)::after { content: ' a year'; }
+  .paper #costTable tfoot tr { border-bottom: 0; border-top: 2px solid var(--r-ink); } .paper #costTable tfoot td:is(:empty) { display: none; }
+  /* history: date and level, which tool, what it said */
+  .paper #histTable td:nth-child(1) { font-size: 16px; } .paper #histTable td:nth-child(2) { color: var(--r-ink); margin-top: -4px; }
+  /* small table text, and labels beside a narrow column, are for paper */
+  .paper .rp-m dl { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 15px; } .paper .rp-m dt { margin-top: 9px; }
+  .paper :is(.rp-key, .rp-calm) { font-size: 14px; } .paper .rp-key .rb, .paper .rp-m .hd .rb { font-size: 12.5px; } .paper :is(.rp-foot-note, .rp-caveat, .rp-contact, .rp-end, .rp-vc figcaption, .rp-photos figcaption, .rp-m .meta, .rp-m p.rp-hp) { font-size: 14px; }
+  .paper { font-size: 16px; overflow-wrap: break-word; } .paper .rp-sec h2 { font-size: 20px; } .paper .rp-sec h3 { font-size: 17px; }
+  /* the cover already gives the title, the facts and the counts on this screen */
+  .br-cover ~ .rp-head, .br-cover ~ .rp-info, .br-cover ~ .rp-sec .rp-counts, .br-cover-note { display: none; }
+  .paper .br-cover { font-size: 16px; } .br-cover :is(.br-cover-facts dt, .br-cover-counts span, .br-cover-note, .br-cover-what .sub, .br-cover h2 small) { font-size: 14px; }
+  .paper .br-cover-counts span { font-size: 13px; } .br-cover h2 small { display: block; margin: 2px 0 0; } .br-cover-lv span { font-size: 13px; }
+}
+@media print {
+  .skip-link { display: none !important; }
+  .rp-sec h3, .rp-key-h, .rp-vc-key { break-after: avoid; } .rp-key tr, .rp-recs li, .rp-notes { break-inside: avoid; } .rp-key { break-inside: avoid; }
+  .rp-table thead { break-after: avoid; } .rp-table tfoot { display: table-row-group; break-before: avoid; }
+  .rp-end { break-before: avoid; }
+}
+/* the "What to do" table keeps its shape when a row carries a long note ("Tech marked GOOD; readings say CALL ACE") */
+@media print, (min-width: 641px) {
+  #actTable { table-layout: fixed; } #actTable th:nth-child(1) { width: 25%; } #actTable th:nth-child(2) { width: 16.5%; } #actTable th:nth-child(3) { width: 24%; }
+  .rp-act #actTable td { white-space: normal; }
+  #histTable td:nth-child(-n+2) { white-space: nowrap; }
+}

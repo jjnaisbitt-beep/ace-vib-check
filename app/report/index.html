@@ -1,6 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#BF1E2E"><link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
 <link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><title>Report | Ace Reliability</title>
 <style>
@@ -173,14 +173,16 @@
     .rp-photos img { height: 2.3in; }
   }
   .rp-sample { margin: 0 0 14px; padding: 10px 14px; border: 2px solid var(--r-dark); border-radius: 10px; font-size: 11pt; line-height: 1.35; color: var(--r-dark); }
+  @media screen and (max-width: 640px) { .paper .br-cover ~ .rp-sample { display: none; } }   /* the cover has just said it */
   .paper .br-cover .rp-sample { margin: 0 0 14px; padding: 8px 14px; font-size: 11pt; }
 </style>
+<link rel="stylesheet" href="../shared/br-cover.css"><link rel="stylesheet" href="../shared/br-report.css">
 <style id="rp-page">
   /* Print page box with page numbers, the job number (when one is typed) in the footer and the Ace logo in the running header
      (not on page 1, which has its own). Kept in its own block: older CSS parsers that don't know margin boxes skip only this.
      The page script rewrites this block when the job number changes. */
   @page { size: letter; margin: 0.65in 0.6in 0.7in;
-    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: auto 0.45in; width: 0.6in; }
+    @top-right { content: ""; background: url("../shared/ace-logo-trim.png") no-repeat right center; background-size: auto 0.45in; width: 0.8in; }
     @bottom-left { content: "Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
   @page :first { @top-right { content: none; background: none; } }
@@ -213,6 +215,8 @@
 <script src="../shared/vib-charts.js"></script>
 <script src="../shared/vib-data.js"></script>
 <script src="../shared/route-grade.js"></script>
+<script src="../shared/ace-icons.js"></script>
+<script src="../shared/br-cover.js"></script>
 <script>
 (function () {
   'use strict';
@@ -343,7 +347,7 @@
   function pageCss(job) {
     const foot = (job ? 'Job ' + cssStr(job) + '  ·  ' : '') + 'Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com';
     return `@page { size: letter; margin: 0.65in 0.6in 0.7in;
-    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: auto 0.45in; width: 0.6in; }
+    @top-right { content: ""; background: url("../shared/ace-logo-trim.png") no-repeat right center; background-size: auto 0.45in; width: 0.8in; }
     @bottom-left { content: "${foot}"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
   @page :first { @top-right { content: none; background: none; } }`;
@@ -352,6 +356,7 @@
   function paintJob() {
     const v = $('job').value.trim(), row = $('jobRow');
     if (row) { row.hidden = !v; $('jobOut').textContent = v; }
+    if (window.AceReportCover) AceReportCover.setJob($('report'), v);
     if (v !== shownJob) { shownJob = v; const st = $('rp-page'); if (st) st.textContent = pageCss(v); }
   }
   function saveNote(key, text) { try { const all = readNotes(); if (text.trim()) all[key] = text; else delete all[key]; localStorage.setItem(NOTES_KEY, JSON.stringify(all)); } catch (e) {} }
@@ -433,7 +438,7 @@
     const set = S.settings();
     const own = ctx.site && ctx.site.demo ? ctx.site.machines.filter(m => !m.demo).map(mName) : [];
     const made = ctx.site && ctx.site.demo ? `<p class="rp-sample"><b>SAMPLE REPORT.</b> ${esc(S.siteLabel(ctx.site))} is not a real plant. Every machine, reading and finding here is made up${own.length ? ', except ' + esc(own.join(', ')) : ''}.</p>` : '';
-    return made + `<header class="rp-head"><img src="../shared/ace-logo.png" alt="Ace Electric Motor and Pump"><div class="t"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></header>
+    return made + `<header class="rp-head"><img src="../shared/ace-logo-trim.png" alt="Ace Electric Motor and Pump"><div class="t"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></header>
       <div class="rp-info">${rows.concat(prepBy() ? [['Prepared by', prepBy()]] : []).concat([['Ace contact', ACE.phone + ' · ' + ACE.web]])
         .map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v || 'Not recorded')}</div>`).join('')}<div id="jobRow" hidden><b>Job number</b><span id="jobOut"></span></div></div>`;
   }
@@ -459,8 +464,8 @@
       return `<tr data-level="${x.n}"${x.over ? ' data-over="1"' : ''}><td><b>${esc(x.name)}</b>${x.why ? `<small class="rp-why">${esc(x.why)}</small>` : ''}</td><td>${badge(x.n)}${x.over ? `<small class="rp-over">${esc(overShort(x.over) + (x.over.spots && overSay(x.over.spots).includes(' at ') ? ' (' + overSay(x.over.spots) + ')' : ''))}</small>` : ''}${x.t ? `<small>${esc(fmtShort(x.t))}</small>` : ''}${x.t && isOld(x.t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : ''}</td><td>${esc(lo ? OVER_WHEN : WHEN[x.n] || WHEN[3])}</td><td>${esc(lo ? OVER_NEXT : NEXT[x.n] || NEXT[3])}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   // What each level means, in plain words, and what ignoring it risks. levels: the level numbers to explain.
-  function levelKey(levels) {
-    return `<p class="rp-key-h">What the levels mean</p><table class="rp-key" id="levelKey"><tbody>${levels.map(n => `<tr><td>${badge(n)}</td><td>${esc(KEY[n])}</td></tr>`).join('')}</tbody></table>`;
+  function levelKey(levels, run) {
+    return `<p class="rp-key-h">What the levels mean</p><table class="rp-key" id="levelKey"><tbody>${levels.map(n => `<tr><td>${badge(n)}</td><td>${esc(run && !n ? 'Not checked on this run, so its condition is not known.' : KEY[n])}</td></tr>`).join('')}</tbody></table>`;
   }
   // The limits behind the grades (AceVib.limitsFor, from each machine's HP), for the analyst appendix only: customer pages carry no limits or standards.
   function limitsTable(machines) {
@@ -574,8 +579,10 @@
     const v = num(now), p = prev ? num(prev.val) : null;
     if (v == null || !(p > 0)) return '';
     const r = v / p, d = new Date(toMs(prev.t) || 0), day = d.toLocaleDateString('en-US', Object.assign({ month: 'short', day: 'numeric' }, d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}));
-    if (r >= 1.25) return `up about ${r >= 3 ? Math.round(r) : Math.round(r * 10) / 10}\u00d7 since ${day}`;
-    if (r <= 0.8) return 'down since ' + day;
+    // Same 10% line as vsLast(), so the first page and the details never disagree.
+    if (r >= 2) return `up about ${r >= 3 ? Math.round(r) : Math.round(r * 10) / 10}\u00d7 since ${day}`;
+    if (r > 1.1) return `up ${Math.round((r - 1) * 100)}% since ${day}`;
+    if (r < 0.9) return `down ${Math.round((1 - r) * 100)}% since ${day}`;
     return 'about the same as ' + day;
   }
   // The reading behind a machine's grade (its worst sensor spot, or its worst route spot) and the one before it at the same spot.
@@ -762,7 +769,7 @@
     if (!rows.length) return '';
     const total = rows.reduce((a, x) => a + x.c.annual, 0), anyExtra = rows.some(x => x.c.extra > 0);
     return sec('Running cost', `<p>Estimated yearly electricity cost for ${plural(rows.length, 'machine')} with run data: <b>${money(total)}</b> a year.</p>
-      <div class="rp-wrap"><table class="rp-table rp-scroll"><thead><tr><th>Machine</th><th class="num">HP</th><th class="num">Hours a week</th><th class="num">kWh a year</th><th class="num">Cost a year</th>${anyExtra ? '<th class="num">Premium motor savings</th>' : ''}</tr></thead><tbody>
+      <div class="rp-wrap"><table class="rp-table rp-scroll" id="costTable"><thead><tr><th>Machine</th><th class="num">HP</th><th class="num">Hours a week</th><th class="num">kWh a year</th><th class="num">Cost a year</th>${anyExtra ? '<th class="num">Premium motor savings</th>' : ''}</tr></thead><tbody>
       ${rows.map(({ m, c }) => `<tr><td>${esc(mName(m))}</td><td class="num">${c.hp ? esc(c.hp) : ''}</td><td class="num">${c.hpd ? Math.round(c.hpd * c.dpw) : ''}</td><td class="num">${c.kwh ? Math.round(c.kwh).toLocaleString('en-US') : ''}</td><td class="num">${money(c.annual)}</td>${anyExtra ? `<td class="num">${c.extra > 0 ? money(c.extra) : ''}</td>` : ''}</tr>`).join('')}
       </tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${money(total)}</td>${anyExtra ? '<td></td>' : ''}</tr></tfoot></table></div>
       <p class="rp-foot-note">Estimates use nameplate horsepower, run hours, load, efficiency and the power rate entered for each motor. Your power bill rate gives the closest figure.</p>`, 'rp-cost');
@@ -854,6 +861,16 @@
     const keyLv = checked ? [5, 4, 3, 2, 1].concat(notChecked.length ? [0] : []) : [];
     $('report').innerHTML = head('Machine Condition Report', name, custRows) + sec('Summary', summary + (list.length ? countsBlock(counts) : '') + actionList(attn.map(x => { const b = x.cond.tool === 'vib' || x.cond.tool === 'route' ? behind(x.m, site) : null; return { name: mName(x.m), n: x.cond.n, over: x.cond.over || null, t: x.cond.t, why: b ? trendSay(b.val, b.prev) : '' }; })) + (keyLv.length ? levelKey(keyLv) : '')) +
       notesSec() + table + detail + costSec(site.machines) + signoff(recs) + appx;
+    if (list.length && window.AceReportCover) {
+      const rank = x => x.cond.n >= 3 ? x.cond.n : x.cond.over ? 2.5 : x.cond.n, lead = attn.slice().sort((a, b) => rank(b) - rank(a));
+      AceReportCover.render($('report'), {
+        title: 'Machine Condition Report', site: name, customer: site.customer, address: site.address, date: fmtDate(Date.now()), preparedBy: prepBy(), job: $('job').value.trim(),
+        ace: ACE, total: list.length, checked, period: 'in the last 12 months', counts, more: lead.length - 3, note: checked ? CAVEAT : '',
+        first: lead.slice(0, 3).map(x => { const lo = x.cond.over && x.cond.n < 3; return { name: mName(x.m), sub: mSub(x.m), level: x.cond.n,
+          found: (x.cond.over ? overShort(x.cond.over) + '. ' : '') + (x.cond.n >= 3 ? plain(x.cond.text) : '') + (isOld(x.cond.t) ? ' This reading is ' + OLD_SAY + '.' : ''), next: lo ? OVER_NEXT : NEXT[x.cond.n] }; })
+      });
+      const said = $('report').querySelector('.rp-sample'), cover = $('report').querySelector('.br-cover'); if (said && cover) cover.prepend(said.cloneNode(true));   // the first page says sample too
+    }
     fileName = `ACE_${safeName(site.customer || name) || 'Site'}_Condition_Report_${isoDay()}`;
     shareText = `Machine condition report: ${name}, ${fmtDate(Date.now())}.\n` + (attn.length ? 'Needs attention:\n' + attn.map(x => `- ${mName(x.m)}: ${x.cond.over ? overShort(x.cond.over) : x.cond.label}`).join('\n') : 'Every machine checked is running normally.') +
       `\n${checked} of ${list.length} machines checked in the last 12 months.`;
@@ -917,7 +934,7 @@
     const worstPt = x => x.pts.filter(p => !ungradedOf(p.vib)).sort((a, b) => vibGrade(b.vib, x.m) - vibGrade(a.vib, x.m))[0] || null;
     const prevOf = (x, p) => { const ov = p ? pickNum(p.vib.overall, p.vib.value) : null, here = p ? readT(p.vib, x.it, run) : 0; return x.m && ov != null ? routeVibs(x.m, site).find(r => r.spotId === p.spotId && r.it !== x.it && r.run !== run && r.t < here) || null : null; };
     const countsHtml = countsBlock(counts) + actionList(flagged.map(x => { const p = worstPt(x), ov = p ? pickNum(p.vib.overall, p.vib.value) : null; return { name: x.name, n: x.n, over: x.ov, why: ov != null ? trendSay(ov, prevOf(x, p)) : '' }; }))
-      + (done ? levelKey([5, 4, 3, 2, 1].concat(nNC ? [0] : [])) : '');
+      + (done ? levelKey([5, 4, 3, 2, 1].concat(nNC ? [0] : []), true) : '');
     const vibSmall = x => ((x.st === 'NC' && !x.ov) || !x.shown.length ? '' : 'Vibration ' + x.shown.map(p => vibWords(p, x.m)).filter(Boolean).join(' · '));
     const table = items.length ? sec('Results', `<div class="rp-wrap"><table class="rp-table" id="runTable"><thead><tr><th>Machine</th><th>Type</th><th>Result</th><th>Time</th><th>Finding</th></tr></thead><tbody>
       ${items.map(x => { const small = [x.ov && x.st !== 'OK' ? 'Readings: ' + overSay(x.ov.spots) : '', x.st !== 'NC' && x.rd.length ? x.rd.map(([k, v]) => k + ' ' + v).join(' · ') : '', vibSmall(x)].filter(Boolean);
@@ -967,6 +984,18 @@
     if (!recs.length) recs.push('No action needed. Run the route again on its normal schedule.');
     $('report').innerHTML = head('PM Route Report', title, [['Customer', site.customer || name], ['Site', name], ['Run date', fmtDate(run.started || run.finished)], ['Walked by', run.by]]) +
       sec('Summary', summary + countsHtml) + notesSec() + table + detailOut + signoff(recs) + appx;
+    if (items.length && window.AceReportCover) {
+      const rank = x => x.n >= 3 ? x.n : 2.5, lead = flagged.slice().sort((a, b) => rank(b) - rank(a));
+      AceReportCover.render($('report'), {
+        title: 'PM Route Report', site: name, customer: site.customer, dateLabel: 'Date walked', date: fmtDate(run.started || run.finished), facts: [['Route', title], ['Walked by', run.by]], preparedBy: prepBy(), job: $('job').value.trim(),
+        ace: ACE, total: items.length, checked: done, period: 'on this run', counts, more: lead.length - 3, note: [t1 ? '' : 'This run is still open. Machines not reached yet show as not checked.', done ? CAVEAT : ''].filter(Boolean).join(' '),
+        say: { calm: 'Every machine checked on this run is GOOD or OKAY. Walk the route again on its normal schedule.', left: 'no check on this run', noneHead: 'No machine was checked on this run', none: 'The list inside shows each machine and the reason, where one was given.' },
+        first: lead.slice(0, 3).map(x => { const p = worstPt(x), ov = p ? pickNum(p.vib.overall, p.vib.value) : null, tr = ov != null ? trendSay(ov, prevOf(x, p)) : '', note = String(x.it.notes || '').trim();
+          return { name: x.name, sub: x.m ? mSub(x.m) : '', level: x.n, next: lo(x) ? OVER_NEXT : NEXT[x.n] || NEXT[3],
+            found: [x.ov ? overShort(x.ov) + '.' : '', note, !note && !x.ov && p && vibGrade(p.vib, x.m) >= 3 ? 'The vibration reading' + (p.pt ? ' at ' + p.spot : '') + ' is ' + LV(vibGrade(p.vib, x.m)).label + '.' : '', tr ? 'Vibration is ' + tr + '.' : ''].filter(Boolean).join(' ') }; })
+      });
+      const said = $('report').querySelector('.rp-sample'), cover = $('report').querySelector('.br-cover'); if (said && cover) cover.prepend(said.cloneNode(true));
+    }
     loadPhotos();
     fileName = `ACE_${safeName(site.customer || name) || 'Site'}_PM_Route_${safeName(title)}_${localDay(t0)}`;
     shareText = `PM route report: ${title}, ${name}, ${fmtDate(run.started || run.finished)}.\n${done} of ${items.length} checked. ` + [5, 4, 3, 2, 1].filter(n => counts[n]).map(n => `${counts[n]} ${LV(n).label}`).concat([`${nNC} not checked`]).join(', ') + '.' +
@@ -1063,6 +1092,9 @@
     }
     $('notes').value = readNotes()[ctx.key] || '';
     $('job').value = readJobs()[ctx.key] || '';
+    if ($('dataSec')) $('report').insertAdjacentHTML('beforeend', `<p class="rp-end">${esc(ACE.company)} · ${esc(ACE.phone)} · ${esc(ACE.web)}</p>`);   // a real last line: an iPhone leaves the page footer out
+    if (window.AceReportCover) AceReportCover.label($('report'));
+    if (/iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) $('help').textContent = 'Tap Print, then the Share button in the preview, then Save to Files or Mail.';
     paintNotes(); paintJob();
     if ($('notes').value.trim() || $('job').value.trim()) $('notesCard').open = true;   // what will print is never hidden away
     drawCharts();

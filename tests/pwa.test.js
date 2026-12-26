@@ -357,8 +357,8 @@ test('manifest is valid and every icon exists', () => {
   assert.equal(mf.start_url, './');
   assert.equal(mf.scope, './');
   assert.equal(mf.display, 'standalone');
-  assert.equal(mf.theme_color, '#BF1E2E');
-  assert.equal(mf.background_color, '#F3F3F4');
+  assert.equal(mf.theme_color, '#201D1D');   // the start screen is dark, so it does not flash white
+  assert.equal(mf.background_color, '#201D1D');
   const icons = [...mf.icons, ...mf.shortcuts.flatMap(s => s.icons || [])];
   for (const ic of icons) assert.ok(fs.existsSync(path.join(SITE, 'app', ic.src)), 'icon exists: ' + ic.src);
   assert.ok(mf.icons.some(i => i.sizes === '192x192') && mf.icons.some(i => i.sizes === '512x512'));

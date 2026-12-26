@@ -1,0 +1,44 @@
+/* Report cover. Always paper: dark ink on white in light and dark mode. Load after the report page's own <style>. */
+.br-cover { --k: #1F1F1F; --k2: #4D4D4D; --hair: #C9CACD; --red: #BF1E2E; color: var(--k); font: 10.5pt/1.4 Arial, Helvetica, sans-serif; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--hair); }
+.br-cover h1, .br-cover h2, .br-cover h3, .br-cover p, .br-cover ul, .br-cover ol, .br-cover dl, .br-cover dd { margin: 0; padding: 0; list-style: none; }
+.br-cover-top { display: flex; flex-direction: column; gap: 14px; }
+.br-cover-top img { width: 1.9in; height: auto; display: block; flex: none; }
+.br-cover-wave { display: block; width: 100%; height: 26px; margin: 14px 0 16px; } .br-cover-wave path { fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+.br-cover-wave .g1 { stroke: #58585A; } .br-cover-wave .g2 { stroke: #A9AAAD; } .br-cover-wave .r { stroke: var(--red); }
+.paper .br-cover h1 { font-size: 25pt; line-height: 1.12; letter-spacing: -.01em; color: var(--k); font-weight: 700; }
+.br-cover-site { font-size: 16pt; line-height: 1.25; color: var(--red); font-weight: 700; margin-top: 4px !important; }
+.br-cover-facts { display: flex; flex-wrap: wrap; gap: 10px 34px; }
+.br-cover-facts dt { font-size: 9pt; color: var(--k2); } .br-cover-facts dd { font-weight: 700; font-size: 11pt; }
+.paper .br-cover h2 { font-size: 14pt; line-height: 1.25; color: var(--k); font-weight: 700; margin: 26px 0 10px; }
+.br-cover h2 small { font-size: 10.5pt; font-weight: 400; color: var(--k2); margin-left: 6px; }
+/* counts: shape, number, word. The word and shape carry the level; color only helps. */
+.br-cover-counts { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1.5px solid var(--k); border-bottom: 1px solid var(--hair); }
+.br-cover-counts li { display: grid; grid-template-columns: 26px auto; justify-content: start; align-items: center; gap: 2px 8px; padding: 12px 4px 11px; }
+.br-cover-counts svg { color: var(--c); } .br-cover-counts b { font-size: 21pt; line-height: 1; font-variant-numeric: tabular-nums; }
+.br-cover-counts span { grid-column: 1 / -1; font-size: 9pt; font-weight: 700; white-space: nowrap; }
+.br-cover-counts .none { color: #6B6D70; } .br-cover-counts .none b { font-weight: 400; } .br-cover-counts .none svg { opacity: .45; } .br-cover-counts .none span { font-weight: 400; }
+.br-cover .br-lv5 { --c: #BF1E2E; } .br-cover .br-lv4 { --c: #C64500; } .br-cover .br-lv3 { --c: #B27B00; } .br-cover .br-lv2 { --c: #5E8F22; } .br-cover .br-lv1 { --c: #2E7D32; } .br-cover .br-lv0 { --c: #6B6D70; }
+.br-cover-first { border-top: 1.5px solid var(--k); }
+.br-cover-first li { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 14px; padding: 13px 0 13px; border-bottom: 1px solid var(--hair); break-inside: avoid; }
+.br-cover-lv { text-align: center; } .br-cover-lv svg { display: block; margin: 1px auto 5px; color: var(--c); } .br-cover-lv span { font-size: 9.5pt; font-weight: 700; white-space: nowrap; }
+.paper .br-cover h3 { font-size: 13pt; line-height: 1.25; color: var(--k); }
+.br-cover-what .sub { color: var(--k2); font-size: 10pt; } .br-cover-what .found { margin-top: 5px; } .br-cover-what .next { margin-top: 3px; }
+.br-cover .tel { white-space: nowrap; }
+.br-cover-calm { border-top: 1.5px solid var(--k); padding-top: 12px !important; } .br-cover-more { margin-top: 10px !important; font-weight: 700; }
+.br-cover-note { margin-top: 14px !important; color: var(--k2); font-size: 9pt; }
+/* the report's own heading follows the cover: the logo is already on the cover and in the running header */
+.br-cover ~ .rp-head img { display: none; } .br-cover ~ .rp-head .t { text-align: left; }
+@media (min-width: 560px) { .br-cover-top { flex-direction: row; align-items: center; justify-content: space-between; text-align: right; } .br-cover-counts { grid-template-columns: repeat(6, 1fr); } .paper .br-cover h1 { font-size: 27pt; } .br-cover-site { font-size: 17pt; } }
+@media print {
+  /* exactly one page: the report under it starts on page 2 */
+  .br-cover { break-after: page; break-inside: avoid; border: 0; margin: 0; padding: 0; }
+  .br-cover-counts { grid-template-columns: repeat(6, 1fr); } .paper .br-cover h1 { font-size: 27pt; } .br-cover-site { font-size: 17pt; }
+  .br-cover-top { flex-direction: row; align-items: center; justify-content: space-between; text-align: right; }
+  .br-cover-facts { gap: 8px 20px; }
+  .br-cover-what .found, .br-cover-what .next { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .paper .br-cover h2 { margin: 20px 0 8px; } .br-cover-first li { padding: 10px 0; } .br-cover-counts li { padding: 9px 4px 8px; }
+  .paper .br-cover.tight h2 { margin: 15px 0 7px; } .br-cover.tight li { padding-top: 8px; padding-bottom: 8px; } .br-cover.tight .found, .br-cover.tight .next { font-size: 9.5pt; margin-top: 2px; }
+  .br-cover.tight .br-cover-wave { margin: 8px 0 10px; } .br-cover.tight .br-cover-site { font-size: 14pt; } .br-cover.tight .br-cover-note { margin-top: 6px !important; font-size: 8.5pt; } .br-cover.tight .br-cover-more { margin-top: 7px !important; }
+  .br-cover-what h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .paper .br-cover ~ .rp-head h1 { font-size: 15pt; }
+}

@@ -2,6 +2,7 @@
  *
  *   make({ kind, rpm, hp, level, sr, seconds, seed, twoX, knock, mode })  -> sig, the same shape the capture's listen() gives back
  *   forMachine(machine, spot, { site, mode, sr, seconds, take, visit })   -> sig that fits the sample plant's own story, or null off it
+ *   ready(machine, spot, { site, mode })                                  makes that one ahead of START, a moment after the screen opens
  *   stream(sig, onChunk, { realtime, chunk, onProgress })                 -> { done: Promise<rec>, cancel() }, chunks at a sensor's pace
  *   listen(sig, tick, onChunk, ctl)                                       -> Promise<rec>, stands in for the page's own listen()
  *   sensorPlugged()                                                       -> Promise<bool>, true when an input named like the USB sensor is there
@@ -277,6 +278,11 @@
   }
   // Keeps a value a few percent off a grade line, so the made-up reading lands on the side the story is on.
   function clear(v, cuts) { if (cuts) for (const c of cuts) { if (v >= c && v < c * 1.012) return c * 1.012; if (v < c && v > c * 0.988) return c * 0.988; } return v; }
+  // The last reading made is kept: the same machine, spot and history give the same samples. ready() makes it while the person looks at
+  // the START screen, so START answers at once.
+  let lastKey = '', lastSig = null, readyT = 0;
+  function kept(o) { const k = JSON.stringify([o, root.AceVib ? 1 : 0]); if (k !== lastKey) { lastSig = make(o); lastKey = k; } return Object.assign({}, lastSig); }
+  function ready(m, spot, o) { clearTimeout(readyT); if (m && onSample(m, o && o.site)) readyT = setTimeout(() => { try { forMachine(m, spot, o); } catch (e) { /* START makes it then */ } }, 450); }
   function forMachine(m, spot, o) {
     o = o || {}; if (!m || !onSample(m, o.site)) return null;   // never on a real site
     const spots = Array.isArray(m.spots) ? m.spots : [], sp = spot && typeof spot === 'object' ? spot : spots.find(s => s.id === spot) || spots[0] || { id: 'main', name: 'Motor' };
@@ -287,9 +293,9 @@
     if (!KINDS.includes(kind)) kind = val < (cuts ? cuts[1] : 0.07) ? 'healthy' : m.type === 'belt_fan' ? 'belt' : was.r2 > 1.5 ? 'misalign' : CLASS(m.type) === 'fan' ? 'unbalance' : 'loose';
     const f = Number(m.rpm) / 60, base = { kind, rpm: m.rpm, hz: Math.abs(was.hz / f - 1) < 0.04 ? was.hz : 0, hp: m.hp, type: m.type, sr: o.sr, seconds: o.seconds, mode, seed: [key, sp.id, kind, o.visit == null ? '' : o.visit, o.take || SALT[key + ':' + sp.id] || 0].join(':'), spotRole: i > 0 ? 'driven' : 'motor' };
     const tag = { machineId: m.id, spotId: sp.id };
-    if (mode === 'mic') return Object.assign(make(Object.assign(base, { like: sp.base || null, level: o.level || (kind === 'healthy' ? 1 : kind === 'bearing' ? 3 : null) })), tag);
+    if (mode === 'mic') return Object.assign(kept(Object.assign(base, { like: sp.base || null, level: o.level || (kind === 'healthy' ? 1 : kind === 'bearing' ? 3 : null) })), tag);
     const level = Number(o.level) > 0 ? o.level : val ? clear(val, cuts) : (FRESH[key] || [])[i] || 0.026;
-    return Object.assign(make(Object.assign(base, { level, twoX: was.r2, knock: knocks ? was.knock : 0, race: knocks ? 'outer' : 'inner' })), tag);
+    return Object.assign(kept(Object.assign(base, { level, twoX: was.r2, knock: knocks ? was.knock : 0, race: knocks ? 'outer' : 'inner' })), tag);
   }
 
   // ---------- playing it ----------
@@ -333,5 +339,5 @@
     return md.enumerateDevices().then(l => l.some(d => d.kind === 'audioinput' && /digiducer|333d|usb.*(audio|sensor|accel)/i.test(d.label || '')), () => false);
   }
 
-  return { make, forMachine, stream, listen, sensorPlugged, KINDS, ABOUT, STORY, onSample, sample: true };
+  return { make, forMachine, ready, stream, listen, sensorPlugged, KINDS, ABOUT, STORY, onSample, sample: true };
 });

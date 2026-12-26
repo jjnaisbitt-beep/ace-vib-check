@@ -371,10 +371,11 @@
       if (!IDB) return Promise.reject(new Error('No IndexedDB'));
       return dbp || (dbp = new Promise((res, rej) => { const r = IDB.open('ace-reliability-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); }; r.onerror = () => { dbp = null; rej(r.error); }; }));
     }
-    const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', mode), st = t.objectStore('files'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('stopped')); }));
+    // A write is sealed at once (commit), not a turn later: a page that closes right after a reading still keeps the recording.
+    const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', mode), st = t.objectStore('files'), r = fn(st); if (mode === 'readwrite' && t.commit) try { t.commit(); } catch (e) { /* it seals itself */ } t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('stopped')); }));
     // Read, change and write one entry in one go, so two tabs can't undo each other.
     const change = (k, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'), st = t.objectStore('files'), r = st.get(k); let out, err = null; r.onsuccess = () => { try { out = fn(r.result); if (out != null) st.put(out, k); } catch (e) { err = e; try { t.abort(); } catch (x) {} } }; t.oncomplete = () => err ? rej(err) : res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(err || t.error || new Error('stopped')); }));
-    return { put: (k, v) => tx('readwrite', st => st.put(v, k)), get: k => tx('readonly', st => st.get(k)), del: k => tx('readwrite', st => st.delete(k)), keys: () => tx('readonly', st => st.getAllKeys()), change, ok: !!IDB };
+    return { put: (k, v) => tx('readwrite', st => st.put(v, k)), get: k => tx('readonly', st => st.get(k)), del: k => tx('readwrite', st => st.delete(k)), keys: () => tx('readonly', st => st.getAllKeys()), change, open: () => db().then(() => true, () => false), ok: !!IDB };
   })();
 
   // ---- small helpers shared by pages ----

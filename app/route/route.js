@@ -480,7 +480,7 @@
     const c = S.condition({ log: (m.log || []).filter(e => e && e.tool !== 'route') });
     if (!(c.n >= 3)) return '';
     const said = String(c.text || '').replace(/\s+/g, ' ').trim();
-    return `<details class="rt-cond"><summary><span class="grow"><span class="t">${esc(S.TOOL_NAMES[c.tool] || 'Another Ace tool')}, ${esc(S.ago(c.t))}:</span> ${U.level(c)}</span></summary>${said ? `<div class="hint">${esc(said.length > 220 ? said.slice(0, 217) + '...' : said)}</div>` : ''}</details>`;
+    return `<details class="rt-cond"><summary><span class="grow">${U.level(c)} <span class="t">${esc(S.TOOL_NAMES[c.tool] || 'Another Ace tool')}, ${esc(S.ago(c.t))}</span></span></summary>${said ? `<div class="hint">${esc(said.length > 220 ? said.slice(0, 217) + '...' : said)}</div>` : ''}</details>`;
   }
   function miniCounts(run) {
     const n = counts(run);
@@ -1021,10 +1021,10 @@
         <section class="rt-review"><h1 class="sr">${esc(run.name)}</h1>${c6Html(n5)}${notes}
           ${short.length ? `<p class="sr" data-spots-left>Spots not recorded: ${short.map(x => `${esc(mName(x.m))} (${x.l.missing.map(sp => esc(sp.name)).join(', ')})`).join('; ')}.</p>` : ''}
           ${todo.length ? `<p class="sr">${todo.length} machine${todo.length > 1 ? 's have' : ' has'} no status yet. Finishing lists ${todo.length > 1 ? 'them' : 'it'} as not checked.</p>` : ''}
-          <div class="rt-section-head"><h2>Still to do (${short.length + todo.length})</h2>${todo.length || short.length ? `<button class="btn btn-sm btn-ghost" data-act="goto" data-id="${esc((short[0] ? short[0].m : todo[0]).id)}">Walk them</button>` : ''}</div>
-          ${todoRows.length ? `<ul class="list">${todoRows.join('')}${more}</ul>` : '<p class="muted rt-none">Every machine has a status.</p>'}
-          <div class="rt-section-head"><h2>Flagged (${flagRows.length})</h2></div>
-          ${flagRows.length ? `<ul class="list">${flagRows.map(flagRow).join('')}</ul>` : '<p class="muted rt-none">Nothing flagged so far.</p>'}
+          <div class="rt-rcols"><div class="rt-rcol"><div class="rt-section-head"><h2>Still to do (${short.length + todo.length})</h2>${todo.length || short.length ? `<button class="btn btn-sm btn-ghost" data-act="goto" data-id="${esc((short[0] ? short[0].m : todo[0]).id)}">Walk them</button>` : ''}</div>
+          ${todoRows.length ? `<ul class="list">${todoRows.join('')}${more}</ul>` : '<p class="muted rt-none">Every machine has a status.</p>'}</div>
+          <div class="rt-rcol"><div class="rt-section-head"><h2>Flagged (${flagRows.length})</h2></div>
+          ${flagRows.length ? `<ul class="list">${flagRows.map(flagRow).join('')}</ul>` : '<p class="muted rt-none">Nothing flagged so far.</p>'}</div></div>
           <details class="rt-sumbox"${run.summary ? ' open' : ''}><summary class="btn btn-block">${run.summary ? 'Route summary' : 'Add a route summary'}</summary>
             <div class="field"><label for="rtName">Route name</label><input id="rtName" data-run="name" value="${esc(run.name || '')}" autocomplete="off"></div>
             <div class="field"><label for="rtSummary">Route summary</label><textarea id="rtSummary" data-run="summary" placeholder="A short summary of the route">${esc(run.summary || '')}</textarea></div></details>
@@ -1172,10 +1172,13 @@
   function listSheet(run) {
     const s = site();
     const draw = () => {
-      const list = walkList(s, run).filter(m => { const x = (item(run, m.id) || {}).status || ''; return st.filter === 'all' || (st.filter === 'todo' ? !x : (RANK[x] > 0 || x === 'NC')); });
-      sh.querySelector('[data-l]').innerHTML = list.map(m => `<li><button class="item" data-go="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><small>${metaLine(m)}</small></span>${stTag((item(run, m.id) || {}).status)}</button></li>`).join('')
+      // In walk order, numbered; the machine the walk is on is marked; a done machine shows the same word as its segment.
+      const all = walkList(s, run), list = all.filter(m => { const x = (item(run, m.id) || {}).status || ''; return st.filter === 'all' || (st.filter === 'todo' ? !x : (RANK[x] > 0 || x === 'NC')); });
+      sh.querySelector('[data-l]').innerHTML = list.map(m => { const it = item(run, m.id), g = grade5(it, m), here = m.id === st.mId;
+        return `<li><button class="item rt-lrow${here ? ' here' : ''}" data-go="${esc(m.id)}"${here ? ' aria-current="true"' : ''}><span class="num">${all.indexOf(m) + 1}</span><span class="grow"><b>${esc(m.name)}</b><small>${here ? '<span class="rt-here">You are here</span> · ' : ''}${metaLine(m)}</small></span>${g != null && g > 0 ? U.level(g) : stTag((it || {}).status)}</button></li>`; }).join('')
         || `<li><p class="empty">${st.filter === 'todo' ? 'Everything is done.' : 'Nothing flagged.'}</p></li>`;
       sh.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.filter)));
+      const cur = sh.querySelector('.rt-lrow.here'); if (cur && cur.parentNode && cur.parentNode.offsetTop > 300) { try { cur.scrollIntoView({ block: 'center' }); } catch (e) { /* old browsers */ } }
       sh.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
         const from = st.mId && S.machine(st.mId), left = from && from.id !== b.dataset.go ? leftSay(run, from) : '';
         U.close(); setAfter(run, null); st.mId = b.dataset.go; st.spot = null; st.step = null; render(); window.scrollTo(0, 0); if (left) toast(left, 4000); });

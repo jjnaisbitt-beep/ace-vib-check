@@ -273,6 +273,11 @@ button.fact { cursor: pointer; min-height: 40px; position: relative; } button.fa
 .ace-enter { animation: ace-enter var(--dur-screen) var(--ease-out) both; }
 @keyframes ace-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+/* while a reading records (body.ace-rec), the tabs step aside: one tap can't leave a reading half done, and the live view gets the room */
+body.ace-rec .ace-nav { display: none; }
+body.ace-rec.ace-app { padding-bottom: calc(env(safe-area-inset-bottom) + 12px); }
+@media (min-width: 900px) { body.ace-rec .ace-nav { display: grid; pointer-events: none; opacity: .35; } body.ace-rec.ace-app { padding-bottom: 24px; } }
+
 /* people who ask for less motion get none */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

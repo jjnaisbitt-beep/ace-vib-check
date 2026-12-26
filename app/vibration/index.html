@@ -111,6 +111,7 @@ details.whybox{margin:0 0 var(--s2)}details.whybox summary{display:inline-flex;a
 details.whybox summary::-webkit-details-marker{display:none}details.whybox summary .i{width:16px;height:16px;transition:transform var(--dur-ui) var(--ease-out)}details.whybox[open] summary .i{transform:rotate(180deg)}
 details.whybox>div{padding:4px 2px 6px}
 .acts{margin:var(--s4) 0 0}.acts>.big{margin:0 0 var(--s2)}.acts .btnrow{margin:0 0 var(--s2)}.acts .btnrow .plain{margin:0;min-height:52px}
+@media (max-width:380px){.acts .btnrow .plain{font-size:var(--t-sm)}}
 .acts .quiet{display:flex;justify-content:center;gap:var(--s5);flex-wrap:wrap}
 .acts .quiet .plain,.quiet .plain{width:auto;min-height:var(--tap);border:0;background:none;color:var(--accent-ink);font:700 var(--t-md) var(--font);margin:0;padding:0 8px}
 #rAct{margin-top:var(--s4)}
@@ -174,6 +175,12 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   #res>.resL{grid-column:1}#res>.resR{grid-column:2;position:sticky;top:calc(var(--header-h) + 16px)}
 }
 #res>.resL,#res>.resR{min-width:0}
+/* tablet portrait: room to spare, so the three steps sit under the chips (as in landscape) and the spot chips grow for a gloved thumb */
+@media (min-width:700px) and (orientation:portrait) and (min-height:900px){
+  #check>#howSide{display:block;margin-top:var(--s5);padding:var(--s4) var(--s5);border-radius:var(--radius);background:var(--surface);border:1px solid var(--line)}
+  #check>#howSide .howlist{margin:var(--s2) 0 0}#check>#howSide .howlist li{font-size:var(--t-md)}
+  .spotchips .chip{min-height:60px;font-size:var(--t-lg);padding:0 22px 0 16px}.spotchips .chip.add{width:60px}
+  .mhead h1,#vib .mhead h1{font-size:var(--t-3xl)}.mhead .sub{font-size:var(--t-md)}}
 /* short phones (360x740 and under): tighten the top so START and its note clear the nav */
 @media (max-height:760px){:root{--go-size:clamp(168px,min(56vw,28vh),240px)}#check.busy>.topbar{display:none}#live .acevl-wbox{height:84px}#live .acevl-sp{height:116px}
   .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
@@ -814,7 +821,7 @@ function stashPhotos(m){ let moved = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cur = null, spot = null, last = null;
 
-function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach(s => { const el = $(s), was = el.hidden; el.hidden = s !== id;
+function show(id){ if(id !== 'check') document.body.classList.remove('ace-rec'); ['home','add','check','res','set','edit','sum','ovr'].forEach(s => { const el = $(s), was = el.hidden; el.hidden = s !== id;
     if(s === id && was && el.classList){ el.classList.remove('ace-enter'); void el.offsetWidth; el.classList.add('ace-enter'); } });   // a screen fades in
   $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
 // A short buzz where the phone allows it (Android; iPhones ignore it).
@@ -1041,7 +1048,7 @@ function liveStart(o){ closeHow(); liveStop(); $('how').hidden = true; $('live')
   try{ live = window.AceVibLive ? AceVibLive.create($('live'), o) : null; }catch(e){ live = null; }
   if(live && $('live').scrollIntoView) try{ $('live').scrollIntoView({ block:'nearest' }); }catch(e){}
   return live; }
-function liveStop(){ liveHold = false; if(!busy) $('check').classList.remove('busy');
+function liveStop(){ liveHold = false; if(!busy){ $('check').classList.remove('busy'); document.body.classList.remove('ace-rec'); }
   if(live){ try{ live.destroy(); }catch(e){} live = null; } $('live').hidden = true; $('how').hidden = false; }
 // The live view sees every chunk. In sensor mode it also gets the channel check: the Digiducer sends the same signal on two
 // channels, one 1.99 times the other (AceVib.pickChannel). Two channels in that ratio are the sensor, whatever the input's
@@ -1060,8 +1067,8 @@ function liveFeed(lv, mode, label){ const chk = { a:[], b:[], n:0, done:mode !==
     else if(phoneMic(lbl)) try{ lv.setInput(lbl); }catch(e){ /* only words on the live view */ } }; }
 // The seconds left show once, in the live panel; the ring on START fills as it goes (START is hidden while the screen is locked).
 function countdown(b, lv){ return p => { b.style.setProperty('--p', Math.round(p * 100)); if(lv) lv.progress(p); }; }
-function lockCheck(ctl){ busy = { ctl, m:cur, sp:spot }; $('check').classList.add('busy'); window.scrollTo(0, 0); $('spotForm').hidden = true; $('goBtn').disabled = true; $('sampleBtn').disabled = true; return busy; }
-function unlockCheck(){ const b = busy; busy = null; if(!liveHold) $('check').classList.remove('busy'); if(b){ cur = S.machine(b.m.id) || b.m; ensureSpots(cur); spot = cur.spots.find(x => x.id === b.sp.id) || b.sp; } return b; }
+function lockCheck(ctl){ busy = { ctl, m:cur, sp:spot }; $('check').classList.add('busy'); document.body.classList.add('ace-rec'); window.scrollTo(0, 0); $('spotForm').hidden = true; $('goBtn').disabled = true; $('sampleBtn').disabled = true; return busy; }
+function unlockCheck(){ const b = busy; busy = null; if(!liveHold){ $('check').classList.remove('busy'); document.body.classList.remove('ace-rec'); } if(b){ cur = S.machine(b.m.id) || b.m; ensureSpots(cur); spot = cur.spots.find(x => x.id === b.sp.id) || b.sp; } return b; }
 function stopReading(){ if(!busy) return; const c = busy.ctl; if(!c) return; c.stopped = true; if(c.cancel) c.cancel(); }
 $('goBtn').onclick = async () => {
   if(busy) return;

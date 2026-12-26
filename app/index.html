@@ -108,6 +108,13 @@
   .cards .item .grow b { font-size: 1.02rem; font-weight: 750; }
   .cards .chev { width: 18px; height: 18px; }
   .att .item { align-items: flex-start; }
+  .mico { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--ink-2);
+    background: var(--surface-2); border: 1px solid var(--line); }
+  .mico svg { display: block; }
+  .mico.l5 { color: var(--lv5-ink, var(--alert-ink)); background: color-mix(in srgb, var(--lv5) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv5) 35%, var(--line)); }
+  .mico.l4 { color: var(--lv4-ink, var(--lv4)); background: color-mix(in srgb, var(--lv4) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv4) 35%, var(--line)); }
+  .mico.l3 { color: var(--lv3-ink, var(--watch-ink)); background: color-mix(in srgb, var(--lv3) 14%, var(--surface)); border-color: color-mix(in srgb, var(--lv3) 35%, var(--line)); }
+  .mico.l0 { border-style: dashed; }
   .att .find { display: block; color: var(--ink-2); font-size: .9rem; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #machUl .over { display: block; color: var(--alert-ink); font-weight: 700; margin-top: 2px; }
   .att .meta, .recent .meta { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
@@ -288,7 +295,12 @@
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE' };
   const overSay = c => 'Readings say ' + c.over.label;
   const overWhy = c => overSay(c) + '. ' + (c.over.status === 'NC' ? 'Marked not checked on the PM route.' : 'The tech marked it ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route.');
-  const machineSub = m => [m.tag, typeLabel(m.type), m.location].filter(Boolean).map(esc).join(' · ');
+  // Machine type picture from the shared icon set (shared/icons.js), tinted by level; nothing when the set isn't there.
+  function mIcon(m, n) {
+    try { const I = window.AceIcons; if (!I || typeof I.machine !== 'function') return ''; return `<span class="mico l${n || 0}" role="img" aria-label="${esc(typeLabel(m.type))}" title="${esc(typeLabel(m.type))}">${I.machine(m.type || 'motor', { size: 30 })}</span>`; }
+    catch (e) { return ''; }
+  }
+  const machineSub = m => [m.tag, window.AceIcons ? '' : typeLabel(m.type), m.location].filter(Boolean).map(esc).join(' · ');
 
   // ---------- render ----------
   function render() {
@@ -429,7 +441,7 @@
       h += '<ul class="list cards att" id="attUl">' + need.slice(0, 8).map(x => {
         const m = x.machine, c = x.cond;
         return `<li class="s${Math.max(c.n, c.over ? c.over.n : 0)}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-          <span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
+          ${mIcon(m, Math.max(c.n, c.over ? c.over.n : 0))}<span class="grow"><b>${esc(m.name)}</b>${c.over && c.n < 3 ? `<span class="find">${esc(overWhy(c))}</span>` : c.text ? `<span class="find">${esc(c.text)}</span>` : ''}<span class="meta">${esc(S.TOOL_NAMES[c.tool] || '')}${c.tool ? ' · ' : ''}${when(c.t)}</span></span>
           <span class="right">${UI.level(c)}</span></a></li>`;
       }).join('') + '</ul>';
       if (need.length > 8) h += `<button class="btn btn-ghost btn-block" type="button" id="attMore">See all ${need.length}</button>`;
@@ -480,7 +492,7 @@
     if (!rows.length) { $('machList').innerHTML = `<div class="empty">No machines match. <button class="btn btn-sm btn-ghost" type="button" id="clearF">Show all</button></div>`; $('clearF').onclick = () => { filter = 'all'; query = ''; $('q').value = ''; renderFilters(site); renderMachines(site); }; return; }
     $('machList').innerHTML = `<p class="muted small" style="margin:0 2px 8px">${rows.length} of ${site.machines.length}</p><ul class="list cards" id="machUl">` + rows.map(({ machine: m, cond: c }) =>
       `<li class="s${c.n}"><a class="item" href="${UI.machineUrl(m.id)}" data-id="${esc(m.id)}">
-        <span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
+        ${mIcon(m, c.n)}<span class="grow"><b>${esc(m.name)}</b><small>${machineSub(m)}</small>${c.over ? `<small class="over">${esc(overSay(c))}</small>` : ''}</span>
         <span class="right">${UI.level(c)}<small>${c.t ? when(c.t) : (isOverdue(m) ? 'overdue' : 'not checked')}</small></span></a></li>`).join('') + '</ul>';
   }
 

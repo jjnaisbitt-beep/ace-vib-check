@@ -461,5 +461,14 @@
 
   window.AceSettings = { fill, eraseAll, blobKeys, collectFiles, restoreFiles };
   fill(); showUsage(); paintFull();
+  // Photos go in the backup by default when there are some and the file stays a sensible size (a quick backup shouldn't leave them behind).
+  (async () => {
+    try {
+      const keys = blobKeys(S.get()).slice(0, 300); let n = 0, bytes = 0;
+      for (const k of keys) { const b = await S.blobs.get(k); if (b) { n++; bytes += typeof b === 'string' ? b.length : (b.size || 0); } }
+      if (n && bytes < 40 * 1048576 && !$('withPhotos').checked && !$('withPhotos').dataset.touched) { $('withPhotos').checked = true; $('withPhotos').dispatchEvent(new Event('change')); }
+    } catch (e) { /* no picture store: leave it unticked */ }
+  })();
+  $('withPhotos').addEventListener('input', () => { $('withPhotos').dataset.touched = '1'; });
 })();
 </script></body></html>

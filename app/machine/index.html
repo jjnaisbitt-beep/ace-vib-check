@@ -12,6 +12,7 @@
   .finding { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
   .finding p { flex: 1 1 200px; margin: 0; color: var(--ink-2); }
   .finding small { display: block; color: var(--muted); margin-top: 2px; }
+  .finding .over { display: inline-block; font-weight: 800; align-self: center; }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .acts .btn { min-height: 56px; justify-content: flex-start; padding: 0 14px; }
   .acts .btn svg { width: 22px; height: 22px; color: var(--ace-red); flex: none; }
@@ -62,6 +63,8 @@
 </head>
 <body><main class="ace-main" id="main"><p class="muted">Loading machine...</p></main>
 <script src="../shared/store.js"></script>
+<script src="../route/vib.js"></script>
+<script src="../shared/route-grade.js"></script>
 <script src="../shared/shell.js" data-page="machine" data-title="Machine"></script>
 <script>
 (function () {
@@ -102,6 +105,10 @@
     (window.__aceNav || (u => location.assign(u)))('../');
   });
 
+  // Send to Ace: WATCH IT and worse, or a status that holds a FIX SOON or CALL ACE reading down (condition's over).
+  const needsAce = c => c.n >= 3 || !!c.over;
+  const overSpots = ov => { const at = [...new Set((ov.spots || []).filter(x => x.n === ov.n && x.name && x.name !== 'Machine').map(x => x.name))]; return ov.label + (at.length ? ' at ' + at.join(', ') : ''); };
+  const overLine = c => (c.over.status === 'NC' ? 'Not checked on the PM route' : 'Tech marked ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route') + '; readings say ' + overSpots(c.over) + '.';
   function render() {
     const { machine: m, site } = S.find(id);
     if (!m) {
@@ -112,17 +119,19 @@
       return;
     }
     document.title = m.name + ' | Ace Reliability';
-    const c = S.condition(m), fx = lastFixed(m);
-    const lead = c.n >= 3 && c.text ? esc(c.text) : c.n ? (c.text ? esc(c.text) : 'Latest reading looks fine.')
+    const c = S.condition(m), fx = lastFixed(m), need = needsAce(c);
+    // A status the tech tapped (or Not checked) held a FIX SOON or CALL ACE reading down: say what the readings say, never "fine".
+    const lead = c.over && c.n < 3 ? esc(overLine(c))
+      : c.n >= 3 && c.text ? esc(c.text) : c.n ? (c.text ? esc(c.text) : 'Latest reading looks fine.')
       : fx ? 'Marked fixed. The next check sets its condition.' : 'No readings yet. Run a vibration check or mark it on your PM route.';
-    const aceBox = c.n >= 3 ? `<div class="acebox" id="aceBox">
+    const aceBox = need ? `<div class="acebox" id="aceBox">
           <div class="row"><a class="btn btn-primary" id="mailOne" href="#">${ic('mail')}Send to Ace</a>${c.n >= 4 ? `<a class="btn" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>` : ''}</div>
           <button class="btn btn-block" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button></div>` : '';
     main.innerHTML = `
       <section class="card mhead c${c.n}" id="head">
         <h1 id="mName">${esc(m.name)}</h1>
         <p class="sub">${[typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site)].filter(Boolean).map(esc).join(' · ')}</p>
-        <div class="finding">${UI.level(c)}<p>${lead}${c.t ? `<small>${esc(S.TOOL_NAMES[c.tool] || '')} · ${esc(S.ago(c.t))}</small>` : fx ? `<small>${esc(S.ago(fx.t))}</small>` : ''}</p></div>
+        <div class="finding">${UI.level(c)}${c.over ? `<span class="over" id="overSay">readings say ${esc(c.over.label)}</span>` : ''}<p>${lead}${c.t ? `<small>${esc(S.TOOL_NAMES[c.tool] || '')} · ${esc(S.ago(c.t))}</small>` : fx ? `<small>${esc(S.ago(fx.t))}</small>` : ''}</p></div>
         ${aceBox}
       </section>
 
@@ -156,7 +165,7 @@
         </form></section>
 
       <section class="card" aria-labelledby="mH"><div class="sec-head"><h2 id="mH">Manage</h2></div>
-        <div class="stack">${c.n >= 3 ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Share with Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
+        <div class="stack">${need ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Share with Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
         <button class="btn btn-block btn-ghost danger" type="button" id="delBtn">Delete this machine</button></div></section>`;
     renderTimeline(m); renderSpots(m); renderRouteTrends(m, site); renderCost(m); paintMail(m, site, c); wire(m);
   }
@@ -313,18 +322,24 @@
       `${m.name}${m.tag ? ' (tag ' + m.tag + ')' : ''}`, `${typeLabel(m.type)} at ${S.siteLabel(site)}${site.customer ? ', ' + site.customer : ''}${m.location ? ', ' + m.location : ''}`,
       [m.hp ? m.hp + ' HP' : '', m.rpm ? m.rpm + ' RPM' : '', m.volts ? m.volts + ' V' : ''].filter(Boolean).join(', '),
       '', `Condition: ${c.label}${c.text ? '. ' + String(c.text).replace(/\s+/g, ' ') : ''}${c.t ? ' (' + (S.TOOL_NAMES[c.tool] || '') + ', ' + S.ago(c.t) + ')' : ''}`];
+    if (c.over) L.push(overLine(c));
     if (recent.length) { L.push('', 'Recent history:'); recent.forEach(e => L.push(`- ${new Date(e.t).toLocaleDateString()} ${e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || ''}: ${S.LEVELS[e.level] ? S.LEVELS[e.level].label + '. ' : ROUTE_WORD[e.status] ? ROUTE_WORD[e.status] + '. ' : ''}${String(e.text).replace(/\s+/g, ' ').slice(0, 140)}${photoKey(e) ? ' (photo on the phone)' : ''}`)); }
     const photos = m.log.filter(e => photoKey(e) && !e.text).length;
     if (photos) L.push('', `${photos} more ${photos === 1 ? 'photo' : 'photos'} on the phone. Ask me and I'll send ${photos === 1 ? 'it' : 'them'}.`);
     if (m.notes) L.push('', 'Notes: ' + String(m.notes).replace(/\s+/g, ' ').slice(0, 300));
     L.push('', 'Thanks,'); [st.who, st.company, st.phone].filter(Boolean).forEach(x => L.push(x));
     let body = L.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\r\n'); if (body.length > 1800) body = body.slice(0, 1790) + '...';
-    const subject = c.n >= 3 ? `${m.name}: ${c.label}` : `${m.name}: condition update`;
+    const subject = c.n >= 3 ? `${m.name}: ${c.label}` : c.over ? `${m.name}: readings say ${c.over.label}` : `${m.name}: condition update`;
     document.getElementById('mailOne').href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 
+  const condKey = c => [c.n, c.over ? c.over.n : 0, c.text].join('|');
+  let shown = '', redo = false;
+  const later = () => setTimeout(() => { const f = document.getElementById('np'); if (redo && !(f && f.contains(document.activeElement))) { redo = false; render(); } }, 0);
   function wire(m) {
     const form = document.getElementById('np');
+    shown = condKey(S.condition(m)); redo = false;
+    form.addEventListener('focusout', later);
     form.querySelectorAll('[data-k]').forEach(inp => {
       const save = () => {
         const k = inp.dataset.k; let v = inp.value.trim();
@@ -337,7 +352,9 @@
         inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 1200);
         if (k === 'name') { document.getElementById('mName').textContent = v; document.title = v + ' | Ace Reliability'; }
         if (k === 'name' || k === 'type' || k === 'tag') { const sub = document.querySelector('.mhead .sub'); const { site } = S.find(m.id); sub.textContent = [typeLabel(m.type), m.tag ? 'Tag ' + m.tag : '', S.siteLabel(site)].filter(Boolean).join(' · '); }
-        const { site } = S.find(m.id); paintMail(m, site, S.condition(m));
+        const { site } = S.find(m.id), c2 = S.condition(m); paintMail(m, site, c2);
+        // A new HP or type grades the PM route readings again (AceStore.updateMachine): show the new condition once the box is left.
+        if ((k === 'hp' || k === 'type') && condKey(c2) !== shown) { shown = condKey(c2); redo = true; later(); }
       };
       inp.addEventListener('change', save);
       if (inp.tagName !== 'SELECT') { let tm; inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(save, 700); }); }
@@ -445,6 +462,8 @@
   }
 
   S.on((d, src) => { if (src === 'remote') render(); });
+  // Route readings graded on an older HP or type (changed on a page that couldn't grade them) are graded again before anything shows.
+  try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the page */ }
   window.AceMachine = { render, spark, routeSeries };
   render();
 })();

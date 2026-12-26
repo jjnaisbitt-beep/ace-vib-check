@@ -45,9 +45,26 @@
   .rp-table .num { text-align: right; white-space: nowrap; }
   .rp-table tfoot td { font-weight: 700; background: #fff !important; border-top: 2px solid var(--r-ink); }
   .rp-wrap { overflow-x: auto; }
-  .rb { display: inline-block; padding: 2px 7px; border-radius: 4px; font: 700 7.5pt/1.4 Arial, sans-serif; letter-spacing: .03em; color: #fff; background: #808080; white-space: nowrap; }
-  .rb1 { background: #2E7D32; } .rb2 { background: #7CB342; color: #10240f; } .rb3 { background: #E6A100; color: #2b1d00; } .rb4 { background: #E65100; } .rb5 { background: #C41230; }
+  .rb { display: inline-block; padding: 1px 6px; border: 1.5px solid #808080; border-radius: 4px; font: 700 7.5pt/1.4 Arial, sans-serif; letter-spacing: .03em; color: #fff; background: #808080; white-space: nowrap; }
+  .rb1 { background: #2E7D32; border-color: #2E7D32; } .rb2 { background: #7CB342; border-color: #7CB342; color: #10240f; } .rb3 { background: #E6A100; border-color: #E6A100; color: #2b1d00; }
+  /* FIX SOON is outlined and CALL ACE is solid, so the two never print as the same grey in black and white. */
+  .rb4 { background: #fff; border-color: #E65100; color: #8A2E00; } .rb5 { background: #C41230; border-color: #7A0A1C; }
+  .rp-caveat { font-size: 9pt; color: var(--r-ink); margin: -2px 0 8px !important; }
+  .rp-act { margin: 2px 0 10px; } .rp-act td:nth-child(2) { white-space: nowrap; } .rp-act td:nth-child(3) { white-space: nowrap; font-weight: 700; }
+  .rp-key { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin: 4px 0 4px; }
+  .rp-key td { padding: 3px 6px; border-bottom: 1px solid var(--r-line); vertical-align: top; color: var(--r-dark); }
+  .rp-key td:first-child { width: 1%; white-space: nowrap; }
+  .rp-key-h { font-size: 8pt; font-weight: 700; color: var(--r-ink); text-transform: uppercase; letter-spacing: .05em; margin: 10px 0 2px !important; }
+  .rp-lim { font-size: 8.5pt; color: var(--r-dark); margin: 6px 0 4px !important; }
+  .rp-up { color: #9B0E27; font-weight: 700; } .rp-down { color: #2E7D32; font-weight: 700; }
   .rp-m { border: 1px solid var(--r-line); border-left: 5px solid var(--c, #808080); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; break-inside: avoid; }
+  .rp-m.rp-m-long { break-inside: auto; }   /* more than 8 spots: the card may go on to the next page */
+  .rp-old, .rp-table td small.rp-old { color: #9B0E27; font-weight: 700; }
+  .rp-over, .rp-table td small.rp-over { color: #8A2E00; font-weight: 700; }
+  .rp-hp, .rp-table td small.rp-hp { color: #8A2E00; font-weight: 700; }
+  .rp-table td small.rp-nc { color: #8A2E00; font-weight: 700; }
+  .rp-m p.rp-hp { font-size: 8.5pt; margin: -2px 0 6px; }
+  .rp-pts td:nth-child(3) { white-space: nowrap; }
   .rp-m .hd { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
   .rp-m .hd h3 { margin: 0; }
   .rp-m .meta { font-size: 8.5pt; color: var(--r-ink); margin-bottom: 6px; }
@@ -64,6 +81,19 @@
   .rp-photos img { width: 100%; height: 170px; object-fit: cover; border-radius: 4px; border: 1px solid var(--r-line); display: block; }
   .rp-photos figcaption { font-size: 8pt; margin-top: 3px; }
   .rp-photos .miss { height: 70px; display: flex; align-items: center; justify-content: center; text-align: center; background: var(--r-soft); border: 1px dashed var(--r-line); border-radius: 4px; font-size: 8.5pt; padding: 6px; }
+  /* Recorded data: waveform, spectrum and time-frequency in one row, drawn to images so they print */
+  .rp-vcs { margin-top: 10px; }
+  .rp-vcs h4 { font-size: 9.5pt; color: var(--r-dark); margin: 0 0 5px; }
+  .rp-vc { margin: 0 0 9px; break-inside: avoid; }
+  .rp-vc-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .rp-vc-row img { width: 100%; height: auto; display: block; border-radius: 3px; background: #16161b; }
+  /* One small spectrum per spot in a machine's card; the full rows are in the appendix. */
+  .rp-sps { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
+  .rp-sps .rp-vc { margin: 0; flex: 0 0 calc(50% - 4px); max-width: calc(50% - 4px); }
+  .rp-vc-row.one { display: block; }
+  .rp-vc-wait { grid-column: 1 / -1; height: 56px; display: flex; align-items: center; justify-content: center; background: var(--r-soft); border: 1px dashed var(--r-line); border-radius: 4px; font-size: 8.5pt; }
+  .rp-vc figcaption { font-size: 8pt; margin-top: 3px; color: var(--r-ink); }
+  .rp-vc-key { margin: 0 0 8px; }
   .rp-notes { white-space: pre-wrap; border-left: 4px solid var(--r-red); background: var(--r-soft); padding: 8px 12px; color: var(--r-dark); }
   .rp-sign { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--r-line); break-inside: avoid; }
   .rp-sign .lines { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 26px 0 12px; font-size: 8.5pt; }
@@ -75,7 +105,27 @@
   @media (min-width: 640px) { .paper { padding: 34px 36px 36px; } .rp-counts { grid-template-columns: repeat(6, 1fr); } .rp-head img { width: 110px; } }
   @media (max-width: 420px) { .rp-info { grid-template-columns: 1fr; } .rp-info div:nth-child(odd) { border-right: 0; } .rp-calm { columns: 1; } .rp-photos img { height: 130px; } }
 
+  /* On a phone each machine is a stacked block, not a squeezed table row. Paper is untouched. */
+  #condTable th:nth-child(4), #condTable td:nth-child(4) { white-space: nowrap; }
+  @media print, (min-width: 641px) { #condTable, #runTable { table-layout: fixed; } #condTable th:nth-child(1), #runTable th:nth-child(1) { width: 25%; } #condTable th:nth-child(2), #runTable th:nth-child(2) { width: 14%; } #condTable th:nth-child(3), #runTable th:nth-child(3) { width: 14.5%; } #condTable th:nth-child(4), #runTable th:nth-child(4) { width: 13.5%; } }
+  @media screen and (max-width: 640px) {
+    #condTable, #runTable, #condTable tbody, #runTable tbody { display: block; }
+    #condTable thead, #runTable thead { display: none; }
+    #condTable tr, #runTable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--r-line); }
+    #condTable td, #runTable td { display: block; padding: 0; border: 0; background: none !important; font-size: .95rem; }
+    #condTable td:nth-child(1), #runTable td:nth-child(1) { grid-column: 1; grid-row: 1; font-size: 1.05rem; } .rp-table td small { font-size: .85rem; }
+    #condTable td:nth-child(2), #runTable td:nth-child(2) { grid-column: 1; grid-row: 2; color: var(--r-ink); font-size: .88rem; }
+    #condTable td:nth-child(3), #runTable td:nth-child(3) { grid-column: 2; grid-row: 1; text-align: right; } #condTable .rb, #runTable .rb { font-size: .8rem; letter-spacing: 0; }
+    #condTable td:nth-child(4), #runTable td:nth-child(4) { grid-column: 2; grid-row: 2; text-align: right; color: var(--r-ink); white-space: nowrap; font-size: .88rem; }
+    #condTable td:nth-child(5), #runTable td:nth-child(5) { grid-column: 1 / -1; margin-top: 4px; line-height: 1.45; }
+    .rp-wrap { -webkit-overflow-scrolling: touch; } .rp-scroll { min-width: 560px; }
+    .rp-tools .btn { flex: 1; } .rp-tools .btn-primary { order: -1; flex: 1 0 100%; } .rp-calm { columns: 1; }
+    .rp-vc-row { grid-template-columns: minmax(0, 1fr); } .rp-sps .rp-vc { flex-basis: 100%; max-width: 100%; }
+  }
+
+  .rp-table th, .rp-table td { overflow-wrap: break-word; }   /* break a word only when it can't fit, so "Motor" stays whole */
   @media print {
+    .skip-link, .ace-header, .ace-nav { display: none !important; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     html, body { background: #fff !important; }
     .ace-main { max-width: none; padding: 0; margin: 0; }
@@ -86,16 +136,26 @@
     .rp-head img { width: 110px; }
     .rp-wrap { overflow: visible; }
     .pb { break-before: page; }
-    .rp-table tr, .rp-m, .rp-sign, .rp-photos figure { break-inside: avoid; }
+    .rp-table tr, .rp-m, .rp-sign, .rp-photos figure, .rp-vc { break-inside: avoid; }
+    .rp-m.rp-m-long { break-inside: auto; }
+    .rp-signoff { break-inside: avoid; }   /* recommended actions and the contact line on the same page (Ace report standard) */
+    .rp-vc-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rp-vc-row.one { display: block; }
+    .rp-sps .rp-vc { flex: 0 0 calc(33.33% - 6px); max-width: calc(33.33% - 6px); }   /* on paper: three small spectra a row */
+    .rp-vc-key { break-after: avoid; break-inside: avoid; } .rp-appx > p, .rp-appx > h2 { break-after: avoid; }   /* the chart note stays with the first card, so a heading is never left alone at a page end */
+    .rp-m .hd, .rp-vcs h4 { break-after: avoid; } .rp-m dl, .rp-m .rp-table { break-inside: avoid; }
     .rp-table thead { display: table-header-group; }
     .rp-photos img { height: 2.3in; }
   }
 </style>
 <style id="rp-page">
-  /* Print page box with page numbers. Kept in its own block: older CSS parsers that don't know margin boxes skip only this. */
-  @page { size: letter; margin: 0.55in 0.6in 0.7in;
+  /* Print page box with page numbers, the job number (when one is typed) in the footer and the Ace logo in the running header
+     (not on page 1, which has its own). Kept in its own block: older CSS parsers that don't know margin boxes skip only this.
+     The page script rewrites this block when the job number changes. */
+  @page { size: letter; margin: 0.65in 0.6in 0.7in;
+    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: auto 0.45in; width: 0.6in; }
     @bottom-left { content: "Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
+  @page :first { @top-right { content: none; background: none; } }
 </style>
 </head>
 <body><main class="ace-main">
@@ -103,10 +163,15 @@
     <a class="btn" id="back" href="../">Back</a>
     <button class="btn btn-primary" id="print" type="button">Print / Save as PDF</button>
     <button class="btn" id="share" type="button">Share</button>
+    <button class="btn" id="data" type="button" hidden>Download the data</button>
   </div>
   <p class="rp-help no-print" id="help">Tap Print, then choose Save as PDF to keep or send the report.</p>
+  <p class="rp-help no-print" id="chartStatus" role="status" hidden></p>
   <nav class="rp-runs no-print" id="runLinks" aria-label="PM route reports" hidden></nav>
   <div class="card rp-notes-edit no-print" id="notesCard">
+    <label for="job">Job number (optional)</label>
+    <input id="job" type="text" inputmode="text" autocomplete="off" maxlength="30" placeholder="Leave blank if there is none">
+    <div class="hint" style="margin-bottom:12px">Prints at the top and in the footer of every page.</div>
     <label for="notes">Notes</label>
     <textarea id="notes" placeholder="Anything you want the customer to read, in plain words. This prints on the report."></textarea>
     <div class="hint">Prints on the report. Saved on this phone only.</div>
@@ -115,6 +180,10 @@
 </main>
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="report" data-title="Report"></script>
+<script src="../route/vib.js"></script>
+<script src="../shared/vib-charts.js"></script>
+<script src="../shared/vib-data.js"></script>
+<script src="../shared/route-grade.js"></script>
 <script>
 (function () {
   'use strict';
@@ -128,16 +197,88 @@
   // Route statuses are stored as OK, WATCH, ALERT and NC; on paper they use the same words as every other screen.
   const ROUTE = { ALERT: { n: 5, label: 'CALL ACE', rank: 3 }, WATCH: { n: 3, label: 'WATCH IT', rank: 2 }, OK: { n: 1, label: 'GOOD', rank: 1 }, NC: { n: 0, label: 'NOT CHECKED', rank: 0 } };
   const CALM = { 1: 'Running normally at the last check.', 2: 'Fine at the last check. Keep it on the normal schedule.' };
+  // A calm reading the operator was told to check again sooner (sharp ticks, or a level still fine but climbing): the report says the same, with no cause.
+  const SOON = { 1: 'Running normally at the last check. Check again sooner than usual.', 2: 'Fine at the last check. Check again sooner than usual.' };
   const CHECK = {
-    vib: 'Confirm the reading with a full vibration survey at each bearing (overall level, spectrum and waveform) before planning work.',
+    vib: 'Ace confirms the cause on site with a full vibration survey before work is planned.',
     route: 'Review the route notes and photos, then repeat the check to confirm the finding.',
     map: 'Inspect the machine on site and confirm the finding.', hub: 'Inspect the machine on site and confirm the finding.', cost: 'Confirm run hours, load and nameplate data on site.'
   };
+  // One plain line on what the pattern is consistent with (Ace report standard: "consistent with", no list of causes), from WATCH IT up.
+  // Phone mic findings and patterns the reading can't name keep the general line.
+  const NO_COUPLING = ['cc_pump', 'dd_fan'];
+  function patternOf(e, m) {
+    const d = e.data || {}, t = String(e.text || '');
+    if (d.mode === 'mic') return '';
+    if (Number(d.knock) >= 6 || /sharp, repeating impacts/.test(t)) return 'bearing wear';
+    if (Number(d.twoX) > 3 || /at 2x running speed/.test(t)) return m && NO_COUPLING.includes(m.type) ? 'looseness' : 'misalignment';
+    if (/many multiples of running speed/.test(t)) return 'looseness';
+    if (/of the shaking is at running speed/.test(t)) return 'imbalance';
+    if (/120 Hz|electrical/i.test(t)) return 'an electrical cause';
+    return '';
+  }
+  // A route reading: a strong 2x, or the biggest line at running speed.
+  function routePattern(v, m) {
+    if (!v || typeof v !== 'object' || v.mode === 'mic') return '';
+    if (num(v.twoXoverOneX) > 3) return m && NO_COUPLING.includes(m.type) ? 'looseness' : 'misalignment';
+    if (num(v.oneXHz) > 0 && num(v.peakHz) != null && Math.abs(num(v.peakHz) - num(v.oneXHz)) < 1) return 'imbalance';
+    return '';
+  }
+  const patternLine = p => 'Pattern is consistent with ' + p + '; Ace confirms on site.';
+  function vibCheck(e, m) { const p = patternOf(e, m); return p ? patternLine(p) : CHECK.vib; }
+  // A finding in plain words for the customer pages: no percentages, ratios, knock scores or standards (those are in the appendix and the data).
+  function plain(t) {
+    const most = p => (Number(p) >= 50 ? 'Most' : 'Much');
+    return facts(t)
+      .replace(/(?:Strong|Possible) match for [^.()]*\(\d+%\)\.\s*/gi, '')
+      .replace(/(\d+)% of the shaking is at 2x running speed(?: \([\d.]+ Hz\))?(?:, [\d.]+ times the 1x level)?\./gi, (a, p) => most(p) + ' of the shaking is at twice running speed.')
+      .replace(/(\d+)% of the shaking is at running speed(?: \([\d.]+ Hz\))?\./gi, (a, p) => most(p) + ' of the shaking is at running speed.')
+      .replace(/(\d+)% of the shaking is a 120 Hz buzz, twice line frequency\./gi, (a, p) => most(p) + ' of the shaking is a 120 Hz electrical buzz.')
+      .replace(/The shaking shows up at many multiples of running speed(?: \([^)]*\))?\./gi, 'The shaking is spread over many multiples of running speed.')
+      .replace(/The shaking is spread out, with the biggest peak at [\d.]+ Hz(?: \([^)]*\))?\./gi, 'The shaking is spread out, with no one main frequency.')
+      .replace(/It hears sharp, repeating impacts(?: \([^)]*\))?\./gi, 'It hears sharp, repeating impacts.')
+      .replace(/\s*\((?:knock score|ISO)[^)]*\)/gi, '').replace(/,?\s*[\d.]+ times the 1x level/gi, '').replace(/\bISO \d{4,5}(?:-\d+)?(?: (?:Class|Group|Zone) \w+)?,?\s*/g, '').trim();
+  }
   const NEXT = {
     3: 'Recheck within 30 days and trend the result; Ace can confirm it with a full vibration survey.',
-    4: 'Plan an inspection and repair at the next planned outage; Ace field service can inspect and quote it.',
+    4: 'Plan an inspection and repair within 30 days, sooner if an outage comes first; Ace field service can inspect and quote it.',
     5: 'Call Ace at ' + ACE.phone + ' to schedule an on-site inspection now.'
   };
+  // By when, for the action list on the first page (same time frames as NEXT).
+  const WHEN = { 5: 'Now', 4: 'Within 30 days, sooner if an outage comes first', 3: 'Recheck within 30 days' };
+  // The tech's status holds less than a spot's FIX SOON or CALL ACE sensor reading (a GOOD with a CALL ACE reading): the tech's call is
+  // printed as given and the readings beside it, and the machine stays on the needs-attention list. Never "fine" or "no action".
+  const OVER_NEXT = 'Ace reviews the readings with the tech and confirms on site.', OVER_WHEN = 'Before the next route';
+  const ST_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'NOT CHECKED' };
+  // [{ name, n }] in words: "CALL ACE at Motor ODE, Fan DE; FIX SOON at Pump DE".
+  const overSay = spots => [5, 4].filter(n => spots.some(x => x.n === n)).map(n => {
+    const at = [...new Set(spots.filter(x => x.n === n).map(x => x.name).filter(x => x && x !== 'Machine'))];
+    return LV(n).label + (at.length ? ' at ' + at.join(', ') : ''); }).join('; ');
+  // "Tech marked GOOD; readings say CALL ACE"
+  const overShort = ov => 'Tech marked ' + (ST_WORD[ov.status] || 'GOOD') + '; readings say ' + LV(ov.n).label;
+  // One line per level: what it means and what ignoring it risks. GOOD and OKAY stay calm.
+  const KEY = {
+    1: 'Running smoothly. Keep it on the normal schedule.',
+    2: 'Normal for a machine in service. Keep it on the normal schedule.',
+    3: 'Higher than it should be. Recheck within 30 days. If ignored, it can climb to FIX SOON without anyone noticing.',
+    4: 'A problem is developing. Plan the repair within 30 days, sooner if an outage comes first. If ignored, wear speeds up and the repair grows.',
+    5: 'Very high. Call Ace now. If ignored, the machine can fail with little warning and stop production.',
+    0: 'No check in the last 12 months, so its condition is not known.'
+  };
+  const CAVEAT = 'These are screening readings taken on site. They show where to look closer and are not a diagnosis; Ace confirms a finding before work is planned.';
+  // Why the scale isn't confirmed, from what the reading kept (AceVib.pickChannel's why, or the input's channels), so it never says "one channel" when two came in.
+  const WHY_SAY = { one: 'the phone passed only one of the sensor\'s two channels', copies: 'the phone passed two copies of one channel', mismatch: 'the two channels did not match the sensor\'s pattern', two: 'the two channels could not be told apart', '': 'the sensor\'s two channels could not be told apart' };
+  function scaleWhy(o) {
+    o = o && typeof o === 'object' ? o : {}; const inp = o.input && typeof o.input === 'object' ? o.input : {}, w = o.scaleWhy || o.why || inp.why;
+    if (w === 'one' || w === 'copies' || w === 'mismatch') return w;
+    if (o.ungraded === 'mismatch') return 'mismatch';
+    return num(inp.channels) === 1 ? 'one' : num(inp.channels) >= 2 ? 'two' : '';
+  }
+  const scaleSay = why => 'Sensor scale not confirmed: ' + (WHY_SAY[why] || WHY_SAY['']) + ', so the size of the reading could not be checked. Ace keeps the recording and confirms the scale with its own meter.';
+  const OLD_DAYS = 183;   // a grade from a reading older than about 6 months says "recheck first"
+  const isOld = t => { const m = toMs(t); return !!m && Date.now() - m > OLD_DAYS * 864e5; };
+  const OLD_SAY = 'over 6 months old: recheck first';
+  const HP_SAY = 'Size (HP) not set, so this may read high. Add HP.';
   const q = new URLSearchParams(location.search);
   const NOTES_KEY = 'ace-report-notes-v1';
   let mode = null, ctx = {}, shareText = '', fileName = 'Ace_Report', urls = [];
@@ -159,10 +300,31 @@
   const lvOf = v => typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ROUTE[v] ? ROUTE[v].n : 0;
   const mName = m => String((m && (m.name || m.tag)) || 'Machine');
   const mSub = m => [m.tag && m.tag !== m.name ? m.tag : '', m.location].filter(Boolean).join(' · ');
+  // A finding ends with advice for the crew ("Send this to Ace now."). The report has its own next steps, so only the facts are printed.
+  const facts = s => String(s || '').replace(/[,;]?\s*\b(?:and then|then|and)\s+(?:send|call)\b[^.;!?]*?\bAce\b[^.;!?]*/gi, '').replace(/(^|[.;!?]\s+)(?:Send|Call)\b[^.;!?]*\bAce\b[^.;!?]*[.;!?]?/g, '$1').trim();
   const nameplate = m => [m.hp && m.hp + ' HP', m.rpm && m.rpm + ' RPM', m.volts && m.volts + ' V'].filter(Boolean).join(' · ');
 
   const prepBy = () => { const set = S.settings(); return [set.who, set.company].map(x => String(x || '').trim()).filter(Boolean).join(', '); };
   function readNotes() { try { return JSON.parse(localStorage.getItem(NOTES_KEY)) || {}; } catch (e) { return {}; } }
+  // Job number (optional, per report, this device only): on the first page and in the footer of every printed page (Ace report standard).
+  const JOB_KEY = 'ace-report-job-v1';
+  function readJobs() { try { const o = JSON.parse(localStorage.getItem(JOB_KEY)); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function saveJob(key, v) { try { const all = readJobs(); if (v.trim()) all[key] = v.trim(); else delete all[key]; localStorage.setItem(JOB_KEY, JSON.stringify(all)); } catch (e) {} }
+  const cssStr = v => String(v || '').replace(/["\\\n\r]/g, '').trim();
+  function pageCss(job) {
+    const foot = (job ? 'Job ' + cssStr(job) + '  ·  ' : '') + 'Ace Electric Motor & Pump Co.  ·  (209) 464-6428  ·  aceelectricmotor.com';
+    return `@page { size: letter; margin: 0.65in 0.6in 0.7in;
+    @top-right { content: ""; background: url("../shared/ace-logo.png") no-repeat right center; background-size: auto 0.45in; width: 0.6in; }
+    @bottom-left { content: "${foot}"; font: 7.5pt Arial, sans-serif; color: #4D4D4D; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt Arial, sans-serif; color: #4D4D4D; } }
+  @page :first { @top-right { content: none; background: none; } }`;
+  }
+  let shownJob = null;
+  function paintJob() {
+    const v = $('job').value.trim(), row = $('jobRow');
+    if (row) { row.hidden = !v; $('jobOut').textContent = v; }
+    if (v !== shownJob) { shownJob = v; const st = $('rp-page'); if (st) st.textContent = pageCss(v); }
+  }
   function saveNote(key, text) { try { const all = readNotes(); if (text.trim()) all[key] = text; else delete all[key]; localStorage.setItem(NOTES_KEY, JSON.stringify(all)); } catch (e) {} }
 
   // Latest leveled reading per tool within a year.
@@ -242,7 +404,7 @@
     const set = S.settings();
     return `<header class="rp-head"><img src="../shared/ace-logo.png" alt="Ace Electric Motor and Pump"><div class="t"><h1>${esc(title)}</h1><div class="sub">${esc(sub)}</div></div></header>
       <div class="rp-info">${rows.concat(prepBy() ? [['Prepared by', prepBy()]] : []).concat([['Ace contact', ACE.phone + ' · ' + ACE.web]])
-        .map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v || 'Not recorded')}</div>`).join('')}</div>`;
+        .map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v || 'Not recorded')}</div>`).join('')}<div id="jobRow" hidden><b>Job number</b><span id="jobOut"></span></div></div>`;
   }
   const sec = (title, body, cls, id) => `<section class="rp-sec ${cls || ''}"${id ? ` id="${id}"` : ''}><h2><span class="n"></span>${esc(title)}</h2>${body}</section>`;
   function notesSec() { return `<section class="rp-sec" id="notesSec" hidden><h2><span class="n"></span>Notes</h2><div class="rp-notes" id="notesOut"></div></section>`; }
@@ -251,40 +413,325 @@
     return sec('Recommended actions', `<ul class="rp-recs">${recs.map(r => `<li>${r}</li>`).join('')}</ul>
       <div class="rp-sign">${prepBy() ? `<p><b>Prepared by:</b> ${esc(prepBy())}${set.phone ? ' · ' + esc(set.phone) : ''}</p>` : ''}
       <div class="lines"><div>Reviewed by</div><div>Date</div></div>
-      <div class="rp-contact"><b>${esc(ACE.company)}</b> · ${esc(ACE.address)} · ${esc(ACE.phone)} · www.${esc(ACE.web)}</div>
-      <p class="rp-foot-note">Readings are screening checks taken on site. They point to where a closer look is needed and are not a diagnosis. Ace analysts can review any result and confirm it with calibrated equipment.</p></div>`);
+      <div class="rp-contact"><b>${esc(ACE.company)}</b> · ${esc(ACE.address)} · ${esc(ACE.phone)} · www.${esc(ACE.web)}</div></div>`, 'rp-signoff');
   }
   function countsBlock(counts) {
     return `<div class="rp-counts">${ORDER.map(n => `<div style="--c:${LV(n).color}"><b>${counts[n] || 0}</b><span>${esc(LV(n).label)}</span></div>`).join('')}</div>`;
   }
-  function spotsTable(m) {
-    const spots = (m.spots || []).filter(Boolean);
-    if (!spots.length) return '';
-    return `<div class="rp-wrap"><table class="rp-table"><thead><tr><th>Spot</th><th>Condition</th><th>Reading</th><th>Last checked</th></tr></thead><tbody>${spots.map(s => {
-      const l = s.last || null, n = l ? lvOf(l.level) : 0;
-      const rd = !l ? 'Not checked yet' : num(l.val) != null ? num(l.val).toFixed(3) + ' in/s rms' : l.mode === 'mic' ? 'Phone mic screening' : 'Phone screening';
-      return `<tr><td>${esc(s.name || 'Spot')}</td><td>${badge(n)}</td><td>${esc(rd)}</td><td>${esc(l ? fmtShort(l.t) : 'Never')}</td></tr>`;
-    }).join('')}</tbody></table></div><p class="rp-foot-note">Sensor readings are overall velocity in in/s rms. Phone mic readings compare each spot to its own normal sound and are not a vibration level.</p>`;
+  // Under the counts: one line per flagged machine, worst first, with what to do and by when.
+  // items: [{ name, n, t, why }]: t the reading behind the grade (dated, "recheck first" past 6 months), why a short trend ("up about 3x since Nov 24").
+  function actionList(items) {
+    if (!items.length) return '';
+    // x.over: the tech's status is below the readings (see OVER_NEXT); such a row shows the tech's call with the readings under it.
+    const k = x => x.n >= 3 ? x.n : x.over ? 2.5 : x.n;
+    return `<div class="rp-wrap rp-act"><table class="rp-table" id="actTable"><thead><tr><th>Machine</th><th>Condition</th><th>By when</th><th>What to do</th></tr></thead><tbody>${items.slice().sort((a, b) => k(b) - k(a)).map(x => { const lo = x.over && x.n < 3;
+      return `<tr data-level="${x.n}"${x.over ? ' data-over="1"' : ''}><td><b>${esc(x.name)}</b>${x.why ? `<small class="rp-why">${esc(x.why)}</small>` : ''}</td><td>${badge(x.n)}${x.over ? `<small class="rp-over">${esc(overShort(x.over) + (x.over.spots && overSay(x.over.spots).includes(' at ') ? ' (' + overSay(x.over.spots) + ')' : ''))}</small>` : ''}${x.t ? `<small>${esc(fmtShort(x.t))}</small>` : ''}${x.t && isOld(x.t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : ''}</td><td>${esc(lo ? OVER_WHEN : WHEN[x.n] || WHEN[3])}</td><td>${esc(lo ? OVER_NEXT : NEXT[x.n] || NEXT[3])}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
-  // Detail for one machine at WATCH IT or worse: finding, what to check, next step.
-  function machineDetail(m, cond) {
+  // What each level means, in plain words, and what ignoring it risks. levels: the level numbers to explain.
+  function levelKey(levels) {
+    return `<p class="rp-key-h">What the levels mean</p><table class="rp-key" id="levelKey"><tbody>${levels.map(n => `<tr><td>${badge(n)}</td><td>${esc(KEY[n])}</td></tr>`).join('')}</tbody></table>`;
+  }
+  // The limits behind the grades (AceVib.limitsFor, from each machine's HP), for the analyst appendix only: customer pages carry no limits or standards.
+  function limitsTable(machines) {
+    if (!AV || typeof AV.limitsFor !== 'function' || !machines.length) return '';
+    const f = v => Number(v).toFixed(3);
+    return `<h3>Limits behind the grades</h3><div class="rp-wrap"><table class="rp-table rp-limt" id="limTable"><thead><tr><th>Machine</th><th class="num">HP</th><th>Size class</th><th class="num">WATCH IT from</th><th class="num">FIX SOON from</th><th class="num">CALL ACE over</th></tr></thead><tbody>${machines.map(m => {
+      const l = AV.limitsFor(m || {}), c = l.cuts || [], hp = num(m && m.hp), other = otherLimits(m, l.key);
+      return `<tr data-id="${esc(m.id || '')}"><td>${esc(mName(m))}</td><td class="num">${hp > 0 ? esc(hp) : 'not set'}</td><td>${esc(l.name)}${hp > 0 ? '' : ' (no HP saved, so the strictest)'}${other.length ? `<small class="rp-limold">Some route readings were graded before the HP changed, on the ${esc(other.join(' and '))} limits; their grades stand as recorded.</small>` : ''}</td><td class="num">${f(c[1])}</td><td class="num">${f(c[2])}</td><td class="num">${f(c[3])}</td></tr>`;
+    }).join('')}</tbody></table></div><p class="rp-foot-note rp-units">${esc(UNITS_SAY)} Limits are in/s rms. A 2x line over 3 times the 1x line makes a reading at least WATCH IT. A machine with no HP saved is graded on the up to 20 HP limits, the strictest.</p>`;
+  }
+  // Size classes that this machine's route readings were graded on (stored with each reading as vib.limits) other than its class now.
+  const KEY_HP = { small: 0, mid: 100, big: 1000 };
+  function otherLimits(m, now) {
+    const f = m && m.id ? S.find(m.id) : null, site = f && f.site, keys = new Set();
+    runsOf(site).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!it || it.machineId !== m.id || it.status === 'NC') return;
+      itemPoints(it).forEach(p => { const k = p.vib && (typeof p.vib.limits === 'string' ? p.vib.limits : p.vib.limits && p.vib.limits.key); if (k in KEY_HP && k !== now && vibGrade(p.vib, m)) keys.add(k); });
+    }));
+    return [...keys].map(k => ({ small: 'up to 20 HP', mid: 'over 20 to 400 HP', big: 'over 400 HP' })[k]);
+  }
+  // Up or down against the last visit, with an arrow (a change under 10% reads as about the same).
+  function vsLast(now, prev) {
+    if (!prev || num(prev.val) == null) return 'No earlier reading';
+    const p = num(prev.val), v = num(now), day = fmtShort(prev.t);
+    const arrow = v == null || !(p > 0) ? '' : v > p * 1.1 ? ' <span class="rp-up" title="up">&#8593; up</span>' : v < p * 0.9 ? ' <span class="rp-down" title="down">&#8595; down</span>' : ' (about the same)';
+    return `${esc(p.toFixed(3))} on ${esc(day)}${arrow}`;
+  }
+  // The sensor reading before the latest one at a spot, from its history.
+  function prevPoint(s) {
+    const pts = (Array.isArray(s.hist) ? s.hist : []).filter(x => x && typeof x === 'object' && x.mode !== 'mic' && num(x.val) != null).sort((a, b) => (toMs(a.t) || 0) - (toMs(b.t) || 0));
+    const l = s.last && typeof s.last === 'object' ? s.last : pts[pts.length - 1];
+    if (!l) return null;
+    const lt = toMs(l.t) || 0, before = pts.filter(x => (toMs(x.t) || 0) < lt - 1000);
+    return before.length ? before[before.length - 1] : null;
+  }
+  // A route item's sensor readings: one per spot in it.points (the per-spot route), else its one it.vib (older routes, shown as before).
+  // In the per-spot shape it.vib is a copy of the worst spot, so it is not read again.
+  // withMeter (for showing, never for grading): also the spots with only a handheld meter reading (vib: null), in walk order.
+  const meterOk = mt => !!(mt && typeof mt === 'object' && mt.val != null && mt.val !== '');
+  function itemPoints(it, withMeter) {
+    if (!it || typeof it !== 'object') return [];
+    const isV = p => p.vib && typeof p.vib === 'object';
+    const all = Array.isArray(it.points) ? it.points.filter(p => p && typeof p === 'object' && (isV(p) || (withMeter && meterOk(p.meter)))) : [];
+    if (all.some(isV) || (withMeter && all.length && !(it.vib && typeof it.vib === 'object')))
+      return all.map(p => ({ spotId: String(p.spotId || 'main'), spot: String(p.spot || 'Machine'), vib: isV(p) ? p.vib : null, meter: meterOk(p.meter) ? p.meter : null, pt: true }));
+    if (it.vib && typeof it.vib === 'object') return [{ spotId: 'route', spot: '', vib: it.vib, meter: it.meter && typeof it.meter === 'object' ? it.meter : null, pt: false }];
+    return withMeter && meterOk(it.meter) ? [{ spotId: 'route', spot: '', vib: null, meter: it.meter, pt: false }] : [];
+  }
+  // Saved without a grade: not running, the phone's own mic, or two channels that didn't match the sensor.
+  const UNGRADED_SAY = { notRunning: 'Not graded: not running', mic: 'Not graded: phone mic, not the sensor', mismatch: 'Not graded: the channels did not match the sensor' };
+  const ungradedOf = v => (!v || typeof v !== 'object' ? '' : v.notRunning ? 'notRunning' : UNGRADED_SAY[v.ungraded] ? v.ungraded : v.mode === 'mic' ? 'mic' : '');
+  // The vibration grade of one route reading: the grade stored with it (vib.level5); an older reading without one is graded on the machine's limits, as the route did.
+  function vibGrade(v, m) {
+    if (!v || typeof v !== 'object' || ungradedOf(v)) return 0;
+    const st = num(v.level5); if (st != null) return lvOf(st);
+    const ov = pickNum(v.overall, v.value);
+    return ov != null && AV ? AV.level5(ov, pickNum(v.twoXoverOneX), AV.limitsFor(m || {})) : 0;
+  }
+  const itemGrade = (it, m) => Math.max(0, ...itemPoints(it).map(p => vibGrade(p.vib, m)));
+  // When the reading was taken: the recording's own time (vib.t); the item's t moves when the status is changed later.
+  const readT = (v, it, run) => toMs(v && v.t) || toMs(it && it.t) || toMs(run && run.started) || toMs(run && run.finished) || 0;
+  // A machine's PM route vibration readings, newest first: [{ val, t, run, it, n, spotId, spot, pt, v, twoX, nc }].
+  // Readings saved without a grade (not running, phone mic) are left out, so a stopped machine never reads GOOD. On an item marked
+  // Not checked only a reading that kept a grade of FIX SOON or worse (read while it ran) stays, as AceStore.condition keeps it, with
+  // nc set to the reason ("Not checked: No access.") so it is printed beside it.
+  function routeVibs(m, site) {
+    const out = [];
+    runsOf(site).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!it || it.machineId !== m.id) return;
+      const nc = it.status === 'NC' ? ncText(it, false) : '';
+      const pts = itemPoints(it);
+      if (nc) { pts.forEach(p => { const n = vibGrade(p.vib, m), val = n >= 4 ? pickNum(p.vib.overall, p.vib.value) : null;
+        if (val != null) out.push({ val, t: readT(p.vib, it, run), run, it, n, spotId: p.spotId, spot: p.spot, pt: p.pt, v: p.vib, meter: p.meter, twoX: pickNum(p.vib.twoXoverOneX), nc }); }); return; }
+      if (pts.length) pts.forEach(p => {
+        const val = ungradedOf(p.vib) ? null : pickNum(p.vib.overall, p.vib.value);
+        if (val != null) out.push({ val, t: readT(p.vib, it, run), run, it, n: vibGrade(p.vib, m), spotId: p.spotId, spot: p.spot, pt: p.pt, v: p.vib, meter: p.meter, twoX: pickNum(p.vib.twoXoverOneX) });
+      });
+      else {   // a typed vibration reading with no recording (older routes)
+        const r = it.readings && typeof it.readings === 'object' && !Array.isArray(it.readings) ? num(it.readings.Vibration != null ? it.readings.Vibration : it.readings.vibration) : null;
+        if (r != null) out.push({ val: r, t: toMs(it.t) || toMs(run.started) || toMs(run.finished) || 0, run, it, n: AV ? AV.level5(r, null, AV.limitsFor(m)) : 0, spotId: 'route', spot: '', pt: false, v: null, twoX: null });
+      }
+    }));
+    return out.sort((a, b) => b.t - a.t);
+  }
+  // The route readings grouped by spot, newest first in each group (older routes: one group).
+  function routeGroups(rv) { const g = new Map(); rv.forEach(r => { if (!g.has(r.spotId)) g.set(r.spotId, []); g.get(r.spotId).push(r); }); return [...g.values()]; }
+  const routeLabel = r => r.pt ? r.spot + ', PM route' : 'PM route' + (r.run && r.run.name ? ', ' + r.run.name : '');
+  const checkedCell = t => esc(fmtShort(t)) + (isOld(t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : '');
+  // inCard: the note on units is left out (the appendix says it once).
+  function spotsTable(m, site, inCard) {
+    const spots0 = (m.spots || []).filter(Boolean), rv = site ? routeVibs(m, site) : [];
+    if (!spots0.length && !rv.length) return '';
+    // A spot read only on the route (no vibration check yet) shows once, as its route row, not also as "Not checked yet".
+    const onRoute = new Set(rv.map(r => r.spotId)), spots = spots0.filter(s => s.last || !onRoute.has(s.id));
+    const rows = spots.map(s => {
+      const l = s.last || null, n = l ? lvOf(l.level) : 0, val = l ? num(l.val) : null;
+      const rd = !l ? 'Not checked yet' : val != null ? val.toFixed(3) + ' in/s rms' : l.mode === 'mic' ? 'Phone mic screening' : 'Phone screening';
+      const lastV = !l ? '' : l.mode === 'mic' ? 'Compared with its own normal sound' : vsLast(val, prevPoint(s));
+      return `<tr><td>${esc(s.name || 'Spot')}</td><td>${badge(n)}</td><td>${esc(rd)}</td><td>${lastV}</td><td>${l ? checkedCell(l.t) : 'Never'}</td></tr>`;
+    });
+    // One row per route spot: its latest graded reading, printed with the grade stored with that reading. Spots in the machine's own order.
+    const order = g => { const i = spots0.findIndex(s => s.id === g[0].spotId), pts = Array.isArray(g[0].it.points) ? g[0].it.points : []; return i >= 0 ? i : 1000 + Math.max(0, pts.findIndex(q => q && q.spotId === g[0].spotId)); };
+    routeGroups(rv).sort((a, b) => order(a) - order(b)).forEach(g => { const r = g[0];
+      rows.push(`<tr data-route="1"${r.pt ? ` data-spot="${esc(r.spotId)}"` : ''}${r.nc ? ' data-nc="1"' : ''}><td>${esc(routeLabel(r))}${r.nc ? `<small class="rp-nc">${esc(r.nc)}</small>` : ''}</td><td>${badge(r.n)}</td><td>${esc(r.val.toFixed(3) + ' in/s rms')}</td><td>${vsLast(r.val, g[1])}</td><td>${checkedCell(r.t)}</td></tr>`); });
+    return `<div class="rp-wrap"><table class="rp-table rp-spots"><thead><tr><th>Spot</th><th>Condition</th><th>Reading</th><th>Last visit</th><th>Checked</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  }
+  // How many spot rows a machine's card holds (its spots plus its route spots): a long card may break across pages.
+  const spotCount = (m, site) => (m.spots || []).filter(Boolean).length + (site ? routeGroups(routeVibs(m, site)).length : 0);
+  // Up or down since the earlier reading behind a flagged machine's grade, in a few words for the page-1 action list ("up about 3x since Nov 24").
+  function trendSay(now, prev) {
+    const v = num(now), p = prev ? num(prev.val) : null;
+    if (v == null || !(p > 0)) return '';
+    const r = v / p, d = new Date(toMs(prev.t) || 0), day = d.toLocaleDateString('en-US', Object.assign({ month: 'short', day: 'numeric' }, d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}));
+    if (r >= 1.25) return `up about ${r >= 3 ? Math.round(r) : Math.round(r * 10) / 10}\u00d7 since ${day}`;
+    if (r <= 0.8) return 'down since ' + day;
+    return 'about the same as ' + day;
+  }
+  // The reading behind a machine's grade (its worst sensor spot, or its worst route spot) and the one before it at the same spot.
+  function behind(m, site) {
+    const c = [];
+    (m.spots || []).filter(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null).forEach(s => c.push({ n: lvOf(s.last.level), val: num(s.last.val), t: toMs(s.last.t) || 0, prev: prevPoint(s) }));
+    if (site) routeGroups(routeVibs(m, site)).forEach(g => c.push({ n: g[0].n, val: g[0].val, t: g[0].t, prev: g[1] || null }));
+    return c.sort((a, b) => b.n - a.n || b.t - a.t)[0] || null;
+  }
+  // A machine graded on vibration with no HP saved: the strictest limits were used, so its row says so.
+  function noHp(m, site) {
+    if (num(m.hp) > 0) return false;
+    return (m.log || []).some(e => e && e.tool === 'vib' && e.level && !(e.data && e.data.mode === 'mic')) || (m.spots || []).some(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null) || !!(site && routeVibs(m, site).length);
+  }
+  // A calm machine whose latest vibration reading heard sharp ticks, or was still fine but climbing: "check again sooner than usual", with no cause.
+  function soonOf(m) {
+    const cond = S.condition(m); if (!(cond.n === 1 || cond.n === 2)) return false;
+    let fixedAt = 0; (m.log || []).forEach(e => { if (e && e.fixed && e.t > fixedAt) fixedAt = e.t; });
+    const cutoff = Math.max(Date.now() - 365 * 864e5, fixedAt), last = {};
+    (m.log || []).forEach(e => { if (!e || e.tool !== 'vib' || !e.level || !(e.t >= cutoff) || !e.data) return; const k = e.data.summary ? '*' : (e.data.spot || 'main'); if (!last[k] || e.t >= last[k].t) last[k] = e; });
+    return Object.values(last).some(e => e.level <= 2 && (Number(e.data.knock) >= 6 || /sharp, repeating impacts|sharp ticks|climbing|sooner than usual/i.test(String(e.text || '') + ' ' + String(e.data.why || ''))));
+  }
+  const calmSay = (m, n) => (soonOf(m) ? SOON[n] : CALM[n]);
+  // ---------- recorded data: waveform, spectrum and time-frequency for each reading that kept its recording ----------
+  // Recordings are WAV files in AceStore.blobs (see the shared contract): route items' vib.wav, spot.hist[i].wav and the vib log entry's data.wav.
+  // Charts are drawn one at a time after the page shows, onto canvases turned into <img> data URLs so print to PDF keeps them.
+  // A missing or unreadable recording just leaves its charts out. A flagged machine's card shows one small spectrum per spot;
+  // the waveform, spectrum and time-frequency of every reading are in the appendix at the end (for Ace's analyst), with no levels or causes.
+  const VC = window.AceVibCharts, AV = window.AceVib, CHART_CAP = { attn: 18, appx: 24 };
+  let vrecs = [], vcount = {}, vgen = 0, chartsDone = Promise.resolve(), canDraw = null;
+  const resetCharts = () => { vrecs = []; vcount = { attn: 0, appx: 0, attnLeft: 0, appxLeft: 0 }; };
+  resetCharts();
+  function chartsOk() {
+    if (canDraw == null) { try { const c = document.createElement('canvas'); canDraw = !!(VC && AV && S.blobs && c.getContext && c.getContext('2d') && typeof c.toDataURL === 'function'); } catch (e) { canDraw = false; } }
+    return canDraw;
+  }
+  const pickNum = (...vs) => { for (const v of vs) { const n = num(v); if (n != null) return n; } return null; };
+  const has = (o, k) => o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
+  // Every run of a site, whether kept under route.runs or stored flat in site.routes.
+  const runsOf = site => (Array.isArray(site && site.routes) ? site.routes : []).filter(Boolean).flatMap(r => Array.isArray(r.items) ? [r] : (Array.isArray(r.runs) ? r.runs : []).filter(Boolean));
+  // A route reading's recording, as a chart record. p: one of itemPoints(it).
+  const fromPoint = (p, it, run, label) => ({ key: p.vib.wav, label: label || (p.pt ? p.spot + ', PM route' : 'PM route' + (run && run.name ? ', ' + run.name : '')), t: readT(p.vib, it, run),
+    mode: p.vib.mode === 'mic' || ungradedOf(p.vib) === 'mic' ? 'mic' : 'sensor', fsG: p.vib.fsG, scale: p.vib.scale, why: scaleWhy(p.vib), rpm: pickNum(p.vib.rpm), overall: ungradedOf(p.vib) === 'mic' ? null : pickNum(p.vib.overall) });
+  const hasWav = p => typeof p.vib.wav === 'string' && !!p.vib.wav;
+  // The latest reading of each spot, when it kept a recording.
+  function recsFor(m, site) {
+    const out = [], log = (m.log || []).filter(e => e && e.tool === 'vib' && e.data && typeof e.data === 'object' && !e.data.summary);
+    const spots = (Array.isArray(m.spots) ? m.spots : []).filter(x => x && typeof x === 'object'), ids = new Set(spots.map(x => x.id));
+    const fromLog = (e, label) => { const d = e.data; return { key: d.wav, label, t: e.t, mode: d.mode, fsG: has(d, 'fsG') ? d.fsG : undefined, scale: d.scale, why: scaleWhy(d), rpm: pickNum(d.rpm), overall: d.mode === 'mic' ? null : pickNum(d.overall, d.value) }; };
+    spots.forEach(sp => {
+      const pts = (Array.isArray(sp.hist) ? sp.hist : []).filter(x => x && typeof x === 'object').concat(sp.last && typeof sp.last === 'object' ? [sp.last] : []);
+      if (!pts.length) return;
+      const lt = pts.reduce((a, b) => (toMs(b.t) || 0) > (toMs(a.t) || 0) ? b : a), t = toMs(lt.t) || 0;
+      const e = lt.wav ? log.find(x => x.data.wav === lt.wav) : log.find(x => x.data.wav && (x.data.spot === sp.id || (!x.data.spot && spots.length === 1)) && Math.abs((x.t || 0) - t) < 5000);
+      const key = typeof lt.wav === 'string' && lt.wav ? lt.wav : e && e.data.wav;
+      if (!key) return;
+      const d = (e && e.data) || {}, mode = lt.mode || d.mode;
+      out.push({ key, label: sp.name || 'Spot', t: t || (e && e.t), mode, fsG: has(lt, 'fsG') ? lt.fsG : has(d, 'fsG') ? d.fsG : undefined, scale: lt.scale || d.scale, why: scaleWhy(lt.input ? lt : d),
+        rpm: pickNum(lt.rpm, d.rpm), overall: mode === 'mic' ? null : pickNum(lt.val, d.overall, d.value) });
+    });
+    // Readings in the history for spots the machine no longer lists (or a machine kept without a spot list).
+    const last = {};
+    log.forEach(e => { const id = e.data.spot || 'main'; if (ids.has(id)) return; if (!last[id] || (e.t || 0) >= (last[id].t || 0)) last[id] = e; });
+    Object.values(last).forEach(e => { if (typeof e.data.wav === 'string' && e.data.wav) out.push(fromLog(e, e.data.spotName || 'Vibration')); });
+    // The machine's latest PM route reading at each route spot (graded readings of checked items only).
+    routeGroups(routeVibs(m, site)).forEach(g => { const r = g[0], p = itemPoints(r.it).find(q => q.vib === r.v); if (p && hasWav(p)) out.push(fromPoint(p, r.it, r.run)); });
+    return out.sort((a, b) => (b.t || 0) - (a.t || 0)).map(r => Object.assign(r, { mRpm: pickNum(m.rpm) }));
+  }
+  // A placeholder figure; drawCharts() fills it in after the page shows.
+  // kind 'spec': one small spectrum (a machine's card); otherwise the full row of three (the appendix).
+  function chartFig(rec, group, machine, kind) {
+    if (!chartsOk()) return '';
+    if (vcount[group] >= CHART_CAP[group]) { vcount[group + 'Left']++; return ''; }
+    vcount[group]++;
+    const i = vrecs.push(Object.assign({ group, machine: machine || '', kind: kind || 'all' }, rec)) - 1;
+    return `<figure class="rp-vc${kind === 'spec' ? ' rp-sp' : ''}" data-vrec="${i}"${kind === 'spec' ? ' data-kind="spec"' : ''}><div class="rp-vc-row${kind === 'spec' ? ' one' : ''}"><div class="rp-vc-wait">Loading the recording</div></div><figcaption></figcaption></figure>`;
+  }
+  const chartKey = '<p class="rp-foot-note rp-vc-key">Recorded data, left to right: <b>waveform</b> (the signal over a few turns of the shaft), <b>spectrum</b> (how much vibration is at each frequency; dashed lines mark 1x and 2x running speed when the speed is known) and <b>time-frequency</b> (the same over the whole recording; brighter means stronger). Sensor charts are acceleration in g and velocity in in/s rms, shown to about 15 times running speed (500 Hz when the speed is unknown). Phone mic charts are sound in dB, not vibration.</p>';
+  const UNITS_SAY = 'Sensor readings are overall velocity in in/s rms, 10 to 1000 Hz. Phone mic readings compare each spot to its own normal sound and are not a vibration level.';
+  const specKey = '<p class="rp-foot-note rp-vc-key">The small charts show how much vibration each spot\'s latest reading has at each frequency; dashed lines mark running speed. The full charts are in the appendix.</p>';
+  const unitsNote = () => '';
+  const leftOut = n => n ? `<p class="rp-foot-note">Charts for ${plural(n, 'more reading')} were left out to keep the report short. Ace keeps every recording.</p>` : '';
+  // A machine's card: one small spectrum per spot (and its latest route reading).
+  function chartsBlock(recs, group, machine) {
+    const figs = recs.map(r => chartFig(r, group, machine, 'spec')).join('');
+    return figs ? `<div class="rp-vcs rp-sps">${figs}</div>` : '';
+  }
+  // Appendix for Ace's analyst: the limits behind the grades, the units and method notes, then the waveform, spectrum and
+  // time-frequency of every reading. Captions only: no levels, no causes. machines: those with sensor readings (for the limits).
+  function dataAppendix(items, machines) {
+    const figs = items.map(x => chartFig(x.rec, 'appx', x.name)).join(''), lim = limitsTable((machines || []).filter(Boolean));
+    if (!figs && !lim) return '';
+    // No forced page break: the appendix follows the sign-off, so the last report page is never left near empty.
+    return sec('Appendix: data for Ace\'s analyst', `<p>The limits and charts behind the grades, for Ace's analyst and for comparing with later readings.</p>${lim}${figs ? '<h3>Data for every reading</h3>' + chartKey + figs : ''}${leftOut(vcount.appxLeft)}`, 'rp-appx', 'dataSec');
+  }
+  // Machines with a sensor reading (vibration check or route), for the appendix's limits table.
+  const sensorMachines = (list, site) => list.filter(m => m && ((m.log || []).some(e => e && e.tool === 'vib' && e.level && !(e.data && e.data.mode === 'mic')) || (m.spots || []).some(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null) || (site && routeVibs(m, site).length)));
+  function toBuf(v) {
+    if (!v) return Promise.resolve(null);
+    const tag = Object.prototype.toString.call(v);
+    if (tag === '[object ArrayBuffer]') return Promise.resolve(v);
+    if (ArrayBuffer.isView(v)) return Promise.resolve(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
+    const B = typeof Blob !== 'undefined' ? Blob : null, blob = B && v instanceof B ? v : B && v && v.blob instanceof B ? v.blob : null;
+    if (blob) return blob.arrayBuffer ? blob.arrayBuffer() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsArrayBuffer(blob); });
+    if (typeof v === 'string' && /^data:audio\/[\w.+-]+;base64,/.test(v)) { const b = atob(v.slice(v.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return Promise.resolve(u.buffer); }
+    return Promise.resolve(null);
+  }
+  async function drawOne(fig, rec) {
+    const buf = await toBuf(await S.blobs.get(rec.key));
+    if (!buf) return false;
+    const w = AV.parseWav(buf);
+    if (!w || !w.x || !(w.sr > 0) || w.x.length < w.sr * 0.5) return false;
+    let meta = null; try { meta = AV.readMeta(buf); } catch (e) { meta = null; }
+    if (!meta || typeof meta !== 'object') meta = {};
+    const mode = rec.mode === 'mic' ? 'mic' : meta.mode || rec.mode || (meta.fsG === null || rec.fsG === null ? 'mic' : 'sensor'), mic = mode === 'mic';
+    let fsG = mic ? null : pickNum(meta.fsG, rec.fsG);
+    const scale = meta.scale || rec.scale || '', unsure = !mic && (scale === 'none' || fsG == null);
+    if (!mic && !(fsG > 0)) fsG = (AV.FS && AV.FS.A) || 115.6;
+    const rpm = pickNum(meta.rpm, rec.rpm, rec.mRpm);
+    const small = rec.kind === 'spec', out = VC.render(w.x, w.sr, small ? { fsG, rpm: rpm > 0 ? rpm : null, scale: 2, W: 300, H: 145, only: ['spec'] } : { fsG, rpm: rpm > 0 ? rpm : null, scale: 2, W: 300, H: 150 });
+    let overall = mic ? null : pickNum(rec.overall, meta.overall);
+    if (!mic && overall == null) { try { overall = AV.analyze(w.x, w.sr, { fsG, rpm: rpm || 1750 }).overall; } catch (e) { overall = null; } }
+    const day = fmtShort(rec.t || meta.t), what = rec.label || meta.spot || 'Reading';
+    const cap = small ? [what, day, mic ? 'Phone mic (sound, not vibration)' : overall != null ? overall.toFixed(3) + ' in/s rms' : '', unsure ? 'sensor scale not confirmed' : ''].filter(Boolean).join(' · ')
+      : [rec.machine, what, day, mic ? 'Phone mic (sound, not vibration)' : overall != null ? overall.toFixed(3) + ' in/s rms overall' : '', (Math.round(w.sr / 100) / 10) + ' kHz', unsure ? 'sensor scale not confirmed (' + (WHY_SAY[rec.why] || WHY_SAY['']) + ')' : ''].filter(Boolean).join(' · ');
+    const alt = k => `${k} for ${[rec.machine, what].filter(Boolean).join(', ')}, ${day}`;
+    fig.querySelector('.rp-vc-row').innerHTML = small ? `<img src="${out.spec}" alt="${esc(alt(mic ? 'Spectrum in dB' : 'Spectrum in in/s rms'))}">`
+      : `<div><img src="${out.wave}" alt="${esc(alt(mic ? 'Waveform' : 'Waveform in g'))}"></div><div><img src="${out.spec}" alt="${esc(alt(mic ? 'Spectrum in dB' : 'Spectrum in in/s rms'))}"></div><div><img src="${out.tf}" alt="${esc(alt('Time-frequency chart'))}"></div>`;   // each image in a box: a grid of bare images can break a print engine at a page end
+    fig.querySelector('figcaption').textContent = cap;
+    fig.dataset.mode = mic ? 'mic' : 'sensor';
+    return true;
+  }
+  // Print waits until every chart is drawn, so a PDF never shows "Loading the recording" boxes.
+  const PRINT_LABEL = 'Print or save as PDF';
+  function printReady(ready) {
+    const b = $('print'); if (mode === 'none') return;
+    b.disabled = !ready; b.textContent = ready ? PRINT_LABEL : 'Drawing charts...'; b.setAttribute('aria-busy', String(!ready));
+  }
+  function drawCharts() {
+    const gen = ++vgen, figs = [...document.querySelectorAll('#report figure[data-vrec]')], st = $('chartStatus');
+    const tidy = () => {
+      document.querySelectorAll('#report .rp-vcs').forEach(b => { if (!b.querySelector('figure')) b.remove(); });
+      const ds = $('dataSec'); if (ds && !ds.querySelector('figure')) { if (ds.querySelector('.rp-limt')) { const h = [...ds.querySelectorAll('h3')].find(x => /Data for every reading/.test(x.textContent)); if (h) h.remove(); } else { ds.remove(); renumber(); } }
+      document.querySelectorAll('#report .rp-vc-key').forEach(k => { const s = k.closest('.rp-sec'); if (s && !s.querySelector('figure')) k.remove(); });
+    };
+    if (!figs.length) { st.hidden = true; printReady(true); return (chartsDone = Promise.resolve(0)); }
+    printReady(false);
+    return (chartsDone = (async () => {
+      let drawn = 0;
+      for (let n = 0; n < figs.length; n++) {
+        if (gen !== vgen) return drawn;
+        st.hidden = false; st.textContent = `Drawing the vibration charts, ${n + 1} of ${figs.length}. Wait for them before you print.`;
+        let ok = false;
+        try { ok = await drawOne(figs[n], vrecs[+figs[n].dataset.vrec]); } catch (e) { ok = false; }
+        if (gen !== vgen) return drawn;
+        if (ok) drawn++; else figs[n].remove();
+        await new Promise(r => setTimeout(r, 0));
+      }
+      tidy(); st.hidden = true; st.textContent = '';
+      printReady(true);
+      return drawn;
+    })());
+  }
+
+  // Detail for one machine at WATCH IT or worse: finding, what the pattern is consistent with, next step.
+  // A card keeps to one page; one with more than 8 spot rows may break across pages (rp-m-long).
+  function machineDetail(m, cond, site) {
     const bad = latestByTool(m).filter(e => e.level >= 3);
-    const findings = bad.map(e => `<p><b>${esc(S.TOOL_NAMES[e.tool] || 'Check')}, ${esc(fmtShort(e.t))}:</b> ${esc(e.text || 'Result at ' + LV(e.level).label + '.')}</p>`).join('');
-    const checks = [...new Set(bad.map(e => CHECK[e.tool] || CHECK.hub))];
-    const mic = bad.some(e => e.tool === 'vib' && e.data && e.data.mode === 'mic');
-    return `<div class="rp-m" style="--c:${cond.color}"><div class="hd"><h3>${esc(mName(m))}</h3>${badge(cond.n)}</div>
-      <div class="meta">${esc([typeLabel(m.type), mSub(m), nameplate(m)].filter(Boolean).join(' · '))}</div>
-      <p>The latest checks put this machine at <b>${esc(cond.label)}</b>.</p>${findings}
-      <dl><dt>What to check</dt><dd>${esc(checks.join(' '))}${mic ? ' This result came from a phone mic screening, which hears sound, not vibration.' : ''}</dd>
-      <dt>Next step</dt><dd>${esc(NEXT[cond.n] || NEXT[3])}</dd></dl>
-      ${(m.spots || []).some(s => s && s.last) ? '<div style="margin-top:8px">' + spotsTable(m) + '</div>' : ''}</div>`;
+    const findings = bad.map(e => `<p><b>${esc(S.TOOL_NAMES[e.tool] || 'Check')}, ${esc(fmtShort(e.t))}${isOld(e.t) ? ' (' + esc(OLD_SAY) + ')' : ''}:</b> ${esc(plain(e.text) || 'Result at ' + LV(e.level).label + '.')}</p>`).join('');
+    const checks = [...new Set(bad.map(e => e.tool === 'vib' ? vibCheck(e, m) : CHECK[e.tool] || CHECK.hub))];
+    const mic = bad.some(e => e.tool === 'vib' && e.data && e.data.mode === 'mic'), recs = site ? recsFor(m, site) : [], data = site ? chartsBlock(recs, 'attn') : '';
+    const un = recs.find(r => r.mode !== 'mic' && r.scale === 'none') || bad.map(e => e.tool === 'vib' && e.data && e.data.mode !== 'mic' && e.data.scale === 'none' ? { why: scaleWhy(e.data) } : null).find(Boolean);
+    const table = (m.spots || []).some(s => s && s.last) || (site && routeVibs(m, site).length) ? spotsTable(m, site, true) : '';
+    const long = site && spotCount(m, site) > 8;
+    return `<div class="rp-m${data ? ' rp-m-data' : ''}${long ? ' rp-m-long' : ''}" style="--c:${cond.color}"><div class="hd"><h3>${esc(mName(m))}</h3>${badge(cond.n)}</div>
+      <div class="meta">${esc([typeLabel(m.type), mSub(m), nameplate(m)].filter(Boolean).join(' · '))}</div>${noHp(m, site) ? `<p class="rp-hp">${esc(HP_SAY)}</p>` : ''}
+      <p>The latest checks put this machine at <b>${esc(cond.label)}</b>.</p>${cond.over ? `<p class="rp-over"><b>${esc(overShort(cond.over))}</b>${overSay(cond.over.spots).includes(' at ') ? ' (' + esc(overSay(cond.over.spots)) + ')' : ''}.</p>` : ''}${findings}
+      <dl><dt>What Ace will check</dt><dd>${esc(checks.length ? checks.join(' ') : CHECK.vib)}${mic ? ' This result came from a phone mic screening, which hears sound, not vibration.' : ''}</dd>
+      <dt>Next step</dt><dd>${esc(cond.over && cond.n < 3 ? OVER_NEXT : NEXT[cond.n] || NEXT[3])}</dd><dt>By when</dt><dd>${esc(cond.over && cond.n < 3 ? OVER_WHEN : WHEN[cond.n] || WHEN[3])}</dd></dl>
+      ${table ? '<div style="margin-top:8px">' + table + '</div>' : ''}${un ? `<p class="rp-foot-note">${esc(scaleSay(un.why))}</p>` : ''}${data}</div>`;
   }
   function costSec(list) {
     const rows = list.map(m => ({ m, c: costOf(m) })).filter(x => x.c).sort((a, b) => b.c.annual - a.c.annual);
     if (!rows.length) return '';
     const total = rows.reduce((a, x) => a + x.c.annual, 0), anyExtra = rows.some(x => x.c.extra > 0);
     return sec('Running cost', `<p>Estimated yearly electricity cost for ${plural(rows.length, 'machine')} with run data: <b>${money(total)}</b> a year.</p>
-      <div class="rp-wrap"><table class="rp-table"><thead><tr><th>Machine</th><th class="num">HP</th><th class="num">Hours a week</th><th class="num">kWh a year</th><th class="num">Cost a year</th>${anyExtra ? '<th class="num">Premium motor savings</th>' : ''}</tr></thead><tbody>
+      <div class="rp-wrap"><table class="rp-table rp-scroll"><thead><tr><th>Machine</th><th class="num">HP</th><th class="num">Hours a week</th><th class="num">kWh a year</th><th class="num">Cost a year</th>${anyExtra ? '<th class="num">Premium motor savings</th>' : ''}</tr></thead><tbody>
       ${rows.map(({ m, c }) => `<tr><td>${esc(mName(m))}</td><td class="num">${c.hp ? esc(c.hp) : ''}</td><td class="num">${c.hpd ? Math.round(c.hpd * c.dpw) : ''}</td><td class="num">${c.kwh ? Math.round(c.kwh).toLocaleString('en-US') : ''}</td><td class="num">${money(c.annual)}</td>${anyExtra ? `<td class="num">${c.extra > 0 ? money(c.extra) : ''}</td>` : ''}</tr>`).join('')}
       </tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${money(total)}</td>${anyExtra ? '<td></td>' : ''}</tr></tfoot></table></div>
       <p class="rp-foot-note">Estimates use nameplate horsepower, run hours, load, efficiency and the power rate entered for each motor. Your power bill rate gives the closest figure.</p>`, 'rp-cost');
@@ -292,40 +739,93 @@
   function message(title, text) {
     mode = 'none';
     $('report').innerHTML = `<div class="rp-msg"><h2>${esc(title)}</h2><p>${esc(text)}</p><p><a class="btn" href="../">Go to Home</a></p></div>`;
-    $('print').disabled = true; $('share').disabled = true; $('notesCard').hidden = true; $('help').hidden = true;
+    $('print').disabled = true; $('share').disabled = true; $('data').hidden = true; $('notesCard').hidden = true; $('help').hidden = true;
     document.title = 'Report | Ace Reliability';
+  }
+
+  // When someone last looked at a machine. A reported problem or a repair is not a check.
+  // A machine walked on a PM route and marked Not checked because it wasn't running was still looked at: that walk counts.
+  const logLook = m => Math.max(0, ...(m.log || []).filter(e => (e.level && !e.fixed) || (e.data && e.data.event === 'done' && e.data.kind === 'pm')).map(e => e.t || 0)) || null;
+  // When a route item was last touched: its status time, or a reading taken on it later (read after the status was set).
+  function itemAt(it, run) {
+    let t = toMs(it.t) || toMs(run.started) || toMs(run.finished) || 0;
+    itemPoints(it).forEach(p => { const r = toMs(p.vib && p.vib.t); if (r > t) t = r; });
+    return t;
+  }
+  function stoppedAt(m, site) {
+    let t = 0;
+    runsOf(site).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!it || it.machineId !== m.id || it.status !== 'NC') return;
+      const pts = Array.isArray(it.points) ? it.points : [], stopped = /not running/i.test(String(it.ncReason || it.reason || '')) || pts.some(q => q && q.vib && q.vib.notRunning) || !!(it.vib && it.vib.notRunning);
+      if (stopped) t = Math.max(t, itemAt(it, run));
+    }));
+    return t || null;
+  }
+  // A machine marked Not checked (no access...) but read with the sensor while it ran was looked at too: the reading's time counts.
+  function ncReadAt(m, site) {
+    let t = 0;
+    runsOf(site).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!it || it.machineId !== m.id || it.status !== 'NC') return;
+      itemPoints(it).forEach(p => { if (vibGrade(p.vib, m) > 0) t = Math.max(t, readT(p.vib, it, run)); });
+    }));
+    return t || null;
+  }
+  const lastLook = (m, site) => Math.max(logLook(m) || 0, (site && stoppedAt(m, site)) || 0, (site && ncReadAt(m, site)) || 0) || null;
+  const notYet = (m, last) => (!last ? 'Not checked yet.' : (m.log || []).some(e => e.fixed && e.t >= last) ? 'Repaired. Not checked since.' : 'No check in the last 12 months.');
+  // Why a machine has no recent check: the reason the tech gave on the latest route run that skipped it (not running, no access), if that came after any check.
+  // The item's time is the later of its status time and any reading taken on it, so a machine read after it was marked Not checked
+  // still gives its reason.
+  function ncLatest(m, site, last) {
+    let best = null;
+    runsOf(site).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!it || it.machineId !== m.id) return;
+      const t = itemAt(it, run);
+      if (!best || t >= best.t) best = { it, t, run };
+    }));
+    return best && best.it.status === 'NC' && (!last || best.t >= last) && String(best.it.ncReason || best.it.reason || best.it.notes || '').trim() ? best.it : null;
+  }
+  function ncWhy(m, site, last) {
+    const it = ncLatest(m, site, last);
+    return it ? ncText(it, false) : notYet(m, last);
   }
 
   // ---------- site condition report ----------
   function renderSite(site) {
     mode = 'site'; ctx = { key: 'site:' + site.id, site };
-    const list = site.machines.map(m => ({ m, cond: S.condition(m), last: S.lastChecked(m) }))
+    const list = site.machines.map(m => ({ m, cond: S.condition(m), last: lastLook(m, site) }))
       .sort((a, b) => b.cond.n - a.cond.n || (b.cond.n ? (b.cond.t || 0) - (a.cond.t || 0) : 0) || mName(a.m).localeCompare(mName(b.m)));
     const counts = {}; list.forEach(x => counts[x.cond.n] = (counts[x.cond.n] || 0) + 1);
     const name = S.siteLabel(site), checked = list.filter(x => x.cond.n).length;
-    const attn = list.filter(x => x.cond.n >= 3), calm = list.filter(x => x.cond.n === 1 || x.cond.n === 2), notChecked = list.filter(x => !x.cond.n);
+    const attn = list.filter(x => x.cond.n >= 3 || x.cond.over), calm = list.filter(x => (x.cond.n === 1 || x.cond.n === 2) && !x.cond.over), notChecked = list.filter(x => !x.cond.n);
     let summary;
     if (!list.length) summary = `<p>No machines are saved for ${esc(name)} yet. Add machines and check them, then come back for the report.</p>`;
     else {
       const parts = [5, 4, 3, 2, 1].filter(n => counts[n]).map(n => `${counts[n]} ${esc(LV(n).label)}`);
-      summary = `<p>${checked} of ${plural(list.length, 'machine')} at ${esc(name)} ${checked === 1 ? 'has' : 'have'} a check from the last year${parts.length ? ': ' + parts.join(', ') : ''}.${notChecked.length ? ` ${plural(notChecked.length, 'machine')} ${notChecked.length === 1 ? 'has' : 'have'} no recent check.` : ''}</p>` +
-        (attn.length ? `<p><b>Needs attention:</b> ${attn.map(x => `${esc(mName(x.m))} (${esc(x.cond.label)})`).join(', ')}.</p>`
-          : checked ? '<p>Every machine checked is running normally. No action is needed right now.</p>' : '');
+      summary = `<p>${checked} of ${plural(list.length, 'machine')} at ${esc(name)} ${checked === 1 ? 'has' : 'have'} a check from the last 12 months${parts.length ? ': ' + parts.join(', ') : ''}.${notChecked.length ? ` ${plural(notChecked.length, 'machine')} ${notChecked.length === 1 ? 'has' : 'have'} no recent check.` : ''}</p>` +
+        (attn.length ? `<p><b>Needs attention:</b> ${attn.map(x => `${esc(mName(x.m))} (${esc(x.cond.over ? overShort(x.cond.over) : x.cond.label)})`).join(', ')}.</p>`
+          : checked ? '<p>Every machine checked is running normally. No action is needed right now.</p>' : '') +
+        (checked ? `<p class="rp-caveat">${esc(CAVEAT)}</p>` : '');
     }
+    // The date under a grade is the reading it came from, when that differs from the last check; past 6 months it says to recheck first.
+    const gradeDate = x => (!x.cond.n || !x.cond.t ? '' : (localDay(x.cond.t) !== localDay(x.last || 0) ? `<small>from ${esc(fmtShort(x.cond.t))}</small>` : '') + (isOld(x.cond.t) ? `<small class="rp-old">${esc(OLD_SAY)}</small>` : ''));
     const table = list.length ? sec('Condition of each machine', `<div class="rp-wrap"><table class="rp-table" id="condTable"><thead><tr><th>Machine</th><th>Type</th><th>Condition</th><th>Last checked</th><th>Finding</th></tr></thead><tbody>
-      ${list.map(x => `<tr data-id="${esc(x.m.id)}" data-level="${x.cond.n}"><td><b>${esc(mName(x.m))}</b>${mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(typeLabel(x.m.type))}</td><td>${badge(x.cond.n)}</td><td>${esc(fmtShort(x.last))}</td>
-        <td class="finding">${esc(x.cond.n >= 3 ? (x.cond.text || 'See details below.') : x.cond.n ? CALM[x.cond.n] : x.last ? 'No check in the last year.' : 'Not checked yet.')}</td></tr>`).join('')}</tbody></table></div>`) : '';
-    const detail = attn.length ? sec('Machines that need attention', attn.map(x => machineDetail(x.m, x.cond)).join(''), 'pb', 'detailSec') : '';
-    const calmSec = calm.length || notChecked.length ? sec('Running normally', (calm.length ? `<p>These machines were fine at their last check. Keep them on the normal schedule.</p><ul class="rp-calm" id="calmList">${calm.map(x => `<li>${esc(mName(x.m))} · ${esc(x.cond.label)}</li>`).join('')}</ul>` : '<p>No machine has a normal check on record yet.</p>') +
-      (notChecked.length ? `<p style="margin-top:8px"><b>Not checked recently:</b> ${notChecked.map(x => esc(mName(x.m))).join(', ')}.</p>` : '')) : '';
-    const recs = attn.map(x => `<b>${esc(mName(x.m))}:</b> ${esc(NEXT[x.cond.n])}`);
+      ${list.map(x => `<tr data-id="${esc(x.m.id)}" data-level="${x.cond.n}"><td><b>${esc(mName(x.m))}</b>${mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(typeLabel(x.m.type))}</td><td>${badge(x.cond.n)}${gradeDate(x)}</td><td>${esc(fmtShort(x.last))}</td>
+        <td class="finding">${esc(x.cond.n >= 3 ? (plain(x.cond.text) || 'See details below.') : x.cond.over ? (x.cond.over.status === 'NC' ? ncWhy(x.m, site, x.last) + ' ' : 'Tech marked ' + (ST_WORD[x.cond.over.status] || 'GOOD') + '. ') + 'Readings: ' + overSay(x.cond.over.spots) + '.' : x.cond.n ? calmSay(x.m, x.cond.n) : ncWhy(x.m, site, x.last))}${x.cond.over && x.cond.n >= 3 ? `<small class="rp-over">${esc('Readings: ' + overSay(x.cond.over.spots))}</small>` : ''}${x.cond.n && noHp(x.m, site) ? `<small class="rp-hp">${esc(HP_SAY)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`) : '';
+    const cards = attn.map(x => machineDetail(x.m, x.cond, site)).join('');
+    // No page break before the cards: they follow the table, and each card keeps to one page where it fits.
+    const detail = attn.length ? sec('Machines that need attention', (vcount.attn ? specKey : unitsNote(cards)) + cards + leftOut(vcount.attnLeft), '', 'detailSec') : '';
+    const appx = dataAppendix(attn.concat(calm).flatMap(x => recsFor(x.m, site).map(rec => ({ rec, name: mName(x.m) }))), sensorMachines(attn.concat(calm).map(x => x.m), site));
+    const recs = attn.map(x => `<b>${esc(mName(x.m))}:</b> ${esc(x.cond.over && x.cond.n < 3 ? overShort(x.cond.over) + '. ' + OVER_NEXT : NEXT[x.cond.n] || NEXT[3])}`);
+    calm.filter(x => soonOf(x.m)).forEach(x => recs.push(`<b>${esc(mName(x.m))}:</b> check again sooner than usual.`));
     if (notChecked.length) recs.push(`Check ${notChecked.length === 1 ? 'this machine' : 'these machines'} on the next round: ${esc(notChecked.map(x => mName(x.m)).join(', '))}.`);
     if (!recs.length) recs.push('No action needed. Keep checking on the normal schedule.');
     const custRows = [['Customer', site.customer || name], ['Site', name], ['Address', site.address], ['Report date', fmtDate(Date.now())]];
-    $('report').innerHTML = head('Machine Condition Report', name, custRows) + sec('Summary', summary + (list.length ? countsBlock(counts) : '')) + notesSec() + table + detail + calmSec + costSec(site.machines) + signoff(recs);
+    const keyLv = checked ? [5, 4, 3, 2, 1].concat(notChecked.length ? [0] : []) : [];
+    $('report').innerHTML = head('Machine Condition Report', name, custRows) + sec('Summary', summary + (list.length ? countsBlock(counts) : '') + actionList(attn.map(x => { const b = x.cond.tool === 'vib' || x.cond.tool === 'route' ? behind(x.m, site) : null; return { name: mName(x.m), n: x.cond.n, over: x.cond.over || null, t: x.cond.t, why: b ? trendSay(b.val, b.prev) : '' }; })) + (keyLv.length ? levelKey(keyLv) : '')) +
+      notesSec() + table + detail + costSec(site.machines) + signoff(recs) + appx;
     fileName = `ACE_${safeName(site.customer || name) || 'Site'}_Condition_Report_${isoDay()}`;
-    shareText = `Machine condition report: ${name}, ${fmtDate(Date.now())}.\n` + (attn.length ? 'Needs attention:\n' + attn.map(x => `- ${mName(x.m)}: ${x.cond.label}`).join('\n') : 'Every machine checked is running normally.') +
-      `\n${checked} of ${list.length} machines checked in the last year.`;
+    shareText = `Machine condition report: ${name}, ${fmtDate(Date.now())}.\n` + (attn.length ? 'Needs attention:\n' + attn.map(x => `- ${mName(x.m)}: ${x.cond.over ? overShort(x.cond.over) : x.cond.label}`).join('\n') : 'Every machine checked is running normally.') +
+      `\n${checked} of ${list.length} machines checked in the last 12 months.`;
     $('back').href = '../';
     const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && r.finished && Array.isArray(r.items)).sort((a, b) => toMs(b.finished) - toMs(a.finished)).slice(0, 3);
     const nav = $('runLinks');
@@ -343,48 +843,103 @@
     }
     return null;
   }
+  // A route item's result in five words. The tech's status picks the band (three buttons, the tech's call always stands); the vibration grade
+  // stored with the readings says where in that band it sits, so a WATCH with a FIX SOON reading prints FIX SOON and an OK with an OKAY reading prints OKAY.
+  function itemLevel(st, it, m) {
+    if (st === 'NC') return 0;
+    const g = itemGrade(it, m);
+    return st === 'ALERT' ? 5 : st === 'WATCH' ? (g === 4 ? 4 : 3) : (g === 2 ? 2 : 1);
+  }
+  // The spots of a route item whose sensor grade is FIX SOON or CALL ACE and above what the tech's status holds (GOOD holds up to
+  // OKAY, WATCH IT up to FIX SOON): { status, n, spots:[{ name, n }] }, or null.
+  // Not checked holds nothing: a FIX SOON or CALL ACE reading taken while it ran is still said (NC: 0).
+  const BAND_TOP = { OK: 2, WATCH: 4, ALERT: 5, NC: 0 };
+  function itemOver(st, it, m) {
+    const top = BAND_TOP[st]; if (top == null) return null;
+    const spots = itemPoints(it).map(p => ({ name: p.pt ? p.spot : '', n: vibGrade(p.vib, m) })).filter(x => x.n >= 4 && x.n > top).sort((a, b) => b.n - a.n);
+    return spots.length ? { status: st, n: spots[0].n, spots } : null;
+  }
+  const meterSay = mt => (!mt || mt.val == null || mt.val === '' ? '' : String(mt.val) + (mt.unit ? ' ' + mt.unit : '') + ([mt.tool, mt.point].filter(Boolean).length ? ' (' + [mt.tool, mt.point].filter(Boolean).join(', ') + ')' : ''));
+  // One route reading in words: the spot, the overall and its five-word grade, or why it has no grade.
+  // A spot with only a handheld meter reading shows that number ("meter 0.16 in/s"), with no grade: the app grades sensor readings only.
+  const meterShort = mt => (meterOk(mt) ? 'meter ' + String(mt.val) + ' ' + (mt.unit || 'in/s') : '');
+  const vibWords = (p, m) => { if (!p.vib) return [p.pt ? p.spot : '', meterShort(p.meter)].filter(Boolean).join(' ');
+    const u = ungradedOf(p.vib), ov = pickNum(p.vib.overall, p.vib.value); return [p.pt ? p.spot : '', u ? UNGRADED_SAY[u].toLowerCase() : ov != null ? ov.toFixed(3) + ' in/s ' + LV(vibGrade(p.vib, m)).label : ''].filter(Boolean).join(' '); };
   function renderRun(found) {
     const { run, route, site } = found;
     mode = 'run'; ctx = { key: 'run:' + run.id, site, run };
     const items = (run.items || []).map((it, i) => {
       const m = S.find(it.machineId).machine, st = ROUTE[it.status] ? it.status : 'NC';
-      return { it, m, st, i, name: m ? mName(m) : (it.name || 'Machine no longer saved'), rd: runReadings(it, run, site) };
-    }).sort((a, b) => ROUTE[b.st].rank - ROUTE[a.st].rank || a.i - b.i);
-    const n = { OK: 0, WATCH: 0, ALERT: 0, NC: 0 }; items.forEach(x => n[x.st]++);
-    const done = items.length - n.NC, title = run.name || route.name || 'PM route', name = S.siteLabel(site);
+      return { it, m, st, i, n: itemLevel(st, it, m), ov: itemOver(st, it, m), pts: itemPoints(it), shown: itemPoints(it, true), name: m ? mName(m) : (it.name || 'Machine no longer saved'), rd: runReadings(it, run, site) };
+    }).sort((a, b) => b.n - a.n || ROUTE[b.st].rank - ROUTE[a.st].rank || a.i - b.i);
+    const counts = {}; items.forEach(x => counts[x.n] = (counts[x.n] || 0) + 1);
+    const nNC = counts[0] || 0, done = items.length - nNC, title = run.name || route.name || 'PM route', name = S.siteLabel(site);
     const t0 = toMs(run.started), t1 = toMs(run.finished), mins = t0 && t1 && t1 > t0 ? Math.round((t1 - t0) / 60000) : null;
-    const flagged = items.filter(x => x.st === 'ALERT' || x.st === 'WATCH');
+    const flagged = items.filter(x => x.n >= 3 || x.ov), lo = x => x.ov && x.n < 3;
     let summary = `<p>${done} of ${plural(items.length, 'machine')} on the ${esc(title)} route ${done === 1 ? 'was' : 'were'} checked on ${esc(fmtDate(run.started || run.finished))}${run.by ? ' by ' + esc(run.by) : ''}${mins ? `, in ${plural(mins, 'minute')}` : ''}.</p>`;
-    summary += flagged.length ? `<p><b>Needs attention:</b> ${flagged.map(x => `${esc(x.name)} (${esc(ROUTE[x.st].label)})`).join(', ')}.</p>`
+    summary += flagged.length ? `<p><b>Needs attention:</b> ${flagged.map(x => `${esc(x.name)} (${esc(x.ov ? overShort(x.ov) : LV(x.n).label)})`).join(', ')}.</p>`
       : done ? '<p>Every machine checked on this run was fine. No action is needed right now.</p>' : '';
     if (String(run.summary || '').trim()) summary += `<p>${esc(String(run.summary).trim())}</p>`;
     if (!t1) summary += '<p>This run is still open. Machines not reached yet show as not checked.</p>';
-    const counts = `<div class="rp-counts">${['ALERT', 'WATCH', 'OK', 'NC'].map(s => `<div style="--c:${LV(ROUTE[s].n).color}"><b>${n[s]}</b><span>${esc(ROUTE[s].label)}</span></div>`).join('')}</div>`;
+    if (done) summary += `<p class="rp-caveat">${esc(CAVEAT)}</p>`;
+    // The reading behind a flagged item (its worst graded spot), its earlier reading at the same spot, and the trend between them.
+    const worstPt = x => x.pts.filter(p => !ungradedOf(p.vib)).sort((a, b) => vibGrade(b.vib, x.m) - vibGrade(a.vib, x.m))[0] || null;
+    const prevOf = (x, p) => { const ov = p ? pickNum(p.vib.overall, p.vib.value) : null, here = p ? readT(p.vib, x.it, run) : 0; return x.m && ov != null ? routeVibs(x.m, site).find(r => r.spotId === p.spotId && r.it !== x.it && r.run !== run && r.t < here) || null : null; };
+    const countsHtml = countsBlock(counts) + actionList(flagged.map(x => { const p = worstPt(x), ov = p ? pickNum(p.vib.overall, p.vib.value) : null; return { name: x.name, n: x.n, over: x.ov, why: ov != null ? trendSay(ov, prevOf(x, p)) : '' }; }))
+      + (done ? levelKey([5, 4, 3, 2, 1].concat(nNC ? [0] : [])) : '');
+    const vibSmall = x => ((x.st === 'NC' && !x.ov) || !x.shown.length ? '' : 'Vibration ' + x.shown.map(p => vibWords(p, x.m)).filter(Boolean).join(' · '));
     const table = items.length ? sec('Results', `<div class="rp-wrap"><table class="rp-table" id="runTable"><thead><tr><th>Machine</th><th>Type</th><th>Result</th><th>Time</th><th>Finding</th></tr></thead><tbody>
-      ${items.map(x => `<tr data-status="${x.st}"><td><b>${esc(x.name)}</b>${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${rbadge(x.st)}</td><td>${esc(fmtTime(x.it.t))}</td>
-        <td class="finding">${esc(x.st === 'OK' ? 'No issues found.' : x.st === 'NC' ? ncText(x.it, !t1) : firstSentence(x.it.notes) || 'See details below.')}${x.st !== 'NC' && x.rd.length ? `<small>${esc(x.rd.map(([k, v]) => k + ' ' + v).join(' · '))}</small>` : ''}</td></tr>`).join('')}
+      ${items.map(x => { const small = [x.ov && x.st !== 'OK' ? 'Readings: ' + overSay(x.ov.spots) : '', x.st !== 'NC' && x.rd.length ? x.rd.map(([k, v]) => k + ' ' + v).join(' · ') : '', vibSmall(x)].filter(Boolean);
+        return `<tr data-status="${x.st}" data-level="${x.n}"><td><b>${esc(x.name)}</b>${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${badge(x.n)}</td><td>${esc(fmtTime(x.it.t))}</td>
+        <td class="finding">${esc(x.st === 'OK' ? (x.ov ? 'Tech marked GOOD. Readings: ' + overSay(x.ov.spots) + '.' : 'No issues found.') : x.st === 'NC' ? ncText(x.it, !t1) : firstSentence(x.it.notes) || 'See details below.')}${small.map(t => `<small>${esc(t)}</small>`).join('')}</td></tr>`; }).join('')}
       </tbody></table></div>`) : sec('Results', '<p>This run has no machines on it.</p>');
     let fig = 0;
     const detail = flagged.length ? sec('Findings', flagged.map(x => {
-      const it = x.it, rd = x.rd, vt = vibText(it.vib), lv = ROUTE[x.st].n, caps = it.captions && typeof it.captions === 'object' ? it.captions : {};
+      const it = x.it, rd = x.rd, lv = x.n, caps = it.captions && typeof it.captions === 'object' ? it.captions : {}, pts = x.pts, shown = x.shown, wp = worstPt(x);
       const photos = (Array.isArray(it.photos) ? it.photos : []).filter(Boolean);
-      return `<div class="rp-m" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}</h3>${rbadge(x.st)}</div>
-        <div class="meta">${esc([x.m && typeLabel(x.m.type), x.m && mSub(x.m), x.m && nameplate(x.m), fmtTime(it.t)].filter(Boolean).join(' · '))}</div>
-        <dl>${rd.length ? `<dt>Readings</dt><dd>${rd.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</dd>` : ''}${vt ? `<dt>Vibration</dt><dd>${esc(vt)}</dd>` : ''}
+      const data = chartsBlock(pts.filter(hasWav).map(p => Object.assign(fromPoint(p, it, run, p.pt ? p.spot : 'PM route reading'), { mRpm: x.m ? pickNum(x.m.rpm) : null })), 'attn');
+      let vib = '';
+      if (shown.length === 1 && !shown[0].pt && !shown[0].vib) vib = `<dt>Meter reading</dt><dd>${esc(meterSay(shown[0].meter))}</dd>`;   // an older route item with the meter reading only
+      else if (pts.length === 1 && !pts[0].pt) {
+        // Older route reading (one per machine), shown as before, with its five-word vibration grade. Last visit: the run before this one.
+        const p = pts[0], vt = vibText(it.vib), ov = ungradedOf(p.vib) ? null : pickNum(p.vib.overall, p.vib.value), prev = prevOf(x, p), g = vibGrade(p.vib, x.m), mt = meterSay(p.meter);
+        vib = (vt ? `<dt>Vibration</dt><dd>${esc(vt)}${g ? ' ' + badge(g) : ungradedOf(p.vib) ? ' (' + esc(UNGRADED_SAY[ungradedOf(p.vib)].toLowerCase()) + ')' : ''}</dd>` : '')
+          + (ov != null ? `<dt>Last visit</dt><dd>${vsLast(ov, prev)}${prev && prev.run && prev.run.name && prev.run.name !== run.name ? ' (' + esc(prev.run.name) + ')' : ''}</dd>` : '')
+          + (mt ? `<dt>Meter reading</dt><dd>${esc(mt)}</dd>` : '');
+      }
+      // Walked spot by spot: one row per spot, each with the grade stored with its reading, the meter reading beside it and the last visit.
+      // A spot with the meter reading only has a row too: no grade, its meter number.
+      const anyMeter = shown.some(p => meterSay(p.meter));
+      const ptTable = shown.length && shown[0].pt ? `<div class="rp-wrap" style="margin-top:8px"><table class="rp-table rp-spots rp-pts"><thead><tr><th>Spot</th><th>Vibration</th><th>Reading</th>${anyMeter ? '<th>Meter</th>' : ''}<th>Last visit</th></tr></thead><tbody>${shown.map(p => {
+        if (!p.vib) return `<tr data-spot="${esc(p.spotId)}" data-meter-only="1"><td>${esc(p.spot)}</td><td>Meter only</td><td></td><td>${esc(meterSay(p.meter))}</td><td></td></tr>`;
+        const u = ungradedOf(p.vib), ov = u ? null : pickNum(p.vib.overall, p.vib.value), prev = prevOf(x, p);
+        return `<tr data-spot="${esc(p.spotId)}"><td>${esc(p.spot)}</td><td>${u ? esc(UNGRADED_SAY[u]) : badge(vibGrade(p.vib, x.m))}</td><td>${ov != null ? esc(ov.toFixed(3) + ' in/s rms') : ''}</td>${anyMeter ? `<td>${esc(meterSay(p.meter))}</td>` : ''}<td>${ov != null ? vsLast(ov, prev) : ''}</td></tr>`;
+      }).join('')}</tbody></table></div>` : '';
+      const pat = wp && vibGrade(wp.vib, x.m) >= 3 ? routePattern(wp.vib, x.m) : '';
+      const un = pts.find(p => ungradedOf(p.vib) !== 'mic' && p.vib.mode !== 'mic' && p.vib.scale === 'none');
+      return `<div class="rp-m${data ? ' rp-m-data' : ''}${shown.length > 8 ? ' rp-m-long' : ''}" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}</h3>${badge(lv)}</div>
+        <div class="meta">${esc([x.m && typeLabel(x.m.type), x.m && mSub(x.m), x.m && nameplate(x.m), fmtTime(it.t)].filter(Boolean).join(' · '))}</div>${x.m && noHp(x.m, site) ? `<p class="rp-hp">${esc(HP_SAY)}</p>` : ''}
+        <dl>${rd.length ? `<dt>Readings</dt><dd>${rd.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</dd>` : ''}${vib}
         ${(it.notes || '').trim() ? `<dt>Field note</dt><dd>${esc(it.notes.trim())}</dd>` : ''}${String(it.action || '').trim() ? `<dt>Action noted</dt><dd>${esc(String(it.action).trim())}</dd>` : ''}
-        <dt>What to check</dt><dd>${esc(CHECK.route)}</dd><dt>Next step</dt><dd>${esc(NEXT[lv])}</dd></dl>
+        ${x.ov ? `<dt>Tech's status</dt><dd>${esc(ST_WORD[x.st] || '')}; readings say ${esc(overSay(x.ov.spots))}</dd>` : ''}
+        <dt>What Ace will check</dt><dd>${esc(pat ? patternLine(pat) : CHECK.route)}</dd><dt>Next step</dt><dd>${esc(lo(x) ? OVER_NEXT : NEXT[lv] || NEXT[3])}</dd><dt>By when</dt><dd>${esc(lo(x) ? OVER_WHEN : WHEN[lv] || WHEN[3])}</dd></dl>
+        ${ptTable}${un ? `<p class="rp-foot-note">${esc(scaleSay(scaleWhy(un.vib)))}</p>` : ''}${data}
         ${photos.length ? `<div class="rp-photos">${photos.map(k => `<figure><div class="miss" data-blob="${esc(typeof k === 'string' ? k : k.key || '')}" data-cap="Figure ${++fig}. ${esc(x.name)}">Loading photo</div><figcaption>Figure ${fig}. ${esc(x.name)}${caps[typeof k === 'string' ? k : k.key] ? ': ' + esc(caps[typeof k === 'string' ? k : k.key]) : ''}</figcaption></figure>`).join('')}</div>` : ''}</div>`;
-    }).join(''), 'pb', 'detailSec') : '';
-    const recs = flagged.map(x => `<b>${esc(x.name)}:</b> ${esc(NEXT[ROUTE[x.st].n])}`);
+    }).join('') + leftOut(vcount.attnLeft), '', 'detailSec') : '';
+    const detailOut = detail && vcount.attn ? detail.replace('</h2>', '</h2>' + specKey) : detail;
+    const live = items.filter(x => x.st !== 'NC');
+    const appx = dataAppendix(live.flatMap(x => x.pts.filter(hasWav).map(p => ({ rec: Object.assign(fromPoint(p, x.it, run, p.pt ? p.spot + ', PM route' : 'PM route reading'), { mRpm: x.m ? pickNum(x.m.rpm) : null }), name: x.name }))),
+      [...new Set(live.filter(x => x.m && x.pts.some(p => !ungradedOf(p.vib) && pickNum(p.vib.overall, p.vib.value) != null)).map(x => x.m))]);
+    const recs = flagged.map(x => `<b>${esc(x.name)}:</b> ${esc(lo(x) ? overShort(x.ov) + '. ' + OVER_NEXT : NEXT[x.n] || NEXT[3])}`);
     const nc = items.filter(x => x.st === 'NC');
     if (nc.length) recs.push(`Check on the next run: ${esc(nc.map(x => x.name).join(', '))}.`);
     if (!recs.length) recs.push('No action needed. Run the route again on its normal schedule.');
     $('report').innerHTML = head('PM Route Report', title, [['Customer', site.customer || name], ['Site', name], ['Run date', fmtDate(run.started || run.finished)], ['Walked by', run.by]]) +
-      sec('Summary', summary + counts) + notesSec() + table + detail + signoff(recs);
+      sec('Summary', summary + countsHtml) + notesSec() + table + detailOut + signoff(recs) + appx;
     loadPhotos();
     fileName = `ACE_${safeName(site.customer || name) || 'Site'}_PM_Route_${safeName(title)}_${localDay(t0)}`;
-    shareText = `PM route report: ${title}, ${name}, ${fmtDate(run.started || run.finished)}.\n${done} of ${items.length} checked. ${n.ALERT} CALL ACE, ${n.WATCH} WATCH IT, ${n.OK} GOOD, ${n.NC} not checked.` +
-      (flagged.length ? '\nNeeds attention:\n' + flagged.map(x => `- ${x.name}: ${ROUTE[x.st].label}`).join('\n') : '');
+    shareText = `PM route report: ${title}, ${name}, ${fmtDate(run.started || run.finished)}.\n${done} of ${items.length} checked. ` + [5, 4, 3, 2, 1].filter(n => counts[n]).map(n => `${counts[n]} ${LV(n).label}`).concat([`${nNC} not checked`]).join(', ') + '.' +
+      (flagged.length ? '\nNeeds attention:\n' + flagged.map(x => `- ${x.name}: ${x.ov ? overShort(x.ov) : LV(x.n).label}`).join('\n') : '');
     $('back').href = '../route/';
   }
   function firstSentence(t) { t = String(t || '').trim(); if (!t) return ''; const m = t.match(/^.*?[.!?](\s|$)/); const s = (m ? m[0] : t).trim(); return s.length > 140 ? s.slice(0, 137) + '...' : s; }
@@ -409,27 +964,38 @@
   // ---------- single machine report ----------
   function renderMachine(m, site) {
     mode = 'machine'; ctx = { key: 'm:' + m.id, site, m };
-    const cond = S.condition(m), last = S.lastChecked(m), name = mName(m);
-    let summary = `<p><b>${esc(name)}</b> is at ${badge(cond.n)} ${cond.n ? 'from its latest checks' : last ? 'because it has no check in the last year' : 'because it has not been checked yet'}. Last checked: ${esc(fmtDate(last))}.</p>`;
-    summary += cond.n >= 3 ? `<p><b>Next step:</b> ${esc(NEXT[cond.n])}</p>` : cond.n ? `<p>${esc(CALM[cond.n])}</p>` : '<p>Check this machine on the next round to set its starting point.</p>';
+    const cond = S.condition(m), last = lastLook(m, site), name = mName(m), stopped = stoppedAt(m, site), ncIt = site && last ? ncLatest(m, site, last) : null;
+    const ncSay = ncIt ? String(ncIt.ncReason || ncIt.reason || '').trim() : '';
+    let summary = `<p><b>${esc(name)}</b> is at ${badge(cond.n)} ${cond.n ? 'from its latest checks' : last && /repair/.test(notYet(m, last)) ? 'because it has not been checked since its repair' : last && stopped && stopped >= last ? 'because it was not running when it was last walked on the PM route' : ncIt ? 'because it was not checked when it was last walked on the PM route' + (ncSay ? ' (' + esc(ncSay.toLowerCase()) + ')' : '') : last ? 'because it has no check in the last 12 months' : 'because it has not been checked yet'}. Last checked: ${esc(fmtDate(last))}.</p>`;
+    if (cond.n && cond.t && isOld(cond.t)) summary += `<p class="rp-old">This grade comes from a reading on ${esc(fmtDate(cond.t))}, ${esc(OLD_SAY)}.</p>`;
+    if (cond.n && noHp(m, site)) summary += `<p class="rp-hp">${esc(HP_SAY)}</p>`;
+    if (cond.over) summary += `<p class="rp-over"><b>${esc(overShort(cond.over))}</b>${overSay(cond.over.spots).includes(' at ') ? ' (' + esc(overSay(cond.over.spots)) + ')' : ''}.</p>`;
+    summary += cond.n >= 3 ? `<p><b>Next step:</b> ${esc(NEXT[cond.n])} <b>By when:</b> ${esc(WHEN[cond.n])}.</p>` : cond.over ? `<p><b>Next step:</b> ${esc(OVER_NEXT)} <b>By when:</b> ${esc(OVER_WHEN)}.</p>` : cond.n ? `<p>${esc(calmSay(m, cond.n))}</p>` : '<p>Check this machine on the next round to set its starting point.</p>';
+    if (cond.n) summary += `<p class="rp-caveat">${esc(CAVEAT)}</p>` + levelKey([cond.n]);
     const facts = [['Type', typeLabel(m.type)], ['Tag', m.tag], ['Location', m.location], ['Horsepower', m.hp && m.hp + ' HP'], ['Speed', m.rpm && m.rpm + ' RPM'], ['Voltage', m.volts && m.volts + ' V'],
       ['Run hours', m.hoursPerDay && `${m.hoursPerDay} h a day, ${m.daysPerWeek || 7} days a week`]].filter(r => r[1]);
     const details = sec('Machine details', `<div class="rp-wrap"><table class="rp-table"><tbody>${facts.map(([k, v]) => `<tr><td style="width:34%"><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>`);
-    const detail = cond.n >= 3 ? sec('Findings', machineDetail(m, cond)) : '';
-    const spots = (m.spots || []).length && cond.n < 3 ? sec('Vibration spots', spotsTable(m)) : '';
+    const card = cond.n >= 3 || cond.over ? machineDetail(m, cond, site) : '';
+    const detail = card ? sec('Findings', (vcount.attn ? specKey : unitsNote(card)) + card + leftOut(vcount.attnLeft)) : '';
+    const appx = dataAppendix(recsFor(m, site).map(rec => ({ rec, name: '' })), sensorMachines([m], site));
+    const sp = cond.n < 3 ? spotsTable(m, site) : '', spots = sp ? sec('Vibration spots', sp) : '';
     const log = (m.log || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
-    const hist = sec('History', log.length ? `<div class="rp-wrap"><table class="rp-table" id="histTable"><thead><tr><th>Date</th><th>Tool</th><th>Result</th><th>Note</th></tr></thead><tbody>${log.map(e => {
+    const hist = sec('History', log.length ? `<div class="rp-wrap"><table class="rp-table rp-scroll" id="histTable"><thead><tr><th>Date</th><th>Tool</th><th>Result</th><th>Note</th></tr></thead><tbody>${log.map(e => {
       const lvl = e.level ? lvOf(e.level) : 0;
       let note = e.text || '';
       const ovr = e.data ? (num(e.data.overall) != null ? num(e.data.overall) : e.tool === 'vib' ? num(e.data.value) : null) : null;
-      if (lvl === 1 || lvl === 2) note = CALM[lvl] + (ovr != null ? ` Overall ${ovr.toFixed(3)} in/s rms.` : '');
+      // A route line whose tapped status holds less than a spot's FIX SOON or CALL ACE reading says both, never "running normally".
+      const held = e.tool === 'route' && e.data && Array.isArray(e.data.points) && BAND_TOP[e.status] != null ? e.data.points.filter(p => p && num(p.level5) >= 4 && num(p.level5) > BAND_TOP[e.status]).map(p => ({ name: String(p.spot || ''), n: lvOf(p.level5) })) : [];
+      if (held.length && lvl <= 2) note = (e.status === 'NC' ? String(e.text || 'Not checked').split('.')[0] : 'Tech marked ' + (ST_WORD[e.status] || 'GOOD')) + '. Readings: ' + overSay(held) + '.';
+      else if (lvl === 1 || lvl === 2) note = CALM[lvl] + (ovr != null ? ` Overall ${ovr.toFixed(3)} in/s rms.` : '');
+      else if (lvl >= 3) note = plain(note);
       return `<tr data-level="${lvl}"><td>${esc(fmtShort(e.t))}</td><td>${esc(S.TOOL_NAMES[e.tool] || 'Note')}</td><td>${lvl ? badge(lvl) : e.fixed ? '<span class="rb rb1">FIXED</span>' : e.status === 'NC' ? rbadge('NC') : ''}</td><td class="finding">${esc(note)}</td></tr>`;
-    }).join('')}</tbody></table></div>` : '<p>No history yet.</p>', 'pb', 'histSec');
-    const recs = cond.n >= 3 ? [`<b>${esc(name)}:</b> ${esc(NEXT[cond.n])}`] : cond.n ? ['No action needed. Keep checking on the normal schedule.'] : [`Check ${esc(name)} on the next round.`];
+    }).join('')}</tbody></table></div>` : '<p>No history yet.</p>', '', 'histSec');
+    const recs = cond.n >= 3 ? [`<b>${esc(name)}:</b> ${esc(NEXT[cond.n])}`] : cond.over ? [`<b>${esc(name)}:</b> ${esc(overShort(cond.over) + '. ' + OVER_NEXT)}`] : cond.n ? [soonOf(m) ? `<b>${esc(name)}:</b> check again sooner than usual.` : 'No action needed. Keep checking on the normal schedule.'] : [`Check ${esc(name)} on the next round.`];
     $('report').innerHTML = head('Machine Report', name, [['Customer', site.customer || S.siteLabel(site)], ['Site', S.siteLabel(site)], ['Machine', [name, m.tag && m.tag !== name ? m.tag : ''].filter(Boolean).join(' · ')], ['Report date', fmtDate(Date.now())]]) +
-      sec('Summary', summary) + notesSec() + details + detail + spots + costSec([m]) + hist + signoff(recs);
+      sec('Summary', summary) + notesSec() + details + detail + spots + costSec([m]) + hist + signoff(recs) + appx;
     fileName = `ACE_${safeName(site.customer || S.siteLabel(site)) || 'Site'}_${safeName(name)}_Machine_Report_${isoDay()}`;
-    shareText = `Machine report: ${name} (${S.siteLabel(site)}), ${fmtDate(Date.now())}.\nCondition: ${cond.label}. Last checked: ${fmtDate(last)}.` + (cond.n >= 3 ? `\nNext step: ${NEXT[cond.n]}` : '');
+    shareText = `Machine report: ${name} (${S.siteLabel(site)}), ${fmtDate(Date.now())}.\nCondition: ${cond.label}. Last checked: ${fmtDate(last)}.` + (cond.over ? `\n${overShort(cond.over)}.` : '') + (cond.n >= 3 ? `\nNext step: ${NEXT[cond.n]}` : cond.over ? `\nNext step: ${OVER_NEXT}` : '');
     $('back').href = UI.machineUrl(m.id);
   }
 
@@ -442,9 +1008,13 @@
     if (!sec) return;
     out.textContent = t.trim(); sec.hidden = !t.trim(); renumber();
   }
+  // Readings graded on old limits (HP or type changed where nothing graded them again) are graded again before anything is shown.
+  const freshen = () => { try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the report */ } };
   function render() {
+    freshen();
     urls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} }); urls = [];
-    $('print').disabled = false; $('share').disabled = false; $('notesCard').hidden = false; $('help').hidden = false; $('runLinks').hidden = true;
+    $('print').disabled = false; $('print').textContent = PRINT_LABEL; $('share').disabled = false; $('notesCard').hidden = false; $('help').hidden = false; $('runLinks').hidden = true;
+    resetCharts(); vgen++; $('chartStatus').hidden = true;
     const mid = q.get('m'), rid = q.get('run'), sid = q.get('site');
     if (mid) {
       const f = S.find(mid);
@@ -460,14 +1030,22 @@
       renderSite(site);
     }
     $('notes').value = readNotes()[ctx.key] || '';
-    paintNotes();
+    $('job').value = readJobs()[ctx.key] || '';
+    paintNotes(); paintJob();
+    drawCharts();
+    paintDataBtn();
     document.title = (mode === 'run' ? 'PM route report' : mode === 'machine' ? 'Machine report' : 'Condition report') + ' | Ace Reliability';
   }
 
   $('notes').addEventListener('input', () => { saveNote(ctx.key, $('notes').value); paintNotes(); });
-  $('print').addEventListener('click', () => { if (typeof window.print === 'function') window.print(); });
+  $('job').addEventListener('input', () => { saveJob(ctx.key, $('job').value); paintJob(); });
+  $('print').addEventListener('click', async () => {
+    if ($('print').disabled) return;
+    await chartsDone;   // the button is off while charts draw; this covers a tap that lands just as drawing starts
+    if (typeof window.print === 'function') window.print();
+  });
   let prevTitle = '';
-  window.addEventListener('beforeprint', () => { prevTitle = document.title; document.title = fileName; });
+  window.addEventListener('beforeprint', () => { prevTitle = document.title; const j = safeName($('job').value); document.title = j ? fileName.replace(/^ACE_/, 'ACE_' + j + '_') : fileName; });
   window.addEventListener('afterprint', () => { if (prevTitle) document.title = prevTitle; });
   $('share').addEventListener('click', async () => {
     const data = { title: document.title, text: shareText };
@@ -477,6 +1055,63 @@
       UI.toast('Sharing is not available here. Use Print / Save as PDF.');
     } catch (e) { if (e && e.name !== 'AbortError') UI.toast('Could not share. Use Print / Save as PDF.'); }
   });
+  // ---------- Download the data: the same ZIP as Settings (AceVibData), for what this report shows ----------
+  // Site report: every reading at the site. Route run report: that run's readings. Machine report: that machine's readings.
+  const VD = () => (window.AceVibData && window.AceVib ? window.AceVibData : null);
+  function dataScope() {
+    if (!VD() || !ctx.site || mode === 'none') return null;
+    const opts = { label: S.siteLabel }, site = ctx.site;
+    let label = S.siteLabel(site), what = 'every vibration reading at ' + label;
+    if (mode === 'run' && ctx.run) { opts.runId = ctx.run.id; label += ' ' + (ctx.run.name || 'route'); what = 'the readings from this route run'; }
+    if (mode === 'machine' && ctx.m) { opts.machineId = ctx.m.id; label += ' ' + mName(ctx.m); what = 'every vibration reading of ' + mName(ctx.m); }
+    freshen();
+    let list = []; try { list = VD().collect([site], opts); } catch (e) { list = []; }
+    return { list, label, what };
+  }
+  function paintDataBtn() { const sc = dataScope(); $('data').hidden = !(sc && sc.list.length); }
+  const dataSay = (n, r) => `${plural(n, 'reading')}, ${r ? plural(r, 'recording') : 'no recordings'}`;
+  const mbOf = n => VD().mb(n);
+  // Recordings that went out in an earlier data file and were then cleared from this device (keep until exported): said plainly, not left out silently.
+  const clearedNote = n => (n ? ` ${n === 1 ? '1 recording was' : n + ' recordings were'} exported earlier and cleared from this device; ${n === 1 ? 'its reading is' : 'their readings are'} in the list, marked "recording exported and cleared".` : '');
+  async function openData() {
+    const sc = dataScope();
+    if (!sc || !sc.list.length) { UI.toast('No vibration readings in this report'); return; }
+    const rec = sc.list.filter(r => r.wav).length, gone = sc.list.filter(r => r.cleared).length;
+    const sh = UI.sheet('Download the data', `<p id="dSay" aria-live="polite">${esc('The ZIP holds ' + sc.what + ': ' + dataSay(sc.list.length, rec) + '. Each recording comes with its spectrum and details, readable in Excel, Python or vibration software that reads WAV or CSV.' + clearedNote(gone))}</p>
+      <div class="stack" id="dGo">${rec ? `<label class="tog" for="dWave" style="display:flex;gap:12px;align-items:center;min-height:var(--tap);font-weight:700"><input type="checkbox" id="dWave" style="width:24px;height:24px;min-height:0"> Also include the waveform as a spreadsheet file (large)</label>
+      <p class="hint" style="margin:0" id="dSize">The recording (WAV) always holds the whole waveform.</p>` : ''}
+      <button class="btn btn-primary btn-block" type="button" id="dMake">Make the file</button></div>`);
+    const say = sh.querySelector('#dSay'), wave = sh.querySelector('#dWave'), size = sh.querySelector('#dSize');
+    let est = null;
+    const paintSize = () => { if (!size) return; const w = wave && wave.checked; size.textContent = (w ? 'Adds waveform.csv to each reading, about 9 MB for a 10 second reading.' : 'The recording (WAV) always holds the whole waveform.') + (est && est.recordings ? ` About ${mbOf(w ? est.withWaveform : est.bytes)}.` : ''); };
+    if (wave) { wave.addEventListener('change', paintSize); VD().estimate(sc.list, k => S.blobs.get(k)).then(e => { est = e; paintSize(); }).catch(() => {}); }
+    sh.querySelector('#dMake').onclick = async () => {
+      const w = !!(wave && wave.checked), go = sh.querySelector('#dGo');
+      go.innerHTML = ''; say.textContent = 'Getting the data ready...';
+      let z;
+      try { z = await VD().build(sc.list, k => S.blobs.get(k), { waveformCsv: w, onStep: (i, n) => { say.textContent = `Getting the data ready: reading ${i} of ${n}...`; } }); }
+      catch (er) { say.textContent = 'Could not build the data file: ' + (er && er.message || 'unknown error') + '.'; return; }
+      if (!sh.isConnected) return;
+      const name = VD().fileName(sc.label);
+      say.innerHTML = `<b>${esc(dataSay(z.readings, z.recordings))}, ${esc(mbOf(z.size))}.</b>` + (z.missing ? ` ${esc(plural(z.missing, 'recording was', 'recordings were'))} not found on this device; ${z.missing === 1 ? 'its reading is' : 'their readings are'} in the list without it.` : '') + esc(clearedNote(z.cleared));
+      go.innerHTML = `<button class="btn btn-primary btn-block" type="button" id="dSave">Save the file</button><p class="hint" style="margin:0" id="dName">${esc(name)}</p>`;
+      go.querySelector('#dSave').onclick = () => {
+        if (VD().save(z.blob, name) !== 'saved') { say.setAttribute('role', 'alert'); say.textContent = VD().REFUSED; return; }
+        // Keep until exported: note what went out, then ask before anything is cleared (a started download doesn't prove the file landed).
+        const keys = VD().markExported(z.keys, Date.now()), told = VD().framed() ? 'Data sent to your downloads. ' + VD().NOTHING : 'Data sent to your downloads';
+        if (!keys.length) { UI.close(); UI.toast(told, VD().framed() ? 8000 : undefined); return; }
+        say.removeAttribute('role'); say.innerHTML = `<b>${esc(told)}</b> <span class="hint">${esc(name)}</span>`;
+        VD().offerClear(go, keys, S, UI, { onDone: (how, r) => {
+          if (sh.isConnected) UI.close();
+          UI.toast(how === 'cleared' ? VD().clearedSay(r) : 'Recordings kept. You can clear them later in Settings, under Vibration data.');
+          if (how === 'cleared') render();   // the cleared recordings' charts leave the page
+        } });
+      };
+      go.querySelector('#dSave').focus();
+    };
+  }
+  $('data').addEventListener('click', openData);
+
   // Switching site from the header shows that site's condition report, whatever report was open.
   window.addEventListener('ace:site', () => {
     ['site', 'm', 'run'].forEach(k => q.delete(k));
@@ -484,6 +1119,6 @@
     render();
   });
   render();
-  window.AceReportPage = { render, costOf, findRun };
+  window.AceReportPage = { render, costOf, findRun, recsFor, charts: () => chartsDone, dataScope };
 })();
 </script></body></html>

@@ -24,7 +24,7 @@ class Loader extends ResourceLoader {
 }
 
 function seed() {
-  const m = (id, name, tag, rpm, crit, spare) => ({ id, name, tag, type: 'motor', hp: 25, rpm, location: 'Building 2', log: [], route: { crit, spare } });
+  const m = (id, name, tag, rpm, crit, spare) => ({ id, name, tag, type: 'motor', hp: 15, rpm, location: 'Building 2', log: [], route: { crit, spare } });
   return { v: 1, sites: [{ id: 's1', name: 'Demo Plant', machines: [m('m1', 'Supply fan motor', 'MTR-01', 1780, 'A', 'no'), m('m2', 'Cooling water pump', 'PMP-02', 3550, 'B', 'yes'), m('m3', 'Exhaust fan', 'FAN-03', null, 'C', 'unknown')] }],
     current: { site: 's1' }, settings: { mail: 'x@example.com', who: 'Demo Tech', company: '', phone: '' } };
 }
@@ -54,7 +54,7 @@ async function open(query, store, blobMap, opts) {
         w.AudioContext = class { constructor() { this.sampleRate = sig.sr; this.destination = {}; } resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
           createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
           createScriptProcessor(size) { return { size, onaudioprocess: null, connect() {}, disconnect() {} }; }
-          createMediaStreamSource() { return { connect(node) { setTimeout(() => { let o = 0; while (node.onaudioprocess && o < sig.x.length) { const c = Float32Array.from(sig.x.subarray(o, o + node.size)); o += node.size; node.onaudioprocess({ inputBuffer: { getChannelData: () => c } }); } }, 0); }, disconnect() {} }; } };
+          createMediaStreamSource() { return { connect(node) { setTimeout(() => { let o = 0; while (node.onaudioprocess && o < sig.x.length) { const c = Float32Array.from(sig.x.subarray(o, o + node.size)); o += node.size; const c2 = sig.x2 ? Float32Array.from(sig.x2.subarray(o - node.size, o)) : null; node.onaudioprocess({ inputBuffer: { numberOfChannels: c2 ? 2 : 1, getChannelData: i => i && c2 ? c2 : c } }); } }, 0); }, disconnect() {} }; } };
       }
       if (store) w.localStorage.setItem('ace-reliability-v1', typeof store === 'string' ? store : JSON.stringify(store));
       // Stub file store: installed as soon as store.js defines AceStore.
@@ -69,6 +69,8 @@ async function open(query, store, blobMap, opts) {
   await sleep(30);
   return dom.window;
 }
+// Seeded white noise (mulberry32), so a "stopped machine" reading is the same every run.
+const noise = (seed, amp) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return amp * ((((t ^ (t >>> 14)) >>> 0) / 4294967296) - 0.5); }; };
 const $ = (w, sel) => w.document.querySelector(sel);
 const click = (w, sel) => { const e = typeof sel === 'string' ? $(w, sel) : sel; if (!e) throw new Error('no element ' + sel); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
 const setVal = (w, sel, v) => { const e = $(w, sel); if (!e) throw new Error('no field ' + sel); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
@@ -127,7 +129,7 @@ function makeWav() {
   setVal(w, '#rtNotes', 'Runs quiet.');
   // vibration recording through the page (channel A, RPM from the machine record)
   click(w, '[data-act="vib"]');
-  ok(/Vibration reading/.test($(w, '.ace-sheet').textContent) && $(w, '[data-fs="115.6"]').getAttribute('aria-pressed') === 'true', 'vibration sheet opens with channel A chosen');
+  ok($(w, '.ace-sheet h2').textContent === 'Vibration: Supply fan motor' && !$(w, '[data-fs]') && /works out the sensor's scale by itself/.test($(w, '.ace-sheet').textContent), 'vibration sheet is titled with the machine and has no sensor channel to pick');
   click(w, '[data-pick]');
   const wavIn = $(w, '#rtWav');
   Object.defineProperty(wavIn, 'files', { value: [new w.File([new Uint8Array(wav)], 'mtr01.wav', { type: 'audio/wav' })], configurable: true });
@@ -156,11 +158,10 @@ function makeWav() {
   await sleep(500);
   const midWalk = w.localStorage.getItem('ace-reliability-v1');   // saved for the resume test
 
-  // ---------- 3. resume after reload ----------
+  // ---------- 3. reopen after reload ----------
   let w2 = await open('', midWalk, new Map(blobs1));
-  ok(/Resume route/.test($(w2, '#routeMain').textContent) && /2 of 3 machines done/.test($(w2, '#routeMain').textContent), 'after reload the open route shows Resume with 2 of 3 done');
-  click(w2, '[data-act="resume"]');
-  ok(machineOnScreen(w2) === 'm2', 'Resume opens on the machine you were at (machine 2)');
+  ok(machineOnScreen(w2) === 'm2' && /2 done/.test($(w2, '.rt-top').textContent), 'after reload the open route opens straight on the machine you were at (machine 2), 2 done');
+  ok(/Back on December walk: machine 2 of 3/.test(w2.document.querySelector('.ace-live').textContent), 'and says so');
   ok($(w2, '#rtNotes').value === 'Seal weeping.', 'notes kept after reload');
   click(w2, '[data-act="next"]');
   ok(machineOnScreen(w2) === 'm3', 'then machine 3');
@@ -193,7 +194,7 @@ function makeWav() {
   ok(cond('m2').n === 3 && cond('m2').label === 'WATCH IT', 'AceStore.condition(m2) is WATCH IT');
   ok(cond('m3').n === 0, 'AceStore.condition(m3) is NOT CHECKED');
   const m1lv = w.AceRoute.vibLevel(ro.overall, ro.twoXoverOneX);
-  ok(cond('m1').n === m1lv && logs('m1')[0].level === m1lv && m1lv >= 1, 'm1 marked GOOD, logged at its vibration grade (' + S.LEVELS[m1lv].label + ' at ' + ro.overall + ' in/s)');
+  ok(cond('m1').n === 1 && logs('m1')[0].level === 1 && m1lv >= 1 && /\(OKAY\)|\(GOOD\)/.test(logs('m1')[0].text), 'm1 tapped GOOD: the history level is the tech\'s GOOD, the vibration grade stays in the text as data (' + S.LEVELS[m1lv].label + ' at ' + ro.overall + ' in/s)');
   const rep = $(w, '[data-report]');
   ok(rep && rep.getAttribute('href') === `../report/?site=s1&run=${encodeURIComponent(run.id)}`, 'finished run links to ../report/?site=&run=');
   ok(!/\bdocx\b|\bWord\b/.test($(w, '#routeMain').textContent), 'no Word export offered');
@@ -298,8 +299,7 @@ function makeWav() {
   // a machine deleted in the hub while the run references it
   const gone = s8.machines[1].id; S8.removeMachine(gone);
   const w9 = await open('', w8.localStorage.getItem('ace-reliability-v1'), new Map());
-  ok(/3 of 3 machines done/.test($(w9, '#routeMain').textContent), 'deleted machine drops off the walk without a crash');
-  click(w9, '[data-act="resume"]'); ok(machineOnScreen(w9) && machineOnScreen(w9) !== gone, 'resume skips the deleted machine');
+  ok(machineOnScreen(w9) && machineOnScreen(w9) !== gone && /of 3/.test($(w9, '.rt-top').textContent) && /3 done/.test($(w9, '.rt-top').textContent), 'deleted machine drops off the walk without a crash; the reopened walk skips it');
   click(w9, '.rt-top [data-act="review"]');
   ok(/no longer saved/.test($(w9, '#routeMain').textContent), 'review notes the entry for a deleted machine');
   click(w9, '[data-act="finish"]'); await sleep(30);
@@ -330,9 +330,22 @@ function makeWav() {
     // the vibration check's own cut points
     const cuts = [[0.029, null, 1], [0.03, null, 2], [0.069, null, 2], [0.07, null, 3], [0.109, null, 3], [0.11, null, 4], [0.18, null, 4], [0.181, null, 5], [0.05, 3.5, 3], [0.2, 3.5, 5], ['', null, 0], ['abc', null, 0]];
     ok(cuts.every(([v, r, n]) => R.vibLevel(v, r) === n), 'route grades in/s with the vibration check cut points (0.03, 0.07, 0.11, 0.18; strong 2x at least WATCH IT)');
+    // limits follow machine size: 20 to 400 HP on ISO 10816-3 Group 2 rigid, over 400 HP on Group 1 rigid
+    ok(R.vibLevel(0.15, null, { hp: 15 }) === 4 && R.vibLevel(0.15, null, { hp: 100 }) === 4 && R.vibLevel(0.15, null, { hp: 600 }) === 2, '0.15 in/s: FIX SOON up to 400 HP, OKAY on a 600 HP machine');
+    ok(R.vibLevel(0.2, null, { hp: 100 }) === 5 && R.vibLevel(0.2, null, { hp: 600 }) === 3 && R.vibLevel(0.3, null, { hp: 600 }) === 5, '0.2 in/s: CALL ACE on 100 HP, WATCH IT on 600 HP; 0.3 is CALL ACE on both');
+    ok(R.vibLevel(0.05, null, { hp: 100 }) === 1 && R.vibLevel(0.05, null, {}) === 2, '0.05 in/s: GOOD on 100 HP, OKAY with no HP (small-machine limits)');
+    // no RPM on the record: running speed comes from the reading when it sits where a 60 Hz motor runs, and is never guessed otherwise
+    { const V = mine, sr2 = 8000, tone = (f, amp) => Float64Array.from({ length: 12 * sr2 }, (_, i) => amp * Math.sin(2 * Math.PI * f * i / sr2) + 0.002 * Math.sin(i * 1.7) * Math.cos(i * 0.31));
+      const g5 = V.analyzeAuto(tone(59.1, 0.01), sr2, { fsG: 115.6 }), g3a = V.analyzeAuto(tone(62, 0.01), sr2, { fsG: 115.6 }), rec = V.analyzeAuto(tone(59.1, 0.01), sr2, { fsG: 115.6, rpm: 3545 });
+      ok(g5.rpmSource === 'reading' && Math.abs(g5.oneXHz - 59.1) < 0.3 && g5.twoXoverOneX == null && g5.twoXInferred != null && g5.twoXInferred < 1, 'no RPM, 59.1 Hz peak: read as 1x of a two-pole motor, not as 2x; 2x/1x from a speed found in the reading is kept as twoXInferred so it never raises a grade (' + g5.rpm + ' RPM)');
+      ok(g3a.rpmSource === 'none' && g3a.oneXHz == null && g3a.twoXoverOneX == null, 'no RPM, 62 Hz peak: running speed left unknown, no 2x call');
+      ok(rec.rpmSource === 'record' && rec.rpm === 3545, 'RPM on the record is used as is');
+      const still = Float64Array.from({ length: 12 * sr2 }, noise(7, 0.0006));
+      ok(V.maybeStopped(still, sr2, V.analyzeAuto(still, sr2, { fsG: 115.6 })) && !V.maybeStopped(tone(29.4, 0.0005), sr2, V.analyzeAuto(tone(29.4, 0.0005), sr2, { fsG: 115.6 })), 'a still, featureless reading looks stopped; a quiet one with a running-speed line does not'); }
     // same cut points as the vibration page's sensorLevel, read from its source
     const vsrc = fs.readFileSync(path.join(ROOT, 'app/vibration/index.html'), 'utf8');
-    ok(/r\.overall < 0\.03 \? 1 : r\.overall < 0\.07 \? 2 : r\.overall < 0\.11 \? 3 : r\.overall <= 0\.18 \? 4 : 5/.test(vsrc), 'the vibration page still uses the same cut points');
+    const lib = t => t.slice(t.indexOf('const FS = {'), t.indexOf('return { parseWav'));
+    ok(/AceVib\.level5\(r\.overall, r\.twoXoverOneX, AceVib\.limitsFor\(m\)\)/.test(vsrc) && lib(vsrc) === lib(fs.readFileSync(path.join(ROOT, 'app/route/vib.js'), 'utf8')) && lib(vsrc).length > 500, 'the vibration page grades with the same size limits and channel finder as the route');
     ok(R.LABEL.OK === 'GOOD' && R.LABEL.WATCH === 'WATCH IT' && R.LABEL.ALERT === 'CALL ACE' && R.LABEL.NC === 'Not checked', 'route words: GOOD, WATCH IT, CALL ACE, Not checked');
 
     const wa = await open('', seed(), new Map());
@@ -356,8 +369,11 @@ function makeWav() {
     await sleep(20);
     da = dataOf(wa); ra = da.sites[0].routes[0];
     const ita = ra.items.find(i => i.machineId === 'm1'), la = da.sites[0].machines[0].log.find(e => e.tool === 'route');
-    ok(ita.status === 'WATCH' && la.level === 4 && /FIX SOON/.test(la.text) && /FIX SOON/.test($(wa, '[data-last="Vibration"]').textContent), '0.12 in/s flags WATCH IT, shows FIX SOON and logs level 4 (' + la.text + ')');
-    ok(wa.AceStore.condition(wa.AceStore.machine('m1')).label === 'FIX SOON', 'machine condition agrees with the vibration check');
+    ok(ita.status === 'OK' && ita.picked && la.level === 1 && /FIX SOON/.test(la.text) && /FIX SOON/.test($(wa, '[data-last="Vibration"]').textContent), 'the tech tapped GOOD: 0.12 in/s keeps GOOD (history level 1), shows FIX SOON and logs it as data (' + la.text + ')');
+    ok(!$(wa, '[data-hint]').hidden && /The readings point to WATCH IT/.test($(wa, '[data-hint]').textContent), 'and the walk says the readings point to WATCH IT');
+    click(wa, '[data-act="status"][data-s="WATCH"]');
+    ok(dataOf(wa).sites[0].routes[0].items.find(i => i.machineId === 'm1').status === 'WATCH' && $(wa, '[data-hint]').hidden, 'the tech takes the hint: WATCH IT, hint gone');
+    ok(wa.AceStore.condition(wa.AceStore.machine('m1')).label === 'WATCH IT', 'machine condition is the tech\'s WATCH IT (the tapped status is the history level)');
     setVal(wa, '[data-rd="Vibration"]', '0.05'); await sleep(20);
     ok(/OKAY/.test($(wa, '[data-last="Vibration"]').textContent), '0.05 in/s reads OKAY, as in the vibration check');
     // a machine the vibration check flagged shows that on the walk card
@@ -413,7 +429,52 @@ function makeWav() {
     const iv = (dataOf(wl).sites[0].routes[0].items[0] || {}).vib, want = mine.analyze(x.subarray(Math.round(0.5 * sr)), sr, { rpm: 1780, fsG: 115.6 });
     ok(iv && iv.live && iv.overall === want.overall && iv.peakHz === want.peakHz && iv.twoXoverOneX === want.twoXoverOneX, 'live reading equals vib.js on the same 10 seconds (' + (iv && iv.overall) + ' in/s)');
     ok(/Live from the sensor/.test($(wl, '.rt-vib').textContent) && $(wl, '.rt-vib .lv') && $(wl, '.rt-vib .lv').textContent === wl.AceStore.LEVELS[mine && wl.AceRoute.vibLevel(want.overall, want.twoXoverOneX)].label, 'the walk shows the live reading and its grade');
+    ok(/scale not confirmed/.test($(wl, '.rt-vib').textContent) && /only one sensor channel/.test($(wl, '.rt-vib').textContent), 'one channel only: the reading says the scale is not confirmed');
+    ok(iv && new RegExp('^vib:' + dataOf(wl).sites[0].routes[0].id + ':m1:main:\\d+$').test(iv.wav) && iv.wav.endsWith(':' + iv.t) && wl.AceStore.blobs.map.get(iv.wav) && wl.AceStore.blobs.map.get(iv.wav).size > 44 + 3 * 10 * sr, 'the 10 second recording is kept with the reading (24-bit WAV)');
+    { const blob = wl.AceStore.blobs.map.get(iv.wav), ab2 = await new Promise(r => { const fr = new wl.FileReader(); fr.onload = () => r(fr.result); fr.readAsArrayBuffer(blob); }), meta = mine.readMeta(ab2), pw = mine.parseWav(ab2);
+      ok(meta && meta.app === 'ace-reliability' && meta.v === 2 && meta.kind === 'route' && meta.machineId === 'm1' && meta.siteId === 's1' && meta.mode === 'sensor' && meta.sr === sr && meta.fsG === iv.fsG && meta.scale === iv.scale && meta.overall === iv.overall && meta.rpm === 1780 && meta.rpmSource === 'record' && /fsG/.test(meta.units), 'the route recording carries the reading details (acev chunk): ' + JSON.stringify(meta));
+      ok(pw && pw.sr === sr && pw.x.length === 10 * sr, 'the recording still reads as a plain WAV, 10 seconds long'); }
+    ok(!$(wl, '[data-live]') || $(wl, '[data-live]').hidden, 'the live view is gone once the reading is done');
+    const bun = await wl.AceRoute.bundleRun(wl.AceStore.currentSite(), dataOf(wl).sites[0].routes[0]);
+    ok(bun.recordings && /^data:audio\/wav;base64,/.test(bun.recordings[iv.wav] || ''), 'the route file carries the recording');
     wl.close();
+    // both sensor channels: the page tells A from B by size and uses B, so nothing needs picking
+    const xB = Float64Array.from(x, v => v * (115.6 / 58.1));
+    const ws = await open('', seed(), new Map(), { signal: { sr, x, x2: xB } });
+    click(ws, '[data-act="start"]'); submit(ws, '.ace-sheet form'); click(ws, '[data-act="vib"]'); click(ws, '[data-rec]');
+    for (let i = 0; i < 100 && !(dataOf(ws).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
+    const vs = (dataOf(ws).sites[0].routes[0].items[0] || {}).vib, wantB = mine.analyze(xB.subarray(Math.round(0.5 * sr)), sr, { rpm: 1780, fsG: 58.1 });
+    ok(vs && vs.scale === 'B' && vs.fsG === 58.1 && vs.overall === wantB.overall && Math.abs(vs.overall - want.overall) <= 0.001, 'two channels: channel B found by itself, same in/s as channel A (' + (vs && vs.overall) + ' vs ' + want.overall + ')');
+    ok(/channel B, found automatically/.test($(ws, '.rt-vib').textContent) && !/not confirmed/.test($(ws, '.rt-vib').textContent), 'the walk says the channel was found automatically');
+    const ask2 = ws.__gumAsk && ws.__gumAsk.audio;
+    ok(ask2 && ask2.channelCount && ask2.channelCount.ideal === 2, 'the sensor is opened asking for both channels');
+    ws.close();
+    // swapped order (B first): still found
+    const ws2 = await open('', seed(), new Map(), { signal: { sr, x: xB, x2: x } });
+    click(ws2, '[data-act="start"]'); submit(ws2, '.ace-sheet form'); click(ws2, '[data-act="vib"]'); click(ws2, '[data-rec]');
+    for (let i = 0; i < 100 && !(dataOf(ws2).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
+    const vs2 = (dataOf(ws2).sites[0].routes[0].items[0] || {}).vib;
+    ok(vs2 && vs2.scale === 'B' && vs2.overall === wantB.overall, 'two channels in the other order: channel B still found');
+    ws2.close();
+    // a stopped machine: asked first, and marked Not checked (Not running) instead of GOOD
+    const sx = Float64Array.from({ length: Math.round(10.5 * sr) }, noise(11, 0.0005));
+    const wst = await open('', seed(), new Map(), { signal: { sr, x: sx } });
+    click(wst, '[data-act="start"]'); submit(wst, '.ace-sheet form'); click(wst, '[data-act="vib"]'); click(wst, '[data-rec]');
+    for (let i = 0; i < 100 && !/Is the machine running/.test(($(wst, '.ace-sheet') || {}).textContent || ''); i++) await sleep(30);
+    ok(/Is the machine running/.test(($(wst, '.ace-sheet') || {}).textContent || ''), 'a reading with no running-speed peak asks whether the machine is running');
+    ok($(wst, '.ace-sheet [data-no]').textContent === "It's stopped" && $(wst, '.ace-sheet [data-yes]').textContent === "It's running" && /Almost no vibration and no running-speed peak/.test($(wst, '.ace-sheet').textContent), 'stopped question: "It\'s stopped" / "It\'s running", in plain words');
+    // closing the question (Close, Back, a tap outside) asks again; nothing is decided or lost
+    click(wst, '.ace-sheet [data-close]'); await sleep(80);
+    ok(/Is the machine running/.test(($(wst, '.ace-sheet') || {}).textContent || '') && !(dataOf(wst).sites[0].routes[0].items[0] || {}).status, 'closing the stopped question asks again, nothing saved yet');
+    wst.history.back(); await sleep(120);
+    ok(/Is the machine running/.test(($(wst, '.ace-sheet') || {}).textContent || ''), 'the phone\'s Back asks again too');
+    click(wst, '.ace-sheet [data-no]'); await sleep(80);
+    const stIt = dataOf(wst).sites[0].routes[0].items[0] || {};
+    ok(stIt.status === 'NC' && stIt.ncReason === 'Not running' && stIt.picked && !stIt.readings.Vibration, 'answered not running: marked Not checked, Not running, no graded reading');
+    ok(stIt.vib && stIt.vib.notRunning && stIt.vib.overall >= 0 && stIt.vib.level == null && stIt.vib.wav && wst.AceStore.blobs.map.get(stIt.vib.wav), 'the recording and its numbers are kept, marked not running and not graded');
+    ok(/not graded/.test($(wst, '.rt-vib').textContent) && !$(wst, '.rt-vib .lv') && /Machine not running/.test($(wst, '.rt-vib .rt-warn').textContent), 'the walk shows the number as not graded, in a banner');
+    ok(wst.AceRoute.entryLevel(stIt) === 0, 'a not-running reading never raises the machine level');
+    wst.close();
     // a phone mic instead of the sensor gets a warning
     const wm2 = await open('', seed(), new Map(), { signal: { sr, x }, label: 'iPhone Microphone' });
     click(wm2, '[data-act="start"]'); submit(wm2, '.ace-sheet form'); click(wm2, '[data-act="vib"]'); click(wm2, '[data-rec]');

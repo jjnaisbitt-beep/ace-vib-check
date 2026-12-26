@@ -102,13 +102,39 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     ok(!/should not print/.test(txt(rep)), 'no GOOD/OKAY cause text anywhere in the report');
     ok(txt(rows[0]).includes('consistent with a bearing defect'), 'CALL ACE row shows its finding');
     const det = d.getElementById('detailSec');
-    ok(det && det.classList.contains('pb'), 'detail section starts a new printed page');
+    ok(det && !det.classList.contains('pb'), 'detail section follows the table with no forced page break (no near-empty page 2)');
     const cards = det ? [...det.querySelectorAll('.rp-m h3')].map(txt) : [];
     ok(JSON.stringify(cards) === JSON.stringify(['Boiler Feed Pump 2', 'Mixer Gearbox', 'Compressor 1']), 'details only for WATCH IT and up, worst first: ' + cards.join(' | '));
-    ok(/What to check/.test(txt(det)) && /Call Ace at \(209\) 464-6428/.test(txt(det)), 'detail has what to check and Ace next step');
+    ok(/What Ace will check/.test(txt(det)) && /Call Ace at \(209\) 464-6428/.test(txt(det)), 'detail has what Ace will check and the next step');
     ok(/phone mic screening/i.test(txt(det)), 'phone mic result is labeled as sound, not vibration');
-    ok(txt(d.getElementById('calmList')).includes('Air Handler 1') && txt(d.getElementById('calmList')).includes('Cooling Tower Fan'), 'GOOD/OKAY machines listed calmly');
-    ok(/Not checked recently: Spare Pump/.test(txt(rep)), 'not checked machine listed');
+    ok(!d.getElementById('calmList') && !/Running normally\s*$/m.test([...d.querySelectorAll('#report h2')].map(txt).join('\n')), 'no duplicate "Running normally" section: the table already lists every machine');
+    ok(/Running normally at the last check/.test(txt(rows.find(r => /Air Handler 1/.test(txt(r))))) && /Fine at the last check/.test(txt(rows.find(r => /Cooling Tower Fan/.test(txt(r))))), 'GOOD/OKAY machines listed calmly in the table');
+    ok(/Not checked: Locked out\./.test(txt(rows.find(r => /Spare Pump/.test(txt(r))))), 'not checked machine gives the reason from the route run: ' + txt(rows[5]));
+    ok(/Check this machine on the next round: Spare Pump/.test(txt(rep)), 'not checked machine is in the recommended actions');
+    // Plant manager items: action list with time frames under the counts, a level key, the caveat, limits and last visit, black and white badges
+    const sum = d.querySelector('#report .rp-sec'), act = [...d.querySelectorAll('#actTable tbody tr')];
+    ok(sum.querySelector('#actTable') && sum.querySelector('.rp-counts').compareDocumentPosition(sum.querySelector('#actTable')) & 4, 'action list sits under the counts on page 1');
+    ok(act.map(r => r.dataset.level).join() === '5,4,3' && /Now/.test(txt(act[0])) && /Call Ace at \(209\) 464-6428/.test(txt(act[0])), 'CALL ACE first: now, call Ace: ' + txt(act[0]));
+    ok(/Within 30 days, sooner if an outage comes first/.test(txt(act[1])) && /Recheck within 30 days/.test(txt(act[2])) && !/next planned outage/.test(txt(rep)), 'FIX SOON and WATCH IT get their time frames');
+    const key = d.getElementById('levelKey'), keyT = txt(key);
+    ok(key && sum.contains(key) && ['CALL ACE', 'FIX SOON', 'WATCH IT', 'OKAY', 'GOOD', 'NOT CHECKED'].every(w => keyT.includes(w)), 'level key under the counts explains each level');
+    ok(/If ignored, the machine can fail/.test(keyT) && /If ignored, wear speeds up/.test(keyT) && /If ignored, it can climb to FIX SOON/.test(keyT), 'key says what ignoring each flagged level risks');
+    const calmKey = [...key.querySelectorAll('tr')].filter(r => /^(GOOD|OKAY)/.test(txt(r))).map(txt).join(' ');
+    ok(!/fail|wear|repair|risk|ignored|damage/i.test(calmKey), 'GOOD and OKAY key lines stay calm: ' + calmKey);
+    ok(/screening readings taken on site/.test(txt(sum.querySelector('.rp-caveat'))) && !/Readings are screening checks taken on site/.test(txt(rep)), 'screening caveat is one line under the summary, not small print at the end');
+    ok(/a check from the last 12 months/.test(txt(rep)) && !/last year/.test(txt(rep)), '"last 12 months", not "last year"');
+    const call = [...det.querySelectorAll('.rp-m')].find(c => /Boiler Feed Pump 2/.test(txt(c.querySelector('h3'))));
+    // Limits, standards and units are for the analyst: they sit in the appendix, not on the customer's cards.
+    ok(!/ISO|Limits for this machine|10 to 1000 Hz/.test(txt(det)) && !call.querySelector('.rp-lim'), 'no limits, standards or units notes on the cards');
+    const limRow = d.querySelector('#dataSec #limTable tr[data-id="m-call"]');
+    const limT = limRow ? [...limRow.cells].map(txt).join(' | ') : '';
+    ok(limT === 'Boiler Feed Pump 2 | 25 | 20 to 400 HP, rigid (ISO 10816-3 Group 2) | 0.110 | 0.140 | 0.177', 'appendix shows the limits basis from AceVib.limitsFor: ' + limT);
+    ok(/Sensor readings are overall velocity in in\/s rms, 10 to 1000 Hz/.test(txt(d.getElementById('dataSec'))), 'units note is in the appendix');
+    ok([...call.querySelectorAll('.rp-spots th')].map(txt).join('|') === 'Spot|Condition|Reading|Last visit|Checked', 'spot table has Last visit');
+    ok(/PM route, Monthly walk/.test(txt(call.querySelector('tr[data-route]'))) && /CALL ACE/.test(txt(call.querySelector('tr[data-route]'))), 'route reading has its own row, graded on the machine\'s limits');
+    ok(/By when\s*Now/.test(txt(call)), 'card says by when');
+    const cssAll = [...d.querySelectorAll('style')].map(s => s.textContent).join('');
+    ok(/\.rb4 \{ background: #fff; border-color: #E65100/.test(cssAll) && /\.rb5 \{ background: #C41230/.test(cssAll), 'FIX SOON is outlined and CALL ACE solid, so they differ in black and white');
     ok(/Running cost/.test(txt(rep)) && /\$\d/.test(txt(d.querySelector('.rp-cost'))), 'running cost summary from cost data');
     ok(/Needs attention: Boiler Feed Pump 2 \(CALL ACE\), Mixer Gearbox \(FIX SOON\), Compressor 1 \(WATCH IT\)/.test(txt(rep)), 'executive summary names machines needing action');
     ok(/Reviewed by/.test(txt(rep)) && /Recommended actions/.test(txt(rep)), 'sign-off and recommended actions present');
@@ -135,6 +161,21 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   }
 
+  console.log('What to check follows the finding');
+  {
+    const dd = data(), L = (id, name, text, extra) => ({ id, name, type: 'motor', log: [{ t: NOW - DAY, tool: 'vib', level: 5, text, data: Object.assign({ mode: 'sensor', value: 0.3 }, extra || {}) }] });
+    dd.sites[0].machines = [L('a', 'Unbalanced fan', '91% of the shaking is at running speed (29.4 Hz).'), L('b', 'Soft foot pump', '85% of the shaking is at 2x running speed (62 Hz), 33.1 times the 1x level.', { twoX: 33.1 }),
+      L('c', 'Noisy gearbox', 'It hears sharp, repeating impacts (knock score 11.4; a smooth machine is about 3).', { knock: 11.4 }), L('d', 'Loose pump', 'Pump: The shaking shows up at many multiples of running speed (3x to 10x carry 29% of it).')];
+    const { d } = await open('?site=plant', { data: dd });
+    const dl = [...d.querySelectorAll('#detailSec .rp-m')].map(el => [txt(el.querySelector('h3')), txt(el.querySelector('dd'))]), by = Object.fromEntries(dl);
+    ok(by['Unbalanced fan'] === 'Pattern is consistent with imbalance; Ace confirms on site.' && by['Soft foot pump'] === 'Pattern is consistent with misalignment; Ace confirms on site.'
+      && by['Noisy gearbox'] === 'Pattern is consistent with bearing wear; Ace confirms on site.' && by['Loose pump'] === 'Pattern is consistent with looseness; Ace confirms on site.', 'each machine gets one "consistent with" line that fits its finding: ' + JSON.stringify(by));
+    ok(new Set(dl.map(x => x[1])).size === 4, 'no two of the four machines share the same line');
+    const det = txt(d.getElementById('detailSec')), page1 = txt(d.getElementById('condTable'));
+    ok(!/\d+%|times the 1x|knock score|\(29\.4 Hz\)/.test(det + page1), 'findings in plain words: no percentages, ratios or knock scores on the customer pages');
+    ok(/Most of the shaking is at running speed\./.test(page1) && /Most of the shaking is at twice running speed\./.test(page1) && /It hears sharp, repeating impacts\./.test(page1), 'page 1 says "most of the shaking is at running speed"');
+    ok(!/Check the bearings|base bolts|grease|soft foot under/.test(det), 'no lists of causes or instructions on the cards');
+  }
   console.log('Default site and empty site');
   {
     const { d, errors } = await open('');
@@ -287,6 +328,29 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     ok(/Hot day, 104 F outside\./.test(rep), 'run summary prints');
     ok(/Temperature: 180 °F/.test(rep), 'reading uses the run check unit');
     ok(!errors.length, 'route words: no console errors');
+  }
+  {
+    // Last visit: the spot's earlier reading with an arrow; the route run's previous run for the same machine; the scale explained.
+    const dd = data(), mc = dd.sites[0].machines.find(x => x.id === 'm-call');
+    mc.spots = [{ id: 'main', name: 'Motor', hist: [{ t: NOW - 31 * DAY, level: 3, mode: 'sensor', val: 0.141 }, { t: NOW - DAY, level: 5, mode: 'sensor', val: 0.32 }], last: { t: NOW - DAY, level: 5, mode: 'sensor', val: 0.32 } },
+      { id: 'b', name: 'Pump', hist: [{ t: NOW - 31 * DAY, level: 4, mode: 'sensor', val: 0.15 }, { t: NOW - DAY, level: 4, mode: 'sensor', val: 0.152 }], last: { t: NOW - DAY, level: 4, mode: 'sensor', val: 0.152 } },
+      { id: 'c', name: 'Fan end', hist: [{ t: NOW - DAY, level: 1, mode: 'sensor', val: 0.02 }], last: { t: NOW - DAY, level: 1, mode: 'sensor', val: 0.02 } }];
+    mc.log[0].data = { spot: 'main', mode: 'sensor', value: 0.32, scale: 'none', input: { channels: 1, used: 'mono' } };
+    dd.sites[0].routes[0].runs.unshift({ id: 'run0', name: 'Monthly walk', started: NOW - 31 * DAY, finished: NOW - 31 * DAY + 3e6, items: [{ machineId: 'm-call', status: 'WATCH', t: NOW - 31 * DAY, vib: { overall: 0.21 } }] });
+    const { d, errors } = await open('?site=plant', { data: dd }), card = [...d.querySelectorAll('#detailSec .rp-m')].find(c => /Boiler Feed Pump 2/.test(txt(c.querySelector('h3'))));
+    const row = n => txt([...card.querySelectorAll('.rp-spots tbody tr')].find(r => txt(r.cells[0]).startsWith(n)).cells[3]);
+    ok(new RegExp('^0\\.141 on ' + new Date(NOW - 31 * DAY).toLocaleDateString('en-US', { month: 'short' }) + '.*\u2191 up$').test(row('Motor')), 'Last visit: earlier value, date and an up arrow: ' + row('Motor'));
+    ok(/^0\.150 on .*\(about the same\)$/.test(row('Pump')) && row('Fan end') === 'No earlier reading', 'about the same, and no earlier reading: ' + row('Pump') + ' / ' + row('Fan end'));
+    ok(/^0\.210 on .*\u2191 up$/.test(row('PM route')), 'route row compares with the previous run: ' + row('PM route'));
+    ok(/Sensor scale not confirmed: the phone passed only one of the sensor's two channels/.test(txt(card)), 'unconfirmed scale explained in plain words in the card');
+    const r = await open('?site=plant&run=run1', { data: dd }), rc = [...r.d.querySelectorAll('#detailSec .rp-m')].find(c => /Boiler Feed Pump 2/.test(txt(c.querySelector('h3'))));
+    ok(/Last visit\s*0\.210 on .*\u2191 up/.test(txt(rc)) && !/Limits for this machine|ISO/.test(txt(rc)) && /By when\s*Now/.test(txt(rc)), 'route run card: last visit from the previous run, by when, no limits');
+    ok(/Vibration\s*0\.320 in\/s rms overall, largest peak about 59 Hz CALL ACE/.test(txt(rc)), 'route run card: the reading with its five-word vibration grade: ' + txt(rc));
+    ok(r.d.querySelector('#dataSec #limTable tr[data-id="m-call"]'), 'route run report: limits in the appendix');
+    ok(r.d.getElementById('actTable') && /screening readings/.test(txt(r.d.querySelector('.rp-caveat'))) && r.d.getElementById('levelKey'), 'route run report: action list, caveat and key on page 1');
+    const g = await open('?m=m-good', { data: dd });
+    ok(/Running smoothly/.test(txt(g.d.getElementById('levelKey'))) && !/If ignored/.test(txt(g.d.getElementById('levelKey'))), 'GOOD machine report: calm key line only');
+    ok(!errors.length && !r.errors.length && !g.errors.length, 'last visit: no console errors');
   }
   {
     // Vibration history reads data.value as well as data.overall, and Mark as fixed starts the count again.

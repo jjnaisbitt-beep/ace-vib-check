@@ -159,7 +159,16 @@
     if (!Array.isArray(m.log)) m.log = [];
     s.machines.push(m); save(); return m;
   }
-  function updateMachine(id, patch) { const m = machine(id); if (m) { Object.assign(m, patch); save(); } return m; }
+  // A new HP or type changes the limits a machine's PM route readings are graded on: they are graded again here, before the save,
+  // whichever page changed it (app/shared/route-grade.js). A page without that helper or AceVib loaded grades them when it opens
+  // (AceRouteGrade.freshen), so no page shows a grade from old limits.
+  const sizeOf = m => String(m && m.hp != null ? m.hp : '') + '|' + String((m && m.type) || '');
+  function updateMachine(id, patch) {
+    const m = machine(id); if (!m) return m;
+    const was = sizeOf(m); Object.assign(m, patch); m.updated = Date.now();
+    if (sizeOf(m) !== was) { try { const RG = G && G.AceRouteGrade; if (RG && G.AceVib) RG.machineChanged(m); } catch (e) { /* graded when a page opens */ } }
+    save(); return m;
+  }
   function removeMachine(id) { for (const s of get().sites) { const i = s.machines.findIndex(x => x.id === id); if (i >= 0) { s.machines.splice(i, 1); save(); return true; } } return false; }
   function moveMachine(id, toSiteId) {
     const { machine: m, site: from } = find(id), to = site(toSiteId);
@@ -171,21 +180,133 @@
   function log(id, entry, opts) {
     const m = machine(id); if (!m) return null;
     const e = Object.assign({ t: Date.now() }, entry);
+    // Entries made in the same moment keep their order: a new one is never older than the last thing logged just now.
+    if (!entry || entry.t == null || Math.abs(entry.t - Date.now()) < 50) { const p = m.log[m.log.length - 1]; if (p && p.t >= e.t && p.t - e.t < 1000) e.t = p.t + 1; }
     if (e.level == null && e.status && ROUTE_TO_LEVEL[e.status]) e.level = ROUTE_TO_LEVEL[e.status];
-    m.log.push(e); if (m.log.length > 300) m.log.splice(0, m.log.length - 300);
+    m.log.push(e); trimLog(m);
     if (!opts || opts.save !== false) save();
     return e;
   }
-  // Worst of each tool's latest leveled reading. Readings older than maxAgeDays (default 365) are ignored.
+  const LOG_MAX = 300, clearLine = e => e.tool === 'work' && e.data && e.data.event === 'done' && e.data.kind === 'pm' && !(e.level > 1) && !e.fixed;     // a PM that found nothing
+  // Readings that speak about the same thing: one per tool, and one per PM, so a good grease round doesn't wipe out what the vibration round found.
+  const lineOf = e => e.tool + (e.tool === 'work' && e.data && e.data.pm ? '|' + e.data.pm : '') + (e.tool === 'vib' && e.data && !e.data.summary && e.data.spot ? '|' + e.data.spot : '');
+  // A route walk's sensor readings are also the latest reading at their spots until something newer is taken there.
+  const keysOf = e => [lineOf(e)].concat(e.tool === 'route' && e.data && Array.isArray(e.data.points) ? e.data.points.filter(p => p && p.level5 > 0).map(p => 'vib|' + (p.spotId || 'main')) : []);
+  /* Keep a machine's history to 300 lines. "Nothing found" goes first, then the small talk, then old good readings, then trouble that was fixed since.
+   * The latest reading of each kind, every repair, and trouble nobody has fixed always stay, even past 300. */
+  function trimLog(m) {
+    let over = m.log.length - LOG_MAX; if (over <= 0) return; let fixedAt = 0; const last = new Map();
+    m.log.forEach(e => { if (e.fixed && e.t > fixedAt) fixedAt = e.t; if (e.level) keysOf(e).forEach(k => { const o = last.get(k); if (!o || e.t >= o.t) last.set(k, e); }); });
+    const keep = new Set(last.values()), repair = e => e.fixed || (e.tool === 'work' && e.data && e.data.event === 'done' && e.data.kind !== 'pm'), ok = e => !keep.has(e) && !repair(e), old = Date.now() - 400 * 864e5;
+    const drop = new Set(), pass = f => { for (const e of m.log) { if (over <= 0) return; if (!drop.has(e) && ok(e) && f(e)) { drop.add(e); over--; } } };
+    pass(e => clearLine(e) || (e.tool === 'route' && !(e.level > 1) && e.status !== 'WATCH' && e.status !== 'ALERT'));
+    pass(e => !(e.level > 2) && !(e.data && (e.data.photo || e.data.note)) && !(e.data && e.data.skipped && e.t > old)); pass(e => !(e.level > 2) && !(e.data && e.data.skipped && e.t > old)); pass(e => e.level > 2 && e.t < fixedAt);
+    if (m.log.length - drop.size > 2 * LOG_MAX) { over = m.log.length - drop.size - 2 * LOG_MAX; pass(() => true); }          // the same trouble written down hundreds of times: the latest says it
+    if (drop.size) m.log = m.log.filter(e => !drop.has(e));
+  }
+  // Worst of the latest leveled reading of each tool (and of each PM), and for vibration of each spot.
+  // Readings older than maxAgeDays (default 365) are ignored.
+  // Vibration, one line per spot ('vib|<spotId>'): the vibration check's readings (data.spot; none means the first spot, 'main')
+  // and the PM route's sensor readings (route entry data.points [{ spotId, level5 }], or the run's own item points). The newest
+  // reading at a spot stands, whichever tool took it, so re-checking one spot GOOD doesn't clear a CALL ACE on another.
+  // A whole-machine summary repeats its spots' own lines and doesn't count, unless it lists them (bySpot).
+  // Spots deleted from the machine no longer count (readings with no spot always count, as the first spot).
+  // The PM route is split in two:
+  //  - its sensor readings are spot lines like any other (above), never worse than the walk's own level (a GOOD the tech tapped
+  //    is the level; the sensor grade stays in the text). An older route reading with no spot (data.vib or data.overall
+  //    without points) speaks for the whole machine, as before: it replaces older spot readings, and any newer one replaces it;
+  //  - the status the tech tapped (guard missing, oil leak, ...) is the 'route' line. A newer vibration check doesn't touch it;
+  //    the next route walk does. A status the route's readings set (autoSet) counts only for its non-vibration readings.
+  //    Route entries with no sensor mark and no run to look at (saved before the mark existed) work as before: a newer vibration
+  //    check stands over them.
+  // Other tools (PMs, cost, map, notes) keep their own lines as before.
+  const filled = x => x !== undefined && x !== null && x !== '';
+  const gradedVib = v => !!v && typeof v === 'object' && !v.notRunning && !v.ungraded && filled(v.overall) && isFinite(Number(v.overall));
+  function routeItem(m, d, at) {
+    if (!m || m.id == null || !d || d.runId == null) return null;
+    try { const s = at.site === undefined ? (at.site = find(m.id).site || null) : at.site, run = s && Array.isArray(s.routes) && s.routes.find(r => r && r.id === d.runId);
+      const it = run && Array.isArray(run.items) && run.items.find(i => i && i.machineId === m.id);
+      return it ? { run, it } : null; } catch (err) { return null; }
+  }
+  // Level from the route's own non-vibration readings (the same cut points as the route page's autoStatus).
+  function lookedLevel(run, it) {
+    let worst = 0; const r = (it && it.readings) || {};
+    (run.checks || []).forEach(c => { if (!c || c.label === 'Vibration' || !filled(r[c.label])) return; const x = r[c.label]; let s = 1;
+      if (c.type === 'pass') { if (x === 'fail') s = 3; }
+      else if (c.type === 'number' && !isNaN(Number(x))) { const n = Number(x), hi = c.dir !== 'low';
+        if (filled(c.alert) && (hi ? n >= +c.alert : n <= +c.alert)) s = 5; else if (filled(c.warn) && (hi ? n >= +c.warn : n <= +c.warn)) s = 3; }
+      if (s > worst) worst = s; });
+    return worst;
+  }
   function condition(m, maxAgeDays) {
     // A log entry with fixed:true ("Mark as fixed") resets the condition: readings before it no longer count.
-    let fixedAt = 0; (m && m.log || []).forEach(e => { if (e && e.fixed && e.t > fixedAt) fixedAt = e.t; });
+    const L = (m && Array.isArray(m.log)) ? m.log : [];
+    let fixedAt = 0; L.forEach(e => { if (e && e.fixed && e.t > fixedAt) fixedAt = e.t; });
     const cutoff = Math.max(Date.now() - (maxAgeDays || 365) * 864e5, fixedAt), latest = {};
-    (m && m.log || []).forEach(e => { if (e.level && e.t >= cutoff && (!latest[e.tool] || e.t >= latest[e.tool].t)) latest[e.tool] = e; });
+    const ids = m && Array.isArray(m.spots) && m.spots.length ? new Set(m.spots.filter(Boolean).map(x => x.id)) : null;
+    const spotOk = id => id == null || id === '' || !ids || ids.has(id);
+    const put = (k, e) => { if (!latest[k] || e.t >= latest[k].t) latest[k] = e; };
+    const putSpot = (id, e) => { if (spotOk(id) && e.t >= cutoff) put('vib|' + (filled(id) ? id : 'main'), e); };
+    let route = null; const at = {};   // at.site: the machine's site, looked up once
+    L.forEach(e => {
+      if (!e || !(e.t >= cutoff)) return;
+      const d = e.data && typeof e.data === 'object' ? e.data : null;
+      if (e.tool === 'vib' && d && d.summary) {
+        if (Array.isArray(d.bySpot)) d.bySpot.forEach(x => { if (x && x.level > 0) putSpot(x.id, { t: e.t, level: x.level, tool: 'vib', text: e.text }); });
+        return;
+      }
+      if (e.tool === 'route') {
+        // every walk's spot readings count per spot; only the latest walk with a level gives the status
+        const ri = routeItem(m, d, at), pts = ri && Array.isArray(ri.it.points) && ri.it.points.length
+          ? ri.it.points.filter(p => p && gradedVib(p.vib) && p.vib.level5 > 0).map(p => ({ spotId: p.spotId, spot: p.spot, level5: p.vib.level5, t: p.vib.t }))
+          : (d && Array.isArray(d.points) ? d.points : []);
+        // A spot reading never says worse than the walk's own history level: when the tech tapped a status, that call is the level
+        // (the sensor grade stays in the text as data); otherwise the level already takes the worst sensor grade.
+        // raw: the sensor's own grade, kept beside the capped level so a report can say "Tech marked GOOD; readings say CALL ACE".
+        pts.forEach(p => { const raw = p && p.level5 > 0 ? p.level5 : 0, lv = Math.min(raw, e.level || 0); if (lv > 0) putSpot(p.spotId, Object.assign({ t: p.t > 0 ? p.t : e.t, level: lv, tool: 'route', text: e.text, status: e.status }, raw > lv ? { raw, spot: p.spot } : {}));
+          // Marked Not checked (no access, locked out...) but read while it ran: the walk gives no level, and a FIX SOON or CALL ACE
+          // reading is still the spot's latest word. It holds level 0 and says what the readings say (over, below).
+          else if (e.status === 'NC' && raw >= 4) putSpot(p.spotId, { t: p.t > 0 ? p.t : e.t, level: 0, tool: 'route', text: e.text, status: 'NC', raw, spot: p.spot }); });
+        if (e.level && (!route || e.t >= route.e.t)) route = { e, d, ri };   // a Not checked walk (no level) leaves the last status standing, as before
+        return;
+      }
+      if (!e.level) return;
+      if (e.tool === 'vib') putSpot(d && d.spot, e); else put(lineOf(e), e);
+    });
+    if (route) {
+      const { e, d, ri } = route, it = ri && ri.it;
+      const pointsKnown = (it && Array.isArray(it.points) && it.points.some(p => p && gradedVib(p.vib))) || (d && Array.isArray(d.points) && d.points.length > 0);
+      const wholeSensor = !pointsKnown && ((d && (d.vib || filled(d.overall))) || (it && gradedVib(it.vib)));
+      const marked = pointsKnown || wholeSensor;
+      const vibT = () => Math.max(0, ...Object.keys(latest).filter(k => k.startsWith('vib|')).map(k => latest[k].t));
+      // the status line
+      let lv = 0;
+      if (e.level && e.status !== 'NC') {
+        if (!marked) lv = e.level;                                       // no sensor reading on it: its level is all it says, as before
+        else if (it && it.autoSet && !it.picked) lv = lookedLevel(ri.run, it);
+        else lv = ROUTE_TO_LEVEL[e.status] || 0;
+        if (!marked && !ri && vibT() > e.t) lv = 0;                   // saved before the sensor mark: a newer vibration check stands over it
+      }
+      // an older reading with no spot speaks for the whole machine
+      if (wholeSensor && e.level) {
+        const wl = Math.min((it && it.vib && it.vib.level5 > 0) ? it.vib.level5 : e.level, e.level);
+        const raw = it && it.vib && it.vib.level5 > 0 ? it.vib.level5 : 0;
+        if (vibT() <= e.t) { Object.keys(latest).forEach(k => { if (k.startsWith('vib|') && latest[k].t < e.t) delete latest[k]; }); latest['vib|*'] = Object.assign({ t: e.t, level: wl, tool: 'route', text: e.text, status: e.status }, raw > wl ? { raw } : {}); }
+      }
+      if (lv) latest.route = Object.assign({}, e, { level: lv });
+    }
     let worst = null;
-    Object.values(latest).forEach(e => { if (!worst || e.level > worst.level || (e.level === worst.level && e.t > worst.t)) worst = e; });
-    if (!worst) return { n: 0, key: 'none', label: 'NOT CHECKED', color: '#808080', t: null, tool: null, text: '' };
-    return Object.assign({}, LEVELS[worst.level], { t: worst.t, tool: worst.tool, text: worst.text || '' });
+    Object.values(latest).forEach(e => { if (!(e.level > 0)) return; if (!worst || e.level > worst.level || (e.level === worst.level && e.t > worst.t)) worst = e; });
+    const none = { n: 0, key: 'none', label: 'NOT CHECKED', color: '#808080', t: null, tool: null, text: '' };
+    // A tapped route status held a spot's FIX SOON or CALL ACE sensor reading down. The level stays the tech's call; over says what the
+    // readings say, so a report never calls the machine fine: { n, label, status, t, spots:[{ name, n }] } (worst first).
+    const order = k => { const i = m && Array.isArray(m.spots) ? m.spots.findIndex(x => x && 'vib|' + x.id === k) : -1; return i < 0 ? 1e6 : i; };
+    const top = worst ? worst.level : 0;
+    const held = Object.keys(latest).filter(k => { const e = latest[k]; return e.raw >= 4 && e.raw > e.level && e.raw > top; })
+      .sort((a, b) => latest[b].raw - latest[a].raw || order(a) - order(b)).map(k => latest[k]);
+    const over = held.length ? { n: held[0].raw, label: LEVELS[held[0].raw].label, status: held[0].status, t: held[0].t, spots: held.map(e => ({ name: e.spot ? String(e.spot) : '', n: e.raw })) } : null;
+    if (!worst) return Object.assign({}, none, over ? { over } : {});
+    return Object.assign({}, LEVELS[worst.level], { t: worst.t, tool: worst.tool, text: worst.text || '' }, over ? { over } : {});
   }
   const lastChecked = m => (m && m.log && m.log.length) ? Math.max.apply(null, m.log.map(e => e.t || 0)) : null;
   // Machines that need someone, worst first.
@@ -232,13 +353,15 @@
 
   // ---- IndexedDB for big files ----
   const blobs = (function () {
-    const IDB = G && G.indexedDB; let dbp = null;
+    const IDB = (() => { try { return G && G.indexedDB; } catch (e) { return null; } })(); let dbp = null;
     function db() {
       if (!IDB) return Promise.reject(new Error('No IndexedDB'));
-      return dbp || (dbp = new Promise((res, rej) => { const r = IDB.open('ace-reliability-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); }; r.onerror = () => rej(r.error); }));
+      return dbp || (dbp = new Promise((res, rej) => { const r = IDB.open('ace-reliability-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); }; r.onerror = () => { dbp = null; rej(r.error); }; }));
     }
-    const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', mode), st = t.objectStore('files'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }));
-    return { put: (k, v) => tx('readwrite', st => st.put(v, k)), get: k => tx('readonly', st => st.get(k)), del: k => tx('readwrite', st => st.delete(k)) };
+    const tx = (mode, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', mode), st = t.objectStore('files'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('stopped')); }));
+    // Read, change and write one entry in one go, so two tabs can't undo each other.
+    const change = (k, fn) => db().then(d => new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'), st = t.objectStore('files'), r = st.get(k); let out, err = null; r.onsuccess = () => { try { out = fn(r.result); if (out != null) st.put(out, k); } catch (e) { err = e; try { t.abort(); } catch (x) {} } }; t.oncomplete = () => err ? rej(err) : res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(err || t.error || new Error('stopped')); }));
+    return { put: (k, v) => tx('readwrite', st => st.put(v, k)), get: k => tx('readonly', st => st.get(k)), del: k => tx('readwrite', st => st.delete(k)), keys: () => tx('readonly', st => st.getAllKeys()), change, ok: !!IDB };
   })();
 
   // ---- small helpers shared by pages ----

@@ -3,7 +3,7 @@
  *   NODE_PATH=path/to/node_modules node tests/run-all.js            all files, 4 at a time
  *   node tests/run-all.js store links          only files whose name contains "store" or "links"
  *   node tests/run-all.js --verbose            print every file's full output, not just failing ones
- *   node tests/run-all.js --timeout=180 --jobs=2 --static
+ *   node tests/run-all.js --timeout=400 --jobs=2 --static
  * --static passes --static to links.test.js (skip loading pages with scripts). NODE_PATH defaults to the
  * node_modules next to the site folder if it isn't set. Exit code 1 if any file fails or times out.
  */
@@ -17,7 +17,7 @@ const DIR = __dirname;
 const args = process.argv.slice(2);
 const flag = (name, def) => { const a = args.find(x => x.startsWith('--' + name + '=')); return a ? a.split('=')[1] : def; };
 const VERBOSE = args.includes('--verbose') || args.includes('-v');
-const TIMEOUT = Number(flag('timeout', 120)) * 1000;
+const TIMEOUT = Number(flag('timeout', 300)) * 1000;   // accuracy.test.js alone takes about 90 s
 const JOBS = Math.max(1, Number(flag('jobs', Math.min(4, os.cpus().length || 2))));
 const filters = args.filter(a => !a.startsWith('-'));
 

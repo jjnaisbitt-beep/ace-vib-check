@@ -22,6 +22,8 @@ a.plain.call{font-weight:800}
 [hidden]{display:none!important}
 /* level dots and full-color result band, on the shared 1-5 scale */
 .dot.L1,.result.L1{background:var(--lv1)}.dot.L2,.result.L2{background:var(--lv2)}.dot.L3,.result.L3{background:var(--lv3)}.dot.L4,.result.L4{background:var(--lv4)}.dot.L5,.result.L5{background:var(--lv5)}
+html.bright{color-scheme:light;--bg:#F3F3F4;--surface:#FFFFFF;--surface-2:#F7F7F8;--ink:#17181A;--ink-2:#45474B;--muted:#5F6166;--line:#E1E2E5;--line-2:#CDCFD3;--control-line:#858890;--focus:#1A73E8;--ace-red:#BF1E2E;--lv5:#BF1E2E;--alert:#BF1E2E;--accent-ink:#BF1E2E;--ok-ink:#2E7D32;--watch-ink:#8A5A00;--alert-ink:#BF1E2E}
+.unsent{color:var(--alert-ink)}
 .result{border-radius:var(--radius);padding:30px 20px 24px;color:#fff;text-align:center;background:var(--lv0);box-shadow:var(--shadow)}
 .result.L2{color:#10240f}.result.L3{color:#2b1d00}.result.L1,.result.L4,.result.L5{color:#fff}
 .result .where{font-size:.95rem;margin-bottom:8px}
@@ -52,6 +54,10 @@ ol.how{padding-left:26px;font-size:1.2rem;margin:0 0 8px}ol.how li{margin:0 0 10
 .match{margin:10px 0 6px}.match h3{font-size:.95rem;margin:0 0 6px}.mrow{display:grid;grid-template-columns:1fr 44px;gap:2px 8px;align-items:center;font-size:.95rem;margin:0 0 8px}.mbar{grid-column:1/3;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.mbar i{display:block;height:100%;background:var(--ace-red)}.mrow b{text-align:right}.match p{font-size:.78rem;color:var(--muted);margin:4px 0 0}
 details.ch{margin:16px 0 8px;border-top:1px solid var(--line);padding-top:8px}details.ch summary{font-size:1.05rem;font-weight:700;min-height:48px;display:flex;align-items:center;cursor:pointer}
 .cv{display:block;width:100%;height:150px;margin:4px 0 2px;background:#121212;border-radius:8px}.cv.tall{height:190px}.cv.tr{height:170px}
+#charts.sensor .cv{height:210px;background:#16161b}#charts.sensor .cv.tall{height:230px}
+.result+.acts{margin-top:14px}.acts .big,.acts .plain{margin:8px 0}
+/* While a reading records, the screen is locked: only the live view and its Stop button. */
+#check.busy #spots,#check.busy #spotForm,#check.busy #spotStep,#check.busy #spotFig,#check.busy #mode,#check.busy #probeRow,#check.busy #goBtn,#check.busy #sampleBtn,#check.busy #pickLink,#check.busy #micNote,#check.busy #noMic,#check.busy .links{display:none!important}
 .cap{font-size:.82rem;color:var(--muted);margin:0 0 12px}
 .trend{margin:14px 0 4px}.trend h3{font-size:.95rem;margin:0 0 6px}
 h2.sub{font-size:1.2rem;margin:22px 0 4px}
@@ -59,6 +65,8 @@ h2.sub{font-size:1.2rem;margin:22px 0 4px}
 .erow{display:grid;grid-template-columns:56px 1fr 48px;gap:8px;align-items:center;margin:0 0 8px}.erow input{margin:0!important}
 .erow .ph{width:56px;height:56px;border-radius:10px;border:2px dashed var(--control-line);background:var(--surface-2) center/cover no-repeat;color:var(--muted);font-size:.75rem;padding:0;cursor:pointer}
 .erow .x{width:48px;height:48px;border:0;border-radius:24px;background:var(--surface-2);color:var(--ink);font-size:1.2rem;cursor:pointer}
+.eopt{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px 64px}.eopt .chip{min-height:40px;padding:4px 12px;font-size:.9rem}.eopt .chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink);font-weight:800}
+#vib .who{display:block;margin:0 0 8px}
 /* overview and machine summary */
 .ocount{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.ocount span{padding:8px 12px;border-radius:18px;font-weight:800;font-size:.92rem}
 .orow{display:grid;grid-template-columns:1fr 110px;gap:4px 12px;align-items:center;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
@@ -68,6 +76,8 @@ h2.sub{font-size:1.2rem;margin:22px 0 4px}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin:4px 0 10px}
 .pair .big,.pair .plain{margin:0;min-height:56px}
 #setBtn{display:block;margin:6px auto 0}
+#sampleBtn{display:block;margin:-14px auto 6px}
+.sample{color:var(--alert-ink);font-weight:800}
 /* Keyboard open: smaller title, nothing extra on screen, so the field and Save stay in view. */
 body.typing .ace-nav{display:none}
 body.typing #vib h1{font-size:1.35rem;margin:0 0 8px}body.typing .ace-main{padding-top:8px}
@@ -93,7 +103,9 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
       <label>Machine name<input id="aName" placeholder="e.g. Cooling tower fan 2" required autocomplete="off" enterkeyhint="next"></label>
       <label>Tag or asset number (optional)<input id="aTag" placeholder="e.g. CT-2" autocomplete="off" enterkeyhint="next"></label>
       <label>Machine type<select id="aType"></select></label>
-      <label>Speed in RPM, from the nameplate (optional)<input id="aRpm" type="number" inputmode="numeric" placeholder="e.g. 1750" enterkeyhint="done"></label>
+      <label>Speed in RPM, from the nameplate (optional)<input id="aRpm" type="number" inputmode="numeric" placeholder="e.g. 1750" enterkeyhint="next"></label>
+      <label>Size in HP, from the nameplate (optional)<input id="aHp" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 50" enterkeyhint="done"></label>
+      <p class="note">The size sets the limits: bigger machines are allowed to shake more. With no size, the strictest (small machine) limits are used.</p>
       <div class="pair"><button class="plain" type="button" id="addCancel">Cancel</button><button class="big" type="submit">Save</button></div>
     </form>
   </section>
@@ -110,16 +122,22 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <div class="seg" id="mode"><button data-m="sensor">Sensor</button><button data-m="mic">Phone mic</button></div>
     <ol class="how" id="how"></ol>
     <label class="chk" id="probeRow" hidden><input type="checkbox" id="probe"> Ace probe clip is on</label>
-    <p class="note" id="micNote" hidden>A phone mic hears sound in the air, not vibration. It is good at knocks, tones and changes from this spot's normal, but it can't give an in/s number, and phones hear little below about 50 Hz. The Ace probe clip blocks room noise and listens to the spot its tip touches. <a href="../../probe/">Get the Ace probe clip</a></p>
-    <button class="go ring" id="goBtn">START</button>
-    <input type="file" id="pick" accept=".wav,audio/*" hidden>
     <div class="warn" id="noMic" hidden>This page can't listen to the sensor here, so tap the button to pick a recording instead.</div>
-    <div class="links"><button class="link" id="checkBack">Back to machines</button><button class="link" id="editBtn">Edit machine</button><a class="link" id="histLink" href="#">Machine history</a></div>
+    <div id="live" hidden></div>
+    <button class="go ring" id="goBtn">START</button>
+    <button class="link" id="sampleBtn" type="button" hidden>Try a sample reading</button>
+    <button class="link" id="pickLink" type="button" hidden>Or open a saved recording</button>
+    <p class="note" id="micNote" hidden>A phone mic hears sound in the air, not vibration. It is good at knocks, tones and changes from this spot's normal, but it can't give an in/s number, and phones hear little below about 50 Hz. The Ace probe clip blocks room noise and listens to the spot its tip touches. <a href="../../probe/">Get the Ace probe clip</a></p>
+    <input type="file" id="pick" accept=".wav,audio/*" hidden>
+    <div class="links"><button class="link" id="checkBack">Back to machines</button><button class="link" id="editBtn">Edit machine</button><a class="link" id="histLink" href="#">Machine history</a><button class="link" id="brightBtn" type="button" hidden></button></div>
   </section>
 
   <section id="res" hidden>
     <div class="result" id="rBox"><div class="where" id="rWhere"></div><div class="word" id="rWord"></div><div class="num" id="rNum"></div><div class="scale" id="rScale"></div></div>
+    <div class="acts" id="rAct" hidden></div>
     <p class="note" id="rFrom" hidden></p>
+    <p class="note" id="rHp" hidden>Size (HP) not set, so this may read high. <button class="link" id="rHpBtn" type="button">Add HP</button></p>
+    <p class="note" id="rRec" aria-live="polite" hidden></p>
     <p class="hear" id="rHear"></p>
     <p class="why" id="rWhy"></p>
     <p class="ref" id="rRef"></p>
@@ -128,20 +146,20 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <p class="say" id="rSay"></p>
     <div class="warn" id="rMic" hidden></div>
     <button class="big" id="nextBtn" hidden></button>
-    <button class="big" id="sendBtn">Send to Ace</button>
+    <div class="acts" id="actHome"><label class="who" id="whoRow" hidden>Your name, so Ace knows who sent it<input id="rWho" autocomplete="name" enterkeyhint="done"></label><button class="big" id="sendBtn">Send to Ace</button>
     <a class="plain call" id="callBtn" href="tel:+12094646428" hidden>Call Ace (209) 464-6428</a>
-    <p class="note" id="sendNote">The recording includes this machine's name, your name and its past readings, so Ace can see the trend.</p>
-    <div id="sendHelp" class="note" hidden></div>
+    <p class="note" id="sendNote">Pick your email app and send it to Ace. The recording includes this machine's name, your name and its past readings, so Ace can see the trend.</p>
+    <div id="sendHelp" class="note" hidden></div></div>
     <button class="plain" id="againBtn">Check again</button>
     <button class="plain" id="doneBtn">Done</button>
     <button class="link" id="baseBtn" hidden>Make this the new normal</button>
-    <details class="ch" id="charts"><summary>See data</summary>
+    <details class="ch" id="charts"><summary>See the data: waveform, spectrum, time and frequency</summary>
       <p class="note" id="rDetail"></p>
       <div class="chips" id="zoomChips" role="group" aria-label="Chart range" style="margin:8px 0">
         <button type="button" class="chip" data-z="full" aria-pressed="true">All pitches</button>
         <button type="button" class="chip" data-z="low" aria-pressed="false">Low end, 0 to 500 Hz</button>
       </div>
-      <canvas class="cv" id="cWave"></canvas><p class="cap">Waveform: the signal over the 10 seconds</p>
+      <canvas class="cv" id="cWave"></canvas><p class="cap" id="cWaveCap">Waveform: the signal over the 10 seconds</p>
       <canvas class="cv" id="cSpec"></canvas><p class="cap" id="cSpecCap"></p>
       <canvas class="cv tall" id="cSg"></canvas><p class="cap" id="cSgCap">Time and frequency: brighter means louder at that pitch and moment</p>
     </details>
@@ -153,7 +171,8 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
       <label>Machine name<input id="eName" required autocomplete="off" enterkeyhint="next"></label>
       <label>Tag or asset number (optional)<input id="eTag" autocomplete="off" enterkeyhint="next"></label>
       <label>Machine type<select id="eType"></select></label>
-      <label>Speed in RPM, from the nameplate (optional)<input id="eRpm" type="number" inputmode="numeric" enterkeyhint="done"></label>
+      <label>Speed in RPM, from the nameplate (optional)<input id="eRpm" type="number" inputmode="numeric" enterkeyhint="next"></label>
+      <label>Size in HP, from the nameplate (optional)<input id="eHp" type="number" inputmode="decimal" min="0" step="any" enterkeyhint="done"></label>
       <h2 class="sub">Spots</h2>
       <p class="note">Checked in this order. A photo shows everyone where to put the sensor.</p>
       <div id="eSpots"></div>
@@ -177,7 +196,9 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <p class="hear" id="sHear"></p>
     <p class="why" id="sWhy"></p>
     <div id="sRows"></div>
+    <label class="who" id="sWhoRow" hidden>Your name, so Ace knows who sent it<input id="sWhoIn" autocomplete="name" enterkeyhint="done"></label>
     <button class="big" id="sSend">Send all to Ace</button>
+    <p class="note" id="sNote"></p>
     <a class="plain call" id="sCall" href="tel:+12094646428" hidden>Call Ace (209) 464-6428</a>
     <div id="sHelp" class="note" hidden></div>
     <button class="plain" id="sDone">Done</button>
@@ -186,7 +207,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
   <section id="set" hidden>
     <h1>Vibration settings</h1>
     <form id="setForm">
-    <label>Sensor<select id="sFs"><option value="115.6">Digiducer channel A (±100 g)</option><option value="58.1">Digiducer channel B (±50 g)</option></select></label>
+    <p class="note">Sensor: no setting to pick. The page tells the Digiducer's two channels apart by itself.</p>
     <label>Your name<input id="sWho" autocomplete="name" enterkeyhint="done"></label>
     <div class="pair"><button class="plain" type="button" id="setCancel">Cancel</button><button class="big" type="submit">Save</button></div>
     </form>
@@ -202,30 +223,63 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <div class="warn" id="openErr" hidden></div>
     <h2 class="sub">How the levels work</h2>
     <p class="note">Five levels: 1 GOOD, 2 OKAY, 3 WATCH IT, 4 FIX SOON, 5 CALL ACE.</p>
-    <p class="note">Sensor (in/s rms, ISO 10816-1 small machines): under 0.03, 0.03 to 0.07, 0.07 to 0.11, 0.11 to 0.18, over 0.18. A strong 2x running-speed peak is at least WATCH IT.</p>
+    <p class="note">Sensor, in/s rms, set by the machine's HP. Up to 20 HP, or no HP entered: GOOD under 0.03, OKAY from 0.03, WATCH IT from 0.07, FIX SOON from 0.11, CALL ACE over 0.18. Over 20 to 400 HP: GOOD under 0.055, OKAY from 0.055, WATCH IT from 0.11, FIX SOON from 0.14, CALL ACE over 0.177. Over 400 HP: GOOD under 0.091, OKAY from 0.091, WATCH IT from 0.177, FIX SOON from 0.223, CALL ACE over 0.28. A strong 2x running-speed peak is at least WATCH IT.</p>
+    <p class="note">Up to 20 HP: the small machine zones in the older ISO 10816-1. Bigger machines: ISO 10816-3 (now ISO 20816-3) on a rigid base. A machine on springs or a flexible base can run higher and be fine, so a climb matters more than one number.</p>
     <p class="note">Phone mic: knock score under 4, 4 to 6, 6 to 9, 9 to 12, 12 and up; or louder than this spot's normal by under 2, 2 to 4, 4 to 6, 6 to 8, over 8 dB. The worse of the two counts. The first good check at a spot is saved as its normal.</p>
-    <p class="note">Readings are a screening check, not a diagnosis. Ace confirms every call. <a href="../../REFERENCES.md">Sources used in the results</a> · <a href="../../probe/">Ace mic probe clip</a> · <a href="../settings/">Backup and more settings</a></p>
+    <p class="note">Readings are a screening check, not a diagnosis. Send one to Ace to have it confirmed. <a href="../../REFERENCES.md">Sources used in the results</a> · <a href="../../probe/">Ace mic probe clip</a> · <a href="../settings/">Backup and more settings</a></p>
   </section>
   <button class="link" id="setBtn">Vibration settings</button>
 </main>
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
+<script src="../shared/vib-live.js"></script>
+<script src="../shared/vib-charts.js"></script>
+<script src="../shared/route-grade.js"></script>
 <script>
 // Vibration reading from a Digiducer (or any USB accelerometer) WAV recording.
 // Runs in the phone's browser and in Node (for testing), so both give the same numbers.
 //   AceVib.parseWav(arrayBuffer) -> { sr, x: Float64Array (first channel, -1..1) } | null if not plain WAV
-//   AceVib.analyze(x, sr, { rpm, fsG }) -> { seconds, overall, peakHz, oneXHz, twoXoverOneX, level }
-// Method: Hann-window FFT of the whole recording, acceleration -> velocity per line,
-// overall velocity = in/s rms from 10 to 1000 Hz. fsG = sensor full scale in g
+//   AceVib.analyze(x, sr, { rpm, fsG, exact }) -> { seconds, overall, peakHz, oneXHz, twoXoverOneX, level, v1x, v2x, v120 }
+//     peakHz: the biggest velocity line (as the spectrum chart shows); twoXoverOneX: 2x over 1x in velocity;
+//     v1x, v2x, v120: those lines in in/s rms at their true height (read between the fine lines of the whole recording;
+//     the fine lines tell 2x from 120 Hz apart). rpm is the nameplate speed (1x is searched from just under it to synchronous),
+//     or with exact: true a speed measured in the reading (searched a few lines either side).
+//   AceVib.pickChannel([ch0, ch1?]) -> { x, fsG, scale:'A'|'B'|null, chs, why } : works out which Digiducer channel is which
+//     why (scale null only): 'one' one channel came in, 'copies' two copies of one, 'mismatch' two channels not in the 1.99 ratio
+//   AceVib.limitsFor(machine) / AceVib.level5(overall, twoX, limits) -> 1 GOOD .. 5 CALL ACE on limits that follow machine size
+//   AceVib.toWav(x, sr) -> ArrayBuffer (24-bit mono PCM), so a reading's recording can be kept
+//   AceVib.analyzeAuto(x, sr, { rpm, fsG }) -> analyze(), but with no RPM it finds running speed in the reading
+//     (rpmSource 'record' | 'reading' | 'none'; with 'none', 1x and 2x are left out rather than guessed; with 'reading',
+//     2x over 1x is given as twoXInferred and twoXoverOneX is null, so a guessed speed never raises a grade).
+//     A strong 2x or 3x is not taken for running speed: a clear line at exactly half or a third of it, at least 30% of it, is.
+//     It also compares the level in 1 second blocks: steady false when the loudest block is over twice the quietest (machine started, stopped or changed);
+//     when the machine was off only at the start or end, the overall is taken from the running part (used: [from, to] seconds).
+//   AceVib.maybeStopped(x, sr, result) -> true when a reading looks like a machine that isn't running
+// Method: fine lines from a Hann-window FFT of the whole recording (peaks, 1x, 2x, 120 Hz), acceleration -> velocity per line;
+// overall velocity = in/s rms from 10 to 1000 Hz, averaged over half-second Hann segments (Welch). fsG = sensor full scale in g
 // (Digiducer 333D06: channel A about 115.6 g, channel B about 58.1 g).
-// Draft levels, ISO 10816-1 Class I (small motors): OK < 0.07, WATCH 0.07 to 0.18, ALERT > 0.18 in/s rms.
+// Datasheet DS-0269 (333D05/333D06): channel A ±100 g pk, sensitivity 0.8647 % FSV/g (115.6 g full scale);
+// channel B ±50 g pk, 1.7205 % FSV/g (58.1 g). Both channels carry the same signal, B at about 1.99 times A.
+// Draft levels from the older ISO 10816-1 Class I (small motors), now replaced by ISO 20816-1: OK < 0.07, WATCH 0.07 to 0.18, ALERT > 0.18 in/s rms.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.AceVib = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const LIMITS = { warn: 0.07, alert: 0.18 };
-  const MAX_N = 1 << 21;   // about 2 minutes at 16 kHz; longer recordings use the first part
+  const MAX_N = 1 << 21;
+  const FS = { A: 115.6, B: 58.1 }, RATIO = FS.A / FS.B;   // channel B reads about 1.99 times channel A
+  // Size classes, in/s rms 10-1000 Hz, zone boundaries A/B, B/C, C/D.
+  // Up to 20 HP (15 kW): ISO 10816-1 Class I, 0.71 / 1.8 / 4.5 mm/s (the check's original numbers).
+  // Over 20 to 400 HP (15 to 300 kW): ISO 10816-3 Group 2, rigid support, 1.4 / 2.8 / 4.5 mm/s.
+  // Over 400 HP (300 kW): ISO 10816-3 Group 1, rigid support, 2.3 / 4.5 / 7.1 mm/s.
+  // ISO 10816-3 is now ISO 20816-3:2022. Flexible supports have higher limits and are not used here yet.
+  const MM = 25.4;
+  const CLASSES = {
+    small: { name: 'Up to 20 HP (ISO 10816-1 Class I)', ab: 0.03, bc: 0.07, cd: 0.18 },
+    mid: { name: '20 to 400 HP, rigid (ISO 10816-3 Group 2)', ab: 1.4 / MM, bc: 2.8 / MM, cd: 4.5 / MM },
+    big: { name: 'Over 400 HP, rigid (ISO 10816-3 Group 1)', ab: 2.3 / MM, bc: 4.5 / MM, cd: 7.1 / MM }
+  };   // about 2 minutes at 16 kHz; longer recordings use the first part
 
   function parseWav(buf) {
     const v = new DataView(buf);
@@ -243,17 +297,19 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     }
     if (!fmt || !data) return null;
     if (fmt.code !== 1 && fmt.code !== 3) return null;
-    const bps = fmt.bits / 8, frame = bps * fmt.ch, n = Math.floor(data.len / frame), x = new Float64Array(n);
+    const bps = fmt.bits / 8, frame = bps * fmt.ch, n = Math.floor(data.len / frame), x = new Float64Array(n), x2 = fmt.ch > 1 ? new Float64Array(n) : null;
     for (let i = 0; i < n; i++) {
-      const p = data.off + i * frame;
-      if (fmt.code === 3) x[i] = bps === 8 ? v.getFloat64(p, true) : v.getFloat32(p, true);
-      else if (bps === 2) x[i] = v.getInt16(p, true) / 32768;
-      else if (bps === 3) { const b = v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getInt8(p + 2) << 16); x[i] = b / 8388608; }
-      else if (bps === 4) x[i] = v.getInt32(p, true) / 2147483648;
-      else if (bps === 1) x[i] = (v.getUint8(p) - 128) / 128;
-      else return null;
+      for (let c = 0; c < (x2 ? 2 : 1); c++) {
+        const p = data.off + i * frame + c * bps, d = c ? x2 : x;
+        if (fmt.code === 3) d[i] = bps === 8 ? v.getFloat64(p, true) : v.getFloat32(p, true);
+        else if (bps === 2) d[i] = v.getInt16(p, true) / 32768;
+        else if (bps === 3) { const b = v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getInt8(p + 2) << 16); d[i] = b / 8388608; }
+        else if (bps === 4) d[i] = v.getInt32(p, true) / 2147483648;
+        else if (bps === 1) d[i] = (v.getUint8(p) - 128) / 128;
+        else return null;
+      }
     }
-    return { sr: fmt.sr, x };
+    return { sr: fmt.sr, x, chs: x2 ? [x, x2] : [x] };
   }
 
   // In-place radix-2 FFT on re/im arrays of length 2^k.
@@ -276,36 +332,119 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     }
   }
 
-  function analyze(x0, sr, opts) {
-    opts = opts || {};
-    const rpm = Number(opts.rpm) > 0 ? Number(opts.rpm) : 1750, fsG = Number(opts.fsG) > 0 ? Number(opts.fsG) : 115.6;
+  // Hann window over the whole span, zero-padded to a power of two: fine lines for peaks, 1x, 2x and 120 Hz.
+  function fineSpec(x0, sr) {
     const N = Math.min(x0.length, MAX_N);
-    if (N < sr) throw new Error('Recording is shorter than 1 second. Record at least 10 seconds.');
     let mean = 0; for (let i = 0; i < N; i++) mean += x0[i]; mean /= N;
     let P = 1; while (P < N) P <<= 1;
     const re = new Float64Array(P), im = new Float64Array(P);
     let sw = 0;
     for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)); sw += w; re[i] = (x0[i] - mean) * w; }
+    const xw = re.slice(0, N);   // the windowed samples, kept to read a line's true height between bins
     fft(re, im);
-    const df = sr / P, half = P >> 1, A = new Float64Array(half + 1);
+    const half = P >> 1, A = new Float64Array(half + 1);
     for (let k = 0; k <= half; k++) A[k] = Math.hypot(re[k], im[k]) * 2 / sw;   // peak amplitude, full-scale units
-    const G = fsG * 386.09;   // g -> in/s^2
-    // Overall velocity, 10-1000 Hz. Zero padding to P points adds lines, so scale the power by N/P.
-    let pw = 0, bestK = -1;
-    const k0 = Math.ceil(10 / df), k1 = Math.min(half, Math.floor(1000 / df));
-    for (let k = Math.max(1, k0); k <= k1; k++) {
-      const vel = A[k] * G / (2 * Math.PI * k * df); pw += vel * vel / 2;
-      if (bestK < 0 || A[k] > A[bestK]) bestK = k;
+    return { N, P, df: sr / P, res: sr / N, half, A, xw, sw, sr };
+  }
+  // The windowed transform at any frequency (peak amplitude, full-scale units).
+  function ampAt(F, f) {
+    const th = 2 * Math.PI * f / F.sr, c = Math.cos(th), s = Math.sin(th), x = F.xw;
+    let cr = 1, ci = 0, sr0 = 0, si0 = 0;
+    for (let i = 0; i < x.length; i++) {
+      sr0 += x[i] * cr; si0 -= x[i] * ci;
+      const t = cr * c - ci * s; ci = cr * s + ci * c; cr = t;
+      if ((i & 4095) === 4095) { const m = Math.hypot(cr, ci); cr /= m; ci /= m; }
     }
-    const overall = Math.sqrt(pw * (N / P) / 1.5);   // 1.5 = Hann noise bandwidth
-    const peakNear = (f, bw) => { let b = -1; for (let k = Math.max(1, Math.ceil((f - bw) / df)); k <= Math.min(half, Math.floor((f + bw) / df)); k++) if (b < 0 || A[k] > A[b]) b = k; return b; };
-    const k1x = peakNear(rpm / 60, 2), k2x = peakNear(2 * k1x * df, 1.5);
-    const ratio = k1x > 0 && k2x > 0 ? A[k2x] / Math.max(A[k1x], 1e-12) : null;
+    return Math.hypot(sr0, si0) * 2 / F.sw;
+  }
+  // A line's true frequency and height: a parabola through the log heights of three lines gives the offset, then the
+  // transform is read right there. A tone halfway between two lines otherwise reads up to 15% low.
+  function refine(F, k) {
+    if (!(k > 0)) return null;
+    if (k >= F.half) return { f: k * F.df, a: F.A[k] };
+    const l = Math.log(Math.max(F.A[k - 1], 1e-300)), m = Math.log(Math.max(F.A[k], 1e-300)), r = Math.log(Math.max(F.A[k + 1], 1e-300)), q = l - 2 * m + r;
+    const d = q < 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (l - r) / q)) : 0, f = (k + d) * F.df;
+    return { f, a: Math.max(F.A[k], ampAt(F, f)) };
+  }
+  const peakIn = (F, lo, hi) => { let b = -1; for (let k = Math.max(1, Math.ceil(lo / F.df)); k <= Math.min(F.half, Math.floor(hi / F.df)); k++) if (b < 0 || F.A[k] > F.A[b]) b = k; return b; };
+  // Hann window's spectrum, normalised to 1 at its centre (u in lines of the window's own length).
+  const hannW = u => { const a = Math.abs(u); if (a < 1e-9) return 1; if (Math.abs(a - 1) < 1e-9) return 0.5; return Math.sin(Math.PI * a) / (Math.PI * a * (1 - a * a)); };
+  // Induction motors on 60 Hz (or 50 Hz) run a little under their synchronous speed.
+  const SYNC = [60, 30, 20, 15, 12, 10, 50, 25, 50 / 3, 12.5];
+
+  // Overall velocity, 10 to 1000 Hz, in/s rms: Welch's method. The span is cut into Hann segments of about half a second that overlap
+  // by half, and their power is averaged, so every part of the reading counts about the same (one window over the whole
+  // reading counts the middle about 2.7 times the ends, and a slow beat or a change in level read wrong).
+  // A short segment blurs the band edges (a tone at 10.3 Hz spills below 10 Hz), so the edges are put back as sharp as the fine
+  // lines have them: the fine lines say how much of the power the blurred edges keep, and the average is scaled by that.
+  // For a steady signal this gives the same number as the fine lines; away from the edges the scale is 1.
+  function welchOverall(x0, N, sr, G, F) {
+    const L0 = Math.round(sr / 2), K = Math.max(1, Math.floor(2 * N / L0) - 1);
+    const L = K === 1 ? N : 2 * Math.floor(N / (K + 1)), hop = K === 1 ? 0 : L >> 1;
+    let Pw = 1; while (Pw < L) Pw <<= 1;
+    const re = new Float64Array(Pw), im = new Float64Array(Pw), w = new Float64Array(L), dfw = sr / Pw;
+    let sw = 0; for (let i = 0; i < L; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (L - 1)); sw += w[i]; }
+    const kw0 = Math.max(1, Math.ceil(10 / dfw)), kw1 = Math.min(Pw >> 1, Math.floor(1000 / dfw));
+    let pw = 0;
+    for (let s = 0, j = 0; j < K; j++, s += hop) {
+      let mean = 0; for (let i = 0; i < L; i++) mean += x0[s + i]; mean /= L;
+      re.fill(0); im.fill(0); for (let i = 0; i < L; i++) re[i] = (x0[s + i] - mean) * w[i];
+      fft(re, im);
+      for (let k = kw0; k <= kw1; k++) { const v = Math.hypot(re[k], im[k]) * 2 / sw * G / (2 * Math.PI * k * dfw); pw += v * v / 2; }
+    }
+    pw = pw / K * (L / Pw) / 1.5;
+    // How much of a tone at f the segment average keeps in the band (velocity lines, as summed above).
+    const span = 8 * sr / L, keeps = f => {
+      let s = 0; for (let k = Math.max(kw0, Math.ceil((f - span) / dfw)); k <= Math.min(kw1, Math.floor((f + span) / dfw)); k++) { const g = hannW((k * dfw - f) * L / sr) * f / (k * dfw); s += g * g; }
+      return s * (L / Pw) / 1.5;
+    };
+    const vp = k => { const v = F.A[k] * G / (2 * Math.PI * k * F.df); return v * v / 2; };
+    let hard = 0, soft = 0;
+    for (let k = Math.max(1, Math.floor((10 - span) / F.df)); k <= Math.min(F.half, Math.ceil((1000 + span) / F.df)); k++) {
+      const f = k * F.df, p = vp(k); if (!(p > 0)) continue;
+      if (f >= 10 - 1e-9 && k <= Math.floor(1000 / F.df)) hard += p;
+      soft += p * keeps(f);
+    }
+    return Math.sqrt(pw * (soft > 0 ? hard / soft : 1));
+  }
+
+  function analyze(x0, sr, opts) {
+    opts = opts || {};
+    const rpm = Number(opts.rpm) > 0 ? Number(opts.rpm) : 1750, fsG = Number(opts.fsG) > 0 ? Number(opts.fsG) : 115.6;
+    const N = Math.min(x0.length, MAX_N);
+    if (N < sr) throw new Error('Recording is shorter than 1 second. Record at least 10 seconds.');
+    const F = opts.fine && opts.fine.N === N && opts.fine.sr === sr ? opts.fine : fineSpec(x0, sr), df = F.df, A = F.A, half = F.half;
+    const G = fsG * 386.09;   // g -> in/s^2
+    let bestK = -1;
+    const k0 = Math.ceil(10 / df), k1 = Math.min(half, Math.floor(1000 / df));
+    for (let k = Math.max(1, k0); k <= k1; k++) if (bestK < 0 || A[k] / k > A[bestK] / bestK) bestK = k;   // biggest in velocity, as the spectrum shows it
+    const overall = welchOverall(x0, N, sr, G, F);
+    // 1x: the biggest line where running speed can be. A nameplate speed is the full-load speed: an induction motor runs from a
+    // little under it (overload) up to its synchronous speed (it speeds up as the load drops), so the search runs from 98% of it to
+    // just over synchronous. A synchronous speed typed in (1800 for a 1750 motor) is searched from 95%. A speed that is no motor's
+    // (a VFD, a fan behind belts) is searched from 95% to 101%. A neighbour's line a few Hz away is then not taken for 1x.
+    // A speed found in the reading (exact) is searched only a few lines either side.
+    const f0 = rpm / 60, nb = Math.max(0.3, 3 * df);
+    let lo, hi;
+    if (opts.exact) { lo = f0 - nb; hi = f0 + nb; }
+    else {
+      const sy = SYNC.filter(s => f0 >= 0.94 * s && f0 <= s * 1.002).sort((a, b) => a - b)[0];
+      if (sy) { lo = (Math.abs(f0 - sy) <= 0.002 * sy ? 0.95 : 0.98) * f0; hi = sy + 0.1; } else { lo = 0.95 * f0; hi = 1.01 * f0; }
+      if (hi - lo < 2 * nb) { lo = Math.min(lo, f0 - nb); hi = Math.max(hi, f0 + nb); }
+    }
+    const k1x = peakIn(F, lo, hi), p1 = refine(F, k1x);
+    // 2x sits at exactly twice the 1x found, so a narrow window keeps a 120 Hz electrical line next to it out.
+    const p2 = p1 ? refine(F, peakIn(F, 2 * p1.f - nb, 2 * p1.f + nb)) : null, p120 = refine(F, peakIn(F, 120 - nb, 120 + nb));
+    const velOf = p => (p ? p.a * G / (2 * Math.PI * p.f) : 0);   // in/s peak of one line, at its true height
+    const ratio = p1 && p2 ? velOf(p2) / Math.max(velOf(p1), 1e-15) : null;   // velocity, as the spectrum shows it
     let level = overall > LIMITS.alert ? 'ALERT' : overall >= LIMITS.warn ? 'WATCH' : 'OK';
-    if (level === 'OK' && ratio != null && ratio > 3) level = 'WATCH';   // strong 2x: looseness, soft foot or misalignment
+    // strong 2x: looseness, soft foot or misalignment. Only from a speed that was given: a found or guessed speed (opts.inferred) never raises it.
+    if (level === 'OK' && ratio != null && ratio > 3 && !opts.inferred && Number(opts.rpm) > 0) level = 'WATCH';
     const r1 = v => Math.round(v * 10) / 10;
+    const r4 = v => Math.round(v * 10000) / 10000;
     return { seconds: r1(N / sr), sr, overall: Math.round(overall * 1000) / 1000, peakHz: r1(bestK * df),
-      oneXHz: k1x > 0 ? r1(k1x * df) : null, twoXoverOneX: ratio == null ? null : r1(ratio), level, rpm, fsG };
+      oneXHz: p1 ? r1(p1.f) : null, twoXoverOneX: ratio == null ? null : r1(ratio), level, rpm, fsG,
+      v1x: r4(velOf(p1) / Math.SQRT2), v2x: r4(velOf(p2) / Math.SQRT2), v120: r4(velOf(p120) / Math.SQRT2) };
   }
 
   // Plain-words reading of the pattern, for the tech and the report.
@@ -317,9 +456,183 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     return 'Largest peak at ' + r.peakHz + ' Hz: compare with the next reading.';
   }
 
-  return { parseWav, analyze, hint, LIMITS, fft };
-});
+  // Size class from the machine record's HP. No HP: the small-machine limits, the strictest.
+  function limitsFor(m) {
+    const hp = Number(m && m.hp);
+    const k = !(hp > 20) ? 'small' : hp <= 400 ? 'mid' : 'big', c = CLASSES[k];
+    const cut = [c.ab, c.bc, Math.sqrt(c.bc * c.cd), c.cd].map(v => Math.round(v * 1000) / 1000);
+    return { key: k, name: c.name, cuts: k === 'small' ? [0.03, 0.07, 0.11, 0.18] : cut };
+  }
+  // 1 GOOD under A/B, 2 OKAY under B/C, 3 WATCH IT in the lower half of zone C, 4 FIX SOON to C/D, 5 CALL ACE past it.
+  // A strong 2x (over 3 times the 1x) is at least WATCH IT.
+  function level5(overall, twoX, lim) {
+    const v = Number(overall); if (!isFinite(v) || v < 0 || overall === '' || overall == null) return 0;
+    const c = (lim && lim.cuts) || [0.03, 0.07, 0.11, 0.18];
+    let l = v < c[0] ? 1 : v < c[1] ? 2 : v < c[2] ? 3 : v <= c[3] ? 4 : 5;
+    if (twoX != null && Number(twoX) > 3) l = Math.max(l, 3);
+    return l;
+  }
+  // The Digiducer sends the same signal on two channels, B about 1.99 times A. With both channels, tell them apart by size
+  // and use B (finer steps) unless it hit the top, then A. One channel, or two copies of one: the scale can't be told.
+  function pickChannel(chs) {
+    const rms = x => { let m = 0; for (let i = 0; i < x.length; i++) m += x[i]; m /= x.length || 1; let s = 0; for (let i = 0; i < x.length; i++) s += (x[i] - m) * (x[i] - m); return Math.sqrt(s / (x.length || 1)); };
+    const peak = x => { let p = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > p) p = a; } return p; };
+    const out = { x: chs[0], fsG: null, scale: null, chs: chs.length, why: 'one' };
+    if (chs.length < 2) return out;
+    const r0 = rms(chs[0]), r1 = rms(chs[1]);
+    if (!(r0 > 0 && r1 > 0)) { if (r1 > 0) out.x = chs[1]; return out; }   // one channel silent: use the one with signal
+    const q = r1 / r0, near = (a, b) => Math.abs(a / b - 1) < 0.12;
+    let a = -1, b = -1;
+    if (near(q, RATIO)) { a = 0; b = 1; } else if (near(q, 1 / RATIO)) { a = 1; b = 0; }
+    else {
+      // B cut off at the top no longer reads 1.99 times A. When exactly one channel hits the top, the other one is A:
+      // confirmed by the ratio on the samples the cut one still holds whole.
+      const p0 = peak(chs[0]) >= 0.98, p1 = peak(chs[1]) >= 0.98;
+      if (p0 !== p1) {
+        const u = chs[p0 ? 1 : 0], c = chs[p0 ? 0 : 1]; let cu = 0, uu = 0;
+        for (let i = 0; i < u.length && i < c.length; i++) if (Math.abs(c[i]) < 0.9) { cu += c[i] * u[i]; uu += u[i] * u[i]; }
+        if (uu > 0 && near(cu / uu, RATIO)) return { x: u, fsG: FS.A, scale: 'A', chs: 2 };
+        return { x: u, fsG: null, scale: null, chs: 2, why: 'mismatch' };
+      }
+      return Object.assign(out, { why: near(q, 1) ? 'copies' : 'mismatch' });
+    }
+    const useB = peak(chs[b]) < 0.98;
+    return { x: chs[useB ? b : a], fsG: useB ? FS.B : FS.A, scale: useB ? 'B' : 'A', chs: 2 };
+  }
+  // meta (optional): a JSON object kept in an 'acev' chunk after the samples; ordinary audio tools skip it.
+  function toWav(x, sr, meta) {
+    // RIFF chunks start on an even byte: an odd-length data chunk gets one pad byte, so the 'acev' chunk after it can be found.
+    const n = x.length, pad = (n * 3) & 1, mj = meta ? new TextEncoder().encode(JSON.stringify(meta)) : null, ml = mj ? mj.length + (mj.length & 1) : 0;
+    const buf = new ArrayBuffer(44 + n * 3 + pad + (mj ? 8 + ml : 0)), v = new DataView(buf);
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 3 + pad + (mj ? 8 + ml : 0), true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 3, true); v.setUint16(32, 3, true); v.setUint16(34, 24, true);
+    str(36, 'data'); v.setUint32(40, n * 3, true);
+    for (let i = 0, o = 44; i < n; i++, o += 3) {
+      const s = Math.max(-8388608, Math.min(8388607, Math.round(x[i] * 8388608)));
+      v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255);
+    }
+    if (mj) { const o = 44 + n * 3 + pad; str(o, 'acev'); v.setUint32(o + 4, mj.length, true); new Uint8Array(buf, o + 8, mj.length).set(mj); }
+    return buf;
+  }
+  // The 'acev' JSON chunk of a WAV this page wrote, or null.
+  function readMeta(buf) {
+    const v = new DataView(buf), tag = o => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
+    if (buf.byteLength < 12 || tag(0) !== 'RIFF') return null;
+    for (let o = 12; o + 8 <= buf.byteLength;) {
+      const id = tag(o), size = v.getUint32(o + 4, true);
+      if (id === 'acev') { try { return JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o + 8, Math.min(size, buf.byteLength - o - 8)))); } catch (e) { return null; } }
+      o += 8 + size + (size & 1);
+    }
+    return null;
+  }
 
+  // Low-frequency velocity lines (5 to 125 Hz): the biggest one and how far it stands above the floor there.
+  function lowLines(x0, sr) {
+    let N = 1; while (N * 2 <= Math.min(x0.length, 1 << 18)) N *= 2;
+    const re = new Float64Array(N), im = new Float64Array(N); let mean = 0;
+    for (let i = 0; i < N; i++) mean += x0[i]; mean /= N;
+    for (let i = 0; i < N; i++) re[i] = (x0[i] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    fft(re, im);
+    const df = sr / N, k1 = Math.min(N >> 1, Math.floor(130 / df)), a = new Float64Array(k1 + 1);
+    for (let k = 1; k <= k1; k++) a[k] = Math.hypot(re[k], im[k]) / (k * df);
+    // A line counts by how far it stands above its own neighbours (4 Hz either side), so the 1/f rise of noise doesn't look like one.
+    const w = Math.max(3, Math.round(4 / df)), near = Math.max(1, Math.round(0.6 / df));
+    const promAt = k => { const nb = []; for (let j = Math.max(1, k - w); j <= Math.min(k1, k + w); j++) if (Math.abs(j - k) > near) nb.push(a[j]);
+      nb.sort((p, q) => p - q); return a[k] / (nb[nb.length >> 1] || 1e-30); };
+    let best = -1, bestV = 0, prom = 0;
+    for (let k = Math.ceil(10 / df); k <= Math.min(k1 - w, Math.floor(125 / df)); k++) {
+      if (a[k] < a[k - 1] || a[k] < a[k + 1]) continue;
+      const pr = promAt(k);
+      if (pr >= 6 && a[k] > bestV) { bestV = a[k]; best = k; prom = pr; }
+      else if (best < 0 && pr > prom) prom = pr;
+    }
+    // How far the line at f stands above its neighbours (the best of the lines next to f).
+    const promNear = f => { const k = Math.round(f / df); let p = 0; for (let j = Math.max(1, k - 1); j <= Math.min(k1 - 1, k + 1); j++) p = Math.max(p, promAt(j)); return p; };
+    return { peakHz: best > 0 ? best * df : null, prominence: prom, amp: bestV, df, promNear };
+  }
+  // Induction motors on 60 Hz run a little under 1200, 1800 or 3600 RPM (up to about 5% slip).
+  const SLIP = [[19, 20], [28.5, 30], [57, 60]], inSlip = f => SLIP.some(([a, b]) => f >= a && f <= b);
+  // The biggest true peak (higher than the lines either side) within tol Hz of f on the fine lines, or -1. A line at the
+  // edge of the search that is only the slope of a bigger peak outside it is not a peak.
+  const localPeak = (F, f, tol) => { let b = -1; for (let k = Math.max(2, Math.ceil((f - tol) / F.df)); k <= Math.min(F.half - 1, Math.floor((f + tol) / F.df)); k++)
+    if (F.A[k] >= F.A[k - 1] && F.A[k] >= F.A[k + 1] && (b < 0 || F.A[k] > F.A[b])) b = k; return b; };
+  // Running speed from the reading. The biggest line may be 2x (misalignment on a 4-pole motor) or 3x (a 6-pole motor). A line
+  // at exactly half or a third of it (within one fine line of the whole recording, both read at their true frequency), also in a
+  // slip window, standing clear of its neighbours and at least 30% of the biggest line, is running speed. A small line right there
+  // could be either, so the speed is left unknown. A line that is near but not exactly there (another machine's speed) is ignored.
+  function speedFrom(x, sr, F) {
+    const L = lowLines(x, sr);
+    if (!(L.peakHz && L.prominence >= 6 && inSlip(L.peakHz))) return 0;
+    F = F || fineSpec(x, sr);
+    const top = refine(F, peakIn(F, L.peakHz - 1.5 * L.df, L.peakHz + 1.5 * L.df)); if (!top) return 0;
+    const f = top.f, vel = p => p.a / p.f;
+    for (const d of [2, 3]) {
+      if (!inSlip(f / d)) continue;
+      const s = refine(F, localPeak(F, f / d, 2 * F.res));
+      if (!s || Math.abs(s.f - f / d) > F.res) continue;
+      const pr = L.promNear(s.f);
+      if (pr >= 6 && vel(s) >= 0.3 * vel(top)) return Math.round(s.f * 10) / 10;
+      if (pr >= 4) return 0;
+    }
+    return Math.round(f * 10) / 10;
+  }
+  function autoCore(x, sr, o) {
+    if (Number(o.rpm) > 0) return Object.assign(analyze(x, sr, o), { rpmSource: 'record' });
+    const F = x.length >= sr ? fineSpec(x, sr) : null, f = F ? speedFrom(x, sr, F) : 0;
+    if (f) {
+      // A 2x over 1x from a speed found in the reading is kept as twoXInferred, not twoXoverOneX, so it never raises a grade.
+      const r = analyze(x, sr, { fsG: o.fsG, rpm: f * 60, exact: true, fine: F, inferred: true });
+      return Object.assign(r, { twoXInferred: r.twoXoverOneX, twoXoverOneX: null, rpmSource: 'reading' });
+    }
+    const r = analyze(x, sr, { fsG: o.fsG, rpm: 1750, fine: F, inferred: true });
+    return Object.assign(r, { rpm: null, oneXHz: null, twoXoverOneX: null, v1x: null, v2x: null, rpmSource: 'none' });
+  }
+  // Overall velocity (in/s rms, 10 to 1000 Hz) in each whole second of the recording.
+  function blockLevels(x, sr, fsG) {
+    const n = Math.floor(sr), nb = Math.floor(Math.min(x.length, MAX_N) / n); if (nb < 3) return null;
+    let P = 1; while (P < n) P <<= 1;
+    const re = new Float64Array(P), im = new Float64Array(P), w = new Float64Array(n), G = fsG * 386.09, df = sr / P, out = [];
+    let sw = 0; for (let i = 0; i < n; i++) { w[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); sw += w[i]; }
+    const k0 = Math.max(1, Math.ceil(10 / df)), k1 = Math.min(P >> 1, Math.floor(1000 / df));
+    for (let b = 0; b < nb; b++) {
+      let mean = 0; for (let i = 0; i < n; i++) mean += x[b * n + i]; mean /= n;
+      re.fill(0); im.fill(0); for (let i = 0; i < n; i++) re[i] = (x[b * n + i] - mean) * w[i];
+      fft(re, im); let pw = 0;
+      for (let k = k0; k <= k1; k++) { const v = Math.hypot(re[k], im[k]) * 2 / sw * G / (2 * Math.PI * k * df); pw += v * v / 2; }
+      out.push(Math.sqrt(pw * (n / P) / 1.5));
+    }
+    return out;
+  }
+  function analyzeAuto(x, sr, o) {
+    o = o || {};
+    const fsG = Number(o.fsG) > 0 ? Number(o.fsG) : 115.6, lv = sr >= 1000 ? blockLevels(x, sr, fsG) : null;
+    let st = null;
+    if (lv) {
+      const mx = Math.max(...lv), mn = Math.min(...lv);
+      if (mx >= 0.01 && mx > 2 * mn) {
+        st = { steady: false, blocks: lv.map(v => Math.round(v * 1000) / 1000) };
+        // Off only at the start or the end (machine started or stopped part way): read the running part, if 3 s or more.
+        let i0 = lv.findIndex(v => v >= 0.75 * mx), i1 = lv.length - 1; while (lv[i1] < 0.75 * mx) i1--;
+        if (i1 - i0 >= 2 && lv.slice(i0, i1 + 1).every(v => v >= 0.5 * mx) && (i0 > 0 || i1 < lv.length - 1)) {
+          const n = Math.floor(sr), a = i0 * n, b = i1 === lv.length - 1 ? x.length : (i1 + 1) * n;
+          st.used = [i0, Math.round(b / sr * 10) / 10]; x = x.subarray ? x.subarray(a, b) : x.slice(a, b);
+        }
+      }
+    }
+    const r = autoCore(x, sr, o);
+    return st ? Object.assign(r, st) : Object.assign(r, { steady: true });
+  }
+  // A stopped machine reads very low with no running-speed line, or almost nothing at all (a neighbour's line can come
+  // through the floor). Such a reading is not graded GOOD: the page asks first.
+  function maybeStopped(x, sr, r) {
+    if (!r || !(r.overall < 0.03)) return false;
+    if (r.overall < 0.01) return true;
+    return lowLines(x, sr).prominence < 6;
+  }
+
+  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft };
+});
 </script>
 <script>
 {
@@ -348,11 +661,13 @@ function ensureSpots(m){ if(!Array.isArray(m.spots) || !m.spots.length){ const n
   m.spots = names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })); } return m; }
 // Five levels, 1 (best) to 5 (worst).
 const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
-const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do yet. Check again next time.', 'Send this to Ace so we can take a look.', 'Send this to Ace and plan a repair.', 'Send this to Ace now.'];
+const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do. Check again next time.', 'Send this to Ace so we can take a look.', 'Send this to Ace and plan a repair.', 'Send this to Ace now.'];
 const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 })[v] || 0;   // older saves used 3 words
-// Sensor, in/s rms (ISO 10816-1 small machines: zone A under 0.028, B to 0.07, C to 0.18, D above; C split at 0.11).
-const sensorLevel = r => { let l = r.overall < 0.03 ? 1 : r.overall < 0.07 ? 2 : r.overall < 0.11 ? 3 : r.overall <= 0.18 ? 4 : 5;
-  if(r.twoXoverOneX != null && r.twoXoverOneX > 3) l = Math.max(l, 3); return l; };   // strong 2x: looseness, soft foot or misalignment
+const wordOf = r => r && r.status ? WORD[r.status] : 'NOT GRADED';
+// Sensor, in/s rms, on limits that follow machine size (AceVib.limitsFor, from the machine's HP; the PM route uses the same function).
+// Up to 20 HP or no HP: older ISO 10816-1 small machines, zone A under 0.028, B to 0.07, C to 0.18, D above; C split at 0.11.
+// A strong 2x (over 3 times the 1x) is at least WATCH IT: looseness, soft foot or misalignment.
+const sensorLevel = (r, m) => AceVib.level5(r.overall, r.twoXoverOneX, AceVib.limitsFor(m));
 const knockLevel = k => k < 4 ? 1 : k < 6 ? 2 : k < 9 ? 3 : k < 12 ? 4 : 5;
 const louderLevel = d => d < 2 ? 1 : d < 4 ? 2 : d < 6 ? 3 : d <= 8 ? 4 : 5;
 // Spot photos are pictures taken on this phone (data: URLs). Anything else, such as a web address from a shared file, is not shown.
@@ -376,96 +691,198 @@ let cur = null, spot = null, last = null;
 function show(id){ ['home','add','check','res','set','edit','sum','ovr'].forEach(s => $(s).hidden = s !== id); $('setBtn').hidden = id !== 'home'; window.scrollTo(0, 0); }
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
 function machineState(m){ let lv = 0, t = 0;
-  (m.spots || []).forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } }); return { lv, t }; }
+  (m.spots || []).forEach(s => { if(s.last){ lv = Math.max(lv, lvOf(s.last.level)); t = Math.max(t, s.last.t); } });
+  // A FIX SOON or CALL ACE reading nobody sent, still the latest graded one at its spot.
+  const lastAt = {}; (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.level && e.data && !e.data.summary){ const k = e.data.spot || 'main'; if(!lastAt[k] || e.t >= lastAt[k].t) lastAt[k] = e; } });
+  return { lv, t, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
+// When the PM route last read this machine with the sensor (its route history lines that hold a sensor reading), or 0.
+const routeReadT = m => Math.max(0, ...(m.log || []).filter(e => e && e.tool === 'route' && e.data && (e.data.vib || (Array.isArray(e.data.points) && e.data.points.length))).map(e => e.t || 0));
+const art = (m, n) => { try { return window.AceArt ? `<span class="art">${window.AceArt.thumb(typeOf(m), { level:n, size:52 })}</span>` : ''; } catch(e){ return ''; } };   // the list still works without its drawings
 function renderHome(){
   const st = S.currentSite(); D.machines.forEach(ensureSpots);
   $('empty').hidden = D.machines.length > 0; $('ovrBtn').hidden = !D.machines.some(m => m.spots.some(x => x.last));
   $('homeLead').textContent = D.machines.length ? `${S.siteLabel(st)}: tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.` : 'Tap a machine, then tap START. You get one answer, from GOOD to CALL ACE.';
   $('list').hidden = !D.machines.length;
-  $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m);
-    return `<li><button class="item m" data-i="${i}"><span class="dot L${st.lv}"></span><span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? 'checked ' + esc(fmtDate(st.t)) : 'not checked yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}</small></span>${st.lv ? `<span class="lv lv${st.lv}">${WORD[st.lv]}</span>` : ''}</button></li>`; }).join('');
+  $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m), c = S.condition(m), n = c.n || ((m.log || []).some(e => e && e.fixed) ? 0 : st.lv);   // the badge is the machine's condition today, the same one every other screen shows
+    return `<li><button class="item m" data-i="${i}">${art(m, n) || `<span class="dot L${n}"></span>`}<span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? 'checked ' + esc(fmtDate(st.t)) : routeReadT(m) ? 'checked on the PM route ' + esc(fmtDate(routeReadT(m))) : 'no vibration check yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}${c.over ? ' · <b class="unsent">readings say ' + esc(c.over.label) + '</b>' : ''}${st.unsent ? ' · <b class="unsent">not sent to Ace</b>' : ''}</small></span>${n ? AceUI.level(n) : ''}</button></li>`; }).join('');
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
   show('home'); }
-$('addBtn').onclick = () => { $('aName').value = ''; $('aTag').value = ''; $('aRpm').value = ''; $('aType').value = 'motor'; show('add'); $('aName').focus(); };
+$('addBtn').onclick = () => { $('aName').value = ''; $('aTag').value = ''; $('aRpm').value = ''; $('aHp').value = ''; $('aType').value = 'motor'; show('add'); $('aName').focus(); };
+// HP from a form field: a positive number, or null (no size: the strictest, small machine limits).
+const hpOf = v => { const n = Number(String(v || '').replace(',', '.')); return n > 0 && n < 100000 ? Math.round(n * 100) / 100 : null; };
 $('addCancel').onclick = renderHome;
 $('aName').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('aTag').focus(); } };
 $('aTag').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('aRpm').focus(); } };
-const tagTaken = (tag, not) => !!tag && D.machines.some(x => x !== not && String(x.tag || '').toLowerCase() === tag.toLowerCase());
+$('aRpm').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('aHp').focus(); } };
+const tagTaken = (tag, not) => !!tag && S.currentSite().machines.some(x => x !== not && String(x.tag || '').toLowerCase() === tag.toLowerCase());
 $('addForm').onsubmit = e => { e.preventDefault(); const name = $('aName').value.trim(); if(!name) return $('aName').focus();
   const tag = $('aTag').value.trim(); if(tagTaken(tag)){ AceUI.toast('That tag is already used at this site.'); return $('aTag').focus(); }
   document.activeElement && document.activeElement.blur();
   const type = $('aType').value || 'motor', names = (TYPES.find(t => t[0] === type) || TYPES[0])[2];
-  const m = S.addMachine(S.currentSite().id, { name, type, rpm:Number($('aRpm').value) || null, ...(tag ? { tag } : {}), spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }); openCheck(m); };
+  const hp = hpOf($('aHp').value);
+  const m = S.addMachine(S.currentSite().id, { name, type, rpm:Number($('aRpm').value) || null, ...(hp ? { hp } : {}), ...(tag ? { tag } : {}), spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }); openCheck(m); };
 
 // ---------- check screen: spot + sensor or phone mic ----------
 const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!(window.AudioContext || window.webkitAudioContext);
-let micBlocked = !canListen, micErr = '';
+// micBlocked: this browser can't listen at all, so the button opens a saved recording (PICK). After a denied microphone or an
+// unplugged sensor the button stays START, with the reason above it (micErr) and a small link to open a saved recording.
+const micBlocked = !canListen; let micErr = '', checkMsg = '';
 const HOW = {
-  sensor:['Plug the sensor into the phone.', 'Stick the sensor on this spot.', 'Tap <b>START</b> and hold still.'],
+  sensor:['Plug the sensor into the phone.', 'Stick the sensor on the bearing housing at this spot.', 'Tap <b>START</b> and hold still.'],
   mic:['Unplug the sensor.', "Hold the phone's bottom edge about an inch from this spot, the same way every time.", 'Tap <b>START</b> and hold still.'],
   probe:['Unplug the sensor and clip the Ace probe on.', "Press the probe's tip flat on this spot, the same spot every time.", 'Tap <b>START</b> and hold still. Keep fingers off the probe.'] };
 let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
-function openCheck(m, keepSpot){ ensureSpots(m); if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name || 'Machine';
+function openCheck(m, keepSpot){ ensureSpots(m); checkMsg = ''; if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name || 'Machine';
   $('histLink').href = window.AceUI ? AceUI.machineUrl(m.id) : '../machine/?id=' + encodeURIComponent(m.id); renderCheck(); show('check'); }
 function renderCheck(){
   $('spots').innerHTML = cur.spots.map((s, i) => `<button class="chip${s === spot ? ' on' : ''}" data-i="${i}"><span class="dot L${s.last ? lvOf(s.last.level) : 0}"></span>${esc(s.name)}</button>`).join('') + '<button class="chip add" id="spotAdd">+ Spot</button>';
-  $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { spot = cur.spots[+b.dataset.i]; renderCheck(); });
-  $('spotAdd').onclick = () => { $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };
+  $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if(busy) return; spot = cur.spots[+b.dataset.i]; renderCheck(); });
+  $('spotAdd').onclick = () => { if(busy) return; $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };
   [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === D.mode));
-  const mic = D.mode === 'mic'; $('how').innerHTML = HOW[mic && D.probe ? 'probe' : D.mode].map(t => `<li>${t}</li>`).join('');
+  const mic = D.mode === 'mic', steps = HOW[mic && D.probe ? 'probe' : D.mode].slice();
+  if(!mic && (DIR_WORD[spot.dir] || MOUNT_WORD[spot.mount])) steps[1] = 'Put the sensor on the bearing housing at ' + esc(spot.name) + [DIR_WORD[spot.dir], MOUNT_WORD[spot.mount]].filter(Boolean).map(t => ', ' + t).join('') + '.';
+  if(micBlocked) steps[steps.length - 1] = 'Tap <b>PICK</b> to choose a saved recording.';   // listening is off here: the button opens a file instead
+  $('how').innerHTML = steps.map(t => `<li>${t}</li>`).join('');
   $('probeRow').hidden = $('micNote').hidden = !mic; $('probe').checked = !!D.probe;
   const n = cur.spots.length, i = cur.spots.indexOf(spot); $('spotStep').hidden = n < 2;
   $('spotStep').textContent = `Spot ${i + 1} of ${n}: ${spot.name}. Check every spot and you get one read for the whole machine.`;
   const photo = photoOf(spot); $('spotFig').hidden = !photo; if(photo){ $('spotImg').src = photo; $('spotCap').textContent = D.mode === 'mic' ? 'Hold the phone here.' : 'Put the sensor here.'; }
-  const b = $('goBtn'); b.disabled = false; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
-  $('noMic').hidden = !micBlocked;
-  if(micBlocked){ $('noMic').innerHTML = esc(micWhy()) + (canListen ? ' <button class="link" id="micRetry" type="button">Try the microphone again</button>' : '');
-    if($('micRetry')) $('micRetry').onclick = () => { micBlocked = false; micErr = ''; renderCheck(); }; } }
+  const b = $('goBtn'); b.disabled = !!busy; b.style.setProperty('--p', 0); b.textContent = micBlocked ? 'PICK' : 'START';
+  $('sampleBtn').hidden = !(sampleOn || micBlocked) || !window.AceVibLive; $('sampleBtn').disabled = false;
+  const why = micBlocked || micErr ? micWhy() : checkMsg;
+  $('noMic').hidden = !why; $('noMic').textContent = why;
+  $('pickLink').hidden = micBlocked || !micErr; }
+// A message above START after a reading that wasn't kept (no signal, stopped machine, phone mic).
+function stopMsg(t){ micErr = ''; checkMsg = t; renderCheck(); }
 // Why listening is off, in plain words. The check never waits on a permission: PICK opens a saved recording instead.
 function micWhy(){
   if(!canListen) return "This browser can't listen here, so tap PICK to choose a recording instead.";
-  if(micErr === 'NotAllowedError' || micErr === 'SecurityError') return "Microphone access is off for this page. Turn it on in your browser's site settings, or tap PICK to choose a recording.";
-  if(micErr === 'NotFoundError' || micErr === 'OverconstrainedError') return 'No microphone or sensor was found. Plug the sensor in and try again, or tap PICK to choose a recording.';
-  return "The microphone didn't start, so tap PICK to choose a recording instead."; }
-[...$('mode').children].forEach(b => b.onclick = () => { D.mode = b.dataset.m; save(); renderCheck(); });
-$('probe').onchange = () => { D.probe = $('probe').checked; save(); renderCheck(); };
-$('spotForm').onsubmit = e => { e.preventDefault(); const n = $('spotName').value.trim(); if(!n) return;
+  if(micErr === 'NotAllowedError' || micErr === 'SecurityError') return "Microphone access is off for this page. Turn it on in your browser's site settings, then tap START.";
+  if(micErr === 'HiddenError') return 'The screen went off or another app opened during the reading, so nothing was saved. Keep this page open and tap START again.';
+  if(micErr === 'StalledError') return D.mode === 'mic' ? 'No sound came in, so nothing was saved. Tap START to try again.' : 'No signal: plug the sensor back in and try again. Nothing was saved.';
+  if(micErr === 'NotFoundError' || micErr === 'OverconstrainedError') return 'No sensor or microphone was found. Plug the sensor in and tap START.';
+  return "The microphone didn't start. Check the sensor is plugged in and tap START."; }
+$('pickLink').onclick = () => { if(!busy) $('pick').click(); };
+// Bright screen for outdoors: the light colours even when the phone is in dark mode. Offered only in dark mode.
+const darkOS = () => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+function brightApply(){ document.documentElement.classList.toggle('bright', !!V().bright); const b = $('brightBtn'); b.hidden = !darkOS() && !V().bright;
+  b.textContent = V().bright ? 'Dark screen' : 'Bright screen for outdoors'; }
+$('brightBtn').onclick = () => { V().bright = !V().bright; save(); brightApply(); };
+brightApply();
+[...$('mode').children].forEach(b => b.onclick = () => { if(busy) return; D.mode = b.dataset.m; save(); renderCheck(); });
+$('probe').onchange = () => { if(busy){ $('probe').checked = !!D.probe; return; } D.probe = $('probe').checked; save(); renderCheck(); };
+$('spotForm').onsubmit = e => { e.preventDefault(); if(busy) return; const n = $('spotName').value.trim(); if(!n) return;
   spot = { id:uid(), name:n, last:null, base:null }; cur.spots.push(spot); save(); $('spotForm').hidden = true; document.activeElement.blur(); renderCheck(); };
 $('spotCancel').onclick = () => { $('spotForm').hidden = true; };
-$('checkBack').onclick = renderHome;
+$('checkBack').onclick = () => { if(!busy) renderHome(); };
+$('histLink').addEventListener('click', e => { if(busy) e.preventDefault(); });
 
 // Listen for 10 seconds (plus half a second to settle, thrown away). Sensor or phone mic: whichever input the phone is using.
 // For the cleanest sound: the phone's voice processing (echo cancelling, noise removal, auto volume) is asked off, the phone's own
 // sample rate is kept (no resampling), and samples are copied off the audio thread so none are dropped.
-const CAP = "class C extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('ace-cap',C)";
-async function listen(seconds, tick){
+// In sensor mode both channels are kept: the Digiducer sends the same signal on two channels at two scales, and AceVib.pickChannel tells them apart.
+const CAP = "class C extends AudioWorkletProcessor{process(i){const a=i[0];if(a&&a[0])this.port.postMessage([a[0].slice(0),a[1]?a[1].slice(0):null]);return true}}registerProcessor('ace-cap',C)";
+// onChunk (optional) sees every chunk as it arrives, for the live view; it only reads them, so what gets analysed is unchanged.
+// ctl (optional): ctl.onInput(label) hears the input's name as soon as it opens (the live view says when it is the phone's own mic);
+// listen sets ctl.cancel(), which stops the stream and rejects with an AbortError, keeping nothing, and ctl.stall(), which does the
+// same with a StalledError (no signal). An input that ends (sensor unplugged) or sends nothing for a second stalls at once.
+async function listen(seconds, tick, onChunk, ctl){
   const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();   // made inside the tap, so the phone allows it
   let stream;
-  try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, voiceIsolation:false, channelCount:1, sampleRate:{ ideal:48000 }, sampleSize:{ ideal:24 } } }); }
+  const two = D.mode !== 'mic';
+  try{ stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, voiceIsolation:false, channelCount:two ? { ideal:2 } : 1, sampleRate:{ ideal:48000 }, sampleSize:{ ideal:24 } } }); }
   catch(e){ ctx.close(); throw e; }
   await ctx.resume();
   const track = stream.getAudioTracks()[0], label = (track && track.label) || '', settings = (track && track.getSettings && track.getSettings()) || {};
-  const src = ctx.createMediaStreamSource(stream), skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate), x = new Float64Array(need);
+  if(ctl && ctl.onInput) try{ ctl.onInput(label); }catch(e){ /* only for the live view */ }
+  const src = ctx.createMediaStreamSource(stream), skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate), x = new Float64Array(need), x2 = new Float64Array(two ? need : 0);
   let n = -skip, node = null, worklet = false;
   if(ctx.audioWorklet && window.AudioWorkletNode && window.Blob && URL.createObjectURL){
     try{ const url = URL.createObjectURL(new Blob([CAP], { type:'application/javascript' })); await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-      node = new AudioWorkletNode(ctx, 'ace-cap', { numberOfInputs:1, numberOfOutputs:1, channelCount:1, channelCountMode:'explicit' }); worklet = true; }catch(e){ node = null; } }
-  if(!node) node = ctx.createScriptProcessor(4096, 1, 1);
+      node = new AudioWorkletNode(ctx, 'ace-cap', { numberOfInputs:1, numberOfOutputs:1, channelCount:two ? 2 : 1, channelCountMode:'explicit', channelInterpretation:'discrete' }); worklet = true; }catch(e){ node = null; } }
+  if(!node) node = ctx.createScriptProcessor(4096, two ? 2 : 1, 1);
   const mute = ctx.createGain(); mute.gain.value = 0;   // keeps the graph running without playing anything
-  return new Promise(ok => {
-    const take = d => { if(n >= need) return; for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0) x[n] = d[i];
+  let guard = null, dog = null, chIn = 1, t0 = Date.now(), lastAt = 0;
+  const stop = () => { clearTimeout(guard); clearInterval(dog); if(track) track.onended = null;
+    try{ if(worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); }catch(e){ /* already stopped */ }
+    stream.getTracks().forEach(t => t.stop()); try{ ctx.close(); }catch(e){ /* already closed */ } };
+  return new Promise((ok, no) => {
+    const end = (name, msg) => { if(n >= need) return; n = need; stop(); const e = new Error(msg); e.name = name; no(e); };
+    const stall = () => end('StalledError', 'No signal from the sensor.');
+    // Last resort: the time it should take plus 8 seconds, as the PM route does.
+    guard = setTimeout(stall, (seconds + 8) * 1000);
+    // No sound for a second once it started (or none at all in the first 3 seconds): the sensor was unplugged. Stop now.
+    dog = setInterval(() => { const now = Date.now(); if(lastAt ? now - lastAt > 1000 : now - t0 > 3000) stall(); }, 250);
+    if(track) track.onended = stall;
+    if(ctl){ ctl.cancel = () => end('AbortError', 'Stopped'); ctl.stall = stall; if(ctl.stopped){ ctl.cancel(); return; } if(ctl.silent){ stall(); return; } }   // Stop pressed while the input was opening
+    const take = (d, d2) => { if(n >= need) return; lastAt = Date.now(); if(d2) chIn = 2;
+      if(onChunk) try{ onChunk(d, d2, ctx.sampleRate); }catch(e){ /* the live view never stops a reading */ }
+      for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0){ x[n] = d[i]; if(two) x2[n] = d2 ? d2[i] : d[i]; }
       tick(Math.max(0, n) / need);
-      if(n >= need){ if(worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close();
-        ok({ sr:ctx.sampleRate, x, label, settings, worklet }); } };
-    if(worklet) node.port.onmessage = e => take(e.data); else node.onaudioprocess = e => take(e.inputBuffer.getChannelData(0));
+      if(n >= need){ stop();
+        ok({ sr:ctx.sampleRate, x, chs:two && chIn > 1 ? [x, x2] : [x], label, settings, worklet, chIn }); } };
+    if(worklet) node.port.onmessage = e => Array.isArray(e.data) ? take(e.data[0], e.data[1]) : take(e.data);
+    else node.onaudioprocess = e => { const ib = e.inputBuffer; take(ib.getChannelData(0), ib.numberOfChannels > 1 ? ib.getChannelData(1) : null); };
     src.connect(node); node.connect(mute); mute.connect(ctx.destination);
   }); }
+// Live view while it records: waveform, spectrum, seconds left and a signal check (../shared/vib-live.js). No level until it's done.
+// While it records the screen is locked (spot chips, Sensor/Phone mic, Back and Edit are hidden and do nothing), so the reading
+// can only land on the spot it started on. The live panel's Stop ends it, saves nothing and goes back to the ready screen.
+let live = null, busy = null;   // busy: { ctl, m, sp } while a reading records
+function liveStart(o){ liveStop(); $('how').hidden = true; $('live').hidden = false;
+  try{ live = window.AceVibLive ? AceVibLive.create($('live'), o) : null; }catch(e){ live = null; }
+  if(live && $('live').scrollIntoView) try{ $('live').scrollIntoView({ block:'nearest' }); }catch(e){}
+  return live; }
+function liveStop(){ if(live){ try{ live.destroy(); }catch(e){} live = null; } $('live').hidden = true; $('how').hidden = false; }
+const liveFeed = lv => (d, d2, sr) => { if(!lv) return; lv.setSr(sr); lv.push(d, d2); };
+// The seconds left show once, in the live panel; the ring on START fills as it goes (START is hidden while the screen is locked).
+function countdown(b, lv){ return p => { b.style.setProperty('--p', Math.round(p * 100)); if(lv) lv.progress(p); }; }
+function lockCheck(ctl){ busy = { ctl, m:cur, sp:spot }; $('check').classList.add('busy'); $('spotForm').hidden = true; $('goBtn').disabled = true; $('sampleBtn').disabled = true; return busy; }
+function unlockCheck(){ const b = busy; busy = null; $('check').classList.remove('busy'); if(b){ cur = S.machine(b.m.id) || b.m; ensureSpots(cur); spot = cur.spots.find(x => x.id === b.sp.id) || b.sp; } return b; }
+function stopReading(){ if(!busy) return; const c = busy.ctl; if(!c) return; c.stopped = true; if(c.cancel) c.cancel(); }
 $('goBtn').onclick = async () => {
+  if(busy) return;
   if(micBlocked) return $('pick').click();
-  const b = $('goBtn'); b.disabled = true; b.textContent = '10';
-  try{ const rec = await listen(10, p => { b.style.setProperty('--p', Math.round(p * 100)); b.textContent = String(Math.max(1, Math.ceil(10 - p * 10))); });
+  micErr = ''; checkMsg = '';
+  const b = $('goBtn'), ctl = { onInput:label => { if(live) live.setInput(label); } }; lockCheck(ctl); wakeOn(ctl);
+  // onSilence (newer live view): no chunk for a second while recording ends it at once; listen's own timer covers older ones.
+  const lv = liveStart({ mode:D.mode, seconds:10, fsG:D.fsG, rpm:cur.rpm, label:D.mode === 'mic' ? 'Listening' : 'Recording', onStop:stopReading,
+    onSilence:() => { ctl.silent = true; if(ctl.stall) ctl.stall(); } });
+  try{ const rec = await listen(10, countdown(b, lv), liveFeed(lv), ctl);
+    wakeOff(); liveStop(); const was = unlockCheck(); if(!was || $('check').hidden) return;
     finish(rec, rec.label, null, null, rec); }
-  catch(e){ console.warn(e); micErr = (e && e.name) || ''; micBlocked = true; renderCheck(); }
+  catch(e){ wakeOff(); liveStop(); unlockCheck();
+    if(e && e.name === 'AbortError'){ renderCheck(); return; }   // Stop: nothing saved, back to ready
+    console.warn(e); micErr = e && e.name === 'StalledError' && ctl.hid ? 'HiddenError' : (e && e.name) || 'Error'; renderCheck(); }
+};
+// The screen stays on while a reading records (where the browser allows it). If the page is hidden part way (screen off,
+// another app), the reading's own "no signal" stop is reported as the screen going off, not as an unplugged sensor.
+let wake = null, wakeCtl = null;
+function wakeOn(ctl){ wakeCtl = ctl; try{ if(navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(l => { if(wakeCtl === ctl) wake = l; else l.release().catch(() => {}); }).catch(() => {}); }catch(e){ /* not offered */ } }
+function wakeOff(){ wakeCtl = null; const l = wake; wake = null; if(l) try{ l.release().catch(() => {}); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if(document.hidden && busy && busy.ctl) busy.ctl.hid = true; });
+// Sample mode (?sample=1, or no microphone here): a made-up 10 second sensor reading streamed through the same live view and analysis,
+// labelled SAMPLE everywhere. It is never saved to the machine's history, its log or the file store.
+const SAMPLE = 'SAMPLE: made-up reading';
+const sampleOn = /(?:^|[?&])sample=1(?:&|$)/.test(location.search.slice(1));
+function streamSample(sig, tick, onChunk, ctl){ const speed = Number(window.__aceSampleSpeed) || 1, step = 4096, n = sig.chs[0].length;
+  return new Promise((ok, no) => { let o = 0, tm = null;
+    if(ctl){ ctl.cancel = () => { if(o >= n) return; o = n; clearTimeout(tm); const e = new Error('Stopped'); e.name = 'AbortError'; no(e); }; if(ctl.stopped){ ctl.cancel(); return; } }
+    const next = () => { if(o >= n) return;
+    const a = Float32Array.from(sig.chs[0].subarray(o, o + step)), b = Float32Array.from(sig.chs[1].subarray(o, o + step)); o += step;
+    try{ onChunk(a, b, sig.sr); }catch(e){} tick(Math.min(1, o / n));
+    if(o >= n) ok({ sr:sig.sr, x:sig.chs[0], chs:sig.chs }); else tm = setTimeout(next, step / sig.sr * 1000 / speed); };
+    tm = setTimeout(next, 0); }); }
+$('sampleBtn').onclick = async () => {
+  if(!window.AceVibLive || busy) return;
+  const b = $('goBtn'), m = cur, sp = spot, ctl = {}; lockCheck(ctl);
+  const rpm = m.rpm >= 600 && m.rpm <= 3700 ? m.rpm : 1780, sig = AceVibLive.sampleSignal({ rpm, sr:48000, seconds:10 });
+  const lv = liveStart({ mode:'sensor', seconds:10, fsG:115.6, rpm:m.rpm, label:SAMPLE, sr:sig.sr, onStop:stopReading });
+  let rec; try{ rec = await streamSample(sig, countdown(b, lv), liveFeed(lv), ctl); }
+  catch(e){ liveStop(); unlockCheck(); renderCheck(); return; }   // Stop
+  liveStop(); unlockCheck(); if($('check').hidden || cur.id !== m.id || spot.id !== sp.id){ if(!$('check').hidden) renderCheck(); return; }   // left the screen while it ran
+  const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; V().mode = 'sensor'; V().probe = false;   // not saved: put back right after
+  try{ finish(rec, null, null, { t:Date.now(), who:'', sample:true }); } finally { V().mode = keep.mode; V().fsG = keep.fsG; V().probe = keep.probe; }
 };
 $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   try{ const buf = await f.arrayBuffer(); let w = AceVib.parseWav(buf);
@@ -547,7 +964,7 @@ const TYPES = [
 const typeOf = m => (m && m.type) || 'motor';
 $('aType').innerHTML = TYPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 const REF = {
-  iso:'ISO 10816-1 vibration zones for small machines.',
+  iso:'Small machine zones in the older ISO 10816-1, now replaced by ISO 20816-1.',
   bal:'EASA: high 1x running speed is often corrected by balancing (ANSI/EASA AR100 Sec. 4 Testing; EASA Technical Manual Sec. 10).',
   lf:'EASA: vibration at 2x line frequency (120 Hz) is traditionally attributed to air-gap problems or voltage or winding unbalance (EASA, Motor vibration: electrical or mechanical?; Failures in Three-Phase Stator Windings).',
   base:'EASA: a faulty machine base or foundation can lead to excessive vibration and early failure (EASA Vibration and Alignment; Mechanical Repair Fundamentals Sec. 12).',
@@ -560,6 +977,15 @@ const REF = {
   belt:'Belt tension: the belt maker\'s tensioning guide. Alignment practice: EASA Vibration and Alignment.',
   pump:'Pump troubleshooting and impeller wear: EASA Pump Reliability; ANSI/EASA AR100 for repair.',
   mic:'Phone mic readings compare this spot to its own normal; they are not a calibrated vibration level.' };
+// Share of the shaking at 2x running speed and at 120 Hz. The page's spectrum lines (about 3 Hz) can't tell 2x of a 2-pole motor
+// (about 118 Hz) from the 120 Hz electrical line, so when they are within 6 Hz the band is split by AceVib's fine lines (v2x, v120).
+function split2x(r, rpmHz, comp){
+  if(!rpmHz) return [0, comp(120)];
+  const both = comp(2 * rpmHz);
+  if(Math.abs(120 - 2 * rpmHz) > 6) return [both, comp(120)];
+  const p2 = Number(r.v2x) ** 2, p120 = Number(r.v120) ** 2;
+  if(!(p2 + p120 > 0)) return [both, 0];
+  return [both * p2 / (p2 + p120), both * p120 / (p2 + p120)]; }
 function insight(r, sp, prev){
   const P = sp.P, df = sp.df, top = P.length - 1, pct = v => Math.round(v * 100) + '%';
   const bin = f => Math.round(f / df), med = (f, bw) => { const a = []; for(let k = Math.max(1, bin(f - bw)); k <= Math.min(top, bin(f + bw)); k++) a.push(P[k]); a.sort((x, y) => x - y); return a[a.length >> 1] || 1e-20; };
@@ -567,55 +993,57 @@ function insight(r, sp, prev){
   const k = r.impact || 3, rpmHz = cur.rpm ? cur.rpm / 60 : (r.oneXHz || 0), ty = typeOf(cur);
   const pump = /pump/.test(ty), fan = /fan/.test(ty), noCoupling = ty === 'cc_pump' || ty === 'dd_fan';
   const knock = { hear:`It hears sharp, repeating impacts (knock score ${k}; a smooth machine is about 3).`,
-    ref:REF.brg, why:'Likely a bearing starting to fail, or something loose rattling. Recommendation: listen at each bearing housing, check the grease, and look for loose guards, bolts or a rubbing fan.' };
+    ref:REF.brg, why:'Likely a bearing starting to fail, or something loose rattling. What Ace will check: each bearing, the grease, and for loose guards, bolts or a rubbing fan.' };
   if(r.mode === 'sensor'){
     // velocity power per bin, 10 to 1000 Hz
     const Pv = k2 => P[k2] / ((k2 * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
     const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let s = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) s += Pv(q); return tot ? s / tot : 0; };
-    const s1 = comp(rpmHz), s2 = comp(2 * rpmHz), s3 = comp(3 * rpmHz);
+    const s1 = comp(rpmHz), s3 = comp(3 * rpmHz);
     let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
-    const s120 = Math.abs(120 - 2 * rpmHz) > 6 ? comp(120) : 0;
+    const [s2, s120] = split2x(r, rpmHz, comp);
     let trend = '';
     if(prev && prev.mode === 'sensor' && prev.val){ const ch = (r.overall - prev.val) / prev.val;
-      if(Math.abs(ch) >= 0.2) trend = ` That's ${ch > 0 ? 'up' : 'down'} ${pct(Math.abs(ch))} from ${prev.val.toFixed(3)} on ${fmtDate(prev.t)}.`; }
+      if(Math.abs(ch) >= 0.2) trend = ` That's ${ch > 1 ? timesHigher(r.overall / prev.val) : (ch > 0 ? 'up ' : 'down ') + pct(Math.abs(ch))} ${ch > 1 ? 'than' : 'from'} ${prev.val.toFixed(3)} on ${fmtDate(prev.t)}.`; }
     const rs = rpmHz ? ` (${Math.round(rpmHz * 10) / 10} Hz)` : '';
     if(k >= 6) return { hear:knock.hear + trend, why:knock.why, ref:knock.ref };
     if(r.status <= 2){
-      return { hear:`Smooth: ${r.overall.toFixed(3)} in/s is in the good range for a small machine` + (rpmHz && s1 > 0.3 ? `, and most of it is at running speed, which is normal.` : '.') + trend,
+      return { hear:`Smooth: ${r.overall.toFixed(3)} in/s is in the good range for ${Number(cur.hp) > 20 ? 'a machine this size' : 'a small machine'}` + (rpmHz && s1 > 0.3 ? `, and most of it is at running speed, which is normal.` : '.') + trend,
         ref:REF.iso, why:trend && r.overall > (prev && prev.val) ? 'Still fine, but it is climbing. Check again sooner than usual.' : 'Nothing to check now.' }; }
     if(rpmHz && (r.twoXoverOneX > 3 || (s2 > s1 && s2 > 0.15)))
       return { hear:`${pct(s2)} of the shaking is at 2x running speed (${Math.round(2 * rpmHz)} Hz)` + (r.twoXoverOneX ? `, ${r.twoXoverOneX} times the 1x level.` : '.') + trend,
-        ...(noCoupling ? { ref:REF.base, why:'With no coupling to misalign, strong 2x on this machine points to a loose or uneven base (soft foot) or a bent shaft. Recommendation: tighten the base bolts, check for soft foot under each foot, then have the shaft runout checked.' }
-          : ty === 'belt_fan' ? { ref:REF.belt, why:'On a belt drive, strong 2x often comes from misaligned sheaves or a loose motor base. Recommendation: check sheave alignment with a straightedge or laser, then the motor base bolts and belt tension.' }
-          : ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, strong 2x often points to a loose motor-to-pump mounting or misalignment. Recommendation: check the motor hold-down bolts and the coupling, then alignment.' }
-          : { ref:REF.align, why:'Strong 2x usually means a loose or uneven base (soft foot) or misalignment. Recommendation: tighten the base bolts, check for soft foot under each foot, then check shaft alignment.' }) };
+        ...(noCoupling ? { ref:REF.base, why:'With no coupling to misalign, strong 2x on this machine points to a loose or uneven base (soft foot) or a bent shaft. What Ace will check: the base bolts, soft foot under each foot, then shaft runout.' }
+          : ty === 'belt_fan' ? { ref:REF.belt, why:'On a belt drive, strong 2x often comes from a loose motor base or misaligned sheaves. What Ace will check: the base bolts first, then sheave alignment and belt tension.' }
+          : ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, strong 2x often points to a loose motor-to-pump mounting or misalignment. What Ace will check: the motor hold-down bolts and the coupling, then alignment.' }
+          : { ref:REF.align, why:'Strong 2x usually means a loose or uneven base (soft foot) or misalignment. What Ace will check: the base bolts, soft foot under each foot, then shaft alignment.' }) };
     if(rpmHz && sH + s3 > 0.25 && sH + s3 > s1)
       return { hear:`The shaking shows up at many multiples of running speed (3x to 10x carry ${pct(sH + s3)} of it).` + trend,
-        ref:REF.loose, why:'That pattern points to mechanical looseness: a bearing loose in its housing, worn fits or loose parts. Recommendation: tighten the bearing housing and cap bolts, and have the bearing fits measured at the next repair.' };
+        ref:REF.loose, why:'That pattern points to mechanical looseness: a bearing loose in its housing, worn fits or loose parts. What Ace will check: the bearing housing and cap bolts, and the bearing fits at the next repair.' };
     if(rpmHz && s1 > 0.35)
       return { hear:`${pct(s1)} of the shaking is at running speed${rs}.` + trend,
-        ...(ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, high 1x is often imbalance made worse by the tall motor stand resonating. Recommendation: have Ace do a bump test for resonance, and check the impeller and coupling for wear.' }
-          : fan && ty === 'belt_fan' ? { ref:REF.bal, why:'Strong 1x at motor speed on a belt drive points to an unbalanced or wobbling motor sheave or motor rotor. Recommendation: check the motor sheave for wobble and wear, then have the motor balanced if needed.' }
-          : fan ? { ref:REF.bal, why:'Strong 1x on a fan usually means imbalance from buildup or damage on the fan wheel. Recommendation: clean the fan wheel and look for broken or bent blades, then have it balanced.' }
-          : pump ? { ref:REF.bal + ' ' + REF.pump, why:'Strong 1x on a pump usually means imbalance from a worn, clogged or damaged impeller, or a worn coupling. Recommendation: check the impeller for debris and wear, then check the coupling.' }
-          : { ref:REF.bal, why:'Strong 1x usually means imbalance: dirt or damage on the rotating part, or a worn coupling. Recommendation: clean and inspect what the motor drives, then check the coupling and have it balanced if needed.' }) };
+        ...(ty === 'vert_pump' ? { ref:REF.vert, why:'On a vertical pump motor, high 1x is often imbalance made worse by the tall motor stand resonating. What Ace will check: resonance, with a bump test, and the impeller and coupling for wear.' }
+          : fan && ty === 'belt_fan' ? { ref:REF.bal, why:'Strong 1x at motor speed on a belt drive points to an unbalanced or wobbling motor sheave or motor rotor. What Ace will check: the motor sheave for wobble and wear, then whether the motor needs balancing.' }
+          : fan ? { ref:REF.bal, why:'Strong 1x on a fan usually means imbalance from buildup or damage on the fan wheel. What Ace will check: the fan wheel for buildup and broken or bent blades, then the balance.' }
+          : pump ? { ref:REF.bal + ' ' + REF.pump, why:'Strong 1x on a pump usually means imbalance from a worn, clogged or damaged impeller, or a worn coupling. What Ace will check: the impeller for debris and wear, then the coupling.' }
+          : { ref:REF.bal, why:'Strong 1x usually means imbalance: dirt or damage on the rotating part, or a worn coupling. What Ace will check: what the motor drives, for dirt or damage, then the coupling and the balance.' }) };
     if(s120 > 0.25)
       return { hear:`${pct(s120)} of the shaking is a 120 Hz buzz, twice line frequency.` + trend,
-        ref:REF.lf, why:'That is electrical: unbalanced supply voltage, a stator problem or an uneven air gap. Recommendation: have an electrician measure the three phase voltages and currents for balance.' };
-    return { hear:`The shaking is spread out, with the biggest peak at ${r.peakHz} Hz` + (rpmHz ? ` (${Math.round(r.peakHz / rpmHz * 10) / 10}x running speed).` : '.') + trend,
-      ...(ty === 'belt_fan' && rpmHz && r.peakHz < rpmHz * 0.9 ? { ref:REF.belt, why:'A peak below motor speed on a belt drive often comes from the belts or the fan speed. Recommendation: check the belts for wear, cracking and tension, and the fan bearings.' }
-        : ty === 'vert_pump' ? { ref:REF.vert, why:'A peak away from running speed on a vertical pump motor often means the motor stand is resonating. Recommendation: have Ace do a bump test, and check the hold-down bolts.' }
-        : ty === 'gear' ? { ref:REF.res, why:'A peak away from motor speed on a gear drive can come from the gearbox. Recommendation: check the gearbox oil level and condition, and listen at the gearbox for grinding.' }
-        : { ref:REF.res, why:'A peak that does not line up with running speed often comes from the base, frame or nearby equipment resonating. Recommendation: check the frame and base for cracks or loose bolts, and note whether a nearby machine was running.' }) };
+        ref:REF.lf, why:'That is electrical: unbalanced supply voltage, a stator problem or an uneven air gap. What Ace will check: the three phase voltages and currents, for balance.' };
+    // Running speed unknown: one clean line can't be called spread out or resonance, so it only says where the peak is.
+    if(!rpmHz) return { hear:`The biggest peak is at ${r.peakHz} Hz.` + trend, ref:'', why:'Running speed is unknown, so the pattern can\'t be read. Add the nameplate RPM to the machine and check again.' };
+    return { hear:`The shaking is spread out, with the biggest peak at ${r.peakHz} Hz (${Math.round(r.peakHz / rpmHz * 10) / 10}x running speed).` + trend,
+      ...(ty === 'belt_fan' && rpmHz && r.peakHz < rpmHz * 0.9 ? { ref:REF.belt, why:'A peak below motor speed on a belt drive often comes from the belts or the fan speed. What Ace will check: the belts for wear, cracking and tension, and the fan bearings.' }
+        : ty === 'vert_pump' ? { ref:REF.vert, why:'A peak away from running speed on a vertical pump motor often means the motor stand is resonating. What Ace will check: resonance, with a bump test, and the hold-down bolts.' }
+        : ty === 'gear' ? { ref:REF.res, why:'A peak away from motor speed on a gear drive can come from the gearbox. What Ace will check: the gearbox oil level and condition, and the gearbox for grinding.' }
+        : { ref:REF.res, why:'A peak that does not line up with running speed often comes from the base, frame or nearby equipment resonating. What Ace will check: the frame and base for cracks or loose bolts, and whether a nearby machine was running.' }) };
   }
   // phone mic
   if(k >= 6) return knock;
   if(r.sChg >= 3){
     const f = r.where, band = f === 'overall' ? null : f;
-    const what = !band ? ['across every pitch', 'More load or speed, a change in airflow, or general wear. Recommendation: find what changed since the normal was saved (load, speed, doors or guards open), then check again.']
-      : band <= 125 ? [`mostly in the low rumble ${bandName(band)}`, 'Low rumble points to imbalance, looseness or the base. Recommendation: tighten the base bolts and clean the fan.']
-      : band <= 500 ? [`mostly in the hum ${bandName(band)}`, ty === 'belt_fan' ? 'Mid-range growl on a belt drive often points to belts or sheaves. Recommendation: check belt tension and wear, and sheave alignment.' : 'Mid-range growl points to couplings, the driven machine or the motor itself. Recommendation: check the coupling and listen along the machine for the loudest point.']
-      : [`mostly in the high pitch ${bandName(band)}`, 'Higher pitch points to bearings, lubrication or an air leak. Recommendation: check when the bearings were last greased, then listen for air leaks.'];
+    const what = !band ? ['across every pitch', 'More load or speed, a change in airflow, or general wear. What Ace will check: what changed since the normal was saved (load, speed, doors or guards open).']
+      : band <= 125 ? [`mostly in the low rumble ${bandName(band)}`, 'Low rumble points to imbalance, looseness or the base. What Ace will check: the base bolts, and the fan for dirt.']
+      : band <= 500 ? [`mostly in the hum ${bandName(band)}`, ty === 'belt_fan' ? 'Mid-range growl on a belt drive often points to belts or sheaves. What Ace will check: belt tension and wear, and sheave alignment.' : 'Mid-range growl points to couplings, the driven machine or the motor itself. What Ace will check: the coupling, and where along the machine it is loudest.']
+      : [`mostly in the high pitch ${bandName(band)}`, 'Higher pitch points to bearings, lubrication or an air leak. What Ace will check: when the bearings were last greased, and for air leaks.'];
     return { hear:`It sounds ${r.change} dB louder than this spot's normal, ${what[0]}.`, why:what[1], ref:(band && band <= 125 ? REF.base + ' ' : '') + REF.mic }; }
   const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
   let tone = 0, toneDb = 0; for(let q = Math.ceil(400 / df); q < Math.min(top, 5000 / df); q++){ if(P[q] >= P[q - 1] && P[q] >= P[q + 1]){ const d = db(P[q]) - db(med(q * df, 150)); if(d > toneDb){ toneDb = d; tone = q * df; } } }
@@ -628,7 +1056,7 @@ function insight(r, sp, prev){
   if(humRel > 15) return { hear:'Mostly the steady hum of a running motor, with no knocks.', ref:'', why:'That is normal. Nothing to do now.' };
   return { hear:`A smooth, steady sound with no knocks (knock score ${k}; smooth is about 3).`, ref:'', why:'Nothing stands out. Nothing to do now.' }; }
 // Pattern match: how closely this reading fits the known vibration or sound pattern for each problem, 0 to 95%.
-// It scores the pattern only; it is not a proven probability. Ace confirms each call, and Ace's confirmed repairs can tune it later.
+// It scores the pattern only; it is not a proven probability. Ace confirms the ones people send in, and Ace's confirmed repairs can tune it later.
 function patternMatch(r, sp){
   const P = sp.P, df = sp.df, top = P.length - 1, bin = f => Math.round(f / df);
   const lin = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -639,8 +1067,8 @@ function patternMatch(r, sp){
   if(r.mode === 'sensor'){
     const Pv = q => P[q] / ((q * df) ** 2); let tot = 0; for(let q = Math.max(1, Math.ceil(10 / df)); q <= Math.min(top, Math.floor(1000 / df)); q++) tot += Pv(q);
     const comp = f => { if(!f || f >= 1000) return 0; const bw = Math.max(1.5 * df, f * 0.04); let x = 0; for(let q = Math.max(1, bin(f - bw)); q <= Math.min(top, bin(f + bw)); q++) x += Pv(q); return tot ? x / tot : 0; };
-    const s1 = comp(rpmHz), s2 = comp(2 * rpmHz), s3 = comp(3 * rpmHz); let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
-    const s120 = Math.abs(120 - 2 * rpmHz) > 6 ? comp(120) : 0, ratio = r.twoXoverOneX || (s1 ? s2 / s1 : 0);
+    const s1 = comp(rpmHz), s3 = comp(3 * rpmHz); let sH = 0; if(rpmHz) for(let n = 4; n <= 10; n++) sH += comp(n * rpmHz);
+    const [s2, s120] = split2x(r, rpmHz, comp), ratio = r.twoXoverOneX != null ? r.twoXoverOneX : (s1 ? s2 / s1 : 0);
     if(rpmHz){
       add(noCoupling ? 'Loose or uneven base (soft foot)' : ty === 'belt_fan' ? 'Sheave misalignment or loose base' : 'Misalignment or soft foot',
         0.5 * lin(ratio, 1, 3) + 0.5 * lin(s2, 0.1, 0.5), noCoupling ? REF.base : ty === 'belt_fan' ? REF.belt : ty === 'vert_pump' ? REF.vert : REF.align);
@@ -648,7 +1076,7 @@ function patternMatch(r, sp){
         lin(s1, 0.2, 0.6) * (s2 < s1 ? 1 : 0.5) * (ty === 'vert_pump' ? 0.85 : 1), pump ? REF.bal + ' ' + REF.pump : REF.bal);
       add('Mechanical looseness', lin(s3 + sH, 0.1, 0.4), REF.loose); }
     add('Electrical: voltage unbalance or air gap (120 Hz)', lin(s120, 0.1, 0.4), REF.lf);
-    add(ty === 'vert_pump' ? 'Motor stand resonance' : 'Resonance in the base or frame', lin(1 - (s1 + s2 + s3 + sH + s120), 0.4, 0.85) * (ty === 'vert_pump' ? 1 : 0.9), ty === 'vert_pump' ? REF.vert : REF.res);
+    if(rpmHz) add(ty === 'vert_pump' ? 'Motor stand resonance' : 'Resonance in the base or frame', lin(1 - (s1 + s2 + s3 + sH + s120), 0.4, 0.85) * (ty === 'vert_pump' ? 1 : 0.9), ty === 'vert_pump' ? REF.vert : REF.res);   // only against a known running speed
   } else {
     const sumA = (f0, f1) => { let x = 0; for(let q = Math.max(1, Math.ceil(f0 / df)); q <= Math.min(top, Math.floor(f1 / df)); q++) x += P[q]; return x; };
     const lo = sumA(80, 1000), hi = sumA(2000, Math.min(8000, top * df));
@@ -660,84 +1088,207 @@ function patternMatch(r, sp){
     if(mult) add(pump ? 'Impeller vane pass (tone)' : fan ? 'Fan blade pass (tone)' : ty === 'gear' ? 'Gear mesh (tone)' : 'Blade, vane or gear tone', lin(toneDb, 15, 30) * 0.8, REF.mic);
   }
   return out.sort((a, b) => b.pct - a.pct).slice(0, 3); }
+// Over a doubling, "12 times higher" reads better than "up 1100%".
+const timesHigher = k => (k >= 10 ? Math.round(k) : Math.round(k * 10) / 10) + ' times higher';
 const bandName = f => f === 'overall' ? 'overall' : `around ${f >= 1000 ? f / 1000 + ' kHz' : f + ' Hz'}`;
 
 // ---------- result ----------
+// A reading that looks stopped: first "Is the sensor on the machine?", then "Is the machine running?". AceUI.confirm takes only
+// the OK label, so this sheet is built here. Resolves 'yes' for "It's running", 'off' for "No, it's off" (sensor not on),
+// 'stopped' for "It's stopped" or a closed sheet. Only 'yes' grades and saves the reading.
+function askRunning(overall){ return new Promise(res => {
+  const val = `<p class="note" style="font-size:.85rem;color:var(--muted)">Reading: ${Number(overall) < 0.001 ? 'under 0.001' : esc(Number(overall).toFixed(3))} in/s rms</p>`;
+  const sh = AceUI.sheet('Almost no vibration', `<div class="askq"><p>Almost no vibration came in. Is the sensor on the machine?</p>${val}
+    <div class="row"><button class="btn grow" type="button" data-off>No, it's off</button><button class="btn grow" type="button" data-on>Yes, it's on</button></div></div>`);
+  let done = false; const fin = v => { if(!done){ done = true; res(v); } };
+  const q = sh.querySelector('.askq');
+  sh.querySelector('[data-off]').onclick = () => { AceUI.close(); fin('off'); };
+  sh.querySelector('[data-on]').onclick = () => {
+    q.innerHTML = `<p>Almost no vibration and no running-speed peak. Is the machine running?</p>${val}
+      <div class="row"><button class="btn btn-primary grow" type="button" data-no>It's stopped</button><button class="btn grow" type="button" data-yes>It's running</button></div>`;
+    q.querySelector('[data-yes]').onclick = () => { AceUI.close(); fin('yes'); };
+    q.querySelector('[data-no]').onclick = () => { AceUI.close(); fin('stopped'); }; };
+  const obs = new MutationObserver(() => { if(!document.body.contains(sh)){ obs.disconnect(); fin('stopped'); } }); obs.observe(document.body, { childList:true }); }); }
 function signalQuality(x){ let pk = 0, clip = 0, s2 = 0; for(let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if(a > pk) pk = a; if(a >= 0.985) clip++; s2 += x[i] * x[i]; }
   return { peak:pk, clip:clip / Math.max(1, x.length), rmsDb:Math.round(10 * Math.log10(Math.max(s2 / Math.max(1, x.length), 1e-20))) }; }
-function finish(w, micLabel, file, rv, rec){   // rv: the reading's own details when Ace opens one that was sent
+// The phone's own microphone named by the track label (an empty label says nothing).
+const phoneMic = label => !!label && !/digiducer|usb|333|sensor|accel/i.test(String(label));
+function finish(w, micLabel, file, rv, rec, running){
+  // rv: the reading's own details when Ace opens one that was sent. Checks before a new sensor reading is graded or saved:
+  let ungraded = rv && (rv.ungraded === 'mic' || rv.ungraded === 'mismatch') ? rv.ungraded : '';   // 'mic' | 'mismatch': kept with its recording, not graded
+  if(D.mode !== 'mic' && !rv){ let pk = null, r0 = null;
+    try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || D.fsG }); }catch(e){ r0 = null; }
+    // No signal at all (sensor unplugged, a dead input sends silence): never graded, nothing saved.
+    if(r0 && signalQuality(pk.x).peak < 1e-6){ stopMsg('No signal: plug the sensor back in and try again. Nothing was saved.'); return; }
+    // Sensor mode, but the phone's own microphone answered (it hears sound, not vibration), or two channels came in that are not
+    // the sensor's two scales (a loose plug, or a phone mixing them): the number can't be trusted. The reading and its recording
+    // are kept for Ace, but not graded, and the machine's level is left as it was.
+    if(pk && !pk.scale && phoneMic(micLabel)) ungraded = 'mic';
+    else if(pk && (pk.why === 'mismatch' || pk.why === 'copies')) ungraded = 'mismatch';
+    // A stopped machine is not graded GOOD: ask first, and save nothing unless the sensor is on and the machine is running.
+    if(!ungraded && !running && r0 && AceVib.maybeStopped(pk.x, w.sr, r0) && window.AceUI && AceUI.sheet){
+      askRunning(r0.overall).then(ans => {
+        // Running, but next to nothing came in: still not graded (a GOOD 0.000 would hide an unplugged or loose sensor).
+        if(ans === 'yes' && r0.overall < 0.0005) stopMsg("The sensor picked up almost nothing (under 0.001 in/s), so this isn't graded. Check the sensor is plugged in and stuck on the spot, and check again. Nothing was saved.");
+        else if(ans === 'yes') finish(w, micLabel, file, rv, rec, true);
+        else stopMsg(ans === 'off' ? 'Nothing was saved. Put the sensor on the spot and check again.' : 'Nothing was saved. Check it again when the machine is running.'); });
+      return; } }
   let r, sp; const baseUsed = spot.base;
-  try{ sp = spectra(w);
-    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyze(w.x, w.sr, { rpm:cur.rpm, fsG:D.fsG }) };
-    if(r.mode === 'sensor'){ r.status = sensorLevel(r); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; } }
+  const sample = !!(rv && rv.sample);   // a made-up reading: shown like any other, saved nowhere
+  try{ if(D.mode !== 'mic' && (!rv || sample)){ const pk = AceVib.pickChannel(w.chs || [w.x]); w = { ...w, pick:pk }; if(pk.scale){ w.x = pk.x; w.fsG = pk.fsG; w.scale = pk.scale; } else if(pk.x !== w.x) w.x = pk.x; }
+    sp = spectra(w);
+    const fsG = (rv && rv.fsG) || w.fsG || D.fsG;
+    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG }), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
+    if(r.mode === 'sensor'){ r.status = sensorLevel(r, cur); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; }
+    if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; } }
   catch(e){ renderCheck(); $('noMic').hidden = false; $('noMic').textContent = e.message; return; }
-  const t = rv ? rv.t : Date.now(), prev = spot.last;
-  const histBefore = (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
-  if(r.mode === 'sensor') pt.val = r.overall;
-  if(!rv){ spot.hist = histBefore.concat(pt);
+  w.input = inputOf(w, micLabel, rec, r);
+  const t = rv ? rv.t : Date.now(), prev = sample ? null : spot.last;
+  const histBefore = sample ? [] : (spot.hist || (prev ? [prev] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
+  if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
+  if(r.ungraded) pt.ungraded = r.ungraded;
+  if(!rv && r.ungraded){ spot.hist = histBefore.concat(pt); save(); }   // kept in the history (with its recording), but the spot's last grade stays
+  else if(!rv){ spot.hist = histBefore.concat(pt);
     if(r.mode === 'mic' && !spot.base && r.status <= 2) spot.base = { level:r.level, bands:r.bands, t, probe:r.probe };   // only a healthy sound becomes normal
     spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; save(); }
   const who = rv ? rv.who || '' : D.who;
   // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
-  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, spot:spot.name, mode:r.mode, fsG:D.fsG, probe:!!D.probe, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore };
-  last = { r, t, w, sp, who, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
-  $('rBox').className = 'result L' + r.status; $('rWord').textContent = WORD[r.status];
+  const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, hp:hpOf(cur.hp), spot:spot.name, mode:r.mode, fsG:r.ungraded === 'mic' ? null : r.fsG || D.fsG, ...(r.ungraded ? { ungraded:r.ungraded } : {}), probe:!!D.probe, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore,
+    input:w.input, ...spotWay(spot) };
+  last = { r, t, w, sp, who, meta, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
+  $('rBox').className = 'result L' + r.status; $('rWord').textContent = wordOf(r);
   $('rScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= r.status ? 'on' : ''}"></i>`).join('');
-  const ins = insight(r, sp, prev); $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm ? [] : patternMatch(r, sp), top = M[0], hear0 = ins.hear;
+  const ins = r.ungraded ? { hear:r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
+    why:"The machine's level stays as it was. The recording is kept for Ace.", ref:'' } : insight(r, sp, prev); $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm ? [] : patternMatch(r, sp), top = M[0], hear0 = ins.hear;
   // Owner's rule: GOOD and OKAY stay calm, with no failure causes and no standards references (the Source line starts at WATCH IT).
   if(calm) ins.ref = '';
   // A sensor reading in the good range can still carry the knock wording.
   if(calm && r.mode === 'sensor' && /^Likely/.test(ins.why)) ins.why = 'The level is in the good range, but it heard some sharp ticks. Check again sooner than usual.';
   if(top && top.pct >= 50 && (r.status >= 3 || /impacts/.test(top.name))) ins.hear = `${top.pct >= 80 ? 'Strong' : 'Possible'} match for ${top.name.replace(/ \(.*\)$/, '').toLowerCase()} (${top.pct}%). ` + ins.hear;
+  // The person checking may not be trained: from WATCH IT up, safety comes before any recommendation.
+  if(r.status >= 3 && ins.why) ins.why = SAFE + ' ' + ins.why;
   $('rHear').textContent = ins.hear; $('rWhy').textContent = ins.why; $('rRef').textContent = ins.ref ? 'Source: ' + ins.ref : '';
-  $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.</p>' : '';
-  last.match = M; last.ins = ins; last.trend = histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
-  $('rWhere').textContent = cur.name + ' · ' + spot.name;
-  if(r.mode === 'sensor'){
+  $('rMatch').innerHTML = M.length ? '<h3>Pattern match</h3>' + M.map(x => `<div class="mrow"><span>${esc(x.name)}</span><b>${x.pct}%</b><span class="mbar"><i style="width:${x.pct}%"></i></span></div>`).join('') + '<p>How closely this reading fits the known pattern for each problem. It is not a guarantee. Send it to Ace to have it confirmed.</p>' : '';
+  last.match = M; last.ins = ins; last.trend = sample ? [] : histBefore.concat(pt).filter(p => p.mode === r.mode && (r.mode !== 'sensor' || p.val != null));
+  last.sample = sample;
+  $('rWhere').textContent = (sample ? SAMPLE + ' · ' : '') + cur.name + ' · ' + spot.name;
+  if(r.ungraded){
+    $('rNum').textContent = 'Not graded'; $('rSay').textContent = '';
+    $('rDetail').textContent = `Sensor · not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}) · ${r.seconds} s`;
+  } else if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = DO[r.status];
-    $('rDetail').textContent = `Sensor · biggest peak ${r.peakHz} Hz` + (r.oneXHz ? ` · running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? ` · 2x is ${r.twoXoverOneX} times 1x` : '') + ` · ${r.seconds} s`;
+    $('rDetail').textContent = `Sensor · biggest peak ${r.peakHz} Hz` + (r.oneXHz ? ` · running speed ${r.oneXHz} Hz` + (r.rpmSource === 'reading' ? ' (found in the reading; add the nameplate RPM to be sure)' : '') : ' · running speed unknown: add the nameplate RPM to read the pattern') + (r.twoXoverOneX != null ? ` · 2x is ${r.twoXoverOneX} times 1x` : r.twoXInferred != null ? ` · 2x is ${r.twoXInferred} times 1x (from the speed found in the reading, not used for the level)` : '')
+      + (r.scale === 'none' ? ' · scale not confirmed (one channel)' : '') + ` · ${r.seconds} s`;
   } else {
     $('rNum').textContent = 'Phone mic';
     $('rSay').textContent = DO[r.status] + (r.first && r.status <= 2 ? " This sound is saved as this spot's normal." : '');
     $('rDetail').textContent = `Phone mic · knock score ${r.impact} (smooth is about 3)` + (r.sImp > 1 ? `, level ${r.sImp}` : '') + (r.change != null ? ` · ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` : r.probeMismatch ? ` · normal was saved ${r.probeMismatch} the probe, not compared` : ' · no normal saved yet') + ` · sound level ${r.level} dB (relative) · ${r.seconds} s at ${Math.round(w.sr / 100) / 10} kHz` + (r.probe ? ' · probe on' : '') + '. A phone mic hears sound in the air, not vibration, so it flags knocks, tones and changes from normal, not an in/s number.';
   }
-  const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel), q = signalQuality(w.x), st = (rec && rec.settings) || {};
+  const sensorSeen = micLabel == null || r.mode === 'mic' || /digiducer|usb|333/i.test(micLabel) || (r.scale === 'A' || r.scale === 'B'), q = signalQuality(w.x), st = (rec && rec.settings) || {};
   const warns = [];
-  if(!sensorSeen) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
+  if(r.mode === 'sensor' && r.steady === false) warns.push(`The level changed during the reading (from ${Math.min(...r.blocks).toFixed(3)} to ${Math.max(...r.blocks).toFixed(3)} in/s): the machine may have started, stopped or changed load.`
+    + (r.used ? ` Only the steady part (${Math.round((r.used[1] - r.used[0]) * 10) / 10} s) was used.` : '') + ' Check again when it runs steady.');
+  if(r.ungraded) warns.push(r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : 'Check the sensor is plugged in all the way, then check again.');
+  // One channel: the scale can't be told. At GOOD or OKAY it changes nothing to act on, so it is only noted in the details.
+  else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 3) warns.push("This phone passed only one sensor channel, so the page can't confirm the sensor's scale, and the number may read high. The recording is kept, so Ace can correct the scale later.");
+  if(!sensorSeen && !r.ungraded) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
   if(q.clip > 0.0005) warns.push(r.mode === 'mic' ? 'The sound was too loud for the mic and got cut off at the top, so this read is rough. Hold the phone a little farther back, or use the probe, and check again.' : 'The signal was too strong and got cut off at the top, so this read is rough. Check the sensor setting and check again.');
   else if(q.rmsDb < -80) warns.push(r.mode === 'mic' ? 'Very quiet. Make sure nothing covers the mic at the bottom of the phone, and check again.' : 'Almost no signal. Check the sensor is plugged in and stuck on, and check again.');
   if(r.mode === 'mic' && (st.autoGainControl === true || st.noiseSuppression === true || st.echoCancellation === true)) warns.push("This phone kept its voice processing on, so loudness changes are rough on this phone.");
-  if(r.mode === 'mic' && r.probeMismatch) warns.push(`This spot's normal was saved ${r.probeMismatch === 'with' ? 'with' : 'without'} the probe, so loudness isn't compared. Tap "Make this sound the new normal" if this one is healthy.`);
+  if(r.mode === 'mic' && r.probeMismatch) warns.push(`This spot's normal was saved ${r.probeMismatch === 'with' ? 'with' : 'without'} the probe, so loudness isn't compared.` + (r.status <= 2 ? ' Tap "Make this sound the new normal" if this one is healthy.' : ''));
   $('rMic').hidden = !warns.length; $('rMic').textContent = warns.join(' ');
   last.quality = { ...q, sr:w.sr, worklet:!!(rec && rec.worklet) };
-  $('baseBtn').hidden = !(r.mode === 'mic' && !(r.first && r.status <= 2)); $('baseBtn').textContent = 'Make this sound the new normal';
-  $('charts').open = false;
-  $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace';
-  $('rFrom').hidden = !rv; $('rFrom').textContent = rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
+  $('baseBtn').hidden = !(r.mode === 'mic' && r.status <= 2 && !r.first); $('baseBtn').textContent = 'Make this sound the new normal';   // only a healthy sound becomes normal
+  $('charts').open = false; zoom = r.mode === 'sensor' && window.AceVibCharts ? 'low' : 'full';
+  $('sendHelp').hidden = true; $('sendBtn').textContent = 'Send to Ace'; whoRow('whoRow', 'rWho', !!rv || sample);
+  $('sendNote').innerHTML = sendTo() + " The recording includes this machine's name, your name and its past readings, so Ace can see the trend.";
+  $('rFrom').hidden = !rv; $('rFrom').textContent = sample ? SAMPLE + '. Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
+  $('rFrom').className = sample ? 'note sample' : 'note'; $('rRec').hidden = true;
   ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv); if(rv) $('baseBtn').hidden = true;
-  if(!rv){ last.photo = photoOf(spot) || null; if(round.mid === cur.id) round.res[spot.id] = last; }
+  if(!rv && !r.ungraded){ last.photo = photoOf(spot) || null; if(round.mid === cur.id) round.res[spot.id] = last; }
   const multi = !rv && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
-  if(!rv) logReading(r, hear0, multi && !next);
-  $('nextBtn').hidden = !multi;
+  if(!rv){ const entry = logReading(r, hear0, multi && !next && !r.ungraded, w); last.entry = entry; keepRecording(w, r, t, entry); }
+  $('nextBtn').hidden = !multi || !!r.ungraded;
+  hpLine(r);
+  placeActions(r.status, !!rv);
   aceButtons(r.status, { send:'sendBtn', done:'doneBtn', call:'callBtn', after:'againBtn', lead:!multi, review:!!rv,
     sendText:'Send to Ace', shareText:'Share this reading' });
   if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
   $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
   show('res'); drawTrend(); drawCharts();
   last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 30); }
+// No HP on the machine: the strictest (small machine) limits were used, so a bigger machine may read a level too high.
+function hpLine(r){ $('rHp').hidden = !(r && r.mode === 'sensor' && !r.ungraded && r.status >= 2 && !last.review && !last.sample && !hpOf(cur.hp)); }
+$('rHpBtn').onclick = () => { $('editBtn').onclick(); try{ $('eHp').focus(); }catch(e){} };
 // Every finished check goes into the machine's shared history (AceStore), so the hub, machine page and report see it.
 // A multi-spot machine also gets one whole-machine entry when its last spot is done, so the machine's level is the worst spot.
 const firstSentence = s => String(s || '').split(/(?<=\.)\s+/)[0];
-function logReading(r, hear, roundDone){
-  S.log(cur.id, { tool:'vib', level:r.status, text:(cur.spots.length > 1 ? spot.name + ': ' : '') + firstSentence(hear),
-    data:{ spot:spot.id, spotName:spot.name, value:r.mode === 'sensor' ? r.overall : (r.change != null ? r.change : r.level),
-      unit:r.mode === 'sensor' ? 'in/s' : 'dB', vs:r.mode === 'sensor' ? 'rms 10-1000 Hz' : r.change != null ? 'normal' : 'relative', mode:r.mode, knock:r.impact,
-      peakHz:r.peakHz != null ? r.peakHz : undefined, twoX:r.twoXoverOneX != null ? r.twoXoverOneX : undefined } }, { save:false });
+function logReading(r, hear, roundDone, w){
+  const entry = S.log(cur.id, { tool:'vib', ...(r.status ? { level:r.status } : {}), text:(cur.spots.length > 1 ? spot.name + ': ' : '') + firstSentence(hear),
+    data:Object.assign(r.ungraded ? { ungraded:r.ungraded, ...(r.ungraded === 'mismatch' ? { overallUnconfirmed:r.overall } : {}) } : {}, r.status >= 4 ? { unsent:true } : {},
+      { spot:spot.id, spotName:spot.name, value:r.ungraded ? null : r.mode === 'sensor' ? r.overall : (r.change != null ? r.change : r.level),
+      unit:r.mode === 'sensor' ? 'in/s' : 'dB', vs:r.mode === 'sensor' ? 'rms 10-1000 Hz' : r.change != null ? 'normal' : 'relative', mode:r.ungraded === 'mic' ? 'mic' : r.mode, knock:r.impact,
+      peakHz:r.peakHz != null ? r.peakHz : undefined, twoX:r.twoXoverOneX != null ? r.twoXoverOneX : undefined,
+      ...(r.steady === false ? { steady:false, blocks:r.blocks, ...(r.used ? { used:r.used } : {}) } : {}) }, w ? recInfo(w, r) : {}) }, { save:false });
   if(roundDone){ const list = cur.spots.map(x => round.res[x.id]).filter(Boolean);
     if(list.length > 1){ const M = machineRead(list), sens = list.filter(x => x.r.mode === 'sensor');
       S.log(cur.id, { tool:'vib', level:M.lv, text:firstSentence(M.hear), data:{ summary:true, spots:list.length, mode:r.mode,
         value:sens.length ? Math.max(...sens.map(x => x.r.overall)) : null, unit:sens.length ? 'in/s' : 'dB' } }, { save:false }); } }
-  save(); }
+  save(); return entry; }
+// ---------- the recording itself (the data): a 24-bit WAV in the phone's file store, key vibrec:<machine>:<spot>:<t> ----------
+// Samples are a fraction of full scale (acceleration in g = sample x fsG); the 'acev' chunk carries what the reading was.
+// The spot's history point (hist[i].wav) and the log entry (data.wav) point at it once it is safely written, never before.
+function recInfo(w, r){ const mic = r.mode === 'mic' || r.ungraded === 'mic';
+  return { sr:Math.round(w.sr), fsG:mic ? null : (r.fsG || D.fsG), scale:mic ? 'none' : (r.scale || 'none'),
+    rpm:mic ? (cur.rpm || null) : (r.rpm || null), rpmSource:mic ? (cur.rpm ? 'record' : 'none') : (r.rpmSource || 'none'),
+    ...(w.input ? { input:w.input } : {}), ...spotWay(spot) }; }
+// What came in, for the analyst: the input's name, channels received and which one was used, the phone's voice processing
+// (echo cancelling, noise removal, auto volume; null when the phone doesn't say), the sample rate and how much was cut off at the top.
+function inputOf(w, label, rec, r){ const st = (rec && rec.settings) || {}, b = v => typeof v === 'boolean' ? v : null;
+  const ch = rec && rec.chIn ? rec.chIn : (w.chs ? w.chs.length : 1);
+  return { label:label || null, channels:ch > 1 ? 2 : 1, used:r.mode !== 'mic' && (w.scale === 'A' || w.scale === 'B') ? w.scale : 'mono',
+    ec:b(st.echoCancellation), ns:b(st.noiseSuppression), agc:b(st.autoGainControl), sr:Math.round(w.sr), clip:Math.round(signalQuality(w.x).clip * 1e6) / 1e6 }; }
+// The spot's sensor direction and mounting, when set.
+const spotWay = sp => ({ ...(sp && DIR_WORD[sp.dir] ? { dir:sp.dir } : {}), ...(sp && MOUNT_WORD[sp.mount] ? { mount:sp.mount } : {}) });
+const recKey = (mid, sid, t) => `vibrec:${mid}:${sid}:${t}`;
+// Ask once per visit that the browser keep this app's storage (recordings) instead of clearing it when space runs low.
+let persistAsked = false;
+function keepStorage(){ if(persistAsked) return; persistAsked = true;
+  try{ const ns = navigator.storage; if(!ns || !ns.persist) return; Promise.resolve(ns.persisted ? ns.persisted() : false).then(p => p || ns.persist()).catch(() => {}); }catch(e){ /* not offered here */ } }
+function storageFull(){ try{ const ns = navigator.storage; if(!ns || !ns.estimate) return Promise.resolve(false);
+  return Promise.resolve(ns.estimate()).then(e => !!(e && e.quota > 0 && e.usage / e.quota > 0.8)).catch(() => false); }catch(e){ return Promise.resolve(false); } }
+function keepRecording(w, r, t, entry){
+  const m = cur, sp = spot, key = recKey(m.id, sp.id, t), info = recInfo(w, r), f = S.find ? S.find(m.id) : null;
+  const meta = { app:'ace-reliability', v:2, kind:'vib-check', t, siteId:f && f.site ? f.site.id : S.currentSite().id, machineId:m.id, machine:m.name || '', spotId:sp.id, spot:sp.name || '',
+    mode:r.ungraded === 'mic' ? 'mic' : r.mode, sr:info.sr, fsG:info.fsG, scale:info.scale, rpm:info.rpm, rpmSource:info.rpmSource, overall:r.mode === 'sensor' && !r.ungraded ? r.overall : null, units:'sample x fsG = acceleration in g',
+    ...(r.ungraded ? { ungraded:r.ungraded } : {}),
+    ...(info.input ? { input:info.input } : {}), ...(info.dir ? { dir:info.dir } : {}), ...(info.mount ? { mount:info.mount } : {}) };
+  const saved = Promise.resolve().then(() => S.blobs.put(key, new Blob([AceVib.toWav(w.x, info.sr, meta)], { type:'audio/wav' }))).then(() => {
+    // look the records up again: another tab may have swapped them since
+    const mm = S.machine(m.id); if(!mm) return S.blobs.del(key).then(() => false, () => false);   // machine deleted meanwhile
+    const ss = (mm.spots || []).find(x => x.id === sp.id), h = ss && (ss.hist || []).find(x => x && x.t === t);
+    const e = (mm.log || []).includes(entry) ? entry : (mm.log || []).find(x => x && x.tool === 'vib' && x.data && !x.data.summary && x.data.spot === sp.id && Math.abs(x.t - t) < 2000);
+    if(h) h.wav = key; if(e && e.data) e.data.wav = key; save(); return true; }).catch(err => { console.warn(err); return false; });
+  saved.then(ok => { if(ok) keepStorage(); });
+  Promise.all([saved, storageFull()]).then(([ok, full]) => { if(!last || last.t !== t || last.review) return;
+    const lines = []; if(!ok) lines.push("The recording wasn't saved on this phone, so only the result was kept.");
+    if(full) lines.push("This phone's storage for this app is over 80% full. Download the data in Settings, then clear the exported recordings.");
+    $('rRec').hidden = !lines.length; $('rRec').textContent = lines.join(' '); });
+  return saved; }
+// Deleting a spot or a machine on this page takes its recordings along. spotId null: the whole machine.
+// recKeys: the recordings of a machine (or one spot) that are on this phone: { keys, saved } (saved = the keys in the file store).
+function recKeys(m, spotId){ const pre = 'vibrec:' + m.id + ':' + (spotId != null ? spotId + ':' : ''), keys = new Set(), saved = new Set();
+  (m.spots || []).filter(x => x && (spotId == null || x.id === spotId)).forEach(x => (x.hist || []).forEach(h => { if(h && h.wav) keys.add(h.wav); }));
+  (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.data && e.data.wav && (spotId == null || e.data.spot === spotId)) keys.add(e.data.wav); });
+  return Promise.resolve().then(() => S.blobs.keys()).then(all => (all || []).forEach(k => { if(typeof k !== 'string') return; if(keys.has(k)) saved.add(k); if(k.startsWith(pre) && (spotId == null || /^\d+$/.test(k.slice(pre.length)))){ keys.add(k); saved.add(k); } }), () => {})
+    .then(() => ({ keys:[...keys].filter(k => typeof k === 'string' && k.startsWith('vibrec:')), saved:[...saved].filter(k => k.startsWith('vibrec:')) })); }
+// How many of those recordings never went out in a saved data file (Settings > Download the data notes them in 'ace-vib-exported-v1').
+function unexportedCount(m, spotId){ let ex = {}; try { const o = JSON.parse(localStorage.getItem('ace-vib-exported-v1') || '{}'); if(o && typeof o === 'object') ex = o; } catch(e){ ex = {}; }
+  return recKeys(m, spotId).then(r => r.saved.filter(k => !(Number(ex[k]) > 0)).length, () => 0); }
+function dropRecordings(m, spotId){
+  const got = recKeys(m, spotId);   // reads the keys at once, before the log lets go of them
+  if(spotId != null) (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.data && e.data.wav && e.data.spot === spotId) delete e.data.wav; });
+  return got.then(r => Promise.all(r.keys.map(k => Promise.resolve().then(() => S.blobs.del(k)).catch(() => {})))); }
 $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t, probe:!!last.r.probe }; save(); $('baseBtn').textContent = 'Saved as normal'; };
 
 // ---------- charts ----------
@@ -774,7 +1325,7 @@ function chartWave(g, W, H, w){ const n = w.x.length, mid = (H - 16) / 2; let pe
   g.stroke(); axisX(g, W, H, n / w.sr, 's', 0); }
 function chartSpecLow(g, W, H, lr, rpm){ const L = 4, B = 16, ys = lr.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70, fM = 500;
   const X = f => L + (W - L - 4) * f / fM, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
-  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2, 3].forEach(k => { const f = k * rpm / 60; if(f < fM){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
+  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2, 3].forEach(k => { const f = k * rpm / 60; if(f < fM){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.textAlign = 'left'; g.fillText(k + 'x', X(f) + 3, H - B - 4); } }); g.setLineDash([]); }
   g.strokeStyle = CH.red; g.lineWidth = 1.5; g.beginPath(); lr.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
   g.fillStyle = CH.text; g.textAlign = 'center'; const used = [];
   lr.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
@@ -782,13 +1333,13 @@ function chartSpecLow(g, W, H, lr, rpm){ const L = 4, B = 16, ys = lr.spec.map(p
   axisX(g, W, H, fM, 'Hz', L); }
 function chartSpec(g, W, H, sp, rpm){ const L = 4, B = 16, ys = sp.spec.map(p => p[1]), top = Math.max(...ys), bot = top - 70;
   const f0 = 10, lx = Math.log(sp.fmax / f0), X = f => L + (W - L - 4) * Math.log(Math.max(f, f0) / f0) / lx, Y = v => 4 + (H - B - 8) * (1 - (Math.max(v, bot) - bot) / (top - bot));
-  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.fillText(k + 'x', X(f) + 3, 14 + (k - 1) * 14); } }); g.setLineDash([]); }
+  if(rpm){ g.strokeStyle = CH.grid; g.setLineDash([4, 4]); [1, 2].forEach(k => { const f = k * rpm / 60; if(f < sp.fmax){ g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - B); g.stroke(); g.fillStyle = CH.dim; g.textAlign = 'left'; g.fillText(k + 'x', X(f) + 3, H - B - 4); } }); g.setLineDash([]); }
   g.strokeStyle = CH.red; g.lineWidth = 1.5; g.beginPath(); sp.spec.forEach(([f, v], i) => i ? g.lineTo(X(f), Y(v)) : g.moveTo(X(f), Y(v))); g.stroke(); g.lineWidth = 1;
   g.fillStyle = CH.text; g.textAlign = 'center'; const used = [];
   sp.peaks.forEach(([f, v]) => { const x = Math.min(Math.max(X(f), 26), W - 26), y = Math.max(12, Y(v) - 5);
     if(used.some(u => Math.abs(u[0] - x) < 52 && Math.abs(u[1] - y) < 14)) return; used.push([x, y]); g.fillText(Math.round(f) + ' Hz', x, y); });
-  g.fillStyle = CH.text; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter(f => f <= sp.fmax).forEach(f => g.fillText(fmtTick(f), Math.min(Math.max(X(f), 8), W - 12), H - 3));
-  g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 15); g.textAlign = 'left'; }
+  g.fillStyle = CH.text; let lastX = -99; [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter(f => f <= sp.fmax).forEach(f => { const x = Math.min(Math.max(X(f), 8), W - 30); if(x - lastX < 26) return; lastX = x; g.fillText(fmtTick(f), x, H - 3); });
+  g.textAlign = 'right'; g.fillText('Hz', W - 2, H - 3); g.textAlign = 'left'; }
 const SG_SPLIT = 400;   // below this the map uses the long window
 function chartSg(g, W, H, sp, lr, view, rpm){ const B = 16, cols = sp.sgram.cols; if(!cols.length) return;
   const h = H - B, sec = sp.sgram.sec, low = view === 'low' && lr && lr.cols.length;
@@ -810,20 +1361,47 @@ function chartSg(g, W, H, sp, lr, view, rpm){ const B = 16, cols = sp.sgram.cols
   const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = h; tmp.getContext('2d').putImageData(img, 0, 0);
   g.drawImage(tmp, 0, 0, W, h); g.fillStyle = '#fff'; g.textAlign = 'left';
   const ticks = low ? [50, 100, 150, 200, 250, 300, 350, 400, 450] : [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(f => f > fLo * 1.5 && f < fTop / 1.3);
-  ticks.forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });
+  ticks.filter(f => yOf(f) > 26).forEach(f => { const y = yOf(f); g.globalAlpha = .35; g.fillRect(0, y, 10, 1); g.globalAlpha = 1; g.fillText(fmtTick(f) + ' Hz', 12, y + 4); });   // none under the top-edge label
   g.fillText(fmtTick(Math.round(fTop / 100) * 100) + ' Hz', 12, 12);   // the top edge
   if(low && rpm){ g.setLineDash([4, 4]); g.strokeStyle = 'rgba(255,255,255,.55)'; [1, 2, 3].forEach(k => { const f = k * rpm / 60; if(f < fTop){ const y = yOf(f); g.beginPath(); g.moveTo(W - 40, y); g.lineTo(W, y); g.stroke(); g.textAlign = 'right'; g.fillText(k + 'x', W - 44, y + 4); g.textAlign = 'left'; } }); g.setLineDash([]); }
   axisX(g, W, H, sec, 's', 0); }
 const specCap = r => (r.mode === 'mic' ? 'Spectrum: how loud each pitch is (dB). Phones hear little below about 50 Hz' : 'Spectrum: vibration at each frequency (dB)') + (cur.rpm ? '. Dashed lines: running speed (1x) and 2x.' : '');
+// Sensor charts come from ../shared/vib-charts.js (AceVibCharts), the same as the printed report: waveform in g over a few turns of
+// the shaft, velocity spectrum in in/s rms and time-frequency, 0 to about 15x running speed by default (the "full" chip: 0 to 1000 Hz).
+// Phone mic charts stay in dB, drawn here.
+const VC = () => window.AceVibCharts || null;
+const sensorCharts = r => r.mode === 'sensor' && !!VC();
+const chartRpm = r => cur.rpm || (r && r.rpm) || null;
+const sensorTop = (r, w, z) => z === 'full' ? Math.min(1000, w.sr / 2) : VC().viewTop(chartRpm(r), w.sr);
+function sensorFsG(r, w){ return (r && r.fsG) || w.fsG || D.fsG; }
+// draw one AceVibCharts chart into a canvas context already scaled to W x H
+function drawSensor(kind, g, W, H, w, r, z, scale){ const C = VC(), o = { rpm:chartRpm(r), fmax:sensorTop(r, w, z), scale:scale || 1 };
+  return C[kind](g, W, H, w.x, w.sr, sensorFsG(r, w), o); }
+function sensorCaps(r, w, z, info){ const top = Math.round(sensorTop(r, w, z)), rpm = chartRpm(r), ms = info && info.span ? Math.round(info.span * 1000) : 0;
+  return { wave:'Waveform in g: ' + (rpm ? `about five turns of the shaft (${ms} ms)` : `${ms} ms`) + ', from the middle of the reading.',
+    spec:`Spectrum: vibration speed in in/s rms at each frequency, 0 to ${top} Hz.` + (rpm ? ' Dashed lines: running speed (1x) and 2x.' : '') + (top < 1000 ? ' The overall number covers 10 to 1000 Hz.' : ''),
+    sg:`Time and frequency over the ${Math.round(w.x.length / w.sr)} seconds, 0 to ${top} Hz: brighter means stronger vibration at that frequency and moment.` }; }
+function setChips(r, w){ const [full, low] = ['full', 'low'].map(z => document.querySelector(`#zoomChips [data-z="${z}"]`));
+  if(sensorCharts(r)){ const vt = Math.round(sensorTop(r, w, 'low')); low.textContent = `0 to ${vt} Hz`; full.textContent = 'Full range, 0 to 1000 Hz'; full.hidden = vt >= Math.min(1000, w.sr / 2); full.before(low); }
+  else { full.textContent = 'All pitches'; low.textContent = 'Low end, 0 to 500 Hz'; full.hidden = false; full.after(low); } }
 function drawCharts(){
   if(!last || $('charts').hidden) return;
   const { w, sp, r } = last; let c;
-  if((c = canvas('cWave'))) chartWave(c.g, c.W, c.H, w);
-  let lr = null; try{ lr = lowRes(w, sp); }catch(e){ lr = null; }
-  if((c = canvas('cSpec'))){ if(zoom === 'low' && lr) chartSpecLow(c.g, c.W, c.H, lr, cur.rpm); else chartSpec(c.g, c.W, c.H, sp, cur.rpm); }
-  if((c = canvas('cSg'))) chartSg(c.g, c.W, c.H, sp, lr, zoom, cur.rpm);
-  $('cSpecCap').textContent = zoom === 'low' && lr ? 'Low end, 0 to 500 Hz, in ' + (Math.round(lr.sdf * 100) / 100) + ' Hz steps' + (r.mode === 'mic' ? '. A phone mic hears little below about 50 Hz, so running speed often shows faintly or not at all.' : '.') + (cur.rpm ? ' Dashed lines: 1x, 2x and 3x running speed.' : '') : specCap(r);
-  $('cSgCap').textContent = zoom === 'low' ? 'Low end over time, 0 to 500 Hz, in ' + (lr ? Math.round(lr.df * 10) / 10 : '') + ' Hz steps. Brighter means louder.' : 'Time and frequency: brighter means louder at that pitch and moment. Below 400 Hz the map uses finer steps.';
+  setChips(r, w); $('charts').classList.toggle('sensor', sensorCharts(r));
+  if(sensorCharts(r)){ let wi = null;
+    if((c = canvas('cWave'))) wi = drawSensor('waveform', c.g, c.W, c.H, w, r, zoom, window.devicePixelRatio || 1);
+    if((c = canvas('cSpec'))) drawSensor('spectrum', c.g, c.W, c.H, w, r, zoom, window.devicePixelRatio || 1);
+    if((c = canvas('cSg'))) drawSensor('timeFreq', c.g, c.W, c.H, w, r, zoom, window.devicePixelRatio || 1);
+    const cap = sensorCaps(r, w, zoom, wi); $('cWaveCap').textContent = cap.wave; $('cSpecCap').textContent = cap.spec; $('cSgCap').textContent = cap.sg;
+  } else {
+    if((c = canvas('cWave'))) chartWave(c.g, c.W, c.H, w);
+    let lr = null; try{ lr = lowRes(w, sp); }catch(e){ lr = null; }
+    if((c = canvas('cSpec'))){ if(zoom === 'low' && lr) chartSpecLow(c.g, c.W, c.H, lr, cur.rpm); else chartSpec(c.g, c.W, c.H, sp, cur.rpm); }
+    if((c = canvas('cSg'))) chartSg(c.g, c.W, c.H, sp, lr, zoom, cur.rpm);
+    $('cWaveCap').textContent = 'Waveform: the signal over the ' + Math.round(w.x.length / w.sr) + ' seconds';
+    $('cSpecCap').textContent = zoom === 'low' && lr ? 'Low end, 0 to 500 Hz, in ' + (Math.round(lr.sdf * 100) / 100) + ' Hz steps' + (r.mode === 'mic' ? '. A phone mic hears little below about 50 Hz, so running speed often shows faintly or not at all.' : '.') + (cur.rpm ? ' Dashed lines: 1x, 2x and 3x running speed.' : '') : specCap(r);
+    $('cSgCap').textContent = zoom === 'low' ? 'Low end over time, 0 to 500 Hz, in ' + (lr ? Math.round(lr.df * 10) / 10 : '') + ' Hz steps. Brighter means louder.' : (r.mode === 'mic' ? 'Time and frequency: brighter means louder at that pitch and moment.' : 'Time and frequency: brighter means stronger at that frequency and moment.') + ' Below 400 Hz the map uses finer steps.';
+  }
   document.querySelectorAll('#zoomChips [data-z]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.z === zoom)));
 }
 
@@ -867,14 +1445,14 @@ function trendCap(pts, mode){
   if(pts.length < 2) return 'First check at this spot. The trend builds with each check.';
   const a = pts[0], b = pts[pts.length - 1], n = pts.length;
   if(mode === 'sensor'){ const pc = a.val > 0 ? Math.round((b.val / a.val - 1) * 100) : 0;
-    return `${n} checks since ${fmtDate(a.t)}: ${a.val.toFixed(3)} to ${b.val.toFixed(3)} in/s` + (Math.abs(pc) >= 5 ? ` (${pc > 0 ? 'up' : 'down'} ${Math.abs(pc)}%)` : ' (about the same)') + '.'; }
+    return `${n} checks since ${fmtDate(a.t)}: ${a.val.toFixed(3)} to ${b.val.toFixed(3)} in/s` + (pc > 100 ? ` (${timesHigher(b.val / a.val)})` : Math.abs(pc) >= 5 ? ` (${pc > 0 ? 'up' : 'down'} ${Math.abs(pc)}%)` : ' (about the same)') + '.'; }
   const la = lvOf(a.level), lb = lvOf(b.level);
   return `${n} phone mic checks since ${fmtDate(a.t)}: ${WORD[la]} to ${WORD[lb]}.`; }
 function drawTrend(){ if(!last || !last.trend || !last.trend.length){ $('rTrend').hidden = true; return; }
   $('rTrend').hidden = false; const c = canvas('cTrend'); if(c) chartTrend(c.g, c.W, c.H, last.trend, last.r.mode); $('cTrendCap').textContent = trendCap(last.trend, last.r.mode); }
 
 // ---------- picture of the result, sent with the recording so Ace sees what the customer saw ----------
-const LVC = [null, ['#2E7D32', '#fff'], ['#7CB342', '#10240f'], ['#E8A100', '#2b1d00'], ['#E65100', '#fff'], ['#BF1E2E', '#fff']];   // the shared level colors (AceStore.LEVELS)
+const LVC = [['#6B6D70', '#fff'], ['#2E7D32', '#fff'], ['#7CB342', '#10240f'], ['#E8A100', '#2b1d00'], ['#E65100', '#fff'], ['#BF1E2E', '#fff']];   // the shared level colors (AceStore.LEVELS)
 function wrapText(g, text, x, y, maxW, lh){ if(!text) return y; let line = '';
   for(const word of String(text).split(/\s+/)){ const t = line ? line + ' ' + word : word;
     if(g.measureText(t).width > maxW && line){ g.fillText(line, x, y); y += lh; line = word; } else line = t; }
@@ -890,8 +1468,8 @@ async function reportPng(){
   // result band, same color and words as the phone
   const [bg, fg] = LVC[r.status]; g.fillStyle = bg; g.fillRect(0, 56, W, 196); g.fillStyle = fg; g.textAlign = 'center';
   g.font = '18px Arial'; g.fillText($('rWhere').textContent, W / 2, 92);
-  g.font = 'bold 64px Arial'; g.fillText(WORD[r.status], W / 2, 160);
-  g.font = '20px Arial'; g.fillText($('rNum').textContent + ' · level ' + r.status + ' of 5', W / 2, 196);
+  g.font = 'bold 64px Arial'; g.fillText(wordOf(r), W / 2, 160);
+  g.font = '20px Arial'; g.fillText($('rNum').textContent + (r.status ? ' · level ' + r.status + ' of 5' : ''), W / 2, 196);
   for(let i = 1; i <= 5; i++){ g.globalAlpha = i <= r.status ? 1 : .35; panel(g, W / 2 - 150 + (i - 1) * 61, 216, 56, 9, i <= r.status ? fg : '#fff'); } g.globalAlpha = 1;
   g.textAlign = 'left'; let y = 290;
   g.fillStyle = '#6b6b6b'; g.font = '15px Arial'; y = wrapText(g, new Date(last.t).toLocaleString('en-US') + (last.who ? ' · ' + last.who : ''), P, y, IW, 20) + 8;
@@ -904,7 +1482,7 @@ async function reportPng(){
   if(last.match && last.match.length){ y += 8; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Pattern match', P, y); y += 26;
     last.match.forEach(m => { g.font = '16px Arial'; g.fillStyle = '#1d1d1d'; g.fillText(m.name, P, y); g.textAlign = 'right'; g.font = 'bold 16px Arial'; g.fillText(m.pct + '%', W - P, y); g.textAlign = 'left';
       panel(g, P, y + 8, IW, 9, '#e3e3e3'); panel(g, P, y + 8, Math.max(9, IW * m.pct / 100), 9, '#BF1E2E'); y += 40; });
-    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, 'How closely this reading fits the known pattern for each problem. It is not a guarantee: Ace confirms the call.', P, y, IW, 18); }
+    g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, 'How closely this reading fits the known pattern for each problem. It is not a guarantee. Send it to Ace to have it confirmed.', P, y, IW, 18); }
   if(last.trend && last.trend.length){ y += 14; g.fillStyle = '#1d1d1d'; g.font = 'bold 17px Arial'; g.fillText('Trend at this spot', P, y); y += 12; const h = 210;
     const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d');
     if(og){ og.scale(S, S); og.font = '12px Arial'; chartTrend(og, IW - 20, h - 16, last.trend, r.mode); panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
@@ -912,13 +1490,17 @@ async function reportPng(){
   g.fillStyle = '#1d1d1d'; g.font = 'bold 19px Arial'; y = wrapText(g, $('rSay').textContent, P, y + 10, IW, 26);
   g.fillStyle = '#6b6b6b'; g.font = '14px Arial'; y = wrapText(g, $('rDetail').textContent, P, y + 6, IW, 19) + 10;
   // the same three charts as See data
-  const charts = [[170, (c, cw, ch) => chartWave(c, cw, ch, w), 'Waveform: the signal over the ' + Math.round(w.x.length / w.sr) + ' seconds'],
+  const sens = sensorCharts(r), caps = sens ? sensorCaps(r, w, 'low', { span:0 }) : null, wcap = sens ? () => sensorCaps(r, w, 'low', waveInfo).wave : null; let waveInfo = null;
+  const charts = sens ? [[230, (c, cw, ch) => { waveInfo = drawSensor('waveform', c, cw, ch, w, r, 'low', S); }, wcap],
+      [240, (c, cw, ch) => drawSensor('spectrum', c, cw, ch, w, r, 'low', S), caps.spec],
+      [250, (c, cw, ch) => drawSensor('timeFreq', c, cw, ch, w, r, 'low', S), caps.sg]]
+    : [[170, (c, cw, ch) => chartWave(c, cw, ch, w), 'Waveform: the signal over the ' + Math.round(w.x.length / w.sr) + ' seconds'],
     [190, (c, cw, ch) => chartSpec(c, cw, ch, sp, cur.rpm), specCap(r)],
     [210, (c, cw, ch) => { let lr = null; try{ lr = lowRes(w, sp); }catch(e){} chartSg(c, cw, ch, sp, lr, 'full', cur.rpm); }, 'Time and frequency: brighter means louder at that pitch and moment']];
-  for(const [h, draw, cap] of charts){
+  for(const [h, draw, cap0] of charts){
     const off = document.createElement('canvas'); off.width = (IW - 20) * S; off.height = (h - 16) * S; const og = off.getContext('2d'); if(!og) continue;
-    og.scale(S, S); og.font = '12px Arial'; draw(og, IW - 20, h - 16);
-    panel(g, P, y, IW, h, '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
+    og.scale(S, S); og.font = '12px Arial'; draw(og, IW - 20, h - 16); const cap = typeof cap0 === 'function' ? cap0() : cap0;
+    panel(g, P, y, IW, h, sens ? '#16161b' : '#121212'); g.drawImage(off, P + 10, y + 8, IW - 20, h - 16); y += h + 18;
     g.fillStyle = '#6b6b6b'; g.font = '13px Arial'; y = wrapText(g, cap, P, y, IW, 18) + 10; }
   g.fillStyle = '#6b6b6b'; g.font = '12px Arial'; y = wrapText(g, 'Ace Electric Motor & Pump Co. · Ace Reliability · (209) 464-6428 · aceelectricmotor.com', P, y + 6, IW, 16) + 12;
   const out = document.createElement('canvas'); out.width = W * S; out.height = Math.ceil(y) * S; out.getContext('2d').drawImage(cv, 0, 0);
@@ -944,21 +1526,39 @@ function readMeta(buf){ try{ const v = new DataView(buf), tag = o => String.from
     o += 8 + n + (n & 1); } }catch(e){} return null; }
 
 function summary(){ const r = last.r, when = new Date(last.t).toLocaleString('en-US') + (last.who ? ` · ${last.who}` : '');
+  if(r.ungraded) return `${last.machine}, ${last.spot}: not graded (${r.ungraded === 'mic' ? "the phone's own microphone answered" : "the two channels don't match the sensor's scales"}). The recording is attached. ${when}`;
   if(r.mode === 'mic') return `${last.machine}, ${last.spot} (phone mic): ${WORD[r.status]} (${r.status} of 5)` + (r.change != null ? `, ${r.change >= 0 ? '+' : ''}${r.change} dB vs normal` + (r.where === 'overall' ? '' : `, mostly ${bandName(r.where)}`) : '') + ` (knock score ${r.impact}). ${when}`;
   return `${last.machine}, ${last.spot}: ${WORD[r.status]} (${r.status} of 5), ${r.overall.toFixed(3)} in/s rms. ${when}\nBiggest peak ${r.peakHz} Hz` + (r.oneXHz ? `, running speed ${r.oneXHz} Hz` : '') + (r.twoXoverOneX != null ? `, 2x/1x ${r.twoXoverOneX}` : '') + '.'; }
 // Owner's rule for the Ace ask: GOOD and OKAY lead with Done, and sharing is a plain button. WATCH IT leads with a big Send to Ace.
 // FIX SOON and CALL ACE add a Call Ace button under it.
+// On the result screen, WATCH IT or worse puts Send to Ace (and Call Ace) right under the result band, above the explanation.
+function placeActions(lv, review){ const top = lv >= 3 && !review; $(top ? 'rAct' : 'actHome').append($('whoRow'), $('sendBtn'), $('callBtn'), $('sendNote'), $('sendHelp')); $('rAct').hidden = !top; }
 function aceButtons(lv, o){ const calm = lv <= 2, send = $(o.send), done = $(o.done), call = $(o.call);
   send.dataset.label = calm ? o.shareText : o.sendText; send.textContent = send.dataset.label;
   send.className = !calm && o.lead ? 'big' : 'plain';
   done.className = calm && o.lead ? 'big' : 'plain';
   if(calm && o.lead) send.before(done); else (o.after ? $(o.after) : send).after(done);
   call.hidden = o.review || lv < 4; if($('sendNote') && o.send === 'sendBtn') $('sendNote').hidden = !!o.review; }
+// Sending: the phone's share sheet can't fill the To line, so the address is shown before the tap and copied on the tap.
+const SAFE = "Don't open guards or touch a running machine. Ace will review this.";
+let askedWho = false;
+function whoRow(row, input, hide){ $(row).hidden = hide || !!D.who; $(input).value = ''; }
+// First send with no name: ask once (the field above the button); a second tap sends without one.
+function needName(input){ const v = $(input).value.trim();
+  if(v){ D.who = v.slice(0, 80); save(); return false; }
+  if(D.who || askedWho) return false;
+  askedWho = true; $(input).focus(); if(window.AceUI) AceUI.toast('Add your name first, so Ace knows who sent it.'); return true; }
+// The name typed at Send goes into the reading and its recording.
+function signWho(x){ if(!x || x.review || x.sample || x.who || !D.who) return; x.who = D.who;
+  if(x.meta && x.w){ x.meta.who = D.who; x.file = wavFile(x.w, x.machine + '_' + x.spot, x.t, x.meta); } }
+const sendTo = () => `Pick your email app and send it to <b>${esc(D.mail)}</b> (the address is copied when you tap, so you can paste it in the To line).`;
+function copyMail(){ try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(D.mail).catch(() => {}); }catch(e){ /* no clipboard here */ } }
 $('sendBtn').onclick = async () => {
-  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${WORD[last.r.status]}`;
+  if(needName('rWho')) return; signWho(last); $('whoRow').hidden = true; copyMail(); if(!last.review) markSent([last]);
+  const text = summary() + '\nHeard: ' + $('rHear').textContent + ' ' + $('rWhy').textContent + '\n' + $('rRef').textContent + (last.match && last.match.length ? '\nPattern match: ' + last.match.map(x => x.name + ' ' + x.pct + '%').join(', ') : ''), subject = `Vibration check: ${last.machine}, ${last.spot} · ${wordOf(last.r)}`;
   const files = last.png ? [last.png, last.file] : [last.file], data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : (files.length > 1 && navigator.canShare({ ...data, files:[last.file] })) ? { ...data, files:[last.file] } : null;
-    if(ok){ await navigator.share(ok); $('sendBtn').textContent = last.r.status <= 2 ? 'Share again' : 'Send again'; return; } } }
+    if(ok){ await navigator.share(ok); $('sendHelp').hidden = false; $('sendHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
   catch(e){ if(e.name === 'AbortError') return; }
   const mail = `mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
   $('sendHelp').hidden = false;
@@ -967,32 +1567,53 @@ $('sendBtn').onclick = async () => {
   $('copyBtn').onclick = async () => { try{ await navigator.clipboard.writeText(subject + '\n' + text); $('copyBtn').textContent = 'Copied'; }catch(e){ $('copyBtn').textContent = 'Copy failed'; } };
 };
 $('againBtn').onclick = () => openCheck(cur, true);
-$('doneBtn').onclick = () => { if(last && last.review){ $('sendBtn').hidden = $('againBtn').hidden = false; } renderHome(); };
+// Sent: the person tapped Send for these readings. Their history lines drop the unsent mark the machine list shows.
+function markSent(list){ let ch = false; list.forEach(x => { if(!x) return; x.sent = true; const d = x.entry && x.entry.data; if(d && d.unsent){ delete d.unsent; ch = true; } }); if(ch) save(); }
+// FIX SOON or CALL ACE, nothing sent yet: Done asks once before going home.
+// "Send now" taps Send for them; Cancel goes home.
+function askUnsent(lv, sent, again){ if(lv < 4 || sent || !(window.AceUI && AceUI.confirm)) return false;
+  AceUI.confirm('Not sent to Ace yet', `This reading is ${WORD[lv]}. Send it to Ace now?`, 'Send now').then(ok => { if(ok) again(); else renderHome(); }); return true; }
+$('doneBtn').onclick = () => { if(last && last.review){ $('sendBtn').hidden = $('againBtn').hidden = false; return renderHome(); }
+  if(last && !last.sample && !last.askedSend && !last.r.ungraded){ last.askedSend = true; if(askUnsent(last.r.status, last.sent, () => $('sendBtn').click())) return; }
+  renderHome(); };
 
 // ---------- edit a machine: name, type, speed, spots (order, photo, delete) ----------
 let eSpots = [], ePhotoFor = -1;
 $('eType').innerHTML = TYPES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+// Optional, per spot: which way the sensor points and how it is held, so every reading at the spot is taken the same way.
+const DIRS = [['H', 'Horizontal'], ['V', 'Vertical'], ['A', 'Axial']], MOUNTS = [['magnet', 'Magnet'], ['stud', 'Stud'], ['hand', 'Hand-held']];
+const DIR_WORD = { H:'horizontal', V:'vertical', A:'axial (along the shaft)' }, MOUNT_WORD = { magnet:'on its magnet', stud:'on the stud', hand:'held by hand' };
+const optChips = (i, key, opts, cur0, label) => `<div class="eopt" role="group" aria-label="${label}">` + opts.map(([v, t]) => `<button type="button" class="chip" data-o="${i}" data-k="${key}" data-v="${v}" aria-pressed="${cur0 === v}">${t}</button>`).join('') + '</div>';
 function renderESpots(){
-  $('eSpots').innerHTML = eSpots.map((x, i) => `<div class="erow"><button type="button" class="ph" data-p="${i}" style="${photoOf(x) ? `background-image:url(${photoOf(x)});border-style:solid` : ''}" aria-label="${photoOf(x) ? 'Change the photo for' : 'Add a photo for'} ${esc(x.name)}">${photoOf(x) ? '' : 'Photo'}</button><input data-n="${i}" value="${esc(x.name)}" autocomplete="off" aria-label="Spot ${i + 1} name"><button type="button" class="x" data-x="${i}" aria-label="Delete ${esc(x.name)}">✕</button></div>`).join('');
+  $('eSpots').innerHTML = eSpots.map((x, i) => `<div class="erow"><button type="button" class="ph" data-p="${i}" style="${photoOf(x) ? `background-image:url(${photoOf(x)});border-style:solid` : ''}" aria-label="${photoOf(x) ? 'Change the photo for' : 'Add a photo for'} ${esc(x.name)}">${photoOf(x) ? '' : 'Photo'}</button><input data-n="${i}" value="${esc(x.name)}" autocomplete="off" aria-label="Spot ${i + 1} name"><button type="button" class="x" data-x="${i}" aria-label="Delete ${esc(x.name)}">✕</button></div>`
+    + optChips(i, 'dir', DIRS, x.dir, 'Direction for ' + esc(x.name) + ' (optional)') + optChips(i, 'mount', MOUNTS, x.mount, 'Mounting for ' + esc(x.name) + ' (optional)')).join('');
+  $('eSpots').querySelectorAll('[data-o]').forEach(el => el.onclick = () => { const x = eSpots[+el.dataset.o], k = el.dataset.k;   // tap again to clear
+    if(x[k] === el.dataset.v) delete x[k]; else x[k] = el.dataset.v; renderESpots(); });
   $('eSpots').querySelectorAll('[data-n]').forEach(el => el.oninput = () => { eSpots[+el.dataset.n].name = el.value; });
   $('eSpots').querySelectorAll('[data-p]').forEach(el => el.onclick = () => { ePhotoFor = +el.dataset.p; $('ePhoto').click(); });
   $('eSpots').querySelectorAll('[data-x]').forEach(el => el.onclick = async () => { const x = eSpots[+el.dataset.x];
     if(eSpots.length < 2) return AceUI.toast('A machine needs at least one spot.');
-    if((x.last || x.hist) && !(await AceUI.confirm('Delete spot', `Delete the spot "${x.name}" and its readings?`, 'Delete'))) return;
+    const notOut = cur ? await unexportedCount(cur, x.id) : 0;   // recordings not yet in a saved data file are lost with the spot: say so
+    const more = notOut ? ` ${notOut === 1 ? '1 recording' : notOut + ' recordings'} from this spot ${notOut === 1 ? 'is' : 'are'} not downloaded yet and will be deleted too. To keep ${notOut === 1 ? 'it' : 'them'}, cancel and use Settings > Download the data first.` : '';
+    if((x.last || x.hist || notOut) && !(await AceUI.confirm('Delete spot', `Delete the spot "${x.name}" and its readings?${more}`, 'Delete'))) return;
     eSpots.splice(eSpots.indexOf(x), 1); renderESpots(); }); }
-$('editBtn').onclick = () => { $('eName').value = cur.name; $('eTag').value = cur.tag || ''; $('eType').value = typeOf(cur); $('eRpm').value = cur.rpm || ''; eSpots = cur.spots.map(x => ({ ...x })); renderESpots(); show('edit'); };
+$('editBtn').onclick = () => { if(busy) return; $('eName').value = cur.name; $('eTag').value = cur.tag || ''; $('eType').value = typeOf(cur); $('eRpm').value = cur.rpm || ''; $('eHp').value = cur.hp || ''; eSpots = cur.spots.map(x => ({ ...x })); renderESpots(); show('edit'); };
 $('eAdd').onclick = () => { eSpots.push({ id:uid(), name:'Spot ' + (eSpots.length + 1), last:null, base:null }); renderESpots(); const ins = $('eSpots').querySelectorAll('input'); ins[ins.length - 1].focus(); ins[ins.length - 1].select(); };
 $('editCancel').onclick = () => openCheck(cur, true);
 $('editForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur();
   const tag = $('eTag').value.trim(); if(tagTaken(tag, cur)){ AceUI.toast('That tag is already used at this site.'); return; }
   if(tag) cur.tag = tag; else delete cur.tag;
+  const RG = window.AceRouteGrade, size0 = RG ? RG.sizeKey(cur) : '';
   cur.name = $('eName').value.trim() || cur.name; cur.type = $('eType').value || 'motor'; cur.rpm = Number($('eRpm').value) || null;
+  const hp = hpOf($('eHp').value); if(hp) cur.hp = hp; else delete cur.hp;
+  if(RG && RG.sizeKey(cur) !== size0) RG.machineChanged(cur);   // a new size (HP) or type: its PM route readings are graded again (app/shared/route-grade.js)
+  const keepIds = new Set(eSpots.map(x => x.id)); (cur.spots || []).filter(x => !keepIds.has(x.id)).forEach(x => dropRecordings(cur, x.id));   // deleted spots take their recordings along
   const keep = new Set(eSpots.map(x => x.photoKey).filter(Boolean));
   (cur.spots || []).forEach(x => { if(x.photoKey && !keep.has(x.photoKey)){ delete photoCache[x.photoKey]; Promise.resolve().then(() => S.blobs.del(x.photoKey)).catch(() => {}); } });   // deleted spots take their photo along
   cur.spots = eSpots.map(x => ({ ...x, name:x.name.trim() || 'Spot' })); stashPhotos(cur); save(); openCheck(cur, true); };
 $('delMachine').onclick = async () => { if(!(await AceUI.confirm('Delete machine', `Delete ${cur.name} and all its readings from every tool on this phone?`, 'Delete'))) return;
   (cur.spots || []).forEach(x => { if(x.photoKey) Promise.resolve().then(() => S.blobs.del(x.photoKey)).catch(() => {}); });
-  S.removeMachine(cur.id); renderHome(); };
+  dropRecordings(cur, null); S.removeMachine(cur.id); renderHome(); };
 // photos are shrunk to about 640 px so many fit on the phone
 $('ePhoto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if(!f || ePhotoFor < 0) return;
   const img = new Image(), url = URL.createObjectURL(f);
@@ -1011,11 +1632,11 @@ function machineRead(list){
     hear += ratio >= 1.5 ? ` It shakes ${ratio.toFixed(1)} times more at ${hi.spot} than at ${lo.spot}, so the problem is most likely at or near ${hi.spot}.` : ' The shaking is about the same at every spot, so it is likely the whole machine or its base.';
     const tops = sens.map(x => x.match && x.match[0] && x.match[0].pct >= 50 ? x.match[0].name : '').filter(Boolean);
     if(tops.length >= 2 && tops.every(t => t === tops[0])){ const t = tops[0].toLowerCase();
-      if(/misalign|sheave/.test(t)) why = ty === 'belt_fan' ? 'Both spots show the same strong 2x pattern, which points to sheave misalignment more than one loose foot. Recommendation: check sheave alignment, then the motor base bolts and belt tension.'
-        : ty === 'cc_pump' || ty === 'dd_fan' ? 'Every spot shows the same strong 2x pattern. With no coupling, that points to the base or a bent shaft. Recommendation: tighten the base bolts, check for soft foot, then have the shaft runout checked.'
-        : 'Both sides show the same strong 2x pattern, which points to misalignment between the motor and what it drives, more than one loose foot. Recommendation: check soft foot, then have the shafts laser aligned.';
-      else if(/imbalance|unbalance/.test(t)) why = `Every spot shows imbalance, strongest at ${hi.spot}. Recommendation: start with what turns at ${hi.spot}: clean and inspect it, then have it balanced.`;
-      else if(/loose/.test(t)) why = `Every spot shows looseness, worst at ${hi.spot}. Recommendation: tighten the base and bearing housing bolts there first.`; } }
+      if(/misalign|sheave/.test(t)) why = ty === 'belt_fan' ? 'Both spots show the same strong 2x pattern, which points to the motor base or the sheaves. What Ace will check: the base bolts first, then sheave alignment and belt tension.'
+        : ty === 'cc_pump' || ty === 'dd_fan' ? 'Every spot shows the same strong 2x pattern. With no coupling, that points to the base or a bent shaft. What Ace will check: the base bolts, soft foot, then shaft runout.'
+        : 'Both sides show the same strong 2x pattern, which points to misalignment between the motor and what it drives, more than one loose foot. What Ace will check: soft foot, then laser alignment of the shafts.';
+      else if(/imbalance|unbalance/.test(t)) why = `Every spot shows imbalance, strongest at ${hi.spot}. What Ace will check: what turns at ${hi.spot}, for dirt or damage, then the balance.`;
+      else if(/loose/.test(t)) why = `Every spot shows looseness, worst at ${hi.spot}. What Ace will check: the base and bearing housing bolts there first.`; } }
   else { const mic = list.filter(x => x.r.mode === 'mic' && x.r.change != null); if(mic.length >= 2){ const m = mic.reduce((a, b) => b.r.change > a.r.change ? b : a); hear += ` The biggest change from normal is at ${m.spot} (${m.r.change >= 0 ? '+' : ''}${m.r.change} dB).`; } }
   if(!why) why = worst.ins ? worst.ins.why : '';
   return { lv, worst, hear, why }; }
@@ -1025,17 +1646,21 @@ function showSummary(){
   $('sBox').className = 'result L' + M.lv; $('sWord').textContent = WORD[M.lv]; $('sWhere').textContent = `${cur.name} · ${list.length} spots`;
   const sens = list.filter(x => x.r.mode === 'sensor'); $('sNum').textContent = sens.length ? `highest ${Math.max(...sens.map(x => x.r.overall)).toFixed(3)} in/s` : 'Phone mic';
   $('sScale').innerHTML = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.lv ? 'on' : ''}"></i>`).join('');
-  $('sHear').textContent = M.hear; $('sWhy').textContent = M.why;
+  $('sHear').textContent = M.hear; $('sWhy').textContent = M.lv >= 3 && M.why && M.why.indexOf(SAFE) !== 0 ? SAFE + ' ' + M.why : M.why;
   $('sRows').innerHTML = list.map(x => `<div class="srow"><span class="dot L${x.r.status}"></span><b>${esc(x.spot)}</b><span><span class="lv lv${x.r.status}">${WORD[x.r.status]}</span><br><small>${x.r.mode === 'sensor' ? x.r.overall.toFixed(3) + ' in/s' : 'phone mic'}</small></span></div>`).join('');
-  $('sHelp').hidden = true; last.sum = { M, list };
-  aceButtons(M.lv, { send:'sSend', done:'sDone', call:'sCall', lead:true, sendText:'Send all to Ace', shareText:'Share these readings' }); show('sum'); }
-$('sDone').onclick = renderHome;
-$('sSend').onclick = async () => { const { M, list } = last.sum, when = new Date().toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
+  $('sHelp').hidden = true; last.sum = { M, list }; whoRow('sWhoRow', 'sWhoIn', false); $('sNote').innerHTML = sendTo();
+  aceButtons(M.lv, { send:'sSend', done:'sDone', call:'sCall', lead:true, sendText:'Send all to Ace', shareText:'Share these readings' });
+  show('sum'); }
+$('sDone').onclick = () => { const sm = last && last.sum;
+  if(sm && !sm.asked){ sm.asked = true; if(askUnsent(sm.M.lv, sm.list.every(x => x.sent), () => $('sSend').click())) return; }
+  renderHome(); };
+$('sSend').onclick = async () => { if(needName('sWhoIn')) return; $('sWhoRow').hidden = true; copyMail();
+  const { M, list } = last.sum; list.forEach(signWho); markSent(list); const when = new Date().toLocaleString('en-US') + (D.who ? ` · ${D.who}` : '');
   const subject = `Vibration check: ${cur.name}, ${list.length} spots · ${WORD[M.lv]}`;
   const text = `${cur.name}: ${WORD[M.lv]} (${M.lv} of 5), ${list.length} spots. ${when}\n${M.hear} ${M.why}\n` + list.map(x => `- ${x.spot}: ${WORD[x.r.status]}` + (x.r.mode === 'sensor' ? `, ${x.r.overall.toFixed(3)} in/s` : ', phone mic') + (x.ins ? `. ${x.ins.hear}` : '')).join('\n');
   const files = list.flatMap(x => [x.png, x.file]).filter(Boolean), data = { title:subject, text:text + `\nPlease send to ${D.mail}.`, files };
   try{ if(navigator.canShare){ const ok = navigator.canShare(data) ? data : navigator.canShare({ ...data, files:files.filter(f => f.type !== 'image/png') }) ? { ...data, files:files.filter(f => f.type !== 'image/png') } : null;
-    if(ok){ await navigator.share(ok); $('sSend').textContent = M.lv <= 2 ? 'Share again' : 'Send again'; return; } } }
+    if(ok){ await navigator.share(ok); $('sHelp').hidden = false; $('sHelp').innerHTML = `If the email didn't go out, tap the button again. It goes to <b>${esc(D.mail)}</b>.`; return; } } }
   catch(e){ if(e.name === 'AbortError') return; }
   $('sHelp').hidden = false; $('sHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}">open email</a>, and attach each spot's picture and recording.`; };
 
@@ -1076,30 +1701,48 @@ $('oBack').onclick = renderHome;
 // ---------- sites ----------
 const b64e = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
-function siteLink(st){ const j = { v:1, id:st.id, name:st.name, mail:D.mail, machines:st.machines.map(m => ({ id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, spots:m.spots.map(x => ({ id:x.id, name:x.name })) })) };
+function siteLink(st){ const j = { v:1, id:st.id, name:st.name, mail:D.mail, machines:st.machines.map(m => ({ id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, ...(hpOf(m.hp) ? { hp:hpOf(m.hp) } : {}), ...(m.tag ? { tag:String(m.tag) } : {}),
+    spots:(Array.isArray(m.spots) ? m.spots : []).map(x => ({ id:x.id, name:x.name, ...(DIR_WORD[x.dir] ? { dir:x.dir } : {}), ...(MOUNT_WORD[x.mount] ? { mount:x.mount } : {}) })) })) };
   return location.origin + location.pathname + '#site=' + b64e(JSON.stringify(j)); }
 // Opening a site's link adds only that site (or updates it). On a phone with nothing saved yet, it is the only site.
 // A #site= link adds the site, its machines and spots. It never renames what is already on this phone,
 // and it changes where readings are sent only after the person says yes.
-function importSite(){ const mm = location.hash.match(/site=([\w-]+)/); if(!mm) return;
-  let askMail = '';
-  try{ const j = JSON.parse(b64d(mm[1])); if(!j || typeof j !== 'object' || !j.id || !Array.isArray(j.machines)) return;
+// It runs when the page opens and again when a link is opened on a page that is already open (hashchange), and says what it added.
+function importSite(){ if(!/(^#|&)site=/.test(location.hash)) return null;
+  const mm = location.hash.match(/(?:^#|&)site=([\w-]+)/);
+  let askMail = '', added = null;
+  try{ const j = mm ? JSON.parse(b64d(mm[1])) : null; if(!j || typeof j !== 'object' || !j.id || !Array.isArray(j.machines)) throw new Error('not a site link');
     const txt = (v, d) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : d, id = v => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 60) : '';
-    const d = S.get(); let st = S.site(id(j.id));
+    if(!id(j.id)) throw new Error('not a site link');
+    const d = S.get(); let st = S.site(id(j.id)), nm = 0, ns = 0;
     if(!st){ if(d.sites.length === 1 && d.sites[0].id === 'main' && !d.sites[0].machines.length && !d.sites[0].name) d.sites = [];
       st = { id:id(j.id), name:txt(j.name, 'Site'), machines:[] }; d.sites.push(st); }
-    j.machines.filter(jm => jm && typeof jm === 'object' && id(jm.id)).forEach(jm => { let m = st.machines.find(x => x.id === id(jm.id));
-      if(!m){ m = { id:id(jm.id), name:txt(jm.name, 'Machine'), type:TYPES.some(t => t[0] === jm.type) ? jm.type : 'motor', rpm:Number(jm.rpm) > 0 ? Number(jm.rpm) : null, spots:[], log:[], created:Date.now() }; st.machines.push(m); }
+    j.machines.filter(jm => jm && typeof jm === 'object' && id(jm.id)).forEach(jm => { let m = st.machines.find(x => x.id === id(jm.id)); nm++;
+      if(!m){ m = { id:id(jm.id), name:txt(jm.name, 'Machine'), type:typeof jm.type === 'string' && /^[a-z_]{1,24}$/.test(jm.type) ? jm.type : 'motor', rpm:Number(jm.rpm) > 0 ? Number(jm.rpm) : null, spots:[], log:[], created:Date.now() }; st.machines.push(m); }
+      // Size (HP) sets the limits, so it comes along; a machine already here keeps its own size and tag, and only fills in a missing one.
+      const hp = hpOf(jm.hp), tg = txt(jm.tag, '').slice(0, 40);
+      if(hp && !hpOf(m.hp)){ m.hp = hp; if(window.AceRouteGrade) window.AceRouteGrade.machineChanged(m); }
+      if(tg && !m.tag && !st.machines.some(x => x !== m && String(x.tag || '').toLowerCase() === tg.toLowerCase())) m.tag = tg;
       if(!Array.isArray(m.spots)) m.spots = [];
-      (Array.isArray(jm.spots) ? jm.spots : []).filter(js => js && typeof js === 'object' && id(js.id)).forEach(js => { if(!m.spots.some(y => y.id === id(js.id))) m.spots.push({ id:id(js.id), name:txt(js.name, 'Spot'), last:null, base:null }); });
+      const js0 = (Array.isArray(jm.spots) ? jm.spots : []).filter(js => js && typeof js === 'object' && id(js.id)); ns += js0.length || 1;
+      js0.forEach(js => { if(!m.spots.some(y => y.id === id(js.id))) m.spots.push({ id:id(js.id), name:txt(js.name, 'Spot'), last:null, base:null,
+        ...(DIR_WORD[js.dir] ? { dir:js.dir } : {}), ...(MOUNT_WORD[js.mount] ? { mount:js.mount } : {}) }); });
       if(!m.spots.length) m.spots.push({ id:'main', name:'Motor', last:null, base:null }); });
     const mail = txt(j.mail, '');
     if(mail && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail) && mail.toLowerCase() !== String(D.mail).toLowerCase()) askMail = mail;
-    useSite(st.id); save(); }
-  catch(e){ console.warn(e); }
+    useSite(st.id); save(); added = { name:st.name, machines:nm, spots:ns }; }
+  catch(e){ console.warn(e); added = null; }
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  if(window.AceUI) AceUI.toast(added ? `Added ${added.name}: ${added.machines} machine${added.machines === 1 ? '' : 's'}, ${added.spots} spot${added.spots === 1 ? '' : 's'}`
+    : "That site link couldn't be read. Ask for a new link.", 5000);
   if(askMail && window.AceUI) setTimeout(async () => {
-    if(await AceUI.confirm('Send readings to ' + askMail + '?', 'The link you opened suggests sending readings to ' + askMail + '. Right now they go to ' + D.mail + '. Only say yes if you know this address.', 'Use this address')){ D.mail = askMail; save(); AceUI.toast('Readings now go to ' + askMail); } }, 50); }
+    if(await AceUI.confirm('Send readings to ' + askMail + '?', 'The link you opened suggests sending readings to ' + askMail + '. Right now they go to ' + D.mail + '. Only say yes if you know this address.', 'Use this address')){ D.mail = askMail; save(); AceUI.toast('Readings now go to ' + askMail); } }, 50);
+  return added || { error:true }; }
+// A link opened on a page that is already open: add the site now (after a reading in progress is saved), then show Home.
+function importLater(){ if(!/(^#|&)site=/.test(location.hash)) return;
+  if(busy){ setTimeout(importLater, 500); return; }
+  const r = importSite(); if(r && !r.error){ stopReading(); cur = null; renderHome(); } }
+window.addEventListener('hashchange', importLater);
 // Sites are added, renamed and removed on Home (one place for every tool). This page keeps one thing: a share link
 // that sets up the current site's machines and spots on another phone.
 async function shareSite(){ let st = S.currentSite();
@@ -1118,14 +1761,14 @@ $('openPick').onchange = async e => { const f = e.target.files[0]; e.target.valu
     cur = { id:'review', name:m.machine || f.name.replace(/\.wav$/i, ''), type:m.type || 'motor', rpm:m.rpm || null, spots:[] };
     spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null, hist:Array.isArray(m.hist) ? m.hist : null };
     const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG; D.probe = !!m.probe;
-    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; D.probe = keep.probe; }
+    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '', ungraded:m.ungraded || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; D.probe = keep.probe; }
     if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }
   catch(err){ $('openErr').hidden = false; $('openErr').textContent = "That file couldn't be read. Open a WAV recording sent from this page."; } };
 
-$('setBtn').onclick = () => { $('siteHelp').hidden = true; $('sFs').value = String(D.fsG); $('sMailShow').textContent = D.mail; $('sWho').value = D.who;
+$('setBtn').onclick = () => { $('siteHelp').hidden = true; $('sMailShow').textContent = D.mail; $('sWho').value = D.who;
   $('siteShareName').textContent = S.siteLabel(S.currentSite()); show('set'); };
 $('setCancel').onclick = renderHome;
-$('setForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur(); D.fsG = Number($('sFs').value) || 115.6; D.who = $('sWho').value.trim(); save(); renderHome(); };
+$('setForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur(); D.who = $('sWho').value.trim(); save(); renderHome(); };
 
 // Keyboard open: compact the page and keep the field you're typing in, and the buttons under it, in view.
 const isField = el => el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.type !== 'file';
@@ -1139,15 +1782,17 @@ document.addEventListener('focusout', () => setTimeout(() => { if(!isField(docum
 if(window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(keepInView, 50));
 // The shell's site switcher changes the current site; this page redraws itself instead of reloading.
 window.__aceHandlesSite = true;
-window.addEventListener('ace:site', () => { round = { mid:null, res:{} }; renderHome(); });
+window.addEventListener('ace:site', () => { stopReading(); round = { mid:null, res:{} }; renderHome(); });
 // Another tab changed the store: point at the fresh records, and redraw lists.
 S.on((d, src) => { if(src !== 'remote') return;
   if(cur && cur.id !== 'review'){ const m = S.machine(cur.id); if(m){ ensureSpots(m); const sid = spot && spot.id; cur = m; spot = m.spots.find(x => x.id === sid) || m.spots[0]; }
-    else if(!$('check').hidden || !$('edit').hidden){ cur = null; renderHome(); if(window.AceUI) AceUI.toast('That machine was deleted.'); return; } }   // deleted in another tab
+    else if(!$('check').hidden || !$('edit').hidden){ stopReading(); cur = null; renderHome(); if(window.AceUI) AceUI.toast('That machine was deleted.'); return; } }   // deleted in another tab
   if(!$('home').hidden) renderHome(); else if(!$('ovr').hidden) renderOverview(); });
 importSite();
 // Move any spot photo still kept in the record (older saves) into the file store.
 if(S.sites().map(st => st.machines.map(stashPhotos).some(Boolean)).some(Boolean)) save();
+// PM route readings graded on an older HP or type (changed where they couldn't be graded) are graded again before the list shows.
+try { if(window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch(e) { /* never stops the page */ }
 { // ?m=MACHINE_ID opens straight on that machine's check (from the hub, machine page, site map or a QR code)
   const qm = new URLSearchParams(location.search).get('m'), f = qm ? S.find(qm) : null;
   if(f && f.machine){ if(f.site.id !== S.currentSite().id) S.setCurrentSite(f.site.id); openCheck(f.machine); }

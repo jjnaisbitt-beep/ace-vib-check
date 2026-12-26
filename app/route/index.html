@@ -15,6 +15,8 @@
   .rt-top .btn { min-height: var(--tap, 48px); padding: 0 14px; flex: none; }
   .rt-machine h2 { margin: 0; font-size: 1.45rem; }
   .rt-meta { color: var(--muted); font-size: .92rem; margin-top: 2px; }
+  .rt-mrow { flex-wrap: nowrap; align-items: flex-start; }
+  .rt-mrow .btn { flex: none; }
   .rt-last { font-size: .88rem; color: var(--muted); margin-top: 6px; }
   .crit { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 999px; border: 2px solid var(--accent-ink); color: var(--accent-ink); font-weight: 800; font-size: .8rem; flex: none; }
   .crit.c-B { border-color: var(--ink-2); color: var(--ink-2); } .crit.c-C { border-color: var(--control-line); color: var(--muted); }
@@ -22,7 +24,9 @@
   .rt-due.late { color: var(--watch-ink); }
   .rt-cond { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border-left: 4px solid var(--lv3); font-size: .92rem; font-weight: 600; }
   .rt-cond .hint { font-weight: 400; margin: 2px 0 0; }
-  .rt-warn { color: var(--watch-ink); font-weight: 600; }
+  /* Warnings are banners: bold, 16 px or more, never small grey text. */
+  .rt-warn { display: block; color: var(--ink); font-weight: 800; font-size: 1.05rem; line-height: 1.35; margin: 8px 0; }
+  #routeMain .notice { font-size: 1rem; font-weight: 700; }
   .rt-ace h2 { margin-top: 0; }
   .rt-status { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 6px; }
   .rt-status button { min-height: 64px; padding: 4px 2px; border-radius: 14px; border: 2px solid var(--control-line); background: var(--surface); color: var(--ink); font: 800 .95rem/1.15 var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -33,12 +37,36 @@
   .st { display: inline-block; padding: 3px 10px; border-radius: 999px; font: 800 .72rem/1.4 var(--font); letter-spacing: .04em; color: #fff; background: var(--line-2); white-space: nowrap; }
   .st.s-OK { background: var(--ok); } .st.s-WATCH { background: var(--watch); color: #2b1d00; } .st.s-ALERT { background: var(--alert); } .st.s-NC { background: var(--nc); }
   .st.s-todo { background: transparent; color: var(--muted); border: 1px solid var(--control-line); }
-  .rt-hint { color: var(--watch-ink); font-weight: 600; font-size: .9rem; margin: 4px 0 8px; }
+  .rt-hint { color: var(--ink); font-weight: 800; font-size: 1rem; margin: 4px 0 8px; padding: 10px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--watch) 18%, var(--surface)); border: 1px solid color-mix(in srgb, var(--watch) 50%, var(--line)); }
+  .rt-sthead { margin-top: 14px; } .rt-sthead small { font-weight: 500; color: var(--muted); }
+  .rt-status { margin-top: 6px !important; }
+  .flabel { display: block; font-weight: 700; margin-bottom: 6px; }
+  .rt-pf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rt-pf button { min-height: 52px; border-radius: 12px; border: 2px solid var(--control-line); background: var(--surface); color: var(--ink); font: 800 1rem var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rt-pf .pf-pass[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .rt-pf .pf-fail[aria-pressed="true"] { background: var(--watch); border-color: var(--watch); color: #2b1d00; }
+  .rt-gw { font-weight: 700; }
+  .rt-key { font-size: .85rem; }
+  .rt-side:empty { display: none; } .rt-side { margin: 6px 0; font-size: 1rem; }
+  .rt-meter { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px 0; margin: 0 0 14px; }
+  .rt-meter label small { font-weight: 500; color: var(--muted); }
+  .rt-chips .chip { min-height: 48px; min-width: 52px; }
+  .rt-chips .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
   .rt-readings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
   @media (max-width: 360px) { .rt-readings { grid-template-columns: 1fr; } }
   .rt-readings .field { margin-bottom: 10px; }
   .rt-readings label small { font-weight: 500; color: var(--muted); }
   .up { color: var(--alert-ink); font-weight: 800; } .down { color: var(--ok-ink); font-weight: 800; }
+  /* Spots on a machine: big chips for gloved thumbs; the picked one is what Record 10 s and the meter box apply to. */
+  .rt-spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+  .rt-spot { min-height: 64px; padding: 6px 10px; border-radius: 14px; border: 2px solid var(--control-line); background: var(--surface); color: var(--ink); text-align: left;
+    font: 700 1rem/1.2 var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .rt-spot b, .rt-spot small { display: block; overflow-wrap: anywhere; } .rt-spot small { font-weight: 500; color: var(--muted); margin-top: 2px; }
+  .rt-spot[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); } .rt-spot[aria-pressed="true"] small { color: var(--surface); }
+  /* Bright screen for outdoors: the light colours whatever the phone's dark mode says. */
+  html.rt-bright { color-scheme: light; --bg: #F3F3F4; --surface: #FFFFFF; --surface-2: #F7F7F8; --ink: #17181A; --ink-2: #45474B; --muted: #5F6166;
+    --line: #E1E2E5; --line-2: #CDCFD3; --control-line: #858890; --focus: #1A73E8; --ace-red: #BF1E2E; --lv5: #BF1E2E; --alert: #BF1E2E;
+    --accent-ink: #BF1E2E; --ok-ink: #2E7D32; --watch-ink: #8A5A00; --alert-ink: #BF1E2E; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06); }
   .rt-vib { border: 1px dashed var(--control-line); border-radius: var(--radius-sm); padding: 12px; margin: 6px 0 14px; }
   .rt-vib .big { font-size: 1.5rem; font-weight: 800; }
   .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -49,6 +77,8 @@
   .rt-bar { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 40; display: grid; grid-template-columns: 1fr 2fr; gap: 10px;
     padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--line); }
   .rt-bar .btn { min-height: 56px; font-size: 1.05rem; }
+  .rt-bar.has-rec { grid-template-columns: 1fr 1.3fr 1.7fr; }
+  .rt-bar .rt-rec { border: 2px solid var(--ace-red); color: var(--ace-red); font-weight: 800; }
   body.rt-walking .ace-main { padding-bottom: 96px; }
   /* On the walk the Back / Next bar gets the bottom of the screen: no app nav one slip below Next machine. */
   @media (max-width: 899px) {
@@ -61,6 +91,9 @@
   .counts div { border-radius: 12px; padding: 10px 2px; color: #fff; font-weight: 700; font-size: .78rem; }
   .counts b { display: block; font-size: 1.6rem; line-height: 1.1; }
   .c-OK { background: var(--ok); } .c-WATCH { background: var(--watch); color: #2b1d00 !important; } .c-ALERT { background: var(--alert); } .c-NC { background: var(--nc); }
+  /* Review: the report's five words plus Not checked, in two rows of three */
+  .counts5 { grid-template-columns: repeat(3, 1fr); }
+  .c-L5 { background: #BF1E2E; } .c-L4 { background: #E65100; } .c-L3 { background: #E8A100; color: #2b1d00 !important; } .c-L2 { background: #7CB342; color: #1b2a00 !important; } .c-L1 { background: #2E7D32; } .c-L0 { background: var(--nc); }
   .mini { display: inline-flex; gap: 4px; flex: none; }
   .mini span { min-width: 24px; height: 24px; border-radius: 12px; font: 800 .75rem/24px var(--font); text-align: center; color: #fff; padding: 0 6px; }
   .order-btn { min-width: 48px; }
@@ -80,6 +113,8 @@
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="route" data-title="PM route"></script>
 <script src="vib.js"></script>
+<script src="../shared/vib-live.js"></script>
+<script src="../shared/route-grade.js"></script>
 <script src="route-crypto.js"></script>
 <script src="route.js"></script>
 </body></html>

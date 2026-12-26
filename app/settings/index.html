@@ -43,9 +43,24 @@
       <label class="tog" for="withPhotos"><input type="checkbox" id="withPhotos"> Include photos and map pictures</label>
       <p class="hint" style="margin:0" id="photoHint" aria-live="polite">Without this, site map pictures and photos stay on this phone only.</p>
       <button class="btn btn-block" type="button" id="exportBtn">Download a backup</button>
+      <p class="hint" style="margin:0" id="bkRec">Backups keep readings and pictures, not the vibration recordings. Use Download the data to keep the recordings.</p>
       <label class="btn btn-block file-btn" for="importFile" style="margin:0">Restore from a backup file<input id="importFile" type="file" accept="application/json,.json"></label>
       <button class="btn btn-block" type="button" id="csvBtn">Download a spreadsheet of every machine</button>
       <p class="hint" style="margin:0">The spreadsheet opens in Excel or Google Sheets: condition, last checks, criticality, running cost and latest readings for each machine.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="vdH" id="vibdata">
+    <h2 id="vdH">Vibration data</h2>
+    <p class="meta" id="vdMeta">Each reading's recording, spectra and details (the limits behind its level, how the sensor was connected, any meter reading taken beside it), in one ZIP file, readable in Excel, Python or vibration software that reads WAV or CSV.</p>
+    <p class="hint" style="margin:0 0 4px" id="dataHint"></p>
+    <div class="stack">
+      <label class="tog" for="dataWave"><input type="checkbox" id="dataWave"> Also include the waveform as a spreadsheet file (large)</label>
+      <p class="hint" style="margin:0" id="dataSize" aria-live="polite">The recording (WAV) always holds the whole waveform.</p>
+      <button class="btn btn-block" type="button" id="dataBtn">Download the data</button>
+      <p class="hint" style="margin:0" id="keepSay" aria-live="polite">Recordings stay on this device until you download the data and choose to clear them.</p>
+      <p class="due" style="margin:0" id="keepFull" role="status" hidden></p>
+      <button class="btn btn-block" type="button" id="keepClear" hidden>Clear exported recordings</button>
     </div>
   </section>
 
@@ -84,6 +99,9 @@
 <script src="../shared/store.js"></script>
 <script src="../shared/shell.js" data-page="settings" data-title="Settings" data-nosite></script>
 <script src="site-csv.js"></script>
+<script src="../route/vib.js"></script>
+<script src="../shared/vib-data.js"></script>
+<script src="../shared/route-grade.js"></script>
 <script>
 (function () {
   'use strict';
@@ -97,7 +115,8 @@
     const demo = S.site('demo-valley-foods');
     $('demoLink').textContent = demo ? 'Open or remove the sample plant' : 'Load sample data';
     $('demoMeta').textContent = demo ? 'The made up sample plant is on this phone, next to your own sites. Remove it any time.' : 'Load a made up plant with machines, readings and a route to see how everything fits together.';
-    $('bkMeta').textContent = `This phone holds ${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}. Everything lives on this phone only, so save a backup now and then, and before you switch phones.` + (t ? ` Last backup ${S.ago(t)}.` : '');
+    $('bkMeta').textContent = `This phone holds ${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}. A backup holds machines, readings and history (not the vibration recordings). Everything lives on this phone only, so save a backup now and then, and before you switch phones.` + (t ? ` Last backup ${S.ago(t)}.` : '');
+    paintData();
   }
 
   $('youForm').onsubmit = e => {
@@ -196,6 +215,108 @@
     if (d.settings != null && !isObj(d.settings)) delete d.settings;
     return obj;
   }
+  // ---------- vibration data (AceVibData): every reading and its recording, as one ZIP ----------
+  const VD = () => window.AceVibData && window.AceVib ? window.AceVibData : null, plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  const dataCount = sites => VD() ? VD().count(sites, { label: S.siteLabel }) : { readings: 0, recordings: 0 };
+  const dataSay = c => `${plural(c.readings, 'reading', 'readings')}, ${c.recordings ? plural(c.recordings, 'recording', 'recordings') : 'no recordings'}`;
+  function paintData() {
+    if (!VD()) { $('dataHint').textContent = 'The data tool did not load. Open the app once with a signal, then try again.'; $('dataSize').textContent = ''; return; }
+    const here = dataCount([S.currentSite()]), all = dataCount(S.sites()), many = S.sites().length > 1;
+    $('dataHint').textContent = !all.readings ? 'No vibration readings on this device yet. Once you check a machine, its readings and recordings can be downloaded here as one ZIP file.'
+      : (many ? `This site: ${dataSay(here)}. All sites: ${dataSay(all)}.` : `On this device: ${dataSay(all)}.`)
+        + (all.recordings ? '' : ' No recordings yet: readings taken before recordings were kept have their numbers only.');
+    paintSize(); paintKeep();
+  }
+  // The expected size, from the stored recordings' sizes (nothing is decoded). The WAV always holds the whole waveform.
+  let sizeGen = 0;
+  async function paintSize() {
+    const el = $('dataSize'), wave = $('dataWave').checked, gen = ++sizeGen, list = VD() ? VD().collect(S.sites(), { label: S.siteLabel }) : [];
+    const base = wave ? 'Adds waveform.csv to each reading, about 9 MB for a 10 second reading. ' : 'The recording (WAV) always holds the whole waveform. ';
+    if (!list.some(r => r.wav)) { el.textContent = base; return; }
+    let e = null; try { e = await VD().estimate(list, k => S.blobs.get(k)); } catch (er) { e = null; }
+    if (gen !== sizeGen) return;
+    el.textContent = base + (e && e.recordings ? `About ${mb(wave ? e.withWaveform : e.bytes)} for ${S.sites().length > 1 ? 'all sites' : 'everything on this device'}${wave ? '' : `, or about ${mb(e.withWaveform)} with the waveform spreadsheet`}.` : '');
+  }
+  $('dataWave').addEventListener('change', paintSize);
+  async function buildData(sites, label) {
+    const wave = $('dataWave').checked;
+    const sh = UI.sheet('Download the data', '<p id="dSay" aria-live="polite">Getting the data ready...</p><div class="stack" id="dGo"></div>'), say = sh.querySelector('#dSay');
+    // Readings graded on old limits (HP or type changed where nothing graded them again) are graded again first.
+    try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* the download still goes */ }
+    const list = VD().collect(sites, { label: S.siteLabel });
+    let z;
+    try { z = await VD().build(list, k => S.blobs.get(k), { waveformCsv: wave, onStep: (i, n) => { say.textContent = `Getting the data ready: reading ${i} of ${n}...`; } }); }
+    catch (er) { say.textContent = 'Could not build the data file: ' + (er && er.message || 'unknown error') + '. Try one site at a time.'; return; }
+    if (!sh.isConnected) return;
+    const name = VD().fileName(label);
+    say.innerHTML = `<b>${esc(dataSay(z))}, ${esc(mb(z.size))}.</b> ` + (z.recordings ? `For each recording: the raw WAV, its spectrum as a spreadsheet${wave ? ', its waveform as a spreadsheet' : ''} and its details. A list of every reading and a README are at the top.` : 'No recordings yet, so the file holds the list of readings only.')
+      + (z.missing ? ` ${plural(z.missing, 'recording was', 'recordings were')} not found on this device; ${z.missing === 1 ? 'its reading is' : 'their readings are'} in the list without it.` : '')
+      + (z.cleared ? ` ${plural(z.cleared, 'recording was', 'recordings were')} exported earlier and cleared from this device; ${z.cleared === 1 ? 'its reading is' : 'their readings are'} in the list, marked so.` : '');
+    const go = sh.querySelector('#dGo'); go.innerHTML = `<button class="btn btn-primary btn-block" type="button" id="dSave">Save the file</button><p class="hint" style="margin:0" id="dName">${esc(name)}</p>`;
+    go.querySelector('#dSave').onclick = () => {
+      if (VD().save(z.blob, name) !== 'saved') { say.setAttribute('role', 'alert'); say.textContent = VD().REFUSED; return; }
+      afterSave(sh, say, go, z, name);
+    };
+    go.querySelector('#dSave').focus();
+  }
+  // Keep until exported: a saved file notes its recordings as exported, then asks before anything is cleared.
+  // A started download doesn't prove the file landed, so the question asks, and Keep them is the first choice.
+  function afterSave(sh, say, go, z, name) {
+    const keys = VD().markExported(z.keys, Date.now());
+    const told = VD().framed() ? 'Data sent to your downloads. ' + VD().NOTHING : 'Data sent to your downloads';
+    paintKeep();
+    if (!keys.length) { UI.close(); UI.toast(told, VD().framed() ? 8000 : undefined); return; }
+    say.removeAttribute('role'); say.innerHTML = `<b>${esc(told)}</b> <span class="hint">${esc(name)}</span>`;
+    VD().offerClear(go, keys, S, UI, { onDone: (how, r) => {
+      if (sh.isConnected) UI.close();
+      UI.toast(how === 'cleared' ? VD().clearedSay(r) : 'Recordings kept. You can clear them later here, under Vibration data.');
+      paintData();
+    } });
+  }
+  // Recordings on this device, how many have not gone out in a saved data file, and the button to clear the ones that have.
+  let keepGen = 0;
+  async function paintKeep() {
+    if (!VD()) return;
+    const gen = ++keepGen;
+    let st = null; try { st = await VD().keepStatus(S); } catch (er) { st = null; }
+    if (gen !== keepGen || !st || !window.document) return;   // a newer paint is on its way, or the page has gone
+    const cl = dataCount(S.sites()).cleared;
+    $('keepSay').textContent = (st.count ? `Recordings on this device: ${st.count} (${mb(st.bytes)}). ` + (st.notExported ? `Not yet exported: ${st.notExported} (${mb(st.notExportedBytes)}). ` : 'All of them are in a saved data file. ')
+      : 'No recordings on this device. ') + 'Recordings stay until you download the data and choose to clear them.'
+      + (cl ? ` ${plural(cl, 'recording was', 'recordings were')} exported and cleared earlier; ${cl === 1 ? 'its reading stays' : 'their readings stay'}.` : '');
+    const n = st.exported.length, b = $('keepClear');
+    b.hidden = !n; b.textContent = n ? `Clear ${VD().recWord(n)} already exported (${mb(st.exportedBytes)})` : 'Clear exported recordings';
+    b.dataset.n = String(n);
+  }
+  $('keepClear').onclick = async () => {
+    if (!VD()) return;
+    let st = null; try { st = await VD().keepStatus(S); } catch (er) { st = null; }
+    const keys = st ? st.exported : [];
+    if (!keys.length) { UI.toast('No exported recordings to clear'); paintKeep(); return; }
+    const n = keys.length;
+    if (!await UI.confirm(`Clear ${VD().recWord(n)}?`, `These went out in a saved data file (${mb(st.exportedBytes)}). The readings, grades and charts history stay; only the sound files go. ${VD().REPORT_FIRST || ''}`.trim(), 'Clear')) return;
+    if (!await UI.confirm('Are you sure?', VD().CLEAR_SURE, 'Yes, clear ' + (n === 1 ? 'it' : 'them'))) return;
+    const r = await VD().clear(keys, S);
+    UI.toast(VD().clearedSay(r)); paintData();
+  };
+  // Over about 80% of the space this browser gives the app: say what to do.
+  function paintFull() {
+    try {
+      if (!navigator.storage || !navigator.storage.estimate) return;
+      Promise.resolve(navigator.storage.estimate()).then(e => { const full = !!(e && e.quota > 0 && e.usage / e.quota > 0.8), el = $('keepFull'); el.hidden = !full; el.textContent = full && VD() ? VD().STORAGE_FULL : ''; }).catch(() => {});
+    } catch (er) {}
+  }
+  $('dataBtn').onclick = () => {
+    if (!VD()) { UI.toast('The data tool did not load. Open the app once with a signal, then try again.'); return; }
+    const cur = S.currentSite(), here = dataCount([cur]), all = dataCount(S.sites());
+    if (!all.readings) { UI.toast('No vibration readings on this device yet'); return; }
+    if (S.sites().length < 2) return buildData(S.sites(), S.siteLabel(cur));
+    const sh = UI.sheet('Download the data', `<p>Which readings?</p><div class="stack"><button class="btn btn-block" type="button" id="dHere"${here.readings ? '' : ' disabled'}>This site, ${esc(S.siteLabel(cur))}: ${esc(dataSay(here))}</button>
+      <button class="btn btn-block" type="button" id="dAll">All sites: ${esc(dataSay(all))}</button></div>`);
+    sh.querySelector('#dHere').onclick = () => buildData([cur], S.siteLabel(cur));
+    sh.querySelector('#dAll').onclick = () => buildData(S.sites(), 'all sites');
+  };
+
   function readFile(file) {
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
   }
@@ -300,6 +421,6 @@
   if (/android/i.test(navigator.userAgent)) document.querySelector('[data-os="android"]').click();
 
   window.AceSettings = { fill, eraseAll, blobKeys, collectFiles, restoreFiles };
-  fill(); showUsage();
+  fill(); showUsage(); paintFull();
 })();
 </script></body></html>

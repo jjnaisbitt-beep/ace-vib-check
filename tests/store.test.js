@@ -260,13 +260,14 @@ test('condition: worst of each tool\'s latest reading; a newer reading on the sa
   const now = Date.now();
   S.log(m.id, { t: now - 3 * DAY, tool: 'vib', level: 5, text: 'old bad vib' });
   S.log(m.id, { t: now - 1 * DAY, tool: 'vib', level: 1, text: 'fixed' });
-  S.log(m.id, { t: now - 2 * DAY, tool: 'route', status: 'WATCH', text: 'route watch' });
+  // (Round 4: a route reading older than the newest vibration check no longer counts, so this walk is after the check.)
+  S.log(m.id, { t: now - DAY / 2, tool: 'route', status: 'WATCH', text: 'route watch' });
   const c = S.condition(m);
   assert.equal(c.n, 3);
   assert.equal(c.label, 'WATCH IT');
   assert.equal(c.tool, 'route');
   assert.equal(c.text, 'route watch');
-  assert.equal(c.t, now - 2 * DAY);
+  assert.equal(c.t, now - DAY / 2);
   // a later NC on the route does not clear the route WATCH
   S.log(m.id, { t: now, tool: 'route', status: 'NC' });
   assert.equal(S.condition(m).n, 3);

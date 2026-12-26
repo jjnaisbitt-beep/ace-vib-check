@@ -169,3 +169,11 @@
 @media (min-width: 600px) and (max-width: 719px) { .sm-tiles { grid-template-columns: repeat(3, 1fr); } }
 .sm-fab { font-size: min(.75rem, 15px); }
 .sm-page .sm-chips { padding-right: 10px; margin-right: -10px; }
+/* the map buttons are a row under the drawing on every screen */
+.sm-fabs { top: auto; left: 0; right: 0; bottom: calc(var(--sm-peek, 150px) + 10px); flex-direction: row; justify-content: center; pointer-events: none; } .sm-fab { pointer-events: auto; }
+@media (min-width: 900px) { .sm-fabs { bottom: 14px; } }
+/* a phone on its side: the overview stands beside the map, as on a wide screen (DESKTOP in sitemap.js) */
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 540px) and (orientation: landscape) {
+  .ace-app.sm-page .sm-stage { right: 320px; } .ace-app.sm-page .sm-panel, .ace-app.sm-page .sm-panel[data-state] { left: auto; right: 0; top: calc(var(--header-h) + env(safe-area-inset-top)); width: 320px; height: auto; border-radius: 0; box-shadow: none; border-left: 1px solid var(--line); }
+  .ace-app.sm-page .sm-handle { display: none; } .ace-app.sm-page .sm-panel-body { padding-top: 12px; } .ace-app.sm-page .sm-fabs { bottom: 10px; } .ace-app.sm-page .sm-credit { bottom: 8px; margin-bottom: 0; } .ace-app.sm-page .sm-tiles { grid-template-columns: repeat(3, 1fr); }
+}

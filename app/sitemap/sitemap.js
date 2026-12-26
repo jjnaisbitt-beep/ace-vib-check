@@ -23,7 +23,7 @@
   const SHORT = ['Not checked', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
   const TYPE_LABEL = { motor: 'Motor', cc_pump: 'Close-coupled pump', frame_pump: 'Frame-mounted pump', vert_pump: 'Vertical pump motor',
     dd_fan: 'Direct-drive fan', belt_fan: 'Belt-driven fan or blower', gear: 'Gearbox drive', comp: 'Air compressor' };
-  const DESKTOP = () => window.matchMedia && window.matchMedia('(min-width: 900px)').matches;
+  const DESKTOP = () => window.matchMedia && window.matchMedia('(min-width: 900px), (min-width: 600px) and (max-height: 540px) and (orientation: landscape)').matches;   // the overview stands beside the map (sitemap.css)
 
   const st = {
     site: null, filter: null, edit: false, placing: null, sel: null, panel: 'peek',
@@ -351,7 +351,7 @@
   // "Show all pins" fits the drawing between them, so no button ever covers a machine there.
   function insets() {
     const s = $('stage').getBoundingClientRect(), t = $('top').getBoundingClientRect(), f = $('fabs').getBoundingClientRect(), row = f.width > f.height;
-    return { top: t.height > 20 ? t.height : 0, right: f.width && !row ? s.right - f.left : 0, bottom: Math.max(f.width && row ? s.bottom - f.top : 0, DESKTOP() ? 0 : st.panel === 'peek' ? peek() : 0) };
+    return { top: t.height > 20 ? t.height : 0, right: f.width && !row ? s.right - f.left : 0, bottom: (DESKTOP() ? 0 : parseFloat(document.body.style.getPropertyValue('--sm-peek')) || 150) + (f.width && row ? f.height + 18 : 0) };   // from the numbers, not the screen: the panel may still be moving
   }
   function limits() { const f = st.fit ? st.fit.s : 1; return { min: f * 0.5, max: Math.max(f * 14, 3) }; }
   function applyView() {

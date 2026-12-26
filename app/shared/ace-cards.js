@@ -121,13 +121,14 @@
   // counts: { 5, 4, 3, 2, 1, nc, overdue } as Home already counts them. onFilter gets '5'..'1', 'nc', 'overdue' or 'all'.
   // One machine alone gets the sentence only: its row right below says the rest.
   function health(c, o) {
-    c = c || {}; o = o || {}; const N = k => Math.max(0, Math.round(Number(c[k])) || 0), lit = N(5) + N(4) + N(3), checked = lit + N(2) + N(1), need = Math.max(lit, Number(o.need) || 0), H = o.heading === 'h1' ? 'h1' : 'p', all = checked + N('nc');
+    c = c || {}; o = o || {}; const N = k => Math.max(0, Math.round(Number(c[k])) || 0), lit = N(5) + N(4) + N(3), checked = lit + N(2) + N(1), need = Math.max(lit, Number(o.need) || 0), H = /^h[12]$/.test(o.heading) ? o.heading : 'p', all = checked + N('nc');
     const el = document.createElement('div'); el.className = 'mc-health'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Site health');
     const say = !all ? 'No machines yet' : !checked ? 'No machines checked yet' : need ? (need === 1 ? 'machine needs a look' : 'machines need a look') : 'Nothing needs a look';
     const sub = checked && !need && N('nc') ? `${checked} of ${all} checked` : '';
     const win = (k, n) => `<button type="button" class="mc-win mc-l${n}${N(k) ? '' : ' mc-zero'}${n >= 3 && N(k) ? ' mc-lit' : ''}" data-f="${k}" aria-label="${N(k)} ${WORD[n]}"><span class="mc-n">${shape(n, 18)}<b>${N(k)}</b></span><span>${WORD[n]}</span></button>`;
     el.innerHTML = `<div class="mc-top"><${H} class="mc-say">${need ? `<b class="mc-num">${need}</b> ` : ''}<span>${say}${sub ? `<small>${sub}</small>` : ''}</span></${H}>` +
       (all > 1 ? `<button type="button" class="mc-all" data-f="all" aria-label="Show all ${all} machines"><span>All</span> <b>${all}</b></button>` : '') + '</div>' +
+      (o.bar && all > 1 ? `<div class="mc-bar" aria-hidden="true">${[5, 4, 3, 2, 1, 'nc'].map(k => N(k) ? `<i class="mc-b${k === 'nc' ? 0 : k}" style="flex-grow:${N(k)}"></i>` : '').join('')}</div>` : '') +
       (all > 1 ? `<div class="mc-wins">${[5, 4, 3, 2, 1].map(n => win(String(n), n)).join('')}${win('nc', 0)}</div>` : '') +
       (N('overdue') ? `<button type="button" class="mc-over" data-f="overdue" aria-label="${N('overdue')} overdue${o.overdueText ? ', ' + esc(o.overdueText) : ''}"><b>${N('overdue')}</b> <span>overdue${o.overdueText ? `<small>${esc(o.overdueText)}</small>` : ''}</span></button>` : '');
     el.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b && el.contains(b) && o.onFilter) o.onFilter(b.dataset.f, b); });

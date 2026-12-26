@@ -36,6 +36,7 @@ function stepFind(w, sel) {
   else if (want === 'meter') {
     if (step() === 'status' || step() === 'checks') ev(w, spotPill());
     if (!here() && step() === 'spot') { ev(w, d.querySelector('.rt-bar [data-act="more"]')); ev(w, d.querySelector('.ace-sheet [data-act="meter-only"]')); }
+    if (!here() && step() === 'meter') ev(w, d.querySelector('.rt-machine [data-act="meter-open"]'));   // the keypad opens only when asked for
   } else if (want === 'spot') {
     // Record 10 s: on a spot's result step it moves on to the next spot with no reading (Skip), or records this one again.
     if (step() === 'status' || step() === 'checks') ev(w, spotPill());
@@ -43,7 +44,7 @@ function stepFind(w, sel) {
       // Right after a reading there (the walk waiting for its meter) and with a spot left, that is Skip; otherwise this spot again
       // (Record on a spot with only a meter value, Record again on a recorded one).
       const skip = d.querySelector('.rt-bar [data-act="meter-save"]'), sub = (d.querySelector('.rt-bar [data-act="meter-save"]') || { dataset: {} }).dataset.next || '';
-      const card = d.querySelector('.rt-meter'), after = R && R.after && card && R.after.spotId === card.dataset.spot;
+      const after = R && R.after && R.after.spotId === R.spot;
       if (after && skip && !/Next: (checks|status)$/.test(sub)) ev(w, skip);
       else return d.querySelector('.rt-machine [data-act="rec-again"]');
     }

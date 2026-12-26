@@ -110,7 +110,11 @@ async function check(p, sig) {
   // Changed on purpose in round 4: from WATCH IT up the last sentence says what Ace will check (no instructions to act on), OKAY says
   // "Nothing to do.", and the details note a one-channel scale. Checked in their own tests; the comparison takes them out.
   const nextFree = v => v.replace(/ (Recommendation|What Ace will check): .*$/, ' [next step]');
-  return Object.defineProperty({ word: t('rWord'), num: t('rNum'), hear: ratioFree(t('rHear')), why: nextFree(t('rWhy').replace(/^Don't open guards or touch a running machine\. Ace will review this\. /, '')), detail: ratioFree(t('rDetail')).replace(' · scale not confirmed (one channel)', ''), ref: t('rRef').replace(/^(ISO 10816-1 vibration zones for small machines|Small machine zones in the older ISO 10816-1, now replaced by ISO 20816-1)\./, 'ISO zones.'), match: t('rMatch').replace(/It is not a guarantee.*$/, ''), say: t('rSay').replace('Nothing to do yet.', 'Nothing to do.'), warn: p.$('rMic').hidden ? '' : t('rMic') }, 'rawWhy', { value: t('rWhy'), enumerable: false });
+  // Changed on purpose in the showcase (critics S8): no percent match. The first sentence names the likely cause in plain words
+  // ("Looks most like: Bearing wear, or something loose."), so the comparison takes that sentence out on both pages.
+  const patFree = v => v.replace(/^(?:(?:Strong|Possible) match for .*?\(\d+%\)|Looks most like: [^.]*)\. /, '');
+  const out = Object.defineProperty({ word: t('rWord'), num: t('rNum'), hear: patFree(ratioFree(t('rHear'))), why: nextFree(t('rWhy').replace(/^Don't open guards or touch a running machine\. (?:Ace will review this\. )?/, '')), detail: ratioFree(t('rDetail')).replace(' · scale not confirmed (one channel)', ''), ref: t('rRef').replace(/^(ISO 10816-1 vibration zones for small machines|Small machine zones in the older ISO 10816-1, now replaced by ISO 20816-1)\./, 'ISO zones.'), say: t('rSay').replace('Nothing to do yet.', 'Nothing to do.'), warn: p.$('rMic').hidden ? '' : t('rMic') }, 'rawWhy', { value: t('rWhy'), enumerable: false });
+  return Object.defineProperty(Object.defineProperty(out, 'match', { value: t('rMatch') }), 'rawHear', { value: t('rHear') });
 }
 const store = p => JSON.parse(p.w.localStorage.getItem('ace-reliability-v1'));
 
@@ -135,15 +139,13 @@ test('sensor: 2x-dominant fan motor gives the same result on both pages (FIX SOO
   for (const p of [O, N]) { await addMachine(p, 'Burnout oven fan', 'motor', 1730); setMode(p, 'sensor'); }
   const a = await check(O, sig), b = await check(N, sig);
   // One channel only in this test: the new page adds one line saying the sensor's scale can't be confirmed; everything else matches.
-  assert.match(b.warn, /only one sensor channel/); assert.equal(a.warn, '');
-  // The new page names the likely cause with no percent; the rest of the sentence and every number match.
-  const bare = x => Object.assign({}, x, { warn: '', match: '', hear: x.hear.replace(/^(?:(?:Strong|Possible) match for .*?\(\d+%\)|Looks most like: [^.]*)\. /, '') });
-  assert.deepEqual(bare(b), bare(a), 'new page result differs from the original');
+  assert.match(b.warn, /only one sensor channel/i); assert.equal(a.warn, '');
+  assert.deepEqual(Object.assign({}, b, { warn: '' }), a, 'new page result differs from the original');
   assert.equal(b.word, 'FIX SOON');
   const v = parseFloat(b.num); assert.ok(v >= 0.11 && v <= 0.18, 'overall ' + b.num);
   assert.match(b.hear, /at 2x running speed/);
   assert.match(b.ref, /^Source: /);
-  assert.match(b.hear, /^Looks most like: /); assert.ok(!/match for|\d% match/.test(b.hear + b.match)); assert.match(b.match, /A pattern, not a diagnosis/);
+  assert.match(b.rawHear, /^Looks most like: /); assert.ok(!/match for|\d\s*%/.test(b.rawHear.split('. ')[0] + b.match), 'no percent match'); assert.match(b.match, /A pattern, not a diagnosis/);
   sensorNew = b; ctx.note(`${b.word} ${b.num}; ${b.detail}`); ctx.note(b.hear);
 });
 
@@ -166,7 +168,7 @@ test('sensor, both channels: the page finds channel B by itself and gives the sa
   N.$('againBtn') && N.$('againBtn').click();
   const b = await check(N, Object.assign({}, sig, { x2 }));
   assert.equal(b.word, sensorNew.word); assert.ok(Math.abs(parseFloat(b.num) - parseFloat(sensorNew.num)) <= 0.001, b.num + ' vs ' + sensorNew.num);
-  assert.ok(!/only one sensor channel/.test(b.warn), 'no scale warning: ' + b.warn);
+  assert.ok(!/only one sensor channel/i.test(b.warn), 'no scale warning: ' + b.warn);
 });
 
 test('phone mic: first smooth check saves a normal; about 6.9 dB louder gives the same FIX SOON on both pages', async ctx => {
@@ -225,10 +227,10 @@ test('Send to Ace falls back to an email link to the address in settings', async
   N.$('sDone').click(); await waitFor(() => N.w.document.querySelector('.ace-sheet [data-no]'), 3000, 'not sent question');
   assert.match(N.w.document.querySelector('.ace-sheet').textContent, /Not sent to Ace yet[^]*FIX SOON\. Send it to Ace now\?/);
   N.w.document.querySelector('.ace-sheet [data-no]').click(); await waitFor(() => !N.$('home').hidden, 3000, 'home');
-  assert.match([...N.$('list').querySelectorAll('li')].find(li => /Exhaust fan/.test(li.textContent)).textContent, /not sent to Ace/);
+  assert.match([...N.$('list').querySelectorAll('li')].find(li => /Exhaust fan/.test(li.textContent)).textContent, /not sent to Ace/i);
   N.w.document.querySelector('#list .m').click(); setMode(N, 'sensor');
   await check(N, sensorSignal());
-  // no name yet: the first tap asks for it once, in the field above the button
+  // no name yet: the first tap asks for it once, in a sheet
   N.$('sendBtn').click(); await sleep(20);
   assert.ok(N.$('sendHelp').hidden, 'nothing sent before the name is asked'); assert.ok(!N.$('whoRow').hidden); assert.equal(N.w.document.activeElement, N.$('rWho'));
   assert.match(N.$('sendNote').textContent, /send it to j\.naisbitt@aceelectricmotor\.com \(the address is copied/);
@@ -347,7 +349,7 @@ test('migration: a new check on a migrated machine is logged in AceStore and kee
   const e = m.log[1]; assert.equal(e.tool, 'vib'); assert.equal(e.data.spot, 'main'); assert.ok(!e.data.migrated);
   // fsG 58.1 (channel B) halves the number compared with channel A
   assert.ok(parseFloat(r.num) < 0.08, r.num);
-  assert.match(M.$('rTrend').textContent, /2 checks since/);
+  assert.match(M.$('rInfo').textContent, /2 readings since/);
 });
 
 test('?m=MACHINE_ID opens straight on that machine', async () => {
@@ -439,8 +441,10 @@ test('microphone blocked: a clear message above START, START stays START, and a 
   assert.equal(P.$('goBtn').textContent, 'START'); assert.ok(!P.$('goBtn').disabled);
   assert.match(P.$('how').textContent, /Tap START/);
   assert.ok(P.$('noMic').compareDocumentPosition(P.$('goBtn')) & 4, 'the explanation is above the button');
-  assert.ok(!P.$('pickLink').hidden && P.$('pickLink').className === 'link', 'opening a saved recording is a small link');
-  let picked = 0; P.$('pick').click = () => { picked++; }; P.$('pickLink').click(); assert.equal(picked, 1, 'the link opens the file chooser');
+  // One way forward besides START (polish 05-states): the sample reading here; a saved recording opens from the "..." menu
+  // (and from the small link where no sample is offered).
+  assert.ok(!P.$('sampleBtn').hidden && P.$('pickLink').hidden, 'one small link under START: the sample reading');
+  let picked = 0; P.$('pick').click = () => { picked++; }; P.$('morePick').click(); assert.equal(picked, 1, '"Check a saved recording" in the ... menu opens the file chooser');
   P.$('goBtn').click(); await sleep(50); assert.equal(picked, 1, 'START tries the microphone again, not the file chooser');
   assert.equal(P.$('goBtn').textContent, 'START');
 });
@@ -468,7 +472,7 @@ test('sample plant: spots, levels and history show, and a new check adds to them
   assert.ok(Q.w.document.querySelector('#spots [data-i="0"] .dot.L4'), 'motor spot shows FIX SOON');
   setMode(Q, 'sensor');
   const r = await check(Q, sensorSignal());
-  assert.match(Q.$('rTrend').textContent, /8 checks since/);
+  assert.match(Q.$('rInfo').textContent, /8 readings since/);
   const m = store(Q).sites[0].machines.find(x => x.id === 'demo-m02');
   assert.equal(m.spots[0].hist.length, 8); assert.equal(m.log.filter(e => e.tool === 'vib').length, 8);
   assert.ok(r.word && m.spots[0].last.val === parseFloat(r.num));
@@ -482,6 +486,8 @@ test('relative links point at the shared probe folder and references', async () 
 
 // ---------- third round: the Ace ask follows the level; one place for sites, name and email; tag on Add ----------
 const scaled = (sig, k) => ({ sr: sig.sr, x: sig.x.map(v => v * k) });
+// The buttons on the answer card (shared/ace-result.js): the white Call button, the main one and the quieter one.
+const shown = p => { const x = c => { const e = p.$('rTop').querySelector(c); return e ? e.textContent.trim() : ''; }; return { call: x('.rs-call'), go: x('.rs-go'), alt: x('.rs-alt') }; };
 test('GOOD or OKAY: Done leads and sharing is a plain "Share this reading"; no Call Ace', async () => {
   await addMachine(N, 'Calm motor', 'motor', 1750); setMode(N, 'sensor');
   const sr = 16000, x = new Float64Array(Math.round(10.5 * sr)); for (let i = 0; i < x.length; i++) x[i] = 0.0002 * Math.sin(2 * Math.PI * 1750 / 60 * i / sr);
@@ -489,23 +495,21 @@ test('GOOD or OKAY: Done leads and sharing is a plain "Share this reading"; no C
   assert.ok(['GOOD', 'OKAY'].includes(b.word), b.word);
   assert.equal(N.$('doneBtn').className, 'big'); assert.equal(N.$('sendBtn').className, 'plain');
   assert.equal(N.$('sendBtn').textContent, 'Share this reading');
-  assert.ok(N.$('doneBtn').compareDocumentPosition(N.$('sendBtn')) & 4, 'Done comes before Share');
+  assert.deepEqual(shown(N), { call: '', go: 'Done', alt: '' }, 'Done leads on the answer');
   assert.ok(N.$('callBtn').hidden);
-  assert.ok(N.$('rHear').compareDocumentPosition(N.$('sendBtn')) & 4, 'GOOD and OKAY: sharing stays below the explanation');
+  assert.equal(N.$('sendBtn').parentNode, N.$('actRow'), 'GOOD and OKAY: sharing stays below the explanation');
   assert.ok(N.$('rAct').hidden, 'nothing under the result band');
 });
 test('WATCH IT: big Send to Ace, Done plain, no Call Ace', async () => {
   N.$('doneBtn').click(); await addMachine(N, 'Watch motor', 'motor', 1730); setMode(N, 'sensor');
   const b = await check(N, scaled(sensorSignal(), 0.75));
   assert.equal(b.word, 'WATCH IT', b.num);
-  assert.match(b.rawWhy, /^Don't open guards or touch a running machine\. Ace will review this\. /, 'WATCH IT and up: safety first');
+  assert.match(b.rawWhy, /^Don't open guards or touch a running machine\. /, 'WATCH IT and up: safety first');
   assert.equal(N.$('sendBtn').className, 'big'); assert.equal(N.$('sendBtn').textContent, 'Send to Ace');
   assert.equal(N.$('doneBtn').className, 'plain'); assert.ok(N.$('callBtn').hidden);
-  assert.ok(N.$('sendBtn').compareDocumentPosition(N.$('doneBtn')) & 4, 'Send comes before Done');
-  assert.equal(N.$('sendBtn').parentNode, N.$('rAct'), 'WATCH IT: Send to Ace sits right under the result band');
-  assert.ok(N.$('rBox').compareDocumentPosition(N.$('sendBtn')) & 4, 'under the band');
-  ['rHear', 'rWhy', 'rRef', 'rMatch', 'rTrend'].forEach(id => assert.ok(N.$('sendBtn').compareDocumentPosition(N.$(id)) & 4, 'Send to Ace comes before ' + id));
-  assert.ok(N.$('rMatch').textContent.match(/\d+%/) || true, 'pattern match keeps its percentage');
+  assert.equal(N.$('sendBtn').parentNode, N.$('rAct'), 'WATCH IT: Send to Ace sits on the answer');
+  assert.deepEqual(shown(N), { call: '', go: 'Send to Ace', alt: 'Done' });
+  assert.doesNotMatch(N.$('rMatch').textContent, /\d+\s*%/, 'the pattern is named in words, with no percent (critics S8)');
 });
 test('FIX SOON and CALL ACE: big Send to Ace plus Call Ace (tel:+12094646428)', async () => {
   N.$('doneBtn').click(); await addMachine(N, 'Bad motor', 'motor', 1730); setMode(N, 'sensor');
@@ -515,16 +519,20 @@ test('FIX SOON and CALL ACE: big Send to Ace plus Call Ace (tel:+12094646428)', 
   assert.equal(N.$('callBtn').getAttribute('href'), 'tel:+12094646428'); assert.match(N.$('callBtn').textContent, /Call Ace \(209\) 464-6428/);
   N.$('againBtn').click();
   b = await check(N, scaled(sensorSignal(), 2));
-  assert.equal(b.word, 'CALL ACE'); assert.ok(!N.$('callBtn').hidden); assert.equal(N.$('sendBtn').className, 'big');
+  // CALL ACE: Call Ace first, as a white button inside the red card; then Send to Ace. Never two red buttons.
+  assert.equal(b.word, 'CALL ACE'); assert.ok(!N.$('callBtn').hidden);
+  assert.match(shown(N).call, /Call Ace \(209\) 464-6428/); assert.equal(shown(N).go, 'Send to Ace'); assert.equal(shown(N).alt, 'Done');
+  assert.ok(N.$('rTop').querySelector('.rs-field .rs-call'), 'Call Ace sits in the CALL ACE card');
   assert.match(N.$('sendNote').textContent, /machine's name, your name and its past readings/);
-  assert.ok(N.$('sendBtn').compareDocumentPosition(N.$('callBtn')) & 4, 'Call Ace right after Send to Ace');
-  assert.ok(N.$('callBtn').compareDocumentPosition(N.$('rHear')) & 4 && N.$('rAct').contains(N.$('callBtn')), 'CALL ACE: Call Ace above the explanation too');
-  assert.match(N.$('rMatch').textContent, /\d+%/, 'pattern match percentage kept');
+  assert.doesNotMatch(N.$('rMatch').textContent, /\d+\s*%/, 'no percent match (critics S8)');
+  // back to FIX SOON: no Call button on the card, a plain one below
+  N.$('againBtn').click(); b = await check(N, sensorSignal());
+  assert.equal(b.word, 'FIX SOON'); assert.equal(shown(N).call, ''); assert.equal(N.$('callBtn').parentNode, N.$('actRow'));
   // more than double the last reading: "N times higher", not "up 1100%"
   N.$('againBtn').click();
   b = await check(N, scaled(sensorSignal(), 6));
   assert.match(b.hear, /\d+(\.\d)? times higher than 0\.\d{3}/, b.hear); assert.doesNotMatch(b.hear, /up \d{3,}%/);
-  assert.match(N.$('cTrendCap').textContent, /times higher\)/, N.$('cTrendCap').textContent);
+  assert.match(N.$('rInfo').textContent, /readings since .*First 0\.\d{3}, now \d+\.\d{3} in\/s rms/);
 });
 test('vibration settings: "Your name", no sites list or email box, links to Settings and Home Sites, share link kept', async () => {
   N.$('doneBtn').click(); N.$('setBtn').click();
@@ -617,5 +625,21 @@ test('S3: a #site= link opened on a page that is already open adds the site and 
   await waitFor(() => [...P.w.document.querySelectorAll('.ace-toast')].some(t => /That site link couldn't be read/.test(t.textContent)), 3000, 'error toast');
   assert.deepEqual(P.errors, []);
 });
+
+test('a cut-off signal is never GOOD or OKAY, and a silent phone mic saves nothing', async () => {
+  await addMachine(N, 'Clipped motor', 'motor', 1750); setMode(N, 'sensor');
+  // short hard ticks at full scale: almost no movement at 10 to 1000 Hz, so the number alone would say GOOD
+  const sr = 48000, x = new Float64Array(Math.round(SEC * sr)); for (let i = 0; i < x.length; i++) x[i] = 0.0001 * Math.sin(2 * Math.PI * 1750 / 60 * i / sr);
+  for (let s = 0; s + 60 < x.length; s += 4800) for (let k = 0; k < 60; k++) x[s + k] = Math.max(-1, Math.min(1, 3 * Math.sin(2 * Math.PI * 12000 * k / sr + 0.75 * Math.PI)));
+  const b = await check(N, { sr, x }); assert.equal(b.word, 'NO READING'); assert.match(N.$('rTop').textContent, /too strong and got cut off/);
+  const m = store(N).sites.flatMap(q => q.machines).find(q => q.name === 'Clipped motor');
+  assert.ok(!m.spots[0].last, "the spot's grade stays"); assert.equal(m.log[0].data.ungraded, 'clip'); assert.ok(!m.log[0].level);
+  await addMachine(N, 'Silent mic motor', 'motor', 1750); setMode(N, 'mic');
+  N.state.next = { sr, x: new Float64Array(x.length) }; N.$('res').hidden = true; N.$('goBtn').click();
+  await waitFor(() => N.$('noMic').dataset.kind === 'mic-no-sound', 15000, 'no sound message');
+  const q = store(N).sites.flatMap(z => z.machines).find(z => z.name === 'Silent mic motor');
+  assert.ok(!q.spots[0].last && !q.spots[0].base && !(q.log || []).length, 'nothing saved, and silence is not the normal');
+  setMode(N, 'sensor');
+}, { timeout: 60000 });
 
 run({ title: 'vibration.test.js' });

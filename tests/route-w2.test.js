@@ -1,0 +1,205 @@
+/* PM route, wave 2 (showcase): the walk kept simple on a phone.
+ *   1 A number check keeps numbers only: "abc" in Temperature is not saved, says "Numbers only" and never marks the machine GOOD.
+ *   2 A gloved double tap on Save (the bar's big button) saves once and does not start the next spot's recording.
+ *   3 Messages come one at a time (a new one replaces the last).
+ *   4 A refused microphone: the slot says what to do in the sentence says what to do word for word, Record stays ready.
+ *   5 The claude.ai copy's sample hand-off (AceArtifact.sampleHook): nothing scary is said, the spot stays ready to record.
+ *   6 Route home: each machine shows its condition today; the up arrows show only after Change the order.
+ * Run: NODE_PATH=path/to/node_modules node tests/route-w2.test.js
+ * Signals are made up (AceVibLive.sampleSignal), no customer data.
+ */
+'use strict';
+const fs = require('fs'), path = require('path'), util = require('util');
+const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
+const { test, run, assert } = require('./lib/harness');
+const { createFakeIndexedDB } = require('./lib/fake-idb');
+const { stepFind, startWalk } = require('./lib/route-steps');
+
+const SITE = path.resolve(__dirname, '..');
+const BASE = 'https://ace.test/ace-vib-check/';
+const AceVib = require(path.join(SITE, 'app/route/vib.js'));
+const { AceVibLive } = require(path.join(SITE, 'app/shared/vib-live.js'));
+
+class Loader extends ResourceLoader {
+  fetch(url) {
+    if (url.startsWith(BASE)) {
+      const f = path.join(SITE, decodeURIComponent(new URL(url).pathname.slice('/ace-vib-check/'.length)));
+      if (fs.existsSync(f) && fs.statSync(f).isFile()) return Promise.resolve(fs.readFileSync(f));
+    }
+    return Promise.resolve(Buffer.from(''));
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < (ms || 15000)) { if (await fn()) return; await sleep(10); } throw new Error('timed out waiting for ' + (what || 'condition')); }
+
+const SPOTS = [{ id: 'a', name: 'SAMPLE Motor DE', hist: [] }, { id: 'b', name: 'SAMPLE Motor NDE', hist: [] }, { id: 'c', name: 'SAMPLE Pump DE', hist: [] }];
+const SEED = () => ({ v: 1, sites: [{ id: 's1', name: 'SAMPLE Plant (made up)', machines: [
+  { id: 'm1', name: 'SAMPLE Furnace fan', type: 'motor', hp: 15, rpm: 1780, log: [], route: { crit: 'A' }, spots: JSON.parse(JSON.stringify(SPOTS)) },
+  { id: 'm2', name: 'SAMPLE Cooling pump', type: 'motor', hp: 15, rpm: 1780, log: [], route: { crit: 'B' } }] }],
+  current: { site: 's1' }, settings: { mail: 'x@example.com', who: 'Tech', company: '', phone: '' } });
+
+async function load(query, opts) {
+  opts = opts || {};
+  const errors = [], idb = opts.idb || new Map(), calls = { persist: 0, wake: 0 };
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', e => errors.push('jsdom: ' + (e && e.message)));
+  vc.on('error', (...a) => errors.push('console.error: ' + a.join(' ')));
+  vc.on('warn', () => {}); vc.on('log', () => {});
+  const state = { next: null, chunks: 0 };
+  const html = fs.readFileSync(path.join(SITE, 'app/route/index.html'), 'utf8');
+  const dom = new JSDOM(html, { url: BASE + 'app/route/' + (query || ''), runScripts: 'dangerously', resources: new Loader(), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      w.scrollTo = () => {}; w.scrollBy = () => {}; w.Element.prototype.scrollIntoView = function () {};
+      w.TextEncoder = util.TextEncoder; w.TextDecoder = util.TextDecoder;
+      Object.defineProperty(w, 'crypto', { value: require('crypto').webcrypto, configurable: true });
+      w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+      w.indexedDB = createFakeIndexedDB(idb, { onError: e => errors.push('idb: ' + e.message) });
+      w.localStorage.setItem('ace-reliability-v1', typeof opts.store === 'string' ? opts.store : JSON.stringify(opts.store || SEED()));
+      Object.defineProperty(w.navigator, 'storage', { configurable: true, value: {
+        persist: async () => { calls.persist++; return true; }, estimate: async () => (opts.full ? { usage: 90, quota: 100 } : { usage: 10, quota: 100 }) } });
+      Object.defineProperty(w.navigator, 'wakeLock', { configurable: true, value: { request: async () => { calls.wake++; return { release: async () => {}, addEventListener() {} }; } } });
+      if (opts.noMic) return;
+      if (opts.gumErr) { Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { throw opts.gumErr(w); } } }); w.AudioContext = class { constructor() { this.sampleRate = 48000; } close() { return Promise.resolve(); } }; if (opts.before) opts.before(w); return; }
+      Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({
+        getAudioTracks: () => [{ label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) }],
+        getTracks: () => [{ stop() {} }] }) } });
+      class FakeAC {
+        constructor() { this.sig = state.next; this.sampleRate = this.sig ? this.sig.sr : 48000; this.destination = {}; }
+        resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
+        createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
+        createScriptProcessor(size) { return { size, onaudioprocess: null, connect() {}, disconnect() {} }; }
+        createMediaStreamSource() { const ac = this; return { connect(node) { setTimeout(() => ac.feed(node, 0), 0); }, disconnect() {} }; }
+        feed(node, o) { const x = this.sig.x, x2 = this.sig.x2; if (!node.onaudioprocess || o >= x.length) return;
+          const c = Float32Array.from(x.subarray(o, o + node.size)), c2 = x2 ? Float32Array.from(x2.subarray(o, o + node.size)) : null;
+          state.chunks++; node.onaudioprocess({ inputBuffer: { numberOfChannels: c2 ? 2 : 1, getChannelData: i => i && c2 ? c2 : c } });
+          setTimeout(() => this.feed(node, o + node.size), 2); }
+      }
+      w.AudioContext = FakeAC;
+    } });
+  await new Promise(res => { if (dom.window.document.readyState === 'complete') res(); else dom.window.addEventListener('load', res); });
+  await sleep(30);
+  const w = dom.window, q = s => stepFind(w, s), qa = s => [...w.document.querySelectorAll(s)];
+  const click = s => { const e = typeof s === 'string' ? q(s) : s; if (!e) throw new Error('no element ' + s); e.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
+  const setVal = (s, v) => { const e = q(s); if (!e) throw new Error('no field ' + s); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
+  const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
+  const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
+  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
+  const start = () => startWalk(w);
+  const picked = () => (q('.rt-spot[aria-pressed="true"]') || {}).dataset;
+  const toast = () => { const t = [...w.document.querySelectorAll('.ace-toast')].pop(); return t ? t.textContent : ''; };
+  // Record 10 s from the bar and wait until the reading on that spot is saved.
+  async function record(sig, mId, spotId) {
+    state.next = sig; click('.rt-bar [data-act="rec10"]'); await sleep(20);
+    if (q('.ace-sheet [data-yes]') && /Replace/.test(q('.ace-sheet h2').textContent)) click('.ace-sheet [data-yes]');
+    const t0 = Date.now();
+    await waitFor(() => { const it = itemOf(mId), p = it && (it.points || []).find(x => x.spotId === spotId); return p && p.vib && p.vib.t >= t0 - 50; }, 20000, 'reading on ' + spotId);
+    await sleep(60);
+    return (itemOf(mId).points || []).find(x => x.spotId === spotId);
+  }
+  return { dom, w, q, qa, click, setVal, data, runNow, itemOf, blobs, start, errors, state, picked, toast, record, calls };
+}
+// a 10.5 second two-channel sensor signal; k scales it (1: about 0.085 in/s; 4: CALL ACE)
+const sig = (k, seconds) => { const s = AceVibLive.sampleSignal({ sr: 16000, seconds: seconds || 10.5, rpm: 1780 }); const f = k || 1; return { sr: s.sr, x: s.chs[0].map(v => v * f), x2: s.chs[1].map(v => v * f) }; };
+const lv5 = v => AceVib.level5(v.overall, v.twoXoverOneX, AceVib.limitsFor({ hp: 15 }));
+
+const pt = (P, mId, spotId) => ((P.itemOf(mId) || {}).points || []).find(x => x.spotId === spotId);
+
+const step = P => (P.w.document.querySelector('.rt-machine') || { dataset: {} }).dataset.step;
+
+test('W1: "abc" in a number check is not a reading and never marks the machine GOOD', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  P.click('.rt-rail [data-step="checks"]'); await sleep(20);
+  const box = [...P.w.document.querySelectorAll('[data-rd]')].find(e => e.dataset.rd === 'Temperature');
+  assert.ok(box, 'Temperature box on the checks step');
+  box.focus(); box.value = 'abc'; box.dispatchEvent(new P.w.Event('input', { bubbles: true })); box.dispatchEvent(new P.w.Event('change', { bubbles: true })); await sleep(20);
+  const it = P.itemOf('m1') || { readings: {} };
+  assert.ok(!(it.readings || {}).Temperature, 'not saved'); assert.ok(!it.status, 'machine still to do');
+  assert.match(P.w.document.querySelector('[data-last="Temperature"]').textContent, /Numbers only/);
+  box.value = '98'; box.dispatchEvent(new P.w.Event('input', { bubbles: true })); box.dispatchEvent(new P.w.Event('change', { bubbles: true })); await sleep(20);
+  assert.equal(P.itemOf('m1').readings.Temperature, '98', 'a number is kept');
+  P.w.close();
+});
+
+test('W2: a double tap on Save saves once and starts no recording', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  await P.record(sig(1), 'm1', 'a');
+  await waitFor(() => step(P) === 'meter' && P.q('.rt-res:not(.busy)'), 8000, 'meter step');
+  assert.ok(!P.w.document.querySelector('.rt-keys'), 'the answer first: the keypad does not open by itself');
+  P.click('[data-act="meter-open"]');
+  ['0', '.', '0', '8'].forEach(k => P.click(`[data-kp="${k}"]`));
+  const save = P.w.document.querySelector('.rt-bar [data-act="meter-save"]');
+  save.dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 })); await sleep(5);
+  const rec = P.w.document.querySelector('.rt-bar [data-act="rec10"]');
+  assert.ok(rec, 'the bar now offers Record for the next spot');
+  rec.dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 2 })); await sleep(30);
+  assert.ok(!P.w.document.querySelector('.rt-step.is-rec') && !P.w.AceRoute.st.rec, 'the second tap of the double tap started nothing');
+  assert.equal(Number(pt(P, 'm1', 'a').meter.val), 0.08, 'the meter value was saved once, on its own spot');
+  P.w.close();
+});
+
+test('W3: one message at a time', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  P.w.AceRoute.toast('SAMPLE first message'); P.w.AceRoute.toast('SAMPLE second message');
+  const msgs = [...P.w.document.querySelectorAll('.ace-toast')].map(t => t.textContent);
+  assert.deepEqual(msgs, ['SAMPLE second message'], 'the new one replaced the last');
+  P.w.close();
+});
+
+test('W4: refused microphone: the sentence says what to do, Record stays ready', async () => {
+  const P = await load(null, { gumErr: w => new w.DOMException('denied', 'NotAllowedError') }); await P.start(); await sleep(20);
+  P.click('.rt-bar [data-act="rec10"]'); await waitFor(() => P.q('[data-recmsg]') && /Microphone access is off/.test(P.q('[data-recmsg]').textContent), 4000, 'mic message');
+  assert.ok(P.q('[data-recmsg]').classList.contains('rt-warn'), 'said as a warning');
+  assert.ok(!P.q('.rt-bar [data-act="rec10"]').disabled && P.q('.rt-machine [data-act="vib"]'), 'Record and the WAV file stay a tap away');
+  P.w.close();
+});
+
+test('W5: the claude.ai sample hand-off says nothing scary', async () => {
+  const P = await load(null, { gumErr: w => new w.DOMException('Sample reading instead', 'AbortError'), before: w => { w.AceArtifact = { mic: 'off', sampleHook() {} }; } });
+  await P.start(); await sleep(20);
+  P.click('.rt-bar [data-act="rec10"]'); await sleep(80);
+  assert.equal(step(P), 'spot'); assert.ok(!P.w.AceRoute.st.rec, 'not recording');
+  assert.ok(!/Stopped|Nothing was saved/.test(P.q('.rt-machine').textContent + P.toast()), 'no "Stopped" message');
+  assert.ok(P.q('.rt-bar [data-act="rec10"]') && !P.q('.rt-bar [data-act="rec10"]').disabled, 'ready to record');
+  P.w.close();
+});
+
+test('W6: route home rows show the condition today; up arrows only after Change the order', async () => {
+  const seed = SEED(); const T = Date.now() - 864e5;
+  seed.sites[0].machines[1].log = [{ t: T, tool: 'vib', status: 'ALERT', text: 'SAMPLE reading', data: { summary: true, bySpot: [{ id: '', level: 5 }] } }];
+  const P = await load(null, { store: seed }); await sleep(20);
+  assert.ok(!P.w.document.querySelector('[data-act="up"]'), 'no arrows at first');
+  const rows = [...P.w.document.querySelectorAll('.mc-row')];
+  assert.equal(rows.length, 2);
+  assert.match(rows[1].textContent, /CALL ACE/, 'a level word on the flagged machine');
+  P.click('[data-act="sorting"]'); await sleep(20);
+  assert.ok(P.w.document.querySelector('[data-act="up"]'), 'arrows after Reorder');
+  P.click('[data-act="up"]'); await sleep(20);
+  assert.match(P.w.document.querySelector('.mc-row .mc-name, .mc-row b').textContent, /Cooling pump/, 'moved up');
+  P.click('[data-act="sorting"]'); await sleep(20);
+  assert.ok(!P.w.document.querySelector('[data-act="up"]'), 'Done hides them again');
+  P.w.close();
+});
+
+test('W7 (S2): a sensor named "Default" is graded when its two channels confirm it, and not when they are the same', async () => {
+  const P = await load(null, { label: 'Default' }); await P.start(); await sleep(20);
+  const a = await P.record(sig(1), 'm1', 'a');
+  assert.ok(!a.vib.ungraded && !a.vib.micWarn && a.vib.level5 > 0, 'graded: the ratio settles it, not the name');
+  P.w.close();
+  const Q = await load(null, { label: 'Default' }); await Q.start(); await sleep(20);
+  const two = sig(1); two.x2 = two.x.slice();
+  assert.equal((await Q.record(two, 'm1', 'a')).vib.ungraded, 'mic', 'two equal channels: kept, not graded');
+  Q.w.close();
+});
+
+test('W8 (B6): a tap on another spot during the answer never deletes the reading', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  P.state.next = sig(4); P.click('.rt-bar [data-act="rec10"]');
+  await waitFor(() => P.w.AceRoute.st.rec && P.w.AceRoute.st.rec.done, 20000, 'the 10 seconds are in');
+  P.w.document.querySelector('.rt-spot[data-spot="b"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true }));
+  await waitFor(() => (pt(P, 'm1', 'a') || {}).vib, 8000, 'reading kept'); await sleep(40);
+  assert.equal(pt(P, 'm1', 'a').vib.level5, 5); assert.equal(P.w.AceRoute.st.spot, 'b', 'the walk stays where it was tapped');
+  P.w.close();
+});
+
+run();

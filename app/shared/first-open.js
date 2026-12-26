@@ -38,7 +38,7 @@
         ${o.onSample ? '<a class="btn btn-block fo-alt" href="demo/" id="tryDemo" data-fo="sample">Look at a sample plant</a>' : ''}${NOTE}</div></div></div>`;
 
   // machines are saved, none has a reading yet
-  const unread = o => `<div class="fo fo-body fo-unread"><div class="fo-say"><h1>Check one in 10 seconds</h1><p class="fo-sub">Hold the sensor on it. Get one answer:</p></div>
+  const unread = o => `<div class="fo fo-body fo-unread"><div class="fo-say"><h2>Check one in 10 seconds</h2><p class="fo-sub">Hold the sensor on it. Get one answer:</p></div>
       <div class="fo-get">${scale()}</div>
       <div class="fo-do"><a class="btn btn-primary btn-block fo-go" href="vibration/" data-fo="check">Check ${esc(o.topMachine && o.topMachine.name || 'a machine')}</a>${NOTE}</div></div>`;
 

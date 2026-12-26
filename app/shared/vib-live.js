@@ -49,7 +49,11 @@
   const FRAME_MS = 33, FALLBACK_MS = 250, MIC_TOP = 4000, SILENT_MS = 1000, TURNS = 4, MIC_DB0 = -80;
   const SMALL_CUTS = [0.03, 0.07, 0.11, 0.18];
   const NO_SIGNAL = { key: 'none', text: 'No signal: is the sensor plugged in?' };
-  const G_STEPS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+  // Waveform full scales, g: 1-1.5-2-3-5-7 steps, so a strong signal still fills most of the chart (116 g shows on ±150, not ±200).
+  // The sensor's floor is ±0.02 g: a flat or unplugged input stays a thin line instead of noise blown up to fill the chart
+  // (a healthy GOOD machine, about 0.014 g peak at running speed, still fills most of it). Phone mic: relative, 1/100 of these.
+  const G_STEPS = [0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200];
+  const G_FLOOR = { sensor: 0.02, mic: 0.0002 };
   // Sensor spectrum range: about 15 times running speed, rounded up to 50 Hz, 200 to 1000 Hz; 500 Hz when the speed is unknown.
   function viewTop(rpm, sr) {
     const f1 = Number(rpm) > 0 ? Number(rpm) / 60 : 0, top = f1 ? Math.min(1000, Math.max(200, Math.ceil(15 * f1 / 50) * 50)) : 500;
@@ -67,27 +71,29 @@
 
   const CSS = '.acevl{--bg:#121212;--tx:#fff;--dim:#bdbdbd;--trk:#2c2c30;--ln:rgba(255,255,255,.10);--red:#ff2d4f;--warn:#ffcf5c;' +
       'display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top top" "bar bar" "warn warn" "num sig" "meter meter" "mcap mcap" "wvh wvh" "wv wv" "sph sph" "sp sp" "stop stop";' +
-      'column-gap:10px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:18px;padding:12px 14px 12px;margin:10px 0;overflow-x:clip;' +
+      'container-type:inline-size;column-gap:10px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:18px;padding:12px 14px 12px;margin:10px 0;' +
       '--ff:var(--font,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif);font-family:var(--ff);transition:box-shadow .5s ease,border-color .5s ease;-webkit-user-select:none;user-select:none}' +
     '.acevl.lt{--bg:#fff;--tx:#17181a;--dim:#5f6166;--trk:#e4e5e8;--ln:rgba(0,0,0,.10);--red:#bf1e2e;--warn:#8a5a00;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.06)}' +
-    '.acevl-top{grid-area:top;display:flex;align-items:center;gap:8px;font:600 .9rem/1.3 var(--ff);min-height:24px}' +
-    '.acevl-tag{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.acevl-tag::before{content:"";flex:none;width:10px;height:10px;border-radius:5px;background:var(--red);box-shadow:0 0 0 0 var(--red);animation:acevl-rec 1.6s ease-out infinite}' +
+    '.acevl-top{grid-area:top;display:flex;align-items:center;gap:8px;font:600 .9rem/1.3 var(--ff);min-height:24px;min-width:0}' +
+    '.acevl-tag{flex:1;min-width:0;display:flex;align-items:center;gap:0;font-weight:700;overflow:hidden;white-space:nowrap}'+
+    '.acevl-tag b{font:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}.acevl-verb{flex:none}' +
+    '.acevl-tag::before{content:"";flex:none;width:10px;height:10px;margin-right:8px;border-radius:5px;background:var(--red);box-shadow:0 0 0 0 var(--red);animation:acevl-rec 1.6s ease-out infinite}' +
     '.acevl.idle .acevl-tag::before,.acevl.done .acevl-tag::before{animation:none;background:var(--dim)}' +
-    '.acevl-left{flex:none;color:var(--dim);font-variant-numeric:tabular-nums;font-weight:600}' +
+    '.acevl-left{flex:none;color:var(--dim);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}' +
     '.acevl-bar{grid-area:bar;height:3px;border-radius:2px;background:var(--trk);overflow:hidden;margin:8px 0 10px}' +
     '.acevl-bar i{display:block;height:100%;width:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s linear}' +
     '.acevl.idle .acevl-bar i{width:30%;animation:acevl-wait 1.2s ease-in-out infinite;transform:none}' +
-    '.acevl-sig{grid-area:sig;align-self:start;justify-self:end;display:flex;align-items:center;gap:6px;margin:6px 0 0;font:600 .8rem/1.25 var(--ff);color:var(--dim);white-space:nowrap}' +
-    '@media (max-width:379px){.acevl-sig:not(.bad){white-space:normal;max-width:104px;font-size:.75rem;margin-top:2px}}' +
+    '.acevl-sig{grid-area:sig;align-self:start;justify-self:end;display:flex;align-items:center;gap:6px;margin:8px 0 0;font:600 .8rem/1.25 var(--ff);color:var(--dim);white-space:nowrap;text-align:right}'+
+    '.acevl-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.acevl.done .acevl-verb{display:none}.acevl-sig .l2{display:block;font-weight:500}.acevl-sig .l1{display:block}' +
     '.acevl-sig::before{content:"";flex:none;width:8px;height:8px;border-radius:4px;background:var(--dim);opacity:.7}' +
     '.acevl-sig.ok::before{background:var(--tx);opacity:1}' +
     '.acevl-sig.bad{grid-area:warn;justify-self:stretch;white-space:normal;text-align:left;font-size:.95rem;font-weight:700;color:var(--warn);background:rgba(255,207,92,.10);border:1px solid rgba(255,207,92,.35);border-radius:12px;padding:8px 10px;margin:0 0 8px}' +
     '.acevl.lt .acevl-sig.bad{background:#fff6e0;border-color:#e8c26b}' +
     '.acevl-sig.bad::before{width:10px;height:10px;border-radius:5px;background:var(--warn);opacity:1}' +
-    '.acevl-num{grid-area:num;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;min-width:0}' +
+    '.acevl-num{grid-area:num;display:flex;flex-direction:column;align-items:flex-start;min-width:0}' +
     '.acevl-val{font:800 2.6rem/1.05 var(--ff);letter-spacing:-.01em;font-variant-numeric:tabular-nums}' +
-    '.acevl-unit{font:600 .95rem/1.2 var(--ff);color:var(--dim)}' +
+    '.acevl-unit{font:600 .85rem/1.2 var(--ff);color:var(--dim);white-space:nowrap}'+
+    '@container (max-width:330px){.acevl-rng{display:none}}@container (max-width:300px){.acevl-val{font-size:2.25rem}.acevl-top{font-size:.85rem}}@container (max-width:250px){.acevl-sig::before{display:none}}' +
     '.acevl-meter{grid-area:meter;position:relative;height:30px;margin:6px 0 0}' +
     '.acevl-zones{position:absolute;left:0;right:0;top:9px;height:12px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}' +
     '.acevl-zones i{border-radius:3px;background:var(--trk);transition:background-color .35s ease,opacity .4s ease}' +
@@ -97,7 +103,8 @@
     '.acevl-ndl{position:absolute;left:0;top:0;bottom:0;width:100%;transform:translateX(0);transition:transform .15s linear;pointer-events:none}' +
     '.acevl-ndl::after{content:"";position:absolute;left:-2px;top:3px;bottom:3px;width:4px;border-radius:2px;background:var(--tx);box-shadow:0 0 0 2px var(--bg)}' +
     '.acevl-mcap{grid-area:mcap;display:flex;justify-content:space-between;font:500 .75rem/1.2 var(--ff);color:var(--dim);margin:0;pointer-events:none}' +
-    '.acevl-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 0 4px;font:700 .85rem/1.2 var(--ff);color:var(--dim)}' +
+    '.acevl-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 0 4px;font:700 .85rem/1.2 var(--ff);color:var(--dim);white-space:nowrap}' +
+    '.acevl-h>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.acevl-h>span:last-child{flex:none}' +
     '.acevl-h span:last-child{font-weight:600;color:var(--tx);font-variant-numeric:tabular-nums}' +
     '.acevl-h.w{grid-area:wvh}.acevl-h.s{grid-area:sph;margin-top:12px}' +
     '.acevl-wbox{grid-area:wv;position:relative;height:clamp(92px,24vw,170px);border-radius:10px;overflow:hidden;background:var(--bg)}' +
@@ -181,14 +188,25 @@
     const q = s => el.querySelector(s);
     const sigEl = q('.acevl-sig'), leftEl = q('.acevl-left'), barI = q('.acevl-bar i'), barEl = q('.acevl-bar'), valEl = q('.acevl-val'),
       fillEl = q('.acevl-fill'), ndlEl = q('.acevl-ndl'), wrEl = q('.acevl-wr'), srEl = q('.acevl-sr'), mcap = q('.acevl-mcap').children;
-    q('.acevl-tag').textContent = o.label || (mode === 'mic' ? 'Listening' : 'Recording');
+    // The label's leading "Recording" / "Listening" is its own part: a narrow card (a 360 phone, the route's inner card) drops it,
+    // since the pulsing dot already says so, and the machine and spot keep the room. Never wraps; a very long name ends in "...".
+    (function setTag(label) { const tag = q('.acevl-tag'), m0 = /^(Recording|Listening)(\s*\u00b7\s*|\s+)(.+)$/.exec(label);
+      tag.textContent = '';
+      if (m0) { const v = doc.createElement('span'); v.className = 'acevl-verb'; v.textContent = m0[1] + (m0[2].trim() ? ' \u00b7\u00a0' : '\u00a0'); tag.appendChild(v); }   // a no-break space: kept at the end of the part, one space wide
+      const b = doc.createElement('b'); b.textContent = m0 ? m0[3] : label; tag.appendChild(b); tag.title = label;
+    })(o.label || (mode === 'mic' ? 'Listening' : 'Recording'));
+    // drop the verb only when the name would otherwise be cut (checked again when the card changes size)
+    function fitTag() { const v = q('.acevl-verb'), b = q('.acevl-tag b'); if (!v || !b) return; v.style.display = '';
+      if (b.scrollWidth > b.clientWidth + 1) v.style.display = 'none'; }
     if (showLevel) { q('.acevl-unit').textContent = mode === 'mic' ? 'dB sound, so far' : 'in/s rms, so far';
       mcap[0].textContent = mode === 'mic' ? 'Sound, not vibration' : 'Level so far'; mcap[1].textContent = mode === 'mic' ? '' : 'Graded at the end'; }
     let fTopSensor = viewTop(o.rpm, o.sr);
     const f1 = Number(o.rpm) > 0 ? Number(o.rpm) / 60 : 0;
     q('.acevl-h.w span').textContent = mode === 'mic' ? 'Sound wave' : 'Waveform in g';
-    const specHead = () => mode === 'mic' ? 'Spectrum in dB, to ' + MIC_TOP + ' Hz' : 'Spectrum in/s, 0 to ' + Math.round(fTopSensor) + ' Hz';
-    q('.acevl-h.s span').textContent = specHead();
+    // the heading's range part steps aside on a narrow card (the axis under the chart already says it), so the peak readout never wraps
+    const specHead = () => { const h = q('.acevl-h.s span'), r = doc.createElement('span'); r.className = 'acevl-rng';
+      h.textContent = mode === 'mic' ? 'Spectrum in dB' : 'Spectrum in/s'; r.textContent = mode === 'mic' ? ', to ' + MIC_TOP + ' Hz' : ', 0 to ' + Math.round(fTopSensor) + ' Hz'; h.appendChild(r); };
+    specHead();
     if (q('.acevl-stop')) q('.acevl-stop').onclick = () => { if (!dead && !done) o.onStop(); };
     // The phone's own microphone in sensor mode: said during the recording, and it stays the signal line.
     let micIn = false;
@@ -213,7 +231,7 @@
       avg = new Float64Array(kTop + 1); disp = new Float64Array(kTop + 1); hold = new Float64Array(kTop + 1);
       nextEnd = Math.max(N, total); specReady = false;
     }
-    function setSr(v) { if (v > 0 && v !== sr) { sr = v; ring0 = null; lastRing = null; total = 0; countFrom = 0; sumP = 0; nSeg = 0; nowP = 0; fTopSensor = viewTop(o.rpm, sr); q('.acevl-h.s span').textContent = specHead(); } }
+    function setSr(v) { if (v > 0 && v !== sr) { sr = v; ring0 = null; lastRing = null; total = 0; countFrom = 0; sumP = 0; nSeg = 0; nowP = 0; fTopSensor = viewTop(o.rpm, sr); specHead(); } }
 
     // ---------- silence watch: armed by the first chunk, one timer at a time, ended at progress 1 or destroy ----------
     let lastChunk = 0, silent = false, silenceT = null, watching = true, silenceSaid = false;
@@ -253,7 +271,9 @@
       else if (pre) { pre = false; countFrom = total; sumP = 0; nSeg = 0; }
       if (f >= 1) { watching = false; clearTimeout(silenceT); silenceT = null; }
       barI.style.transform = 'scaleX(' + f.toFixed(3) + ')'; barEl.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+      const was = leftEl.textContent;
       leftEl.textContent = f <= 0 ? 'Getting ready' : f >= 1 ? 'Working it out' : Math.max(1, Math.ceil(seconds * (1 - f))) + ' s left';
+      if (was.length !== leftEl.textContent.length) try { fitTag(); } catch (e) { /* words only */ }   // "Getting ready" is wider than "7 s left"
     }
     // Plain loops over n samples of a ring ending at absolute index end: no closures, so an old tablet keeps up.
     const ST = { pk: 0, rms: 0, mean: 0 };
@@ -382,8 +402,11 @@
       const s0 = trig > 0 ? Math.min(trig, sEnd) : sEnd; trigLast = trig;
       // scale: nice steps, up at once, down only when well under for a while
       const pkG = pk * k;
-      if (!waveFull || pkG > waveFull) { let st = G_STEPS[G_STEPS.length - 1]; for (let i = 0; i < G_STEPS.length; i++) if (G_STEPS[i] * (mode === 'mic' ? 0.01 : 1) >= pkG * 1.08) { st = G_STEPS[i] * (mode === 'mic' ? 0.01 : 1); break; } waveFull = st; waveLow = 0; g.clearRect(0, 0, W, H); }
-      else if (pkG < waveFull * 0.35) { if (++waveLow > 20) { waveFull = 0; waveLow = 0; } } else waveLow = 0;
+      // scale: up at once; down after about a third of a second well under it, so it settles fast after a knock or the first second
+      const gk = mode === 'mic' ? 0.01 : 1, floor = G_FLOOR[mode === 'mic' ? 'mic' : 'sensor'];
+      const fit = v => { const want = Math.max(v * 1.08, floor); for (let i = 0; i < G_STEPS.length; i++) if (G_STEPS[i] * gk >= want) return G_STEPS[i] * gk; return G_STEPS[G_STEPS.length - 1] * gk; };
+      if (!waveFull || pkG > waveFull) { waveFull = fit(pkG); waveLow = 0; g.clearRect(0, 0, W, H); }
+      else if (pkG < waveFull * 0.45 && fit(pkG) < waveFull) { if (++waveLow > 10) { waveFull = fit(pkG); waveLow = 0; g.clearRect(0, 0, W, H); } } else waveLow = 0;
       const key = waveFull + '|' + W + 'x' + H + '|' + nW; if (key !== gridKey) { gridKey = key; drawGrid(); }
       if (!(framesN % 6)) wrEl.textContent = mode === 'mic' ? '' : 'peak ' + fmt(pkG) + ' g';
       const yk = amp / (waveFull / k), cols = Math.max(2, Math.floor(W)), per2 = nW / cols;
@@ -399,9 +422,10 @@
         }
       }
       g.stroke();
-      wavePk = pkG;
+      wavePk = pkG; waveClip = mode !== 'mic' && pk + (mean < 0 ? -mean : mean) >= 0.98;
     }
-    let wavePk = 0;
+    let wavePk = 0, waveClip = false;
+    const clipped = () => waveClip;
     function drawSpec(ease) {
       const z = szS, g = gS || (gS = ctx2(sp)); if (!g || !z || !specReady) return;
       if (g.setTransform) g.setTransform(z.r, 0, 0, z.r, 0, 0);
@@ -442,7 +466,8 @@
           const a0 = Math.log(disp[pkK - 1] + 1e-12), b0 = Math.log(disp[pkK] + 1e-12), c0 = Math.log(disp[pkK + 1] + 1e-12), dn = a0 - 2 * b0 + c0, f = (pkK + (dn < 0 ? 0.5 * (a0 - c0) / dn : 0)) * df;
           const h = f1 ? Math.round(f / f1) : 0, near = h >= 1 && h <= 3 && Math.abs(f / f1 - h) < 0.06;
           srEl.textContent = (near ? h + 'x · ' : 'top ') + f.toFixed(1) + ' Hz'; }
-        g.fillStyle = C.dim; g.textAlign = 'right'; g.fillText('scale ' + fmt(top) + ' in/s', W - R, 12);   // the chart's top, not the reading
+        // the chart's top, not the reading; a signal cut off at full scale has no true size, so the label says that instead of a big number
+        g.fillStyle = C.dim; g.textAlign = 'right'; g.fillText(clipped() ? 'cut off: too strong' : 'scale ' + fmt(top) + ' in/s', W - R, 12);
       }
       g.fillStyle = C.dim; g.textAlign = 'center'; const step = niceStep(fTop, W < 400 ? 4 : 6);
       for (let f = 0; f <= fTop + 1e-9; f += step) { const last = f + step > fTop; g.textAlign = f === 0 ? 'left' : last ? 'right' : 'center';
@@ -463,7 +488,11 @@
       if (micIn) return;
       const c0 = silent ? NO_SIGNAL : sigCheck();
       const t = c0.key === 'ok' && found ? 'Signal good · sensor found' : c0.text, cl = 'acevl-sig ' + (c0.key === 'ok' ? 'ok' : 'bad');
-      if (t !== lastSig || sigEl.className !== cl) { lastSig = t; sigEl.textContent = t; sigEl.className = cl; }
+      if (t !== lastSig || sigEl.className !== cl) { lastSig = t; sigEl.className = cl;
+        // "Signal good · sensor found" sits as two short lines beside the number, so it never wraps or pushes the number
+        const parts = c0.key === 'ok' ? t.split(' · ') : [t];
+        if (parts.length === 2) { sigEl.textContent = ''; const box = doc.createElement('span'); parts.forEach((x, i) => { const sp2 = doc.createElement('span'); sp2.className = 'l' + (i + 1); if (i) { const sep = doc.createElement('span'); sep.className = 'acevl-vh'; sep.textContent = ' · '; sp2.appendChild(sep); } sp2.appendChild(doc.createTextNode(x.charAt(0).toUpperCase() + x.slice(1))); box.appendChild(sp2); }); sigEl.appendChild(box); }
+        else sigEl.textContent = t; }
     }
     // signal check on the last half second of the channel in use
     function sigCheck() {
@@ -482,7 +511,7 @@
       if (!force && --sizeCheck > 0 && szW) return;
       sizeCheck = 30;
       szW = size(wv, 340, 110); const g2 = size(wvg, 340, 110); szG = g2; szS = size(sp, 340, 150);
-      if (szW.changed || g2.changed) { gridKey = ''; }
+      if (szW.changed || g2.changed) { gridKey = ''; try { fitTag(); } catch (e) { /* words only */ } }
     }
     function frame(eased) {
       if (dead || done) return;

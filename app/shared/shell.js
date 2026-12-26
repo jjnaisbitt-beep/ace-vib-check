@@ -4,6 +4,7 @@
  *   <script src="../shared/store.js"></script>
  *   <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check"></script>
  * Put page content in <main class="ace-main">. data-page is one of: home, route, vibration, sitemap, cost, machine, report, settings.
+ * Add data-short="Vibration" for the title to use on a very narrow screen (default: the title's first word).
  * Add data-nosite to hide the site switcher. Changing site fires the window event 'ace:site' (detail = site); pages that
  * don't listen for it are reloaded.
  * Accessibility: the header title becomes the page's <h1> when the page has none; a "Skip to content" link goes to <main>;
@@ -15,7 +16,7 @@
   const me = document.currentScript;
   const APP = new URL('../', me.src).href;             // .../app/
   const ROOT = new URL('../../', me.src).href;         // site root (landing page)
-  const page = me.dataset.page || '', title = me.dataset.title || document.title;
+  const page = me.dataset.page || '', title = me.dataset.title || document.title, shortTitle = me.dataset.short || String(title).split(/\s+/)[0];
   const S = window.AceStore;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -35,7 +36,7 @@
     h.className = 'ace-header';
     const tag = document.querySelector('main h1') ? 'div' : 'h1';
     h.innerHTML = `<a class="logo" href="${APP}" aria-label="Ace Reliability home"><img src="${APP}shared/ace-logo.png" alt="" width="40" height="40"></a>
-      <${tag} class="title">${esc(title)}<small>Ace Reliability</small></${tag}>
+      <${tag} class="title"><span class="t-full">${esc(title)}</span><span class="t-short" aria-hidden="true">${esc(shortTitle)}</span><small>Ace Reliability</small></${tag}>
       ${me.hasAttribute('data-nosite') || !S ? '' : '<button class="site-chip" type="button" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><span></span><em class="tag" hidden>SAMPLE</em><span class="sr-only">, switch site</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'}`;
     document.body.prepend(h);
     // skip link: first thing a keyboard or switch user reaches; moves focus to the page content without touching the URL hash
@@ -53,12 +54,12 @@
     n.innerHTML = NAV.map(([k, label, href]) => `<a href="${APP}${href}"${k === page ? ' aria-current="page"' : ''}>${svg(k)}<span>${label}</span></a>`).join('');
     document.body.append(n);
     const chip = h.querySelector('.site-chip');
-    if (chip) {
-      paintChip(); chip.onclick = siteSheet; S.on(paintChip);
-      // The title never truncates; the chip gives way. When its name would show only a few letters, it becomes a pin.
-      if (window.ResizeObserver) try { new ResizeObserver(fitChip).observe(h); } catch (e) { /* old browsers keep the ellipsis */ }
-      window.addEventListener('resize', fitChip);
-    }
+    if (chip) { paintChip(); chip.onclick = siteSheet; S.on(paintChip); }
+    // The title never truncates; the chip gives way. When its name would show only a few letters, it becomes a pin.
+    // If the title still doesn't fit (a very narrow phone, or large text), it steps down a size, then to its short form.
+    fitChip();
+    if (window.ResizeObserver) try { new ResizeObserver(fitChip).observe(h); } catch (e) { /* old browsers keep the ellipsis */ }
+    window.addEventListener('resize', fitChip);
   }
   // The chip shows the short site name: "Valley Foods (sample plant)" shows "Valley Foods" (plus a SAMPLE tag on wider screens).
   // The full name stays in the site sheet and the chip's tooltip.
@@ -66,17 +67,23 @@
   function paintChip() {
     const chip = document.querySelector('.site-chip'), c = chip && chip.querySelector('span');
     if (!c || !S) return;
-    const full = S.siteLabel(S.currentSite());
-    c.textContent = shortName(full); chip.title = full;
-    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !(S.currentSite().demo || /\(sample/i.test(full));
+    const st = S.currentSite(), full = S.siteLabel(st);   // the SAMPLE tag follows site.demo (and any older copy named "(sample ...)")
+    c.textContent = shortName(full); chip.title = full + (st && st.demo ? ' (sample, made-up data)' : '');
+    const tag = chip.querySelector('.tag'); if (tag) tag.hidden = !(st && st.demo) && !/\(sample/i.test(full);
     fitChip();
   }
   function fitChip() {
-    const chip = document.querySelector('.site-chip'), c = chip && chip.querySelector('span');
-    if (!c) return;
-    chip.classList.remove('icon-only');
-    // under about 4 letters showing (or the text is cut and very narrow): pin only
-    if (c.clientWidth && c.clientWidth < 44 && c.scrollWidth > c.clientWidth) chip.classList.add('icon-only');
+    const h = document.querySelector('.ace-header'), t = h && h.querySelector('.title'), chip = h && h.querySelector('.site-chip'), c = chip && chip.querySelector('span');
+    if (!h) return;
+    if (t) t.classList.remove('tight', 'short');
+    // under about 4 letters showing (the text is cut and very narrow): pin only
+    const pin = () => { if (!c) return; chip.classList.remove('icon-only'); const em = parseFloat(getComputedStyle(c).fontSize) || 14;
+      if (c.clientWidth && c.clientWidth < Math.max(44, 3.2 * em) && c.scrollWidth > c.clientWidth) chip.classList.add('icon-only'); };
+    pin();
+    if (!t || !h.clientWidth) return;
+    const over = () => h.scrollWidth > h.clientWidth + 1 || (chip && chip.getBoundingClientRect().right > h.getBoundingClientRect().right + 1);
+    if (over()) { t.classList.add('tight'); pin(); }
+    if (over() && t.querySelector('.t-short').textContent !== t.querySelector('.t-full').textContent) { t.classList.add('short'); pin(); }
   }
 
   function siteSheet() {
@@ -99,7 +106,7 @@
   }
 
   // ---------- UI helpers ----------
-  let scrim = null, lastFocus = null, inerted = [], live = null;
+  let scrim = null, lastFocus = null, inerted = [], live = null, toastNow = null;
   const FOCUSABLE = 'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),[contenteditable="true"],summary';
   const focusables = root => [...root.querySelectorAll(FOCUSABLE)].filter(el => !el.closest('[hidden],[inert]') && el.getAttribute('aria-hidden') !== 'true');
   // one polite live region for every toast, made before the first message so screen readers announce it
@@ -182,10 +189,13 @@
       const f = onClose; onClose = null; if (f) { try { f(); } catch (e) { if (window.console) console.error(e); } }
     },
     isOpen: () => !!scrim,
+    // One toast at a time: a new one takes the old one's place at once (they used to pile up on top of each other).
     toast(msg, ms) {
       const host = liveRegion() || document.documentElement, t = document.createElement('div');
+      if (toastNow) { clearTimeout(toastNow.timer); toastNow.el.remove(); }
       t.className = 'ace-toast'; t.textContent = msg; host.append(t);
-      setTimeout(() => t.remove(), ms || Math.max(2600, Math.min(8000, String(msg).length * 70)));
+      const me2 = { el: t, timer: setTimeout(() => { t.remove(); if (toastNow === me2) toastNow = null; }, ms || Math.max(2600, Math.min(8000, String(msg).length * 70))) };
+      toastNow = me2;
       return t;
     },
     prompt(heading, label, value) {

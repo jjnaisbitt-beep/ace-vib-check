@@ -2,8 +2,8 @@
 /* What the rest of Home does while this view is up (render() sets data-fo on <main>). */
 main[data-fo="first"] > .hello, main[data-fo="first"] > section:not(.fo-host):not([data-fo-keep]), main[data-fo="sample"] > .hello, main[data-fo="unread"] #summary, main[data-fo="unread"] #attention { display: none; }
 
-.fo { --fo-gap: 16px; color: var(--ink); } .fo h1:focus { outline: none; }
-.fo h1 { margin: 0; font-size: min(1.75rem, 11vw); line-height: 1.14; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.fo { --fo-gap: 16px; color: var(--ink); } .fo :is(h1, h2):focus { outline: none; }
+.fo :is(h1, h2) { margin: 0; font-size: min(1.75rem, 11vw); line-height: 1.14; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .fo-sub { margin: 0; font-size: 1.0625rem; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 .fo-note { margin: 0; font-size: .875rem; line-height: 1.4; color: var(--muted); text-align: center; text-wrap: balance; }
 
@@ -51,7 +51,7 @@ main:not([data-fo="first"]) .fo-only { display: none; }
 @media (max-height: 700px) { .fo-first { --fo-gap: 12px; } .fo-first .fo-scale { padding: 10px 4px; } .fo-first .fo-go { min-height: 60px; } .fo-first .fo-alt { min-height: 48px; } .fo-first .fo-do { gap: 8px; } }
 /* tablets: larger, held together in the middle */
 @media (min-width: 700px) and (min-height: 700px) {
-  .fo h1 { font-size: 2.25rem; } .fo-sub { font-size: 1.25rem; } .fo-first { justify-content: center; --fo-gap: 28px; } .fo-art { flex: 0 1 300px; }
+  .fo :is(h1, h2) { font-size: 2.25rem; } .fo-sub { font-size: 1.25rem; } .fo-first { justify-content: center; --fo-gap: 28px; } .fo-art { flex: 0 1 300px; }
   .fo-scale { padding: 22px 12px 18px; } .fo-scale li { font-size: 1.0625rem; } .fo-scale svg { width: 48px; height: 48px; } .fo-ends, .fo-note { font-size: 1rem; }
   .fo-go { min-height: 72px; font-size: 1.35rem; } .fo-alt { min-height: 60px; font-size: 1.1rem; } .fo-ans svg { width: 76px; height: 76px; } .fo-word { font-size: 2.25rem; } .fo-name { font-size: 1.25rem; }
 }

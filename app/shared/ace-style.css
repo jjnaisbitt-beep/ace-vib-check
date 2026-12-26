@@ -114,7 +114,7 @@ html:not(.mo-on) body.ace-app .ace-nav a[aria-current="page"] { box-shadow: inse
 .ace-app .st-inline .st-go { min-height: 56px; }
 
 /* ---------- [8] type: one title, one section, one group size; nothing to read under 14 px ---------- */
-.ace-app .hello h1, .ace-app #vib h1, .ace-app .fo h1, .ace-app .st-full .st-title, .ace-app .rt-hero h1, .ace-app .rt-machine h2, .ace-app .card.mhead h1, .ace-app .vh1 { font-size: min(var(--t-title), 11vw); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.ace-app .hello h1, .ace-app #vib h1, .ace-app .fo :is(h1, h2), .ace-app .st-full .st-title, .ace-app .rt-hero h1, .ace-app .rt-machine h2, .ace-app .card.mhead h1, .ace-app .vh1 { font-size: min(var(--t-title), 11vw); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
 .ace-app .rt-machine h2 { font-size: min(1.5rem, 9vw); }
 .ace-app #vib #check.busy h1, .ace-app .rs-machine { font-size: min(1.375rem, 8vw); font-weight: 800; letter-spacing: -.01em; }
 .ace-app :is(.sec-head h2, .rt-section-head h2, .card > h2) { font-size: var(--t-section); font-weight: 800; }
@@ -128,7 +128,7 @@ small, .small { font-size: var(--t-small); }
   .ace-app #vib ol.how li { counter-increment: how; display: block; position: relative; margin: 0; padding: 6px 0 6px 2.6em; }
   .ace-app #vib ol.how li::before { content: counter(how); position: absolute; left: 0; top: 5px; width: 1.75em; height: 1.75em; box-sizing: border-box; border: 1.5px solid var(--control-line); border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .95em; line-height: 1; }
 }
-.ace-app .stat-btn span { font-size: max(12px, .75rem); letter-spacing: 0; } .ace-app .crit, .ace-app .ace-main small { font-size: var(--t-small); }
+.ace-app .stat-btn span { font-size: max(12px, .75rem); letter-spacing: 0; } .ace-app .crit, .ace-app .ace-main small:not(.paper small) { font-size: var(--t-small); }   /* the report's paper sets its own sizes */
 /* the microphone line has done its job once it is recording */
 .ace-app #check.busy .st-reason { display: none; }
 
@@ -189,4 +189,4 @@ small, .small { font-size: var(--t-small); }
   .ace-app .rt-top .btn { font-size: min(1rem, 4.6vw); padding: 0 12px; } .ace-app .rt-top b { font-size: min(1.05rem, 5vw); }
 }
 /* tablets keep their own bigger steps */
-@media screen and (min-width: 600px) and (min-height: 480px) { :root { --b-main: 72px; --b-second: 64px; --t-title: 1.85rem; } .ace-app :is(.btn-lg, .big:is(button, a), .rs-go, .fo-go, .st-panel .st-go), .ace-app #vib .big:is(button, a) { font-size: 1.25rem; } .ace-app .rs-machine { font-size: 1.6rem; } .ace-app .fo h1 { font-size: 2.1rem; } }
+@media screen and (min-width: 600px) and (min-height: 480px) { :root { --b-main: 72px; --b-second: 64px; --t-title: 1.85rem; } .ace-app :is(.btn-lg, .big:is(button, a), .rs-go, .fo-go, .st-panel .st-go), .ace-app #vib .big:is(button, a) { font-size: 1.25rem; } .ace-app .rs-machine { font-size: 1.6rem; } .ace-app .fo :is(h1, h2) { font-size: 2.1rem; } }

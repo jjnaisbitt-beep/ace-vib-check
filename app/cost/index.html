@@ -521,7 +521,7 @@
   }
   function renderSite() {
     var site = S.currentSite(), s = siteSummary(site), top = $("siteTop"), body = $("siteBody");
-    var label = esc(S.siteLabel(site));
+    var full = S.siteLabel(site), label = esc(full.replace(/\s*\([^)]*\)\s*$/, '').trim() || full);
     if (!s.rows.length) {
       top.innerHTML = '<div class="k">Whole site: ' + label + '</div><div class="empty">No machines with horsepower on this site yet.</div>';
       body.innerHTML = '<div class="card"><p>Work out a motor\'s cost on the One motor tab and save it to a machine. Every machine with a horsepower shows up here, biggest cost first.</p>' +

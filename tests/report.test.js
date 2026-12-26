@@ -368,6 +368,35 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     ok(!a.errors.length && !b.errors.length && !c.errors.length, 'value and fixed: no console errors');
   }
 
+  console.log('Sample labels, wording and phone tables');
+  {
+    // Nothing made up goes out unlabelled: a site saved with sample:true gets the SAMPLE band, the footer and the share text say it too.
+    const dd = data(); dd.sites[0].sample = true;
+    const a = await open('?site=plant', { data: dd });
+    ok(a.d.getElementById('sampleBand') && /SAMPLE/.test(txt(a.d.getElementById('sampleBand'))) && /Not a real report/.test(txt(a.d.getElementById('sampleBand'))), 'sample site: SAMPLE band at the top');
+    ok(/SAMPLE \(made-up data\)/.test(a.d.getElementById('rp-page').textContent), 'sample site: SAMPLE in every page footer');
+    ok(!a.d.querySelector('#report .rp-tag-s'), 'whole report made up: one band, no tag on every row');
+    // One made-up reading in a real site: the band says so and that machine's rows carry a SAMPLE tag.
+    const d2 = data(), m = d2.sites[0].machines.find(x => x.id === 'm-watch'); m.log[0].sample = true;
+    const b = await open('?site=plant', { data: d2 });
+    const row = b.d.querySelector('#condTable tr[data-id="m-watch"]'), other = b.d.querySelector('#condTable tr[data-id="m-good"]');
+    ok(b.d.getElementById('sampleBand') && /includes made-up sample readings/.test(txt(b.d.getElementById('sampleBand'))), 'some sample readings: the band says so');
+    ok(row && row.querySelector('.rp-tag-s') && other && !other.querySelector('.rp-tag-s'), 'some sample readings: only that machine is tagged SAMPLE');
+    const c = await open('?site=plant');
+    ok(!c.d.getElementById('sampleBand') && !/SAMPLE/.test(c.d.getElementById('rp-page').textContent), 'real data: no SAMPLE band or footer');
+    // Tables are labelled for the phone list; condition and route tables keep their own phone layout.
+    const act = c.d.getElementById('actTable');
+    ok(act && act.classList.contains('rp-stack') && act.querySelector('tbody td:nth-child(3)').dataset.h === 'By when', 'action table cells carry their column name');
+    ok(!c.d.getElementById('condTable').classList.contains('rp-stack'), 'condition table keeps its own phone layout');
+    ok(c.d.querySelector('#report > .rp-end') && /\(209\) 464-6428/.test(txt(c.d.querySelector('#report > .rp-end'))), 'a real last line with Ace\'s phone (iPhone print has no page footer)');
+    ok(/Share summary/.test(txt(c.d.getElementById('share'))), 'the share button says what it shares');
+    // "points to" in a saved finding prints as "consistent with" (Ace report standard).
+    const d3 = data(), mc = d3.sites[0].machines.find(x => x.id === 'm-call'); mc.log.forEach(e => { if (e.level >= 3) e.text = 'Shaking at running speed. That points to imbalance, such as buildup on the blades.'; });
+    const e = await open('?site=plant', { data: d3 });
+    ok(/This is consistent with imbalance/.test(txt(e.d.getElementById('report'))) && !/points to/.test(txt(e.d.getElementById('report'))), '"points to" prints as "consistent with"');
+    ok(!a.errors.length && !b.errors.length && !c.errors.length && !e.errors.length, 'sample labels: no console errors');
+  }
+
   console.log('Sample plant');
   {
     const { Session } = require('./lib/page');
@@ -377,13 +406,13 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     p = await sess.open('app/report/?site=demo-valley-foods&run=demo-run-7');
     const t = p.text();
     ok(/10 of 11 machines/.test(t), 'sample run: 10 of 11 checked');
-    ok(/Temperature: 98 °F/.test(t) && /Amps: 19\.6 A/.test(t), 'sample run: readings with units');
+    ok(/Temperature: 71 °F/.test(t) && /Amps: 7\.8 A/.test(t), 'sample run: readings with units');
     ok(/Not checked: \w/.test(p.$('#runTable tr[data-status="NC"]').textContent), 'sample run: not checked note shown');
     ok(!p.errors.length, 'sample run: no console errors');
     p = await sess.open('app/report/');
     const S = p.window.AceStore, page = p.window.AceReportPage;
     const ms = S.currentSite().machines, withCost = ms.filter(m => page.costOf(m));
-    ok(withCost.length === 11, 'sample site: 11 machines with a running cost (' + withCost.length + ')');
+    ok(withCost.length === 10, 'sample site: 10 machines with a running cost, the standby pump has none (' + withCost.length + ')');
     const total = withCost.reduce((a, m) => a + page.costOf(m).annual, 0);
     ok(p.$('.rp-cost') && p.$('.rp-cost').textContent.includes('$' + Math.round(total).toLocaleString('en-US')), 'sample site: cost total in the report');
     const fan = S.machine('demo-m02'), yr = page.costOf(fan).annual;

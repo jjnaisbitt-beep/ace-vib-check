@@ -31,9 +31,12 @@
   /* Home: which site, how many machines need a look, the one thing to do, then the worst machine. Prefix hm-. */
   .ace-main.home { max-width: 760px; padding-top: 8px; }
   #machines, #sites { scroll-margin-top: calc(var(--header-h) + env(safe-area-inset-top) + 4px); }
-  .hm-line { display: flex; align-items: center; gap: 4px 10px; min-height: 48px; margin: 0 0 4px 2px; }
-  .hm-where { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .9375rem; line-height: 1.3; color: var(--ink-2); }
-  .hm-where b { text-wrap: balance; color: var(--ink); overflow-wrap: anywhere; } .hm-where time { white-space: nowrap; }
+  .hm-line { display: flex; align-items: center; gap: 4px 10px; min-height: 48px; margin: 0 0 10px 2px; } .hm-hi { flex: 1; min-width: 0; }
+  .hm-hi h1 { margin: 0; font-size: min(1.625rem, 9.5vw); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .hm-where { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: .9375rem; line-height: 1.3; color: var(--ink-2); }
+  .hm-where b { font-weight: 650; text-wrap: balance; overflow-wrap: anywhere; } .hm-where time { white-space: nowrap; } .hm-where b::after { content: '\00A0\00B7'; }
+  /* the site button in the bar says SAMPLE; this one stands in when that button has no room for words */
+  .ace-app:not(:has(.site-chip.icon-only)) .hm-mark { display: none; }
   .hm-mark { display: inline-flex; align-items: center; min-height: 30px; padding: 2px 12px; border: 1.5px dashed var(--control-line); border-radius: 999px; color: var(--ink); font-size: .875rem; font-weight: 700; text-decoration: none; position: relative; }
   .hm-mark::after { content: ''; position: absolute; inset: -9px -4px; }   /* 48 px to the thumb */
   .hm-gear { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -8px; border-radius: 12px; color: var(--ink-2); }
@@ -85,7 +88,7 @@
 <link rel="stylesheet" href="shared/ace-style.css">
 </head>
 <body><main class="ace-main home" id="main">
-  <div class="hm-line hello"><p class="hm-where" id="helloSub"></p><a class="hm-gear" href="settings/" aria-label="Settings" id="gear"></a></div>
+  <div class="hm-line hello"><div class="hm-hi"><h1 id="hello"></h1><p class="hm-where"><b id="helloSub"></b><time id="helloDate"></time><a class="hm-mark" id="helloMark" href="demo/" aria-label="Sample plant, made-up readings" hidden>SAMPLE</a></p></div><a class="hm-gear" href="settings/" aria-label="Settings" id="gear"></a></div>
   <section id="welcome" hidden></section>
 
   <div class="dash">
@@ -168,13 +171,23 @@
   const overSay = c => 'Readings say ' + c.over.label;
   const overWhy = c => overSay(c) + '. ' + (c.over.status === 'NC' ? 'Marked not checked on the PM route.' : 'The tech marked it ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route.');
 
+  // "Valley Foods (sample plant)" -> "Valley Foods" (the site button does the same)
+  const shortName = n => { const t = String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); return t || String(n || '').trim(); };
+  const isSample = site => !!(site && (site.demo || site.id === 'demo-valley-foods' || /\(sample/i.test(String(site.name || ''))));
+  // The phone's own clock. Past midnight it is still "Good evening" until 4. Painted again when the app comes back to the front and each minute,
+  // so a Home left open since the morning never says "Good morning" at 3 PM.
+  const greeting = d => { const h = d.getHours(); return h < 4 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+  function paintHello() {
+    const who = (S.settings().who || '').trim().split(/\s+/)[0], now = new Date(), put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+    put('hello', greeting(now) + (who ? ', ' + who : '')); put('helloDate', now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
+  }
+
   // ---------- render ----------
   const goto = id => $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   function render() {
     const site = S.currentSite(), view = renderFirstOpen(site);
     document.querySelector('main').dataset.moScreen = 'home-' + (view === 'first' ? 'first' : 'site');
-    $('helloSub').innerHTML = `<b>${esc(S.siteLabel(site).replace(/\s*\([^)]*\)\s*$/, '') || S.siteLabel(site))}</b><time>${esc(new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}</time>` +
-      (site.demo ? '<a class="hm-mark" href="demo/" aria-label="Sample plant, made-up readings">Sample</a>' : '');
+    paintHello(); $('helloSub').textContent = shortName(S.siteLabel(site)); $('helloMark').hidden = !isSample(site);
     $('gear').innerHTML = ic('settings');
     const on = view !== 'first';
     ['summary', 'tools', 'attention', 'machines', 'sites'].forEach(id => { $(id).hidden = !on; }); if (!site.machines.length) $('summary').hidden = $('attention').hidden = true;
@@ -199,7 +212,7 @@
   // The sample plant opens right here, in one tap. If that fails, its own page still has the button.
   function openSample() {
     const got = window.AceDemo ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'demo/demo.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    return got.then(() => window.AceDemo.load()).then(() => { render(); window.scrollTo(0, 0); }).catch(() => { location.href = 'demo/'; });
+    return got.then(() => window.AceDemo.load()).then(() => { render(); window.scrollTo(0, 0); UI.toast('Sample plant loaded. The readings are made up.'); }).catch(() => { location.href = 'demo/'; });
   }
 
   function counts(site) {
@@ -210,7 +223,7 @@
   const needList = site => S.attention(site.id).filter(x => needs(x.cond));
 
   function renderSummary(site) {
-    $('stats').replaceChildren(AceCards.health(counts(site), { need: needList(site).length, heading: 'h1', overdueText: 'no reading in ' + odays(site) + ' days',
+    $('stats').replaceChildren(AceCards.health(counts(site), { need: needList(site).length, heading: 'h2', bar: true, overdueText: 'no reading in ' + odays(site) + ' days',
       onFilter: k => { setFilter(k); goto('machines'); } }));
   }
 
@@ -274,8 +287,9 @@
     const cur = S.currentSite(), sites = S.sites();
     $('siteList').innerHTML = sites.map(s => {
       const c = needList(s).length, n = s.machines.length;
+      const cust = shortName(s.customer), same = cust.toLowerCase() === shortName(S.siteLabel(s)).toLowerCase();   // the customer only when it says something new
       return `<li data-site="${esc(s.id)}"><span class="grow"><b>${esc(S.siteLabel(s))}</b>
-        <small>${[s.customer, n + (n === 1 ? ' machine' : ' machines'), c ? c + (c === 1 ? ' needs a look' : ' need a look') : ''].filter(Boolean).map(esc).join(' · ')}</small>${s.id === cur.id && sites.length > 1 ? '<small class="here">You are here</small>' : ''}</span>
+        <small>${[same ? '' : cust, n + (n === 1 ? ' machine' : ' machines'), c ? c + (c === 1 ? ' needs a look' : ' need a look') : ''].filter(Boolean).map(esc).join(' · ')}</small>${s.id === cur.id && sites.length > 1 ? '<small class="here">You are here</small>' : ''}</span>
         <div>${s.id === cur.id ? '' : `<button class="btn btn-sm" type="button" data-act="switch">Switch</button>`}
         <button class="btn btn-sm" type="button" data-act="edit">Edit</button>
         <button class="btn btn-sm btn-ghost" type="button" data-act="delete" aria-label="Delete ${esc(S.siteLabel(s))}">Delete</button></div></li>`;
@@ -371,23 +385,32 @@
   }
 
   // ---------- send to Ace ----------
+  // Cut a finding at the last full sentence that fits (never mid-word).
+  function clip(t, max) {
+    const x = String(t).replace(/\s+/g, ' ').trim(); if (x.length <= max) return x;
+    const cut = x.slice(0, max), dot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+    if (dot > 40) return cut.slice(0, dot + 1);
+    return cut.slice(0, cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : max).replace(/[,;:\s]+$/, '') + '...';
+  }
   function mailBody(site) {
     const st = S.settings(), c = counts(site), need = S.attention(site.id).filter(x => needs(x.cond));
     const L = [`Hi Ace team,`, '', `Here is where things stand at ${S.siteLabel(site)}${site.customer ? ' (' + site.customer + ')' : ''} as of ${new Date().toLocaleDateString()}.`, ''];
+    const made = S.sampleNote(site, need.map(x => x.machine)).trim(); if (made) L.push(made, '');
     if (need.length) {
       L.push('Needs attention:');
-      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}${x.over ? ' (' + overSay(x).toLowerCase() + ')' : ''}. ${x.text ? String(x.text).replace(/\s+/g, ' ').slice(0, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
+      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}${x.over ? ' (' + overSay(x).toLowerCase() + ')' : ''}. ${x.text ? clip(x.text, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
       if (need.length > 12) L.push(`...and ${need.length - 12} more.`);
     } else L.push('Nothing needs attention right now.');
     L.push('', `${site.machines.length} machines: ${[5, 4, 3, 2, 1].filter(n => c[n]).map(n => c[n] + ' ' + S.LEVELS[n].label).join(', ') || 'none checked yet'}${c.nc ? ', ' + c.nc + ' not checked' : ''}${c.overdue ? ', ' + c.overdue + ' overdue' : ''}.`);
     L.push('', need.length ? 'Can someone take a look and call me?' : 'Just keeping you in the loop.', '');
-    [st.who, st.company, st.phone].filter(Boolean).forEach(x => L.push(x));
+    const sig = [st.who, st.company, st.phone].filter(Boolean);
+    if (sig.length) sig.forEach(x => L.push(x)); else if (need.length) L.push('Please reply to this email.');
     let body = L.join('\r\n'); if (body.length > 1800) body = body.slice(0, 1790) + '...';
     return body;
   }
   function paintMail(site) {
-    const st = S.settings(), need = S.attention(site.id).filter(x => needs(x.cond)).length;
-    const subject = S.sampleNote(site, S.attention(site.id).filter(x => x.cond.n >= 3).map(x => x.machine)) + `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' a look' : 'machine condition update'}`;
+    const st = S.settings(), list = needList(site), need = list.length;
+    const subject = S.sampleNote(site, list.map(x => x.machine)) + `${S.siteLabel(site)}: ${need ? need + (need === 1 ? ' machine needs' : ' machines need') + ' a look' : 'machine condition update'}`;
     const a = $('sendAce'); if (!a) return;
     a.href = `mailto:${encodeURIComponent(st.mail || '').replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(site))}`;
   }
@@ -400,7 +423,7 @@
     const site = S.currentSite();
     if (!window.AceCSV) { UI.toast('The spreadsheet tool did not load. Open the app once with a signal, then try again.'); return; }
     window.AceCSV.download(window.AceCSV.fileName(S.siteLabel(site)), window.AceCSV.build([site], S));
-    UI.toast('Spreadsheet saved to your downloads');
+    UI.toast('Spreadsheet sent to your downloads');
   };
   $('moveMachine').onclick = () => moveSheet();
   $('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderMachines(S.currentSite()); });
@@ -410,6 +433,8 @@
   // PM route readings graded on an older HP or type (changed where they couldn't be graded) are graded again before any condition shows.
   try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the page */ }
   render();
+  const helloAgain = () => { if (!document.hidden) try { paintHello(); } catch (e) { /* never stops the page */ } };
+  document.addEventListener('visibilitychange', helloAgain); window.addEventListener('pageshow', helloAgain); setInterval(helloAgain, 60000);
   if (location.hash === '#sites' && !$('sites').hidden) setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);
 })();
 </script></body></html>

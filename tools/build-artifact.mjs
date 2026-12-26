@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // Builds the claude.ai artifact copy of the app. The normal site (app/) is not changed.
 //   node tools/build-artifact.mjs [outDir]      (default /home/user/ace-app-preview)
+//   ACE_ART_OUT=/tmp/my-preview node tools/build-artifact.mjs    (same as giving outDir; a folder outside /home/user is fine for tests)
 // What the copy gets, on top of app/:
-//   - shared/artifact-mode.js (from tools/artifact/) and demo/demo.js loaded first on every page: in-memory storage when the
+//   - shared/artifact-mode.js (from tools/artifact/) and demo/demo.js loaded first on every page (and shared/sample-signal.js on the
+//     pages that record: the sample plant's own made-up readings): in-memory storage when the
 //     viewer blocks it, no service worker, the sample plant on first open, a sample reading when the mic is refused, downloads
 //     through the viewer, a soft note when print is off, folder links opened as index.html, a small SAMPLE tag.
 //   - shell.js: service worker registration skipped (artifact-mode.js also stubs it, in case the pattern moves).
 //   - folder links written out as index.html in the copied HTML and JS where they are plain strings.
 //   - index.html: a claude:search line (the viewer asks for one on every page).
-// Left out: sw.js, offline.html (service worker only), demo/build-demo.js (a node script).
+// Left out: sw.js, offline.html (service worker only), demo/build-demo.js (a node script), vendor/leaflet (the street map; the
+// sample plant uses its own drawing, and the site map says the street map isn't available when the file isn't there).
 // At the end it checks that every relative src/href in the copied HTML points at a file in the copy, and lists the files.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,12 +20,14 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 const APP = path.join(REPO, 'app');
-const OUT = path.resolve(process.argv[2] || '/home/user/ace-app-preview');
+const OUT_ARG = process.argv[2] || process.env.ACE_ART_OUT || '';
+const OUT = path.resolve(OUT_ARG || '/home/user/ace-app-preview');
 const SKIP = new Set(['sw.js', 'offline.html', 'demo/build-demo.js']);
+const SKIP_DIRS = ['vendor/leaflet/'];
 const warn = [];
 
 if (!fs.existsSync(path.join(APP, 'index.html'))) { console.error('No app/index.html under', REPO); process.exit(1); }
-if (!OUT.startsWith('/home/user/') && !process.env.ACE_ANY_OUT) { console.error('The publish folder must be under /home/user (got ' + OUT + ').'); process.exit(1); }
+if (!OUT.startsWith('/home/user/') && !OUT.startsWith('/tmp/') && !process.env.ACE_ANY_OUT) { console.error('The publish folder must be under /home/user (got ' + OUT + ').'); process.exit(1); }
 
 // fresh output folder (only our own build: refuse to wipe a folder that doesn't look like one)
 if (fs.existsSync(OUT)) {
@@ -39,7 +44,7 @@ const files = [];
     if (e.name.startsWith('.')) continue;
     const abs = path.join(dir, e.name), rel = path.relative(APP, abs).split(path.sep).join('/');
     if (e.isDirectory()) { walk(abs); continue; }
-    if (SKIP.has(rel) || /\.(md|map|test\.js)$/.test(e.name)) continue;
+    if (SKIP.has(rel) || SKIP_DIRS.some(d => rel.startsWith(d)) || /\.(md|map|test\.js)$/.test(e.name)) continue;
     files.push(rel);
   }
 })(APP);
@@ -72,7 +77,9 @@ for (const rel of files) {
   let t = fs.readFileSync(src, 'utf8');
   if (rel.endsWith('.html')) {
     const pre = depthPrefix(rel);
-    const inject = `<script src="${pre}shared/artifact-mode.js"></script><script src="${pre}demo/demo.js"></script>`;
+    // sample-signal.js only where a reading is taken (it is 32 KB); it needs nothing else at load time.
+    const records = /vib-live\.js|route\.js/.test(t) && !/sample-signal\.js/.test(t) && files.includes('shared/sample-signal.js');
+    const inject = `<script src="${pre}shared/artifact-mode.js"></script><script src="${pre}demo/demo.js"></script>` + (records ? `<script src="${pre}shared/sample-signal.js"></script>` : '');
     if (/<meta charset[^>]*>/i.test(t)) t = t.replace(/<meta charset[^>]*>/i, m => m + '\n' + inject);
     else if (/<head[^>]*>/i.test(t)) t = t.replace(/<head[^>]*>/i, m => m + inject);
     else { warn.push(rel + ': no <head>, artifact mode not added'); }

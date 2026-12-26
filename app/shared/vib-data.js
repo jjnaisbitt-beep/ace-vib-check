@@ -146,7 +146,8 @@
   // a reading on it): 'not running' when that was the reason, else 'marked not checked'. A reading graded while it ran (vib.level5,
   // as the route keeps it now) keeps its grade. A handheld meter reading with no sensor recording has no level.
   const UNGRADED = { notRunning: 'not running', mic: "phone mic, not the sensor", mismatch: "the two channels did not match the sensor",
-    notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading' };
+    notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading',
+    incomplete: 'the sound dropped out during the recording', clip: 'too strong, cut off at the top' };
   const ungradedOf = o => (!isObj(o) ? '' : o.notRunning ? 'notRunning' : UNGRADED[o.ungraded] && o.ungraded !== 'meter' && o.ungraded !== 'notChecked' ? o.ungraded : '');
   const ncReason = it => (/not running|stopped|shut ?down/i.test(String(it.ncReason || it.reason || '')) ? 'notRunning' : 'notChecked');
   // The machine status the tech set on the route for that walk (route rows only), and why it was not checked, so an analyst sees a
@@ -186,22 +187,23 @@
     opts = opts || {};
     const label = opts.label || (s => (s && s.name) || 'My machines'), out = [];
     const keep = r => (!opts.machineId || r.machineId === opts.machineId) && (!opts.runId || (r.source === 'route' && r.runId === opts.runId));
-    // Made-up readings (the sample plant's own machines): marked in the site column and the folder names, and left out of a file of several sites
-    // that holds real readings too. A machine the person added in the sample plant is real.
+    // Made-up readings (the sample plant's own machines, or a reading the preview's made-up sensor took: data.sample / vib.sample) are
+    // marked in the site column and the folder names, and left out of a file of several sites that holds real readings too.
+    // A machine the person added in the sample plant is real.
     const all = (Array.isArray(sites) ? sites : []).filter(isObj), made = (s, m) => s.demo === true && !(m && m.id && m.demo !== true);
-    const skip = all.length > 1 && all.some(s => (Array.isArray(s.machines) ? s.machines : []).some(m => isObj(m) && !made(s, m) && ((m.log || []).some(e => e && e.tool === 'vib') || (Array.isArray(m.spots) ? m.spots : []).some(x => x && x.last)))), nameFor = (s, m) => label(s) + (made(s, m) ? ' (SAMPLE, made-up data)' : '');
+    const SAMPLE = ' (SAMPLE, made-up data)', nameFor = (s, fake) => label(s) + (fake ? SAMPLE : '');
     all.forEach(s => {
       const machines = (Array.isArray(s.machines) ? s.machines : []).filter(isObj), byId = new Map(machines.map(m => [m.id, m]));
       machines.forEach(m => {
-        if (skip && made(s, m)) return;
-        const base = { site: nameFor(s, m), siteId: s.id || '', machine: m.name || 'Machine', machineId: m.id || '', hp: num(m.hp) };
+        const base = { site: nameFor(s, made(s, m)), fake: made(s, m), siteId: s.id || '', machine: m.name || 'Machine', machineId: m.id || '', hp: num(m.hp) };
         const spots = (Array.isArray(m.spots) ? m.spots : []).filter(isObj), spotName = new Map(spots.map(x => [x.id, x.name || 'Spot']));
         const mine = [];
         // The vibration check's history lines: one per spot reading. Whole-machine summaries are not readings.
         (Array.isArray(m.log) ? m.log : []).filter(e => isObj(e) && e.tool === 'vib' && !(isObj(e.data) && e.data.summary)).forEach(e => {
           const d = isObj(e.data) ? e.data : {}, mode = d.mode === 'mic' ? 'mic' : 'sensor', inS = mode === 'sensor' && (d.unit == null || d.unit === 'in/s');
           const sp = spots.find(x => x.id === d.spot) || (spots.length === 1 ? spots[0] : null) || {};
-          mine.push(reading(Object.assign({}, base, { spotId: d.spot || (spots.length === 1 ? spots[0].id || '' : ''), spot: d.spotName || spotName.get(d.spot) || (spots.length === 1 ? spots[0].name : '') || 'Spot',
+          const fk = base.fake || d.sample === true;
+          mine.push(reading(Object.assign({}, base, { site: nameFor(s, fk), fake: fk, spotId: d.spot || (spots.length === 1 ? spots[0].id || '' : ''), spot: d.spotName || spotName.get(d.spot) || (spots.length === 1 ? spots[0].name : '') || 'Spot',
             input: inputOf(d.input), dir: str(d.dir || sp.dir, 20), mount: str(d.mount || sp.mount, 20), meter: meterOf(d.meter),
             t: Number(e.t) || 0, mode, overall: inS ? num(d.value) : null, levelNum: Number(e.level) || 0, rpm: num(d.rpm), rpmSource: d.rpmSource || '',
             fsG: num(d.fsG), sr: num(d.sr), scale: d.scale || '', wav: recKey(d.wav), cleared: clearedAt(d), peakHz: num(d.peakHz), twoX: num(d.twoX),
@@ -217,7 +219,8 @@
             if (!twin.input) twin.input = inputOf(h.input); if (!twin.dir) twin.dir = str(h.dir || x.dir, 20); if (!twin.mount) twin.mount = str(h.mount || x.mount, 20);
             return;
           }
-          mine.push(reading(Object.assign({}, base, { spotId: x.id || '', spot: x.name || 'Spot', t, mode, overall: mode === 'sensor' ? num(h.val) : null, levelNum: Number(h.level) || 0, wav, cleared: clearedAt(h),
+          const fk = base.fake || h.sample === true;
+          mine.push(reading(Object.assign({}, base, { site: nameFor(s, fk), fake: fk, spotId: x.id || '', spot: x.name || 'Spot', t, mode, overall: mode === 'sensor' ? num(h.val) : null, levelNum: Number(h.level) || 0, wav, cleared: clearedAt(h),
             limitsKey: limitsKeyOf(h), gradedHp: gradedHpOf(h), twoX: num(h.twoXoverOneX), scale: h.sc === 'A' || h.sc === 'B' ? h.sc : '',   // kept with the reading
             input: inputOf(h.input), dir: str(h.dir || x.dir, 20), mount: str(h.mount || x.mount, 20) })));
         }));
@@ -229,9 +232,8 @@
       // The reading's time is the recording's own (vib.t); the item's t moves when the status is changed later.
       // Rows keep the walk order: the run's items in order, then each item's points in order (ord), not names.
       runs.forEach((run, ri) => (Array.isArray(run.items) ? run.items : []).filter(isObj).forEach((it, ii) => routePoints(it).forEach((p, pi) => {
-        const m = byId.get(it.machineId) || {}, nc = it.status === 'NC';
-        if (skip && made(s, m)) return;
-        const common = { site: nameFor(s, m), siteId: s.id || '', machine: m.name || 'Machine not on this site', machineId: it.machineId || '', hp: num(m.hp),
+        const m = byId.get(it.machineId) || {}, nc = it.status === 'NC', fake = made(s, m) || !!(p.vib && p.vib.sample === true);   // vib.sample: the preview's made-up sensor
+        const common = { site: nameFor(s, fake), fake, siteId: s.id || '', machine: m.name || 'Machine not on this site', machineId: it.machineId || '', hp: num(m.hp),
           spot: p.spot, spotId: p.spotId, source: 'route', route: run.name || '', runId: run.id || '', meter: meterOf(p.meter),
           routeStatus: routeStatusOf(it), ncWhy: ncWhyOf(it),
           ord: [Number(run.started) || Number(run.finished) || 0, ri, ii, pi] };
@@ -248,7 +250,9 @@
           limitsKey: limitsKeyOf(v), gradedHp: gradedHpOf(v) }, steadyOf(v))));
       })));
     });
-    const kept = out.filter(keep);
+    // A file of several sites that holds real readings leaves the made-up ones out.
+    const real = all.length > 1 && out.some(r => !r.fake);
+    const kept = out.filter(r => keep(r) && !(real && r.fake));
     // The level is the one stored with the reading (route points keep vib.level5); older readings without one are graded here on the machine's limits.
     kept.forEach(r => {
       if (r.notRunning && !r.ungraded) r.ungraded = 'notRunning';
@@ -430,6 +434,7 @@
     const sensor = r.mode === 'sensor', lim = limitsOf(r), inp = r.input;
     const o = {
       note: 'Made by Ace Reliability. See README.txt at the top of the ZIP for what each file holds.',
+      sample: r.fake ? 'SAMPLE, made-up data: not a real machine or reading.' : undefined,
       site: r.site, site_id: r.siteId || undefined, machine: r.machine, machine_id: r.machineId || undefined, spot: r.spot, spot_id: r.spotId || undefined,
       route: r.route || undefined, run_id: r.runId || undefined,
       time: iso(r.t), time_local: localIso(r.t), utc_offset: offset(r.t), source: r.source === 'route' ? 'PM route' : 'Vibration check',

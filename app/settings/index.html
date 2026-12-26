@@ -218,19 +218,39 @@
     }
     const text = JSON.stringify(obj, null, obj.files ? 0 : 1);
     const blob = new Blob([text], { type: 'application/json' });
-    const a = document.createElement('a'); a.download = backupName();
-    const useUrl = window.URL && URL.createObjectURL;
-    a.href = useUrl ? URL.createObjectURL(blob) : 'data:application/json;charset=utf-8,' + encodeURIComponent(text);
-    document.body.append(a); a.click(); a.remove();
-    if (useUrl) setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    S.get().lastBackup = Date.now(); S.save(); fill();
-    UI.toast(obj.files ? `Backup with ${Object.keys(obj.files).length} pictures saved to your downloads` : 'Backup saved to your downloads');
+    const name = backupName(), pics = obj.files ? Object.keys(obj.files).length : 0;
+    let href = null, went = false;
+    try {
+      const a = document.createElement('a'); a.download = name;
+      const useUrl = window.URL && URL.createObjectURL;
+      href = a.href = useUrl ? URL.createObjectURL(blob) : 'data:application/json;charset=utf-8,' + encodeURIComponent(text);
+      if ('download' in a) { document.body.append(a); a.click(); a.remove(); went = true; }
+      // the link stays good for 5 minutes, so a slow "Do you want to download?" still finds the file
+      if (useUrl) setTimeout(() => { try { URL.revokeObjectURL(href); } catch (er) { /* gone */ } }, 300000);
+    } catch (er) { went = false; }
+    afterBackup(went, name, pics, href);
   };
+  // A started download doesn't prove the file landed (a viewer can block it without a word), so this never says "saved":
+  // it asks, and only "I see the file" notes the backup as done.
+  function afterBackup(went, name, pics, href) {
+    const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+    if (!went) {
+      const sh = UI.sheet('Backup not saved', `<p role="alert">This viewer would not save the file. Open Ace Reliability in Safari or Chrome (not inside another app) and try again.</p>
+        <button class="btn btn-block" type="button" id="bkAgain">Try again</button>`);
+      sh.querySelector('#bkAgain').onclick = () => { UI.close(); $('exportBtn').click(); };
+      return;
+    }
+    const sh = UI.sheet('Did the backup save?', `<p>Look in your downloads for <b>${esc(name)}</b>${pics ? ` (with ${pics} ${pics === 1 ? 'picture' : 'pictures'})` : ''}.</p>
+      ${framed ? '<p class="hint">Nothing there? Some viewers block downloads. Open Ace Reliability in Safari or Chrome and try again.</p>' : ''}
+      <div class="stack"><button class="btn btn-primary btn-block" type="button" id="bkSeen">I see the file</button>
+      ${href ? `<a class="btn btn-block" id="bkSave" href="${esc(href)}" download="${esc(name)}">Save it again</a>` : ''}</div>`);
+    sh.querySelector('#bkSeen').onclick = () => { S.get().lastBackup = Date.now(); S.save(); fill(); UI.close(); UI.toast('Backup noted. Keep that file somewhere safe.'); };
+  }
   $('csvBtn').onclick = () => {
     if (!window.AceCSV) { UI.toast('The spreadsheet tool did not load. Open the app once with a signal, then try again.'); return; }
     if (!S.allMachines().length) { UI.toast('No machines on this phone yet'); return; }
     window.AceCSV.download(window.AceCSV.fileName(S.sites().length === 1 ? S.siteLabel(S.sites()[0]) : 'all-sites'), window.AceCSV.build(S.sites(), S));
-    UI.toast('Spreadsheet saved to your downloads');
+    UI.toast('Spreadsheet sent to your downloads');
   };
 
   // Keep only well formed records from a backup file: sites and machines must be objects, history entries too.
@@ -454,5 +474,15 @@
 
   window.AceSettings = { fill, eraseAll, blobKeys, collectFiles, restoreFiles };
   fill(); showUsage(); paintFull();
+  // Photos go in the backup by default when there are some and the file stays a sensible size (a quick backup shouldn't leave them behind).
+  (async () => {
+    try {
+      const keys = blobKeys(S.get()).slice(0, 300); let n = 0, bytes = 0;
+      for (const k of keys) { const b = await S.blobs.get(k), pic = b && IMG_URL.test(typeof b === 'string' ? b : 'data:' + b.type + ';base64,AAAA');   // only what a backup can hold (not the sample drawing)
+        if (pic) { n++; bytes += typeof b === 'string' ? b.length : (b.size || 0); } }
+      if (n && bytes < 40 * 1048576 && !$('withPhotos').checked && !$('withPhotos').dataset.touched) { $('withPhotos').checked = true; $('withPhotos').dispatchEvent(new Event('change')); }
+    } catch (e) { /* no picture store: leave it unticked */ }
+  })();
+  $('withPhotos').addEventListener('input', () => { $('withPhotos').dataset.touched = '1'; });
 })();
 </script></body></html>

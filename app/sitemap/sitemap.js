@@ -102,7 +102,9 @@
 
   // ------------------------------------------------------------------ overview panel
   function renderPanel() {
-    const body = $('panelBody'), ms = machines(), ov = lastRow(), c = ov.counts, name = S.siteLabel(st.site);
+    // "Valley Foods (sample plant)" reads "Valley Foods" here; the header chip already marks the sample
+    const full = S.siteLabel(st.site), name = full.replace(/\s*\([^)]*\)\s*$/, '').trim() || full;
+    const body = $('panelBody'), ms = machines(), ov = lastRow(), c = ov.counts;
     if (!ms.length) {
       body.innerHTML = `<div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>No machines at this site yet.</small></div></div>
         <div class="empty"><p>Add the machines you look after, then drop them on the map.</p><button class="btn btn-primary" type="button" data-add>Add a machine</button></div>

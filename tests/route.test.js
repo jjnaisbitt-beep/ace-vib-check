@@ -353,10 +353,10 @@ function makeWav() {
     ok(!$(wa, '#routeMain').hasAttribute('aria-live'), 'the page is not one big live region');
     startWalk(wa);
     ok(wa.document.body.classList.contains('rt-walking'), 'walking marks the body so the bottom nav hides');
-    const css = fs.readFileSync(path.join(ROOT, 'app/route/index.html'), 'utf8');
-    ok(/body\.rt-walking \.ace-nav, body\.rt-review \.ace-nav \{ display: none; \}/.test(css) && /body\.rt-walking \.rt-bar, body\.rt-review \.rt-bar \{ bottom: 0; padding-bottom: max\(10px, env\(safe-area-inset-bottom\)\)/.test(css), 'walk CSS hides the nav and keeps the bar above the home indicator');
+    const css = fs.readFileSync(path.join(ROOT, 'app/route/route-steps.css'), 'utf8');
+    ok(/body:is\(\.rt-walking, \.rt-review\) \.ace-nav \{ display: none; \}/.test(css), 'walk CSS hides the nav');
     const list = wa.document.querySelector('.rt-top [data-act="list"]'), rev = wa.document.querySelector('.rt-top [data-act="review"]');
-    ok(list && rev && /All machines/.test(list.getAttribute('aria-label')) && /Review/.test(rev.textContent) && /\.rt-ibtn \{ width: 48px; height: 48px;/.test(css) && /\.rt-rev \{ flex: none; min-height: 48px;/.test(css), 'List and Review are full 48 px buttons');
+    ok(list && rev && /All machines/.test(list.getAttribute('aria-label')) && /Review/.test(rev.textContent) && /\.rt-ibtn \{ width: 52px; height: 52px;/.test(css) && /\.rt-rev \{ flex: none; min-height: 52px;/.test(css), 'List and Review are 48 px buttons or bigger');
     click(wa, '.rt-rail [data-step="status"]');
     const words = [...wa.document.querySelectorAll('[data-act="status"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     ok(JSON.stringify(words) === JSON.stringify(['GOOD', 'WATCH IT', 'CALL ACE', 'Notchecked']) || JSON.stringify(words) === JSON.stringify(['GOOD', 'WATCH IT', 'CALL ACE', 'Not checked']), 'status buttons read GOOD, WATCH IT, CALL ACE, Not checked (' + words.join(' / ') + ')');

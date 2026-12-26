@@ -139,23 +139,30 @@
     d.sites.push(s); d.current.site = s.id; save(); return s;
   }
   function updateSite(id, patch) { const s = site(id); if (s) { Object.assign(s, patch); save(); } return s; }
-  // The sample plant never takes a person's own machines with it: whatever has no demo:true moves to "My machines" first.
+  // The sample plant never takes a person's own machines with it: whatever has no demo:true moves to "My machines" first (made if
+  // there is none), each with its own history, spots and recordings (kept by machine), and the route runs it was walked on.
+  // Returns the site they went to, or null. (app/demo/demo.js does the same for its own Remove; this covers Delete anywhere else.)
   function keepOwn(s) {
-    const own = s && s.demo ? s.machines.filter(m => !m.demo) : []; if (!own.length) return;
+    const own = s && s.demo && Array.isArray(s.machines) ? s.machines.filter(m => m && !m.demo) : []; if (!own.length) return null;
     let to = get().sites.find(x => x !== s && !x.demo && !x.name); if (!to) get().sites.push(to = { id: site('main') ? uid() : 'main', name: '', machines: [] });
-    own.forEach(m => { delete m.map; moveMachine(m.id, to.id); });
+    const ids = new Set(own.map(m => m.id));
+    const runs = (Array.isArray(s.routes) ? s.routes : []).filter(r => r && !r.demo && Array.isArray(r.items) && r.items.some(i => i && ids.has(i.machineId)))
+      .map(r => Object.assign({}, r, { items: r.items.filter(i => i && ids.has(i.machineId)) }));
+    if (runs.length) to.routes = (Array.isArray(to.routes) ? to.routes : []).concat(runs.filter(r => !(to.routes || []).some(x => x && x.id === r.id)));
+    own.forEach(m => { delete m.map; s.machines.splice(s.machines.indexOf(m), 1); to.machines.push(m); });   // its place on the sample drawing means nothing elsewhere
+    return to;
   }
   // What to say in front of anything that leaves the phone. '' for real machines. A person's own machine in the sample plant is never called made up.
   function sampleNote(s, machines) {
-    if (!s || !s.demo) return ''; const own = (machines || s.machines).filter(m => m && !m.demo).map(m => m.name || 'Machine');
-    if (!own.length) return 'SAMPLE, made-up data. '; if (own.length === (machines || s.machines).length) return '';
+    if (!s || !s.demo) return ''; const list = machines || s.machines || [], own = list.filter(m => m && !m.demo).map(m => m.name || 'Machine');
+    if (!own.length) return 'SAMPLE, made-up data. '; if (own.length === list.length) return '';
     return own.join(', ') + (own.length > 1 ? ' are' : ' is') + ' real. The rest is SAMPLE, made-up data. ';
   }
   function removeSite(id) {
-    keepOwn(site(id));
+    const kept = keepOwn(site(id));
     const d = get(); d.sites = d.sites.filter(s => s.id !== id);
     if (!d.sites.length) d.sites.push({ id: 'main', name: '', machines: [] });
-    if (d.current.site === id) d.current.site = d.sites[0].id; save();
+    if (d.current.site === id) d.current.site = kept ? kept.id : d.sites[0].id; save();
   }
   const siteLabel = s => (s && s.name) || 'My machines';
 
@@ -202,7 +209,7 @@
   }
   const LOG_MAX = 300, clearLine = e => e.tool === 'work' && e.data && e.data.event === 'done' && e.data.kind === 'pm' && !(e.level > 1) && !e.fixed;     // a PM that found nothing
   // Readings that speak about the same thing: one per tool, and one per PM, so a good grease round doesn't wipe out what the vibration round found.
-  const lineOf = e => e.tool + (e.tool === 'work' && e.data && e.data.pm ? '|' + e.data.pm : '') + (e.tool === 'vib' && e.data && !e.data.summary && e.data.spot ? '|' + e.data.spot : '');
+  const lineOf = e => e.tool + (e.tool === 'work' && e.data && e.data.pm ? '|' + e.data.pm : '') + (e.tool === 'vib' && e.data && !e.data.summary && e.data.spot ? '|' + e.data.spot : '') + (e.tool === 'vib' && e.data && e.data.mode === 'mic' ? '|mic' : '');
   // A route walk's sensor readings are also the latest reading at their spots until something newer is taken there.
   const keysOf = e => [lineOf(e)].concat(e.tool === 'route' && e.data && Array.isArray(e.data.points) ? e.data.points.filter(p => p && p.level5 > 0).map(p => 'vib|' + (p.spotId || 'main')) : []);
   /* Keep a machine's history to 300 lines. "Nothing found" goes first, then the small talk, then old good readings, then trouble that was fixed since.
@@ -245,8 +252,9 @@
   function lookedLevel(run, it) {
     let worst = 0; const r = (it && it.readings) || {};
     (run.checks || []).forEach(c => { if (!c || c.label === 'Vibration' || !filled(r[c.label])) return; const x = r[c.label]; let s = 1;
-      if (c.type === 'pass') { if (x === 'fail') s = 3; }
-      else if (c.type === 'number' && !isNaN(Number(x))) { const n = Number(x), hi = c.dir !== 'low';
+      if (c.type === 'pass') { if (x !== 'pass' && x !== 'fail') return; if (x === 'fail') s = 3; }
+      else if (c.type === 'number') { if (String(x).trim() === '' || !isFinite(Number(x))) return;   // typed "abc" is not a reading
+        const n = Number(x), hi = c.dir !== 'low';
         if (filled(c.alert) && (hi ? n >= +c.alert : n <= +c.alert)) s = 5; else if (filled(c.warn) && (hi ? n >= +c.warn : n <= +c.warn)) s = 3; }
       if (s > worst) worst = s; });
     return worst;
@@ -259,13 +267,13 @@
     const ids = m && Array.isArray(m.spots) && m.spots.length ? new Set(m.spots.filter(Boolean).map(x => x.id)) : null;
     const spotOk = id => id == null || id === '' || !ids || ids.has(id);
     const put = (k, e) => { if (!latest[k] || e.t >= latest[k].t) latest[k] = e; };
-    const putSpot = (id, e) => { if (spotOk(id) && e.t >= cutoff) put('vib|' + (filled(id) ? id : 'main'), e); };
+    const putSpot = (id, e, mic) => { if (spotOk(id) && e.t >= cutoff) put('vib|' + (filled(id) ? id : 'main') + (mic ? '|mic' : ''), e); };
     let route = null; const at = {};   // at.site: the machine's site, looked up once
     L.forEach(e => {
       if (!e || !(e.t >= cutoff)) return;
       const d = e.data && typeof e.data === 'object' ? e.data : null;
       if (e.tool === 'vib' && d && d.summary) {
-        if (Array.isArray(d.bySpot)) d.bySpot.forEach(x => { if (x && x.level > 0) putSpot(x.id, { t: e.t, level: x.level, tool: 'vib', text: e.text }); });
+        if (Array.isArray(d.bySpot)) d.bySpot.forEach(x => { if (x && x.level > 0) putSpot(x.id, { t: e.t, level: x.level, tool: 'vib', text: e.text }, d.mode === 'mic' || x.mode === 'mic'); });
         return;
       }
       if (e.tool === 'route') {
@@ -284,7 +292,7 @@
         return;
       }
       if (!e.level) return;
-      if (e.tool === 'vib') putSpot(d && d.spot, e); else put(lineOf(e), e);
+      if (e.tool === 'vib') putSpot(d && d.spot, e, !!(d && d.mode === 'mic')); else put(lineOf(e), e);
     });
     if (route) {
       const { e, d, ri } = route, it = ri && ri.it;
@@ -308,6 +316,11 @@
       }
       if (lv) latest.route = Object.assign({}, e, { level: lv });
     }
+    // The phone mic hears relative sound, not graded vibration: its reading has a line of its own at the spot ('vib|<spot>|mic'),
+    // so a mic GOOD never lowers what the sensor (check or route) said there; a worse mic reading still raises it. A newer
+    // sensor reading at the spot (or a newer whole-machine route reading) stands over an older mic reading.
+    Object.keys(latest).forEach(k => { if (!k.endsWith('|mic')) return; const g = latest[k.slice(0, -4)] || latest['vib|*'];
+      if (g && g.t >= latest[k].t) delete latest[k]; });
     let worst = null;
     Object.values(latest).forEach(e => { if (!(e.level > 0)) return; if (!worst || e.level > worst.level || (e.level === worst.level && e.t > worst.t)) worst = e; });
     const none = { n: 0, key: 'none', label: 'NOT CHECKED', color: '#808080', t: null, tool: null, text: '' };
@@ -321,7 +334,58 @@
     if (!worst) return Object.assign({}, none, over ? { over } : {});
     return Object.assign({}, LEVELS[worst.level], { t: worst.t, tool: worst.tool, text: worst.text || '' }, over ? { over } : {});
   }
-  const lastChecked = m => (m && m.log && m.log.length) ? Math.max.apply(null, m.log.map(e => e.t || 0)) : null;
+  // ---- one spot's readings, from every tool ----
+  // spotHistory(m, spotId, { mode, before, all, site }) -> [{ t, mode:'sensor'|'mic', val, level, source:'check'|'route', runId?, ungraded? }], oldest first.
+  // The vibration check's own points (spot.hist, or spot.last on older records), its history lines for the spot (m.log tool 'vib' with
+  // data.spot; none means the first spot, 'main'), and the PM route's readings at the spot (site.routes[].items[].points[], or an older
+  // whole-machine it.vib on a one-spot machine). Nothing is copied or stored: exports and condition() see each reading once, as before.
+  // One reading seen twice (a check's history point and its log line, within 2 s, same mode) is listed once. val: in/s rms for a
+  // graded sensor reading, else null. Ungraded readings (phone mic on a sensor check, not running, mismatched channels) are left out
+  // unless all is true. mode keeps one mode; before keeps readings older than that time.
+  // spotLast(m, spotId, opts): the newest of those. lastComparable(m, spotId, mode, before): the newest graded reading at that spot in
+  // that mode before that time: the one a new reading is compared with ("down 57% from 0.051"), and the trend's point before "now".
+  function spotHistory(m, spotId, opts) {
+    opts = opts || {}; if (!m) return [];
+    const sid = filled(spotId) ? String(spotId) : 'main', spots = Array.isArray(m.spots) ? m.spots.filter(isObj) : [], sp = spots.find(x => String(x.id) === sid) || null;
+    const out = [], num = v => (filled(v) && isFinite(Number(v)) ? Number(v) : null), lvl = v => (typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0);
+    const add = p => { if (!(p.t > 0)) return; if (out.some(q => q.mode === p.mode && Math.abs(q.t - p.t) < 2000)) return; out.push(p); };
+    if (sp) (Array.isArray(sp.hist) ? sp.hist : sp.last ? [sp.last] : []).filter(isObj).forEach(h => {
+      const mode = h.mode === 'mic' ? 'mic' : 'sensor', ung = h.ungraded || (h.notRunning ? 'notRunning' : '');
+      add(Object.assign({ t: Number(h.t) || 0, mode, val: mode === 'sensor' && !ung ? num(h.val) : null, level: ung ? 0 : lvl(h.level), source: 'check' }, ung ? { ungraded: ung } : {}));
+    });
+    (Array.isArray(m.log) ? m.log : []).forEach(e => {
+      if (!isObj(e) || e.tool !== 'vib' || !isObj(e.data) || e.data.summary) return; const d = e.data;
+      if ((filled(d.spot) ? String(d.spot) : 'main') !== sid) return;
+      const mode = d.mode === 'mic' ? 'mic' : 'sensor', ung = d.ungraded || '';
+      add(Object.assign({ t: Number(e.t) || 0, mode, val: mode === 'sensor' && !ung && (d.unit == null || d.unit === 'in/s') ? num(filled(d.overall) ? d.overall : d.value) : null, level: ung ? 0 : lvl(e.level), source: 'check' }, ung ? { ungraded: ung } : {}));
+    });
+    const site = opts.site || find(m.id).site, one = spots.length <= 1;
+    (site && Array.isArray(site.routes) ? site.routes : []).filter(isObj).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
+      if (!isObj(it) || it.machineId !== m.id) return;
+      const pts = Array.isArray(it.points) && it.points.length ? it.points.filter(isObj) : (one && isObj(it.vib) ? [{ spotId: spots[0] ? spots[0].id : 'main', vib: it.vib }] : []);
+      pts.forEach(p => {
+        const v = p.vib; if (!isObj(v) || String(filled(p.spotId) ? p.spotId : 'main') !== sid) return;
+        const mode = v.mode === 'mic' || v.ungraded === 'mic' ? 'mic' : 'sensor', ung = v.ungraded || (v.notRunning ? 'notRunning' : '') || (gradedVib(v) ? '' : 'none');
+        add(Object.assign({ t: Number(v.t) || Number(it.t) || Number(run.started) || 0, mode, val: ung ? null : num(v.overall), level: ung ? 0 : lvl(Number(v.level5) || 0), source: 'route', runId: run.id || '' }, ung ? { ungraded: ung } : {}));
+      });
+    }));
+    return out.filter(p => (opts.all || !p.ungraded) && (!opts.mode || p.mode === opts.mode) && (opts.before == null || p.t < opts.before)).sort((a, b) => a.t - b.t);
+  }
+  const spotLast = (m, spotId, opts) => { const h = spotHistory(m, spotId, opts); return h.length ? h[h.length - 1] : null; };
+  function lastComparable(m, spotId, mode, before) {
+    const md = mode === 'mic' ? 'mic' : 'sensor', h = spotHistory(m, spotId, { mode: md, before: before == null ? Infinity : before }).filter(p => md === 'mic' || p.val != null);
+    return h.length ? h[h.length - 1] : null;
+  }
+  // When the machine was last really checked: a reading or a walk with a level, a vibration reading (graded or not), a PM done,
+  // or a Not checked walk that still took sensor readings. A note, a photo, a cost, a map pin, "Mark as fixed" or a Not checked
+  // walk with no reading is not a check. null when never.
+  const isCheck = e => { if (!isObj(e) || !(e.t > 0)) return false; const d = isObj(e.data) ? e.data : {};
+    if (e.level > 0) return true;
+    if (e.tool === 'vib') return !e.fixed && !d.summary;
+    if (e.tool === 'work') return d.event === 'done';
+    if (e.tool === 'route') return e.status !== 'NC' ? !!e.status : !!(d.vib || filled(d.overall) || (Array.isArray(d.points) && d.points.length));
+    return false; };
+  const lastChecked = m => { const t = (m && Array.isArray(m.log) ? m.log : []).filter(isCheck).map(e => e.t); return t.length ? Math.max.apply(null, t) : null; };
   // Machines that need someone, worst first.
   function attention(siteId) {
     const list = (siteId ? (site(siteId) || { machines: [] }).machines.map(m => ({ machine: m, site: site(siteId) })) : allMachines())
@@ -389,6 +453,6 @@
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
+    log, condition, lastChecked, spotHistory, spotLast, lastComparable, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
   return api;
 });

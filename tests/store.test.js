@@ -289,14 +289,24 @@ test('condition: readings older than the cutoff are ignored (default 365 days, c
   assert.equal(S.condition(m, 500).n, 5, '500-day cutoff brings the old CALL ACE back');
 });
 
-test('lastChecked returns the newest entry time of any kind (NC included)', () => {
+test('lastChecked counts only real checks: not a note, a cost, a fixed mark, or a Not checked walk with no reading', () => {
   const { S } = fresh();
   S.load();
   const m = S.addMachine('main', { name: 'M' });
   assert.equal(S.lastChecked(m), null);
   S.log(m.id, { t: 1000, tool: 'vib', level: 1 });
-  S.log(m.id, { t: 5000, tool: 'route', status: 'NC' });
-  assert.equal(S.lastChecked(m), 5000);
+  S.log(m.id, { t: 5000, tool: 'route', status: 'NC', text: 'Not checked: no safe access' });
+  S.log(m.id, { t: 6000, tool: 'cost', data: { annual: 100 } });
+  S.log(m.id, { t: 7000, tool: 'hub', text: 'Oil under pump', data: { photo: 'p' } });
+  S.log(m.id, { t: 8000, tool: 'hub', fixed: true, text: 'Marked fixed' });
+  assert.equal(S.lastChecked(m), 1000);
+  S.log(m.id, { t: 9000, tool: 'route', status: 'NC', data: { runId: 'r', points: [{ spotId: 'main', level5: 5 }] } });
+  assert.equal(S.lastChecked(m), 9000, 'a Not checked walk that still read the sensor counts');
+  S.log(m.id, { t: 10000, tool: 'vib', data: { spot: 'main', mode: 'sensor', ungraded: 'mic' } });
+  assert.equal(S.lastChecked(m), 10000, 'an ungraded reading is still a check');
+  S.log(m.id, { t: 11000, tool: 'work', data: { event: 'done', kind: 'pm', pm: 'g' } });
+  S.log(m.id, { t: 12000, tool: 'route', status: 'OK', level: 1 });
+  assert.equal(S.lastChecked(m), 12000);
 });
 
 test('attention: worst first, ties newest first, not-checked last; filters by site', () => {

@@ -1204,14 +1204,15 @@
       // Live view while it records (../shared/vib-live.js): signal check, seconds left, waveform, spectrum. No grade until it's done.
       // No sound for a second (unplugged, cable knocked out): stop at once and say so.
       const host = sh.querySelector('[data-live]'); let lv = null;
-      try { if (window.AceVibLive) { host.hidden = false; lv = AceVibLive.create(host, { mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: 'Recording ' + name,
+      const LV = window.AceLiveMoment || window.AceVibLive;   // the live moment covers the sheet, the older panel sits in it
+      try { if (LV) { host.hidden = !!window.AceLiveMoment; lv = LV.create(host, { machine: mName(m), spot: sp.name, mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: 'Recording ' + name,
         onStop: () => { ctl.stopped = true; if (ctl.cancel) ctl.cancel(); }, onSilence: () => { ctl.silent = true; ctl.stopped = true; if (ctl.cancel) ctl.cancel(); } }); } } catch (e) { lv = null; }
       const stopLive = () => { if (lv) { try { lv.destroy(); } catch (e) { /* gone */ } lv = null; } host.hidden = true; };
       const ready = () => { active = null; hide.forEach(el => { el.hidden = false; }); rec.disabled = false; pick.disabled = false; rec.textContent = 'Record 10 seconds'; };
       try {
         const r = await listen(10, f => { if (lv) lv.progress(f); }, (d, d2, sr) => { if (lv) { lv.setSr(sr); lv.push(d, d2); } }, ctl);
         const q = opts(); p.rpm = q.rpm; p.rpmTyped = q.rpmTyped;   // the RPM box as it is now, not as it was at the start
-        ctl.done = true; stopLive(); document.removeEventListener('visibilitychange', onVis);
+        ctl.done = true; if (lv && lv.reading) { await lv.reading(); lv.handoff(); } stopLive(); document.removeEventListener('visibilitychange', onVis);
         if (document.body.contains(sh)) U.close();
         active = null;
         await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings });
@@ -1276,7 +1277,8 @@
     const onVis = () => { if (document.hidden) ctl.hidden = true; }; document.addEventListener('visibilitychange', onVis);
     // Live view (../shared/vib-live.js): signal, time left, waveform, spectrum and a running level. No grade until it's done.
     const host = main.querySelector('[data-live]');
-    try { if (window.AceVibLive && host) lv = AceVibLive.create(host, { mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: sig ? 'SAMPLE: made-up reading' : 'Recording ' + name, cuts: AceVib.limitsFor(m).cuts,
+    const LV = window.AceLiveMoment || window.AceVibLive, stopRec = () => { ctl.stopped = true; if (ctl.cancel) ctl.cancel(); };
+    try { if (LV && host) lv = LV.create(host, { machine: mName(m), spot: sp.name, ...(window.AceLiveMoment ? { onStop: stopRec } : {}), mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: sig ? 'SAMPLE: made-up reading' : 'Recording ' + name, cuts: AceVib.limitsFor(m).cuts,
       onSilence: () => { ctl.silent = true; ctl.stopped = true; if (ctl.cancel) ctl.cancel(); } }); } catch (e) { lv = null; }
     const stopLive = () => { if (lv) { try { lv.destroy(); } catch (e) { /* gone */ } lv = null; } };
     const mine = () => st.rec === ctl;
@@ -1288,6 +1290,7 @@
       if (mine()) { const k = main.querySelector('.rt-step.is-rec .rt-kick'), b = document.querySelector('.rt-bar [data-act="rec-stop"]');
         const ld = main.querySelector('.rt-step.is-rec .lead'); if (ld) ld.textContent = 'Got it. Next: the meter reading.';
         if (k) k.textContent = spotKick(m, it0, sp) + ' · done'; if (b) b.outerHTML = '<button class="btn rt-stop" type="button" disabled>Saving the reading…</button>'; }
+      if (lv && lv.reading) await lv.reading();
       let pre = null; try { pre = preGrade(p, r, m); } catch (e) { pre = null; }
       // The live view lands on the grade (the scale colours in, the word drops in), then the result step takes over.
       if (lv && typeof lv.reveal === 'function' && pre && pre.level) {
@@ -1295,7 +1298,7 @@
       }
       // Stopped or left during the reveal: saves nothing, as any stop does.
       if (ctl.stopped) { const e = new Error('Stopped'); e.name = 'AbortError'; throw e; }
-      ctl.done = true; stopLive(); if (mine()) st.rec = null;
+      ctl.done = true; if (lv && lv.handoff) lv.handoff(); stopLive(); if (mine()) st.rec = null;
       // While the phone works the reading out, the walk already shows the spot's result step: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id };
       if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }

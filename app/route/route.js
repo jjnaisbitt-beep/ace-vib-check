@@ -702,11 +702,11 @@
       <div class="rt-vib rt-zone"><div class="rt-slot live" data-live></div><p class="hint" data-recmsg role="status"></p></div>`;
     return `${first ? aboutHtml(s, run, m) : ''}
       <div class="rt-kick">${esc(spotKick(m, it, sp))}</div><h3>${esc(spotTitle(m, it, sp))}</h3>
-      <p class="lead">${v && !recorded(v) ? 'Plug in the USB sensor, then record again.' : multi || sp.name !== 'Machine' ? 'Sensor on the ' + esc(/^[A-Z][a-z]+( [a-z]+)*$/.test(sp.name) ? sp.name.toLowerCase() : sp.name) + (/bearing/i.test(sp.name) ? '' : ' bearing') + ', then Record.' : 'Sensor on the bearing housing, then Record.'}</p>
+      <p class="lead">${v && !recorded(v) ? '' : multi || sp.name !== 'Machine' ? 'Sensor on the ' + esc(/^[A-Z][a-z]+( [a-z]+)*$/.test(sp.name) ? sp.name.toLowerCase() : sp.name) + (/bearing/i.test(sp.name) ? '' : ' bearing') + ', then Record.' : 'Sensor on the bearing housing, then Record.'}</p>
       <div class="rt-how"><span class="lab" id="rtDirL">Direction</span><div class="rt-chips" role="group" aria-labelledby="rtDirL">${DIRS.map(([d, t]) => `<button type="button" class="chip" data-act="way" data-k="dir" data-v="${d}" aria-pressed="${w0.dir === d}">${t}</button>`).join('')}</div>
         <label class="sr" for="rtMount">Mounting</label><select id="rtMount" class="rt-mount" data-way="mount"><option value="">Mounting</option>${MOUNTS.map(([k, t]) => `<option value="${k}"${w0.mount === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="rt-vib rt-zone">${v ? vibHtml(m, it, pt, multi ? sp : null, true) : ''}
-        <div class="rt-slot idle${v ? ' again' : ''}" data-slot><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${v && !recorded(v) ? 'Ready to record again' : 'Ready to record 10 s'}</b><br>${v && !recorded(v) ? 'A phone mic hears sound, not vibration.' : 'The live wave shows here while it records.'}</p>${inputPill()}</div></div>
+        <div class="rt-slot idle${v ? ' again' : ''}" data-slot><div><div class="pulse">${svg('sensor', 1.7)}</div><p><b>${v && !recorded(v) ? 'Ready to record again' : 'Ready to record 10 s'}</b>${v && !recorded(v) ? '' : '<br>The live wave shows here while it records.'}</p>${inputPill()}</div></div>
         <p class="${msg && msg.warn ? 'notice warn rt-warn' : 'hint'}" data-recmsg role="status">${msg ? esc(msg.text) : ''}</p>
         <div class="rt-quiet"><button class="btn btn-ghost" type="button" data-act="nc-ask">Not running?</button>
           <button class="btn btn-ghost" type="button" data-act="meter-only">Meter only</button>

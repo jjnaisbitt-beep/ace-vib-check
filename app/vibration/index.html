@@ -907,10 +907,11 @@ const LVVAR = n => `var(--lv${n || 0})`;
 const CHEV = '<svg class="i chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
 function machineState(m){ let lv = 0, t = 0;
-  (m.spots || []).forEach(s => { const l = S.spotLast ? S.spotLast(m, s.id) || s.last : s.last; if(l){ lv = Math.max(lv, lvOf(l.level)); t = Math.max(t, l.t); } });   // route readings too (S13)
+  let src = '';
+  (m.spots || []).forEach(s => { const l = S.spotLast ? S.spotLast(m, s.id) || s.last : s.last; if(l){ lv = Math.max(lv, lvOf(l.level)); if(l.t >= t){ t = l.t; src = l.source || 'check'; } } });   // route readings too (S13)
   // A FIX SOON or CALL ACE reading nobody sent, still the latest graded one at its spot.
   const lastAt = {}; (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.level && e.data && !e.data.summary){ const k = e.data.spot || 'main'; if(!lastAt[k] || e.t >= lastAt[k].t) lastAt[k] = e; } });
-  return { lv, t, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
+  return { lv, t, src, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
 // When the PM route last read this machine with the sensor (its route history lines that hold a sensor reading), or 0.
 const routeReadT = m => Math.max(0, ...(m.log || []).filter(e => e && e.tool === 'route' && e.data && (e.data.vib || (Array.isArray(e.data.points) && e.data.points.length))).map(e => e.t || 0));
 const art = (m, n) => { try { return window.AceArt ? `<span class="art">${window.AceArt.thumb(typeOf(m), { level:n, size:52 })}</span>` : ''; } catch(e){ return ''; } };   // the list still works without its drawings
@@ -922,7 +923,7 @@ function renderHome(){
   $('list').hidden = !D.machines.length;
   $('findRow').hidden = D.machines.length < 7;   // a search box only when the list is long
   $('list').innerHTML = D.machines.map((m, i) => { const st = machineState(m), c = S.condition(m), n = c.n || ((m.log || []).some(e => e && e.fixed) ? 0 : st.lv);   // the badge is the machine's condition today, the same one every other screen shows
-    return `<li data-find="${esc(((m.name || '') + ' ' + (m.tag || '')).toLowerCase())}"><button class="mcard item m" data-i="${i}" style="--lvc:${n ? LVVAR(n) : 'transparent'}">${art(m, n)}<span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? 'checked ' + esc(fmtDate(st.t)) : routeReadT(m) ? 'checked on the PM route ' + esc(fmtDate(routeReadT(m))) : 'no vibration check yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}${c.over ? ' · <b class="unsent">readings say ' + esc(c.over.label) + '</b>' : ''}${st.unsent ? ' · <b class="unsent">not sent to Ace</b>' : ''}</small></span>${n ? AceUI.level(n) : ''}${CHEV}</button></li>`; }).join('');
+    return `<li data-find="${esc(((m.name || '') + ' ' + (m.tag || '')).toLowerCase())}"><button class="mcard item m" data-i="${i}" style="--lvc:${n ? LVVAR(n) : 'transparent'}">${art(m, n)}<span class="grow"><b>${esc(m.name || 'Machine')}</b><small>${m.tag ? esc(m.tag) + ' · ' : ''}${st.lv ? (st.src && st.src !== 'check' ? 'checked on the PM route ' : 'checked ') + esc(fmtDate(st.t)) : routeReadT(m) ? 'checked on the PM route ' + esc(fmtDate(routeReadT(m))) : 'no vibration check yet'}${m.spots.length > 1 ? ' · ' + m.spots.length + ' spots' : ''}${c.over ? ' · <b class="unsent">readings say ' + esc(c.over.label) + '</b>' : ''}${st.unsent ? ' · <b class="unsent">not sent to Ace</b>' : ''}</small></span>${n ? AceUI.level(n) : ''}${CHEV}</button></li>`; }).join('');
   $('list').querySelectorAll('.m').forEach(b => b.onclick = () => openCheck(D.machines[+b.dataset.i]));
   filterList(); show('home'); }
 function filterList(){ const q = ($('find').value || '').trim().toLowerCase(); let shown = 0;

@@ -122,6 +122,7 @@ test('R1: sensor first, then the meter: the walk stays on the spot until its met
   P.setVal('#rtMeter', '0.081'); await sleep(20);
   assert.equal(pt(P, 'm1', 'a').meter.val, 0.081, 'the meter value is on A, the spot it was typed for');
   assert.ok(!pt(P, 'm1', 'b'), 'nothing on B');
+  P.click('.rt-bar [data-act="meter-save"]'); await sleep(20);   // round 4: the answer first; Save moves on
   assert.equal(P.picked().spot, 'b', 'then moved on to B');
   assert.match(P.q('label[for="rtMeter"]').textContent, /Meter at SAMPLE Motor NDE/);
   // Betavib first, then the sensor still moves on at once
@@ -172,7 +173,7 @@ test('R1: a reload while waiting for the meter comes back to the same spot', asy
   const Q = await load('', { idb, store });
   assert.equal(Q.picked().spot, 'a', 'back on A');
   assert.match(Q.q('label[for="rtMeter"]').textContent, /Meter at SAMPLE Motor DE/);
-  Q.setVal('#rtMeter', '0.05'); await sleep(20);
+  Q.setVal('#rtMeter', '0.05'); await sleep(20); Q.click('.rt-bar [data-act="meter-save"]'); await sleep(20);
   assert.equal(pt(Q, 'm1', 'a').meter.val, 0.05); assert.equal(Q.picked().spot, 'b');
   Q.w.close();
 });

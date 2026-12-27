@@ -60,9 +60,8 @@ async function load(query, opts) {
       Object.defineProperty(w.navigator, 'wakeLock', { configurable: true, value: { request: async () => { calls.wake++; return { release: async () => {}, addEventListener() {} }; } } });
       if (opts.noMic) return;
       if (opts.gumErr) { Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { throw opts.gumErr(w); } } }); w.AudioContext = class { constructor() { this.sampleRate = 48000; } close() { return Promise.resolve(); } }; if (opts.before) opts.before(w); return; }
-      Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({
-        getAudioTracks: () => [{ label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) }],
-        getTracks: () => [{ stop() {} }] }) } });
+      Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { const track = state.track = { label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) };
+        return { getAudioTracks: () => [track], getTracks: () => [{ stop() {} }] }; } } });
       class FakeAC {
         constructor() { this.sig = state.next; this.sampleRate = this.sig ? this.sig.sr : 48000; this.destination = {}; }
         resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
@@ -72,6 +71,10 @@ async function load(query, opts) {
         feed(node, o) { const x = this.sig.x, x2 = this.sig.x2; if (!node.onaudioprocess || o >= x.length) return;
           const c = Float32Array.from(x.subarray(o, o + node.size)), c2 = x2 ? Float32Array.from(x2.subarray(o, o + node.size)) : null;
           state.chunks++; node.onaudioprocess({ inputBuffer: { numberOfChannels: c2 ? 2 : 1, getChannelData: i => i && c2 ? c2 : c } });
+          // state.cutAt: the plug pulled at that chunk (no more sound; state.endTrack: the input ends too). state.freezeAt: the page
+          // busy for state.freezeMs at that chunk (nothing runs), then the sound that waited comes in.
+          if (state.cutAt && state.chunks >= state.cutAt) { if (state.endTrack && state.track && state.track.onended) state.track.onended(); return; }
+          if (state.freezeAt && state.chunks === state.freezeAt) { const t = Date.now(); while (Date.now() - t < state.freezeMs) { /* busy */ } }
           setTimeout(() => this.feed(node, o + node.size), 2); }
       }
       w.AudioContext = FakeAC;
@@ -138,6 +141,25 @@ test('W2: a double tap on Save saves once and starts no recording', async () => 
   P.w.close();
 });
 
+// B5: a slow double tap (the second tap 0.75 s after Save) on what has become "Record <next spot>" starts nothing; a tap after 0.9 s
+// records. The page's clock is stepped by hand, so the test doesn't depend on how fast this computer is.
+test('B5: Save, then a second tap 0.75 s later on Record for the next spot, starts no recording', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  await P.record(sig(1), 'm1', 'a');
+  await waitFor(() => step(P) === 'meter' && P.q('.rt-res:not(.busy)'), 8000, 'meter step');
+  P.click('[data-act="meter-open"]'); ['0', '.', '0', '8'].forEach(k => P.click(`[data-kp="${k}"]`));
+  const real = P.w.Date.now, t0 = real(); let at = t0; P.w.Date.now = () => at;
+  P.w.document.querySelector('.rt-bar [data-act="meter-save"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 }));
+  await sleep(30); at = t0 + 750;
+  const tap = () => P.w.document.querySelector('.rt-bar [data-act="rec10"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 }));
+  assert.ok(!P.w.AceRoute.st.rec, 'nothing recording before the tap'); P.state.next = sig(1); tap(); await sleep(40);
+  assert.ok(!P.w.AceRoute.st.rec, 'the slow second tap started nothing');
+  at = t0 + 1700; tap(); P.w.Date.now = real; await sleep(40);
+  assert.ok(P.w.AceRoute.st.rec, 'a deliberate tap records');
+  await waitFor(() => { const p = pt(P, 'm1', 'b'); return p && p.vib; }, 20000, 'reading on b'); await sleep(100);
+  P.w.close();
+});
+
 test('W3: one message at a time', async () => {
   const P = await load(); await P.start(); await sleep(20);
   P.w.AceRoute.toast('SAMPLE first message'); P.w.AceRoute.toast('SAMPLE second message');
@@ -164,20 +186,38 @@ test('W5: the claude.ai sample hand-off says nothing scary', async () => {
   P.w.close();
 });
 
-test('W6: route home rows show the condition today; up arrows only after Change the order', async () => {
+// W6, rewritten for build 3 (one job per tab): Route = where do I go next. The walk order is a plain numbered list, name and place;
+// no grade words or trends (those are on Home and the machine page). Up arrows only after Change the order.
+test('W6: route home is a plain numbered walk order with no grades; up arrows only after Change the order', async () => {
   const seed = SEED(); const T = Date.now() - 864e5;
   seed.sites[0].machines[1].log = [{ t: T, tool: 'vib', status: 'ALERT', text: 'SAMPLE reading', data: { summary: true, bySpot: [{ id: '', level: 5 }] } }];
   const P = await load(null, { store: seed }); await sleep(20);
   assert.ok(!P.w.document.querySelector('[data-act="up"]'), 'no arrows at first');
-  const rows = [...P.w.document.querySelectorAll('.mc-row')];
+  const rows = [...P.w.document.querySelectorAll('.rt-order .rt-orow')];
   assert.equal(rows.length, 2);
-  assert.match(rows[1].textContent, /CALL ACE/, 'a level word on the flagged machine');
+  assert.deepEqual(rows.map(r => r.querySelector('.n').textContent), ['1', '2'], 'numbered');
+  assert.match(rows[1].textContent, /SAMPLE Cooling pump/);
+  const shown = ['.rt-hero', '.rt-order'].map(q => P.w.document.querySelector(q).textContent).join(' ');
+  assert.doesNotMatch(shown, /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE|Stops the line|Last walk said|worse/i, 'no grade, trend or history words in the walk order');
   P.click('[data-act="sorting"]'); await sleep(20);
   assert.ok(P.w.document.querySelector('[data-act="up"]'), 'arrows after Reorder');
   P.click('[data-act="up"]'); await sleep(20);
-  assert.match(P.w.document.querySelector('.mc-row .mc-name, .mc-row b').textContent, /Cooling pump/, 'moved up');
+  assert.match(P.w.document.querySelector('.rt-order .rt-orow b').textContent, /Cooling pump/, 'moved up');
   P.click('[data-act="sorting"]'); await sleep(20);
   assert.ok(!P.w.document.querySelector('[data-act="up"]'), 'Done hides them again');
+  P.w.close();
+});
+// Build 3: during a walk the list says done or to do, and the machine's criticality shows on its own steps, not in the list.
+test('Route list during a walk: numbered, Done or To do, You are here; "Stops the line" on the machine\'s step', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  assert.match(P.w.document.querySelector('.rt-where').textContent, /Stops the line if it fails/, 'criticality A on the step');
+  P.click('.rt-rail [data-step="status"]'); P.click('[data-act="status"][data-s="OK"]'); await sleep(20);
+  P.click('.rt-bar [data-act="next"]'); await sleep(20);
+  P.click('.rt-top [data-act="list"]'); await sleep(30);
+  const sh = [...P.w.document.querySelectorAll('.ace-sheet')].filter(x => !x.closest('.mo-ghost')).pop();
+  const rows = [...sh.querySelectorAll('.rt-orow')];
+  assert.match(rows[0].textContent, /SAMPLE Furnace fan[^]*Done/); assert.match(rows[1].textContent, /You are here/);
+  assert.doesNotMatch(sh.textContent, /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE|Stops the line/, 'no grades or criticality in the list');
   P.w.close();
 });
 
@@ -199,6 +239,92 @@ test('W8 (B6): a tap on another spot during the answer never deletes the reading
   P.w.document.querySelector('.rt-spot[data-spot="b"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true }));
   await waitFor(() => (pt(P, 'm1', 'a') || {}).vib, 8000, 'reading kept'); await sleep(40);
   assert.equal(pt(P, 'm1', 'a').vib.level5, 5); assert.equal(P.w.AceRoute.st.spot, 'b', 'the walk stays where it was tapped');
+  P.w.close();
+});
+
+// M5: the sensor pulled part way (the input ends, or the sound simply stops): stops at once, says so, saves nothing, never graded.
+for (const end of [true, false]) {
+  test('M5: sensor unplugged part way on the route' + (end ? ' (the input ends)' : ' (no more sound)') + ': not graded, nothing saved, says so', async () => {
+    const P = await load(); await P.start(); await sleep(20);
+    Object.assign(P.state, { cutAt: 15, endTrack: end });
+    P.state.next = sig(4); P.click('.rt-bar [data-act="rec10"]');
+    await waitFor(() => /No signal: plug the sensor back in/.test((P.w.document.querySelector('.rt-machine') || {}).textContent || ''), 8000, 'No signal said');
+    await sleep(300);
+    const p = pt(P, 'm1', 'a'); assert.ok(!p || !p.vib, 'nothing saved'); assert.ok(!(P.itemOf('m1') || {}).status, 'status untouched');
+    assert.equal(P.w.AceRoute.st.rec, null, 'recording ended');
+    P.w.close();
+  });
+}
+// N1: the page frozen for 2 s mid-recording (the phone busy): the sound that waited arrives and the reading is graded and kept.
+test('N1: a long freeze mid-recording on the route still grades and keeps the reading', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  Object.assign(P.state, { freezeAt: 12, freezeMs: 2200 });
+  const p = await P.record(sig(1), 'm1', 'a');
+  assert.ok(p.vib.level5 >= 1 && !p.vib.ungraded, 'graded: ' + p.vib.ungraded);
+  assert.doesNotMatch(P.w.document.body.textContent, /No signal|stopped sending sound/);
+  P.w.close();
+});
+
+// C6: Finish route tapped twice (180 ms apart): the question stays up, the route stays open. Its Finish works once it has been up a moment.
+test('C6: a double tap on "Finish route" never answers "Finish with n not done?"', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  P.click('.rt-top [data-act="review"]'); await sleep(30);
+  const fin = P.w.document.querySelector('.rt-bar [data-act="finish"]'); assert.ok(fin, 'Finish route on Review');
+  fin.dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 })); await sleep(180);   // a real tap (detail 1)
+  const yes = P.w.document.querySelector('.ace-sheet [data-yes]'); assert.ok(yes && /Finish/.test(yes.textContent), 'question up');
+  yes.click(); await sleep(30);   // the second tap of the double tap lands on the red Finish
+  assert.ok(P.w.document.querySelector('.ace-sheet [data-yes]'), 'question still up'); assert.ok(!P.runNow().finished, 'route still open');
+  await sleep(500); P.w.document.querySelector('.ace-sheet [data-yes]').click(); await sleep(50);
+  assert.ok(P.runNow().finished, 'a deliberate tap finishes it');
+  P.w.close();
+});
+
+// B10: this phone's storage is full: the reading shows a red NOT SAVED and its spot gets no tick (it would be gone after a reload).
+// Once a save goes through again, the reading is kept and the tick comes back.
+test('B10: storage full on the route: red NOT SAVED, no tick on the spot; ticked once a save works again', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  const S = P.w.Storage.prototype, real = S.setItem;
+  S.setItem = function () { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; };
+  const t0 = Date.now(); P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]');
+  await waitFor(() => P.w.document.querySelector('[data-notsaved]'), 20000, 'NOT SAVED');
+  assert.match(P.w.document.querySelector('[data-notsaved]').textContent, /NOT SAVED\. This phone is full/);
+  const pill = () => P.w.document.querySelector('.rt-rail .rt-spot[data-spot="a"]');
+  assert.ok(pill() && !pill().classList.contains('done'), 'no tick');
+  assert.ok(!(pt(P, 'm1', 'a') || {}).vib, 'nothing in storage');
+  S.setItem = real; P.w.AceStore.save(); P.w.AceRoute.render(); await sleep(30);
+  assert.ok(pt(P, 'm1', 'a').vib.t >= t0 - 50, 'kept once a save works');
+  P.w.close();
+});
+
+// S10+B7: a GOOD machine with two spots, walked with gloves: 5 taps or fewer, and the keypad never opens by itself.
+test('S10+B7: a two-spot GOOD machine in 5 taps, no keypad by itself', async () => {
+  const st = SEED(); st.sites[0].machines[0].spots = JSON.parse(JSON.stringify(SPOTS)).slice(0, 2);
+  const P = await load('', { store: st }); await P.start(); await sleep(20);
+  let taps = 0; const tap = async sel => { taps++; P.w.document.querySelector(sel).dispatchEvent(new P.w.MouseEvent('click', { bubbles: true })); await sleep(30); };
+  P.state.next = sig(0.3); await tap('.rt-bar [data-act="rec10"]');
+  await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && step(P) === 'meter' && P.q('.rt-res:not(.busy)'); }, 20000, 'reading on a');
+  assert.ok(!P.w.document.querySelector('.rt-keys'), 'no keypad by itself');
+  await tap('.rt-bar [data-act="meter-save"]');
+  P.state.next = sig(0.3); await tap('.rt-bar [data-act="rec10"]');
+  await waitFor(() => { const p = pt(P, 'm1', 'b'); return p && p.vib && step(P) === 'meter' && P.q('.rt-res:not(.busy)'); }, 20000, 'reading on b');
+  assert.ok(!P.w.document.querySelector('.rt-keys'), 'no keypad by itself');
+  await tap('.rt-bar [data-act="meter-save"]');
+  assert.equal(step(P), 'status', 'straight to Status: the readings set it'); assert.equal(P.itemOf('m1').status, 'OK');
+  await tap('.rt-bar [data-act="next"]');
+  assert.equal(P.w.AceRoute.st.mId, 'm2', 'on the next machine');
+  assert.ok(taps <= 5, taps + ' taps');
+  P.w.close();
+});
+
+// Round 4's open question: a FIX SOON reading said WATCH IT on the status step. The readings now say their own five words there.
+test('A FIX SOON reading says FIX SOON on the status step, not WATCH IT', async () => {
+  const st = SEED(); st.sites[0].machines[0].spots = JSON.parse(JSON.stringify(SPOTS)).slice(0, 1);
+  const P = await load('', { store: st }); await P.start(); await sleep(20);
+  const p = await P.record(sig(1.6), 'm1', 'a');
+  assert.equal(lv5(p.vib), 4, 'the reading is FIX SOON');
+  P.click('.rt-rail [data-step="status"]'); await sleep(30);
+  const say = P.w.document.querySelector('[data-say]');
+  assert.match(say.textContent, /Readings say\s*FIX SOON/); assert.ok(say.classList.contains('s4'));
   P.w.close();
 });
 

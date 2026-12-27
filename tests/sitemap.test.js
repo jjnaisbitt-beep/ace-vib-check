@@ -284,22 +284,22 @@ test('page: loads clean with an aerial map, pins colored by condition', async ()
   assert.ok(map.fitted && map.fitted.pts.length === 5, 'fits all pins');
   assert.ok(L.maps.length === 1);
 });
-test('page: overview panel counts, worst-first list and trend', async () => {
-  const tiles = page.$$('.sm-tile').map(b => [...b.children].map(c => c.textContent.trim()).join(' '));
-  assert.deepEqual(tiles, ['1 CALL ACE', '1 FIX SOON', '1 WATCH IT', '1 OKAY', '1 GOOD', '1 NOT CHECKED']);
-  assert.match(page.$('.sm-sum').textContent, /3\s*machines need a look/);
-  assert.match(page.text(), /1 machine with no reading in 90 days, 1 never checked/);
-  assert.deepEqual(page.$$('.sm-list [data-m]').map(b => b.dataset.m), ['m2', 'm6', 'm1', 'm5', 'm3', 'm4']);
+// Site map = where is it? (build 3, one job per tab): no counts, level tiles, "need a look" headline or trend under the map. One slim
+// line (the site, how many machines are on the map) and, pulled up, an A to Z list to find a machine; its dot is its pin's colour.
+test('page: under the map one line and an A to Z list; no counts, tiles or trend', async () => {
+  assert.equal(page.$$('.sm-tile').length, 0, 'no count tiles'); assert.ok(!page.$('svg.sm-trend'), 'no trend chart');
+  assert.doesNotMatch(page.$('#panelBody').textContent, /need a look/);
+  assert.match(page.$('.sm-sum').textContent, /5 machines on the map · 1 not placed yet/);
+  assert.deepEqual(page.$$('.sm-list [data-m]').map(b => b.dataset.m), ['m3', 'm1', 'm2', 'm6', 'm5', 'm4']);
   assert.ok(page.$('.sm-list [data-m="m4"]').textContent.includes('Not on the map'));
-  const svg = page.$('svg.sm-trend'); assert.ok(svg, 'trend chart');
-  assert.ok(svg.querySelectorAll('path.avg').length === 1 && svg.querySelectorAll('circle.avgdot').length >= 1);
-  assert.match(svg.getAttribute('aria-label'), /Average level/);
+  assert.ok(page.$('.sm-list [data-m="m2"] .dot.lv5'), 'the dot is the pin colour');
+  assert.ok(page.$$('.sm-chip').length >= 2 && page.$$('.sm-chip').every(c => !/\d/.test(c.textContent)), 'filter chips without counts');
 });
 test('page: filter by level hides other pins', async () => {
   await page.click('.sm-chip[data-f="5"]');
   assert.equal(markers(page).length, 1);
   assert.deepEqual(page.$$('.sm-list [data-m]').map(b => b.dataset.m), ['m2']);
-  await page.click('.notice [data-f="due"]');
+  await page.click('.sm-chip[data-f="due"]');
   assert.deepEqual(page.$$('.sm-list [data-m]').map(b => b.dataset.m).sort(), ['m4', 'm5']);
   await page.click('.sm-chip[data-f="all"]');
   assert.equal(markers(page).length, 5);
@@ -324,7 +324,7 @@ test('page: plain words in the panel, phone link, h2 headings', async () => {
   assert.ok(!/Site View/.test(page.text()), 'no old product name');
   assert.ok([...body.querySelectorAll('button')].some(b => b.textContent.trim() === 'Open a map file'));
   assert.ok(body.querySelector('a[href="tel:+12094646428"]'), 'Ace phone number dials');
-  assert.ok(body.querySelectorAll('.sm-h h2').length >= 3 && !body.querySelector('h3'), 'panel headings are h2 under the page h1');
+  assert.ok(body.querySelectorAll('.sm-h h2').length >= 2 && !body.querySelector('h3'), 'panel headings are h2 under the page h1');
 });
 test('page: edit mode places an unplaced machine and drags a pin', async () => {
   await page.click('#fEdit');
@@ -437,8 +437,8 @@ test('page: when Leaflet fails to load, the aerial map falls back to the list wi
   page = await openMap('app/sitemap/', dataSet(), { leaflet: false, before(w) { w.__smLeafletPaths = { js: '../vendor/leaflet/missing-leaflet.js' }; w.__smLeafletTimeout = 2000; } });
   await page.settle(150);
   assert.ok(page.$('.sm-setup'), 'fallback card');
-  assert.match(page.$('.sm-setup').textContent, /aerial photo didn't load/);
-  assert.ok(page.$('.sm-setup [data-retry]'), 'Try again button');
+  assert.match(page.$('.sm-setup').textContent, /aerial photo needs signal/);   // round 4: one calm panel for no Leaflet and no signal
+  assert.ok([...page.$$('.sm-setup button')].some(b => /Try again/.test(b.textContent)), 'Try again button');
   assert.equal(page.$$('.sm-list [data-m]').length, 6, 'list still there');
   assert.ok(page.$('#fEdit').hidden, 'map buttons hidden');
   assert.ok(!page.external.length, 'nothing requested from the internet: ' + page.external.join(', '));
@@ -456,7 +456,7 @@ test('page: the real Leaflet path is the copy that ships with the app', async ()
 test('page: offline phone shows the no-signal note without trying the aerial photo', async () => {
   page = await openMap('app/sitemap/', dataSet(), { before(w) { Object.defineProperty(w.navigator, 'onLine', { value: false, configurable: true }); } });
   await page.settle(60);
-  assert.match(page.$('.sm-setup').textContent, /needs a signal/);
+  assert.match(page.$('.sm-setup').textContent, /aerial photo needs signal/);
   assert.equal(page.$$('.sm-list [data-m]').length, 6);
   page.assertClean('offline');
 });
@@ -470,7 +470,7 @@ test('page: the sample plant drawing (kind drawing, src) and a picture kept on a
   data.sites[0].map = { kind: 'picture', w: 1200, h: 800 };
   page = await openMap('app/sitemap/', data, { leaflet: false });
   await page.settle(40);
-  assert.match(page.$('.sm-setup').textContent, /Add the site picture on this phone/);
+  assert.match(page.$('.sm-setup').textContent, /Add the site picture here/);
   page.assertClean('missing picture');
 });
 test('page: the sample plant shows its drawing and all 12 pins, from the stored copy or from the file', async () => {

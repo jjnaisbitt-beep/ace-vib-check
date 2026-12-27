@@ -10,7 +10,9 @@ const assert = require('node:assert/strict');
 const tests = [];
 const SKIP = Symbol('skip');
 
-function test(name, fn, opts) { tests.push({ name, fn, opts: opts || {} }); }
+// ONLY=<regex> runs only the tests whose name matches (while working on one).
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
+function test(name, fn, opts) { if (ONLY && !ONLY.test(name)) return; tests.push({ name, fn, opts: opts || {} }); }
 function skip(name, reason) { tests.push({ name, fn: c => c.skip(reason || 'skipped'), opts: {} }); }
 
 async function run(opts) {

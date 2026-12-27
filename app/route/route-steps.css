@@ -185,3 +185,26 @@ body:is(.rt-walking, .rt-review, .rt-home) .ace-toast { bottom: calc(var(--rw-ba
 @media (max-width: 340px) { .rt-readings { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .rt-step.rt-in { animation: none; } .rw-go, .rt-keys button { transition: none; } :is(.rw-go, .rt-keys button):active { transform: none; } }
 @media (forced-colors: active) { .rt-res, .rt-say, .rw-go, .counts div { border: 2px solid CanvasText; } }
+
+/* B10: a reading the phone couldn't keep (storage full) says so in red, never as a quiet note */
+.rt-full { background: color-mix(in srgb, var(--lv5) 14%, var(--surface)); border-color: var(--lv5); color: var(--alert-ink, var(--ink)); font-weight: 700; }
+
+/* ---------- the walk order: numbered, name and place, Done or To do during a walk (build 3: one job per tab) ---------- */
+.rt-order { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius, 14px); background: var(--surface); overflow: hidden; }
+.rt-order > li { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+.rt-order > li + li { border-top: 1px solid var(--line); }
+.rt-oitem { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 6px 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-oitem .n { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--line-2); color: var(--ink-2); font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.rt-oitem .grow { flex: 1; min-width: 0; }
+.rt-oitem .grow b { display: block; font-weight: 750; overflow-wrap: anywhere; }
+.rt-oitem .grow small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.rt-oitem .st { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .875rem; font-weight: 700; }
+.rt-oitem .st .ic { width: 18px; height: 18px; }
+.rt-orow.done .n { background: var(--surface-2); color: var(--muted); }
+.rt-orow.done .st { color: var(--ink-2); }
+.rt-orow.here { background: color-mix(in srgb, var(--ace-red) 8%, var(--surface)); }
+.rt-orow.here .n { border-color: var(--ace-red); color: var(--ink); }
+.rt-orow.here .st { color: var(--ink); }
+.rt-crit { display: block; color: var(--lv4-ink, var(--ink-2)); font-weight: 700; }
+.rt-order .order-btn { flex: none; width: 56px; min-height: 56px; padding: 0; }
+.rt-orow.here .rt-oitem, .rt-orow.here .grow b { color: var(--ink); opacity: 1; }

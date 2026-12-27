@@ -83,7 +83,8 @@ async function load(query, opts) {
 }
 // a 10.5 second two-channel sensor signal; k scales the vibration (1: about 0.085 in/s at 1x, OKAY; 4: CALL ACE)
 const sig = (k, seconds) => { const s = AceVibLive.sampleSignal({ sr: 16000, seconds: seconds || 10.5, rpm: 1780 }); const f = k || 1; return { sr: s.sr, x: s.chs[0].map(v => v * f), x2: s.chs[1].map(v => v * f) }; };
-const live = P => { const h = P.q('[data-live]'); return h && !h.hidden && /s left/.test(h.textContent); };
+// Recording with its live view up: the older panel in the step, or the live moment (round 4) that opens out of the Record button.
+const live = P => { const h = P.q('[data-live]'), lm = P.w.document.querySelector('.lm-left'); return !!(h && !h.hidden && /s left/.test(h.textContent)) || !!(lm && /s left/.test(lm.textContent)); };
 
 // ---------- AceVibLive ----------
 test('AceVibLive: signal() reads the check, onSilence fires once after a second with no chunk, and the line says No signal', async () => {
@@ -116,7 +117,7 @@ test('AceVibLive: signal() reads the check, onSilence fires once after a second 
 
 // ---------- 1. close / Back / tap outside while recording ----------
 // Recording runs on the walk itself: Stop, the phone's Back, or leaving the step (a tap on another step of the rail) stop it.
-const said = P => ((P.w.document.querySelector('[data-recmsg]') || {}).textContent || '') + ' ' + P.w.document.querySelector('.ace-live').textContent;
+const said = P => ((P.w.document.querySelector('[data-recmsg]') || {}).textContent || '') + ' ' + ((P.w.document.querySelector('.ace-live') || {}).textContent || '');
 for (const [how, act] of [['Stop', P => P.click('.rt-bar [data-act="rec-stop"]')], ['the phone\'s Back', P => P.w.history.back()], ['a tap on another step', P => P.click('.rt-rail [data-step="status"]')]]) {
   test(`route: ${how} while recording stops it and saves nothing, even after moving to the next machine`, async () => {
     const P = await load('', { gap: 30 });

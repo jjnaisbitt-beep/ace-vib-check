@@ -3,7 +3,7 @@
  *   load()   adds the sample site next to the user's own sites (never replaces them), makes it the current site,
  *            and returns a Promise for the site. Loading twice does not add a second copy.
  *            A copy from an older version, or more than a week old, is made fresh again, unless someone took readings on it.
- *   remove() deletes the sample site only (and its stored map picture). A machine the person added while the sample was open is theirs:
+ *   remove() deletes the sample site only (and its stored map picture and sample recordings). A machine the person added while the sample was open is theirs:
  *            it moves to "My machines" first, with its readings, routes and recordings. Resolves to true, or false when there was no sample.
  *   reset()  remove() and load() in one step: a clean sample plant for the next person.
  *   mine()   { machines: [names], readings: n } the person added in the sample plant, for the question before it is removed.
@@ -26,7 +26,7 @@
  */
 (function (root) {
   'use strict';
-  const SITE_ID = 'demo-valley-foods', REV = 2, FRESH_DAYS = 7;   // REV: raise it when the plant below changes, so older copies are replaced
+  const SITE_ID = 'demo-valley-foods', REV = 3, FRESH_DAYS = 7;   // REV: raise it when the plant below changes, so older copies are replaced
   const SVG = /*SVG*/"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 800\" width=\"1200\" height=\"800\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif\">\n  <title>Valley Foods sample plant, top-down layout (made-up demo, not to scale)</title>\n  <style>\n    .g{fill:#DFE5DA}.t{fill:#C6D2BD}.r{fill:#C3C6CB}.m{stroke:#F6F7F8;stroke-width:3;stroke-dasharray:18 16;fill:none}\n    .s{fill:#000;opacity:.13}.b{fill:#F7F7F5;stroke:#6F737A;stroke-width:3}.k{fill:#E6EFF5;stroke:#6A8799;stroke-width:3}.w{fill:#E4ECDF;stroke:#6F8767;stroke-width:3}\n    .i{stroke:#C5C8CC;stroke-width:2.5;fill:none}.e{fill:#E3E5E8;stroke:#A3A7AD;stroke-width:2.5}.l{fill:#C9DEEA;stroke:#6A8799;stroke-width:3}.p{fill:none;stroke:#98A094;stroke-width:2.5;stroke-dasharray:12 8}\n    text{fill:#24272B;font-weight:700;font-size:28px}.n{font-size:22px;font-weight:600;fill:#4A4E55}.h{fill:#B31B2A;font-weight:800;font-size:30px}.d{fill:#8B9098}.c{fill:#fff;stroke:#6F737A;stroke-width:2.5}\n    @media (prefers-color-scheme:dark){\n      .g{fill:#23292A}.t{fill:#2F3A35}.r{fill:#3A3F46}.m{stroke:#6B717A}.s{opacity:.35}\n      .b{fill:#4A4F57;stroke:#8E949D}.k{fill:#3C4E5B;stroke:#7F9FB3}.w{fill:#3E4B40;stroke:#7F9A7B}\n      .i{stroke:#666C75}.e{fill:#5B616A;stroke:#8E949D}.l{fill:#47667A;stroke:#8DB0C6}.p{stroke:#59625F}\n      text{fill:#F4F5F6}.n{fill:#D3D7DC}.h{fill:#F2F2F3}.d{fill:#A0A6AF}.c{fill:#2B2F35;stroke:#8E949D}\n    }\n  </style>\n  <rect class=\"g\" width=\"1200\" height=\"800\"/>\n  <rect class=\"p\" x=\"20\" y=\"20\" width=\"1160\" height=\"760\" rx=\"14\"/>\n  <!-- planting -->\n  <g class=\"t\"><circle cx=\"46\" cy=\"110\" r=\"13\"/><circle cx=\"46\" cy=\"230\" r=\"13\"/><circle cx=\"46\" cy=\"350\" r=\"13\"/><circle cx=\"46\" cy=\"560\" r=\"13\"/><circle cx=\"46\" cy=\"660\" r=\"13\"/><circle cx=\"1144\" cy=\"110\" r=\"13\"/><circle cx=\"1144\" cy=\"190\" r=\"13\"/><circle cx=\"1144\" cy=\"700\" r=\"13\"/><circle cx=\"910\" cy=\"700\" r=\"13\"/></g>\n  <!-- roads -->\n  <g class=\"r\"><rect x=\"40\" y=\"410\" width=\"1120\" height=\"44\" rx=\"6\"/><rect x=\"540\" y=\"40\" width=\"30\" height=\"724\" rx=\"6\"/><rect x=\"860\" y=\"40\" width=\"26\" height=\"724\" rx=\"6\"/><rect x=\"40\" y=\"736\" width=\"1120\" height=\"28\" rx=\"6\"/></g>\n  <path class=\"m\" d=\"M52 432H534M576 432H854M892 432H1148\"/>\n  <!-- processing building -->\n  <rect class=\"s\" x=\"78\" y=\"78\" width=\"450\" height=\"320\" rx=\"8\"/><rect class=\"b\" x=\"70\" y=\"70\" width=\"450\" height=\"320\" rx=\"8\"/>\n  <path class=\"i\" d=\"M72 230H518M322 72V230\"/>\n  <g class=\"e\"><circle cx=\"122\" cy=\"176\" r=\"22\"/><circle cx=\"220\" cy=\"160\" r=\"26\"/><rect x=\"350\" y=\"138\" width=\"60\" height=\"62\" rx=\"8\"/><rect x=\"426\" y=\"138\" width=\"60\" height=\"62\" rx=\"8\"/><rect x=\"96\" y=\"307\" width=\"400\" height=\"18\" rx=\"9\"/><rect x=\"404\" y=\"262\" width=\"56\" height=\"45\" rx=\"6\"/></g>\n  <text x=\"90\" y=\"112\">Mixing</text><text x=\"342\" y=\"112\">Cooking</text><text x=\"90\" y=\"272\">Packaging</text><text class=\"n\" x=\"90\" y=\"374\">Processing</text>\n  <!-- boiler house and fan pad -->\n  <rect class=\"s\" x=\"598\" y=\"78\" width=\"240\" height=\"180\" rx=\"8\"/><rect class=\"b\" x=\"590\" y=\"70\" width=\"240\" height=\"180\" rx=\"8\"/>\n  <rect class=\"e\" x=\"816\" y=\"86\" width=\"42\" height=\"36\" rx=\"6\"/>\n  <g class=\"e\"><rect x=\"608\" y=\"130\" width=\"64\" height=\"98\" rx=\"26\"/><rect x=\"684\" y=\"178\" width=\"38\" height=\"28\" rx=\"5\"/></g><circle class=\"d\" cx=\"800\" cy=\"222\" r=\"13\"/>\n  <text x=\"606\" y=\"108\" style=\"font-size:26px\">Boiler house</text>\n  <!-- engine room -->\n  <rect class=\"s\" x=\"598\" y=\"274\" width=\"250\" height=\"134\" rx=\"8\"/><rect class=\"b\" x=\"590\" y=\"266\" width=\"250\" height=\"134\" rx=\"8\"/>\n  <g class=\"e\"><rect x=\"612\" y=\"308\" width=\"72\" height=\"38\" rx=\"8\"/><rect x=\"774\" y=\"312\" width=\"48\" height=\"30\" rx=\"6\"/></g>\n  <text x=\"715\" y=\"393\" text-anchor=\"middle\" style=\"font-size:22px\">Engine room</text>\n  <!-- cooling tower -->\n  <rect class=\"s\" x=\"918\" y=\"88\" width=\"200\" height=\"140\" rx=\"8\"/><rect class=\"k\" x=\"910\" y=\"80\" width=\"200\" height=\"140\" rx=\"8\"/>\n  <g class=\"c\"><circle cx=\"960\" cy=\"152\" r=\"38\"/><circle cx=\"1060\" cy=\"152\" r=\"38\"/></g><path class=\"i\" d=\"M960 120V184M928 152H992M1060 120V184M1028 152H1092\"/>\n  <text x=\"1010\" y=\"254\" text-anchor=\"middle\">Cooling tower</text>\n  <!-- cold storage and docks -->\n  <rect class=\"s\" x=\"78\" y=\"483\" width=\"450\" height=\"245\" rx=\"8\"/><rect class=\"k\" x=\"70\" y=\"475\" width=\"450\" height=\"245\" rx=\"8\"/>\n  <g class=\"e\"><rect x=\"110\" y=\"518\" width=\"62\" height=\"28\" rx=\"6\"/><rect x=\"230\" y=\"518\" width=\"62\" height=\"28\" rx=\"6\"/><rect x=\"349\" y=\"518\" width=\"62\" height=\"28\" rx=\"6\"/></g>\n  <text x=\"90\" y=\"628\">Cold storage</text><text class=\"n\" x=\"90\" y=\"700\">Shipping docks</text>\n  <g class=\"d\"><rect x=\"290\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/><rect x=\"348\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/><rect x=\"406\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/><rect x=\"464\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/></g>\n  <g class=\"c\"><rect x=\"350\" y=\"722\" width=\"30\" height=\"36\" rx=\"4\"/><rect x=\"408\" y=\"722\" width=\"30\" height=\"36\" rx=\"4\"/></g>\n  <!-- compressor room -->\n  <rect class=\"s\" x=\"608\" y=\"483\" width=\"200\" height=\"110\" rx=\"8\"/><rect class=\"b\" x=\"600\" y=\"475\" width=\"200\" height=\"110\" rx=\"8\"/>\n  <g class=\"e\"><rect x=\"664\" y=\"482\" width=\"72\" height=\"38\" rx=\"8\"/><circle cx=\"772\" cy=\"502\" r=\"15\"/></g>\n  <text x=\"700\" y=\"579\" text-anchor=\"middle\" style=\"font-size:22px\">Compressor room</text>\n  <!-- wastewater lift station -->\n  <rect class=\"w\" x=\"620\" y=\"622\" width=\"160\" height=\"102\" rx=\"8\"/><circle class=\"l\" cx=\"700\" cy=\"680\" r=\"28\"/>\n  <text x=\"700\" y=\"614\" text-anchor=\"middle\" style=\"font-size:22px\">Lift station</text>\n  <!-- tank farm -->\n  <rect class=\"p\" x=\"910\" y=\"475\" width=\"240\" height=\"180\" rx=\"10\"/>\n  <g class=\"s\"><circle cx=\"974\" cy=\"535\" r=\"40\"/><circle cx=\"1086\" cy=\"535\" r=\"40\"/><circle cx=\"958\" cy=\"620\" r=\"25\"/></g>\n  <g class=\"c\"><circle cx=\"968\" cy=\"529\" r=\"40\"/><circle cx=\"1080\" cy=\"529\" r=\"40\"/><circle cx=\"953\" cy=\"615\" r=\"25\"/></g>\n  <text x=\"1138\" y=\"634\" text-anchor=\"end\">Tank farm</text>\n  <!-- well -->\n  <circle class=\"l\" cx=\"1010\" cy=\"710\" r=\"17\"/><text x=\"1076\" y=\"686\">Well 1</text>\n  <!-- title block -->\n  <rect class=\"c\" x=\"904\" y=\"292\" width=\"256\" height=\"100\" rx=\"10\"/>\n  <text class=\"h\" x=\"922\" y=\"328\">Valley Foods</text><text class=\"n\" x=\"922\" y=\"355\" style=\"font-size:19px\">Made-up sample</text><text class=\"n\" x=\"922\" y=\"379\" style=\"font-size:19px\">Not to scale</text>\n  <g transform=\"translate(1134 326)\"><path d=\"M0-16 9 12 0 6-9 12Z\" class=\"d\"/><text class=\"n\" y=\"31\" text-anchor=\"middle\" style=\"font-size:17px\">N</text></g>\n</svg>\n"/*END SVG*/;
   const RATE = 0.2148, LOAD = 75;
 
@@ -229,9 +229,10 @@
       const lv = { OK: 1, WATCH: 3, ALERT: 5 }[st]; if (lv) e.level = lv;
       m.log.push(e);
     });
-    // Running cost, figured once a few months back. Not for the standby or the one added last week.
-    if (!p.fresh && !p.ncNote) {
-      m.cost = cost(m, at(now, 115, 200 + idx * 2));
+    // Running cost on every motor, so the Cost tab and the report add up to the same total. Figured a few months back;
+    // the one added last week got its cost when it was added.
+    {
+      m.cost = cost(m, p.fresh ? at(now, 6, 300 + idx * 2) : at(now, 115, 200 + idx * 2));
       m.log.push({ t: m.cost.t, tool: 'cost', text: `Runs about ${money(m.cost.annual)} a year (${m.cost.kw} kW, ${p.h} h a day, ${p.d} days a week).`, data: { annual: m.cost.annual } });
     }
     m.log.sort((a, b) => a.t - b.t);
@@ -274,6 +275,54 @@
     }, () => false);
   }
 
+  // ---------- short sample recordings, so the report and the data file show waveform, spectrum and time-frequency ----------
+  // The machines that need a look (WATCH IT and worse) get a 4 second made-up recording at each spot's latest reading, stored the way
+  // the vibration check keeps one (AceStore.blobs 'vibrec:<machine>:<spot>:<t>', a WAV whose samples x fsG are g). Every one is marked
+  // sample. They are noted as exported, so the app never asks to save made-up data before clearing it. Quietly skipped where the
+  // browser has no file store (the data then simply has no recordings), and never on a real site.
+  const REC_SR = 16000, REC_S = 4, FS_B = 58.1;
+  const HERE = (() => { try { const c = root.document && root.document.currentScript; return c && c.src ? new URL('../', c.src).href : ''; } catch (e) { return ''; } })();
+  function need(name, path) {
+    if (root[name]) return Promise.resolve(true);
+    if (!HERE || !root.document) return Promise.resolve(false);
+    return new Promise(ok => { const sc = root.document.createElement('script'); sc.src = HERE + path; sc.onload = () => ok(!!root[name]); sc.onerror = () => ok(false); root.document.head.append(sc); });
+  }
+  const recKey = (m, sp, t) => `vibrec:${m.id}:${sp.id}:${t}`;
+  function noteExported(keys) {
+    try { const ls = root.localStorage; if (!ls) return; const k = 'ace-vib-exported-v1', map = JSON.parse(ls.getItem(k) || '{}') || {}, t = Date.now();
+      keys.forEach(x => { map[x] = t; }); ls.setItem(k, JSON.stringify(map)); } catch (e) { /* no note: they only count as not exported */ }
+  }
+  function storeRecordings(siteId) {
+    const st = S(); if (!st || !st.blobs || !st.blobs.ok || typeof root.Blob !== 'function') return Promise.resolve(0);
+    return Promise.all([need('AceSampleSignal', 'shared/sample-signal.js'), need('AceVib', 'route/vib.js')]).then(([a, b]) => {
+      const SS = root.AceSampleSignal, V = root.AceVib, s = st.site(siteId);
+      if (!a || !b || !SS || !V || typeof SS.forMachine !== 'function' || typeof V.toWav !== 'function' || !s || !s.demo) return 0;
+      const jobs = [];
+      s.machines.filter(m => m && m.demo && (m.spots || []).some(x => x && x.last && x.last.mode === 'sensor' && x.last.level >= 3)).forEach(m => {
+        (m.spots || []).forEach(sp => {
+          const h = sp && Array.isArray(sp.hist) && sp.hist[sp.hist.length - 1]; if (!h || h.mode !== 'sensor' || h.wav) return;
+          let sig = null; try { sig = SS.forMachine(m, sp, { site: s, mode: 'sensor', sr: REC_SR, seconds: REC_S }); } catch (e) { sig = null; }
+          if (!sig || !sig.chs || !sig.chs[1]) return;
+          const key = recKey(m, sp, h.t), meta = { app: 'ace-reliability', v: 2, kind: 'vib-check', t: h.t, siteId: s.id, machineId: m.id, machine: m.name || '', spotId: sp.id, spot: sp.name || '',
+            mode: 'sensor', sr: sig.sr, fsG: FS_B, scale: 'B', rpm: m.rpm, rpmSource: 'record', overall: h.val, units: 'sample x fsG = acceleration in g', sample: true };
+          let wav; try { wav = new root.Blob([V.toWav(sig.chs[1], sig.sr, meta)], { type: 'audio/wav' }); } catch (e) { return; }
+          jobs.push(Promise.resolve().then(() => st.blobs.put(key, wav)).then(() => {
+            const mm = st.machine(m.id), ss = mm && (mm.spots || []).find(x => x.id === sp.id); if (!ss) return null;
+            const mark = o => { if (o && o.t === h.t) Object.assign(o, { wav: key, fsG: FS_B, scale: 'B', sr: sig.sr, rpm: m.rpm, sample: true }); };
+            (ss.hist || []).forEach(mark); mark(ss.last); return key;
+          }, () => null));
+        });
+      });
+      return Promise.all(jobs).then(keys => { keys = keys.filter(Boolean); if (keys.length) { noteExported(keys); st.save(); } return keys.length; });
+    }).catch(() => 0);
+  }
+  // The sample's recordings, for remove(): every recording a sample machine refers to.
+  function sampleRecKeys(s) {
+    const keys = new Set();
+    (s && s.machines || []).filter(m => m && m.demo).forEach(m => (m.spots || []).forEach(sp => (sp && sp.hist || []).concat(sp && sp.last ? [sp.last] : []).forEach(h => { if (h && h.sample && typeof h.wav === 'string' && h.wav.startsWith('vibrec:')) keys.add(h.wav); })));
+    return [...keys];
+  }
+
   // ---------- what belongs to the person ----------
   // The sample's own machines and runs carry demo:true. Anything else in the sample site was put there by the person.
   const notOurs = s => s.machines.filter(m => m && !m.demo);
@@ -312,11 +361,12 @@
     s = st.addSite(buildSite(opts && opts.now));   // addSite keeps every other site and makes this one current
     if (!st.sites().some(x => x.id !== SITE_ID && !x.demo)) myPlace(st);   // there is always a place for the person's own machines
     st.setCurrentSite(SITE_ID);
-    return storeMap(s).then(() => st.site(SITE_ID));
+    return storeMap(s).then(() => storeRecordings(SITE_ID)).then(() => st.site(SITE_ID), () => st.site(SITE_ID));
   }
 
   function remove() {
     const st = S(); if (!st || !st.site(SITE_ID)) return Promise.resolve(false);
+    const recs = sampleRecKeys(st.site(SITE_ID));
     const was = st.currentSite().id, moved = moveMine(st), place = moved.length ? myPlace(st).id : '';
     st.removeSite(SITE_ID);
     if (place && was === SITE_ID) st.setCurrentSite(place);
@@ -324,7 +374,7 @@
     const spare = st.sites().find(x => x.id === 'main' && !x.name && !x.machines.length && !x.map && !(x.routes || []).length);
     if (spare && st.sites().length > 1) st.removeSite(spare.id);
     let p = Promise.resolve();
-    try { if (st.blobs) p = Promise.resolve(st.blobs.del('map:' + SITE_ID)).catch(() => {}); } catch (e) {}
+    try { if (st.blobs) p = Promise.all(['map:' + SITE_ID].concat(recs).map(k => Promise.resolve(st.blobs.del(k)).catch(() => {}))); } catch (e) {}
     return p.then(() => true);
   }
   const reset = () => remove().then(() => load());

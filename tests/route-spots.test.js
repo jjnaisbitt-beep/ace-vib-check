@@ -127,7 +127,8 @@ test('F1: spots are big chips; Record 10 s and the meter box apply to the picked
   // the walk shows B's result and meter box itself (no toast): Save names the next spot
   assert.equal(P.q('.rt-machine').dataset.step, 'meter'); assert.match(P.q('.rt-bar [data-act="meter-save"]').textContent, /Next: SAMPLE Pump DE/);
   P.setVal('#rtMeter', '0.300'); await sleep(20);
-  assert.equal(P.picked().spot, 'c', 'moved on to spot C once the meter was typed');
+  P.click('.rt-bar [data-act="meter-save"]'); await sleep(20);   // round 4: the answer first; Save (Next: the next spot) moves on
+  assert.equal(P.picked().spot, 'c', 'moved on to spot C once the meter was saved');
   assert.equal(P.q('#rtMeter').value, '', 'C\'s meter box is empty');
   let it = P.itemOf('m1');
   assert.deepEqual(it.points.map(p => p.spotId), ['a', 'b'], 'a point per spot, nothing overwritten');
@@ -259,11 +260,102 @@ test('F2: one channel from the sensor is still graded (scale not confirmed), and
   const p = await P.record(s1, 'm2', 'main');
   assert.ok(!p.vib.ungraded && p.vib.level5 >= 1, 'graded'); assert.match(P.q('.rt-vib').textContent, /only one sensor channel/);
   P.w.close();
-  const Q = await load('', { label: 'Android built-in microphone' });
-  Q.start(); Q.click('.rt-bar [data-act="next"]'); Q.click('[data-act="status"][data-s="OK"]');
-  const q = await Q.record(sig(4), 'm2', 'main');
-  assert.equal(q.vib.ungraded, 'mic'); assert.equal(Q.itemOf('m2').status, 'OK');
-  assert.match(Q.q('.rt-vib .rt-warn').textContent, /phone's own microphone/);
+  // A real phone microphone (one channel, or two identical ones) is never graded as the sensor, whatever it hears (S2 keeps this).
+  for (const mk of [x => { delete x.x2; return x; }, x => Object.assign(x, { x2: x.x.slice() })]) {
+    const Q = await load('', { label: 'Android built-in microphone' });
+    Q.start(); Q.click('.rt-bar [data-act="next"]'); Q.click('[data-act="status"][data-s="OK"]');
+    // round 4: the live view stops it at once and says why; nothing is saved
+    Q.state.next = mk(sig(4)); Q.click('.rt-bar [data-act="rec10"]');
+    await waitFor(() => /phone's own microphone[^]*Nothing was saved/.test((Q.w.document.querySelector('[data-recmsg]') || {}).textContent || ''), 15000, 'phone mic said');
+    assert.ok(!((Q.itemOf('m2') || {}).points || []).some(p => p.vib), 'nothing saved'); assert.equal(Q.itemOf('m2').status, 'OK');
+    // "Record anyway": kept, never graded as the sensor, the status left alone
+    Q.state.next = mk(sig(4)); Q.click('[data-act="rec-anyway"]');
+    await waitFor(() => { const p = ((Q.itemOf('m2') || {}).points || []).find(x => x.spotId === 'main'); return p && p.vib; }, 20000, 'reading kept'); await sleep(60);
+    const q = Q.itemOf('m2').points.find(x => x.spotId === 'main');
+    assert.equal(q.vib.ungraded, 'mic'); assert.equal(Q.itemOf('m2').status, 'OK');
+    assert.match(Q.q('.rt-vib .rt-warn').textContent, /phone's own microphone/);
+    Q.w.close();
+  }
+});
+// S2: two channels in the sensor's 1.99 ratio are the sensor, whatever the input calls itself ("Default"): graded, as on the Vibration tab.
+test('S2: a true two-channel sensor named "Default" is graded on the route', async () => {
+  const P = await load('', { label: 'Default' });
+  P.start(); P.click('.rt-bar [data-act="next"]');
+  const p = await P.record(sig(4), 'm2', 'main');
+  assert.ok(!p.vib.ungraded && p.vib.level5 >= 1, 'graded: ' + p.vib.ungraded);
+  assert.doesNotMatch(P.q('.rt-step').textContent, /phone's own microphone/);
+  P.w.close();
+});
+// Too loud: cut off at the top, so not graded (never GOOD), "Too loud to read ... check again", the recording kept, the spot still to do.
+// C1: cut off at the top while it reads GOOD or OKAY (a high-pitched sound saturates the sensor, little of it is vibration): never
+// GOOD. Kept, not graded, says so, the status is left alone and the walk stays on the spot.
+const tone = (hz, amp, k) => { const s = sig(k == null ? 0.3 : k); const f = i => Math.max(-1, Math.min(1, s.x[i] + amp * Math.sin(2 * Math.PI * hz * i / s.sr)));
+  return Object.assign(s, { x: s.x.map((v, i) => f(i)) }); };
+test('C1: a cut-off recording that would read GOOD is kept, not graded, and says too strong', async () => {
+  const P = await load('');
+  P.start(); P.click('.rt-bar [data-act="next"]');
+  const s = tone(4000, 1.05); delete s.x2;   // one channel, as when a phone passes only one
+  const p = await P.record(s, 'm2', 'main');
+  assert.equal(p.vib.ungraded, 'clip'); assert.ok(!(p.vib.level5 >= 1), 'no grade: ' + p.vib.level5); assert.ok(p.vib.wav, 'recording kept');
+  assert.ok(!P.itemOf('m2').status, 'status untouched');
+  assert.match(P.q('.rt-vib .rt-warn').textContent, /too strong and got cut off/);
+  assert.equal(P.q('.rt-machine').dataset.step, 'spot', 'the walk stays on the spot to record again');
+  P.w.close();
+});
+// C4: both channels cut off. They no longer keep the sensor's ratio, but that is the machine, not the plug: never "check the plug".
+// Under GOOD/OKAY it is not graded (too strong); at WATCH IT and up it is graded on the smaller channel, as the least it can be.
+test('C4: both channels cut off is never called a plug fault; a hard-shaking machine is graded with "the true level is higher"', async () => {
+  const P = await load('');
+  P.start(); P.click('.rt-bar [data-act="next"]');
+  const s = tone(4000, 1.05); s.x2 = s.x.map(v => Math.max(-1, Math.min(1, v * 1.99)));
+  const p = await P.record(s, 'm2', 'main');
+  assert.equal(p.vib.ungraded, 'clip', 'too strong, not mismatch'); assert.doesNotMatch(P.q('.rt-vib').textContent, /don't match|plug/i);
+  P.w.close();
+  const Q = await load('');
+  Q.start(); Q.click('.rt-bar [data-act="next"]');
+  const b = sig(1500); b.x = b.x.map(v => Math.max(-1, Math.min(1, v))); b.x2 = b.x2.map(v => Math.max(-1, Math.min(1, v)));
+  const q = await Q.record(b, 'm2', 'main');
+  assert.ok(!q.vib.ungraded && q.vib.level5 >= 3, 'graded, WATCH IT or worse: ' + q.vib.ungraded + ' ' + q.vib.level5);
+  assert.match(Q.q('.rt-vib').textContent, /cut off at the top[^]*true level is higher than this number/);
+  Q.w.close();
+});
+// G6: almost silent and not a clean pair: a stopped machine, not a plug fault. "Is it running?"; stopped marks it Not checked
+// (not running); running keeps it ungraded ("Almost no signal"), never GOOD.
+test('G6: a near-silent pair asks "Is the machine running?"; never GOOD, never "channels don\'t match"', async () => {
+  const noise = () => { const n = 168000, a = new Float64Array(n), b = new Float64Array(n); let s1 = 7, s2 = 99;
+    for (let i = 0; i < n; i++) { s1 = (s1 * 1664525 + 1013904223) >>> 0; s2 = (s2 * 22695477 + 1) >>> 0; a[i] = 3e-6 * (s1 / 4294967296 - 0.5); b[i] = 3e-6 * (s2 / 4294967296 - 0.5); } return { sr: 16000, x: a, x2: b }; };
+  for (const yes of [false, true]) {
+    const P = await load('');
+    P.start(); P.click('.rt-bar [data-act="next"]');
+    P.state.next = noise(); P.click('.rt-bar [data-act="rec10"]');
+    await waitFor(() => P.w.document.querySelector('.ace-sheet [data-yes]') && /Machine stopped/.test(P.w.document.querySelector('.ace-sheet h2').textContent), 20000, 'stopped question');
+    P.click(yes ? '.ace-sheet [data-yes]' : '.ace-sheet [data-no]');
+    await waitFor(() => { const it = P.itemOf('m2'), p = it && (it.points || []).find(x => x.spotId === 'main'); return p && p.vib; }, 8000, 'reading kept');
+    const p = P.itemOf('m2').points.find(x => x.spotId === 'main');
+    assert.ok(!(p.vib.level5 >= 1), 'not graded'); assert.notEqual(p.vib.ungraded, 'mismatch');
+    if (yes) { assert.equal(p.vib.ungraded, 'quiet'); assert.match(P.q('.rt-vib').textContent, /Almost no signal/); }
+    else assert.equal(p.vib.ungraded, 'notRunning');
+    assert.doesNotMatch(P.w.document.body.textContent, /don't match as they should/);
+    P.w.close();
+  }
+});
+
+// S16: in range is not always "nothing": sharp repeating hits, or a jump to twice the last reading, are said under the grade.
+test('S16: a calm grade with sharp repeating hits, or twice the last reading, never says "Nothing stands out"', async () => {
+  const P = await load('');
+  P.start(); P.click('.rt-bar [data-act="next"]');
+  const h = sig(0.3); [h.x, h.x2].forEach((x, c) => { for (let i = 0; i < x.length; i += 539) for (let j = 0; j < 6 && i + j < x.length; j++) x[i + j] += (c ? 0.0398 : 0.02) * (j % 2 ? -1 : 1); });
+  const p = await P.record(h, 'm2', 'main');
+  assert.ok(p.vib.level5 >= 1 && p.vib.level5 <= 2, 'calm: ' + p.vib.level5); assert.ok(p.vib.impact >= 6, 'knock ' + p.vib.impact);
+  assert.match(P.q('.rt-vib').textContent, /sharp, repeating hits\. Send it to Ace/); assert.doesNotMatch(P.q('.rt-vib').textContent, /Nothing stands out/);
+  P.w.close();
+  // last week's vibration check at the same spot read 0.013
+  const st = SEED(); st.sites[0].machines[1].log.push({ t: Date.now() - 7 * 864e5, tool: 'vib', level: 1, text: 'SAMPLE check', data: { spot: 'main', mode: 'sensor', overall: 0.013, unit: 'in/s' } });
+  const Q = await load('', { store: st });
+  Q.start(); Q.click('.rt-bar [data-act="next"]');
+  const q = await Q.record(sig(0.4), 'm2', 'main');
+  assert.ok(q.vib.level5 <= 2, 'still calm');
+  assert.match(Q.q('.rt-vib').textContent, /gone up to 2\.\d times the last reading\. Check it again soon/);
   Q.w.close();
 });
 
@@ -348,7 +440,7 @@ test('F8: deleting a route says how many recordings are not downloaded yet and o
   assert.equal(P.q('.ace-sheet [data-dl]').getAttribute('href'), '../settings/#vdH'); assert.match(P.q('.ace-sheet [data-dl]').textContent, /Download the data first/);
   P.click('.ace-sheet [data-no]'); await sleep(20);
   assert.equal(P.data().sites[0].routes.length, 1, 'Cancel keeps it');
-  P.click('[data-act="delete-run"]'); await sleep(10); P.click('.ace-sheet [data-yes]'); await sleep(80);
+  P.click('[data-act="delete-run"]'); await sleep(10); P.click('.ace-sheet [data-yes]'); await waitFor(async () => !(await P.blobs()).length, 3000, 'recordings removed').catch(() => {});
   assert.equal(P.data().sites[0].routes.length, 0); assert.deepEqual(await P.blobs(), []);
   assert.deepEqual(JSON.parse(P.w.localStorage.getItem('ace-vib-exported-v1')), {}, 'exported list cleaned');
   P.w.close();

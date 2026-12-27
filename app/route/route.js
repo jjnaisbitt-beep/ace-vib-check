@@ -730,9 +730,12 @@
   const showTypedOf = (run, m, it) => !hasVib(it, m) && (!sensorRunOf(run) || has(it.readings.Vibration));
   const otherChecks = (run, m, it) => (run.checks || []).filter(c => c.label !== 'Vibration' || showTypedOf(run, m, it));
   const vibOnOf = (run, m, it) => hasVibCheck(run) || ptsOf(it, m).length > 0;
-  function afterSpots(run, m, it, forward) {
+  // After the last spot: Checks while the machine has no status yet (nothing set it), else straight to Status, where the readings
+  // already set it; Checks stays one tap away on the rail. A GOOD two-spot machine is then 5 taps: Record, Next, Record, Next,
+  // Next machine (S10+B7). (forward is kept for the callers; it no longer forces Checks.)
+  function afterSpots(run, m, it, forward) {   // eslint-disable-line no-unused-vars
     const oc = otherChecks(run, m, it);
-    if (oc.length && (forward || (!it.status && !oc.some(c => has(it.readings[c.label]))))) return 'checks';
+    if (oc.length && !it.status && !oc.some(c => has(it.readings[c.label]))) return 'checks';
     return 'status';
   }
   function defaultStep(run, m, it) {

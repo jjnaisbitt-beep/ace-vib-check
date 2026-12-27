@@ -296,4 +296,24 @@ test('B10: storage full on the route: red NOT SAVED, no tick on the spot; ticked
   P.w.close();
 });
 
+// S10+B7: a GOOD machine with two spots, walked with gloves: 5 taps or fewer, and the keypad never opens by itself.
+test('S10+B7: a two-spot GOOD machine in 5 taps, no keypad by itself', async () => {
+  const st = SEED(); st.sites[0].machines[0].spots = JSON.parse(JSON.stringify(SPOTS)).slice(0, 2);
+  const P = await load('', { store: st }); await P.start(); await sleep(20);
+  let taps = 0; const tap = async sel => { taps++; P.w.document.querySelector(sel).dispatchEvent(new P.w.MouseEvent('click', { bubbles: true })); await sleep(30); };
+  P.state.next = sig(0.3); await tap('.rt-bar [data-act="rec10"]');
+  await waitFor(() => { const p = pt(P, 'm1', 'a'); return p && p.vib && step(P) === 'meter' && P.q('.rt-res:not(.busy)'); }, 20000, 'reading on a');
+  assert.ok(!P.w.document.querySelector('.rt-keys'), 'no keypad by itself');
+  await tap('.rt-bar [data-act="meter-save"]');
+  P.state.next = sig(0.3); await tap('.rt-bar [data-act="rec10"]');
+  await waitFor(() => { const p = pt(P, 'm1', 'b'); return p && p.vib && step(P) === 'meter' && P.q('.rt-res:not(.busy)'); }, 20000, 'reading on b');
+  assert.ok(!P.w.document.querySelector('.rt-keys'), 'no keypad by itself');
+  await tap('.rt-bar [data-act="meter-save"]');
+  assert.equal(step(P), 'status', 'straight to Status: the readings set it'); assert.equal(P.itemOf('m1').status, 'OK');
+  await tap('.rt-bar [data-act="next"]');
+  assert.equal(P.w.AceRoute.st.mId, 'm2', 'on the next machine');
+  assert.ok(taps <= 5, taps + ' taps');
+  P.w.close();
+});
+
 run();

@@ -414,7 +414,7 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     p = await sess.open('app/report/');
     const S = p.window.AceStore, page = p.window.AceReportPage;
     const ms = S.currentSite().machines, withCost = ms.filter(m => page.costOf(m));
-    ok(withCost.length === 10, 'sample site: 10 machines with a running cost, the standby pump has none (' + withCost.length + ')');
+    ok(withCost.length === ms.length && ms.length === 11, 'sample site: all 11 machines have a running cost, the standby pump at 1 h a week (' + withCost.length + ')');
     const total = withCost.reduce((a, m) => a + page.costOf(m).annual, 0);
     ok(p.$('.rp-cost') && p.$('.rp-cost').textContent.includes('$' + Math.round(total).toLocaleString('en-US')), 'sample site: cost total in the report');
     const fan = S.machine('demo-m02'), yr = page.costOf(fan).annual;

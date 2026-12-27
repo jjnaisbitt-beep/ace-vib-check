@@ -156,6 +156,7 @@ test('B5: Save, then a second tap 0.75 s later on Record for the next spot, star
   assert.ok(!P.w.AceRoute.st.rec, 'the slow second tap started nothing');
   at = t0 + 1700; tap(); P.w.Date.now = real; await sleep(40);
   assert.ok(P.w.AceRoute.st.rec, 'a deliberate tap records');
+  await waitFor(() => { const p = pt(P, 'm1', 'b'); return p && p.vib; }, 20000, 'reading on b'); await sleep(100);
   P.w.close();
 });
 

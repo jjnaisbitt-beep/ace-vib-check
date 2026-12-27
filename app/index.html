@@ -183,7 +183,7 @@
   }
 
   // ---------- render ----------
-  const goto = id => $(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const goto = id => $(id).scrollIntoView({ behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   function render() {
     const site = S.currentSite(), view = renderFirstOpen(site);
     document.querySelector('main').dataset.moScreen = 'home-' + (view === 'first' ? 'first' : 'site');

@@ -75,7 +75,11 @@ function dataSet() {
 const stored = w => JSON.parse(w.localStorage.getItem(KEY));
 const submit = (form) => form.dispatchEvent(new form.ownerDocument.defaultView.Event('submit', { cancelable: true, bubbles: true }));
 function setVal(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); }
-const sheet = d => d.querySelector('.ace-sheet');
+// The open sheet: a closed one can still be fading out (ace-motion's ghost copy), so take the newest live one.
+const sheet = d => [...d.querySelectorAll('.ace-scrim:not(.mo-ghost) .ace-sheet')].pop() || [...d.querySelectorAll('.ace-sheet')].pop() || null;
+// Home lists each machine once: Needs attention, then the rest under Machines. listed() counts both; rows() the Machines list alone.
+const rows = d => d.querySelectorAll('#machList [data-id]').length;
+const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
 
 (async () => {
   // ---------- hub: empty ----------
@@ -83,10 +87,10 @@ const sheet = d => d.querySelector('.ace-sheet');
     const { d, errors } = await open('app/');
     ok(!d.getElementById('welcome').hidden, 'hub empty: welcome shown');
     ok(d.getElementById('summary').hidden && d.getElementById('machines').hidden, 'hub empty: summary and machine list hidden');
-    ok(d.getElementById('firstAdd') && /Add your first machine/.test(d.getElementById('firstAdd').textContent), 'hub empty: Add your first machine button');
+    ok(d.getElementById('firstAdd') && /Add a machine/.test(d.getElementById('firstAdd').textContent), 'hub empty: Add a machine by hand link');
     ok(d.getElementById('tryDemo').getAttribute('href') === 'demo/', 'hub empty: Try with sample data links to ./demo/');
     ok(!!d.querySelector('#welcome a[href="vibration/"]'), 'hub empty: Start a vibration check link');
-    ok(d.querySelectorAll('#tools .tool').length === 5, 'hub empty: five tool tiles');
+    ok(d.getElementById('goCheck') && d.getElementById('routeDue') && d.querySelectorAll('#tools .btn').length === 2, 'hub empty: the two buttons, Check a machine and Walk the route');
     ok(d.querySelector('.ace-header') && d.querySelector('.ace-nav a[aria-current="page"]'), 'hub: shell header and nav present');
     ok(d.getElementById('callAceQuiet').getAttribute('href') === 'tel:+12094646428' && !d.getElementById('sendAce'), 'hub empty: one quiet call line, no Send button');
     d.getElementById('firstAdd').click();
@@ -107,19 +111,19 @@ const sheet = d => d.querySelector('.ace-sheet');
     ok(JSON.stringify(att) === JSON.stringify(['m2', 'm6', 'm1']), 'hub data: attention worst first ' + att.join(','));
     ok(/machine\/\?id=m2$/.test(d.querySelector('#attUl a').href), 'hub data: attention row opens machine page');
     ok(/Loud grinding/.test(d.querySelector('#attUl').textContent), 'hub data: attention shows latest finding');
-    ok(d.querySelectorAll('#machUl li').length === 6, 'hub data: machine list shows 6');
+    ok(listed(d) === 6, 'hub data: machine list shows 6');
     // search
     const q = d.getElementById('q'); q.value = 'boiler'; q.dispatchEvent(new w.Event('input'));
-    ok(d.querySelectorAll('#machUl li').length === 1, 'hub data: search by location/name');
+    ok(rows(d) === 1, 'hub data: search by location/name');
     q.value = 'mx-4'; q.dispatchEvent(new w.Event('input'));
-    ok(d.querySelectorAll('#machUl li').length === 1 && d.querySelector('#machUl [data-id]').dataset.id === 'm4', 'hub data: search by tag');
+    ok(rows(d) === 1 && d.querySelector('#machList [data-id]').dataset.id === 'm4', 'hub data: search by tag');
     q.value = ''; q.dispatchEvent(new w.Event('input'));
-    d.querySelector('#filters [data-f="nc"]').click();
-    ok(d.querySelectorAll('#machUl li').length === 1, 'hub data: not checked filter');
+    d.querySelector('#stats [data-f="nc"]').click();
+    ok(rows(d) === 1, 'hub data: not checked filter');
     d.querySelector('#stats [data-f="5"]').click();
-    ok(d.querySelectorAll('#machUl li').length === 1 && d.querySelector('#filters [data-f="5"]').getAttribute('aria-pressed') === 'true', 'hub data: tapping a count filters the list');
-    d.querySelector('#filters [data-f="overdue"]').click();
-    ok(d.querySelector('#machUl [data-id]').dataset.id === 'm5', 'hub data: overdue filter');
+    ok(rows(d) === 1 && /CALL ACE/.test(d.getElementById('filters').textContent), 'hub data: tapping a count filters the list');
+    d.querySelector('#stats [data-f="overdue"]').click();
+    ok(d.querySelector('#machList [data-id]').dataset.id === 'm5', 'hub data: overdue filter');
     d.querySelector('#filters [data-f="all"]').click();
     // mailto
     const mail = decodeURIComponent(d.getElementById('sendAce').href);
@@ -134,7 +138,7 @@ const sheet = d => d.querySelector('.ace-sheet');
     submit(sh.querySelector('form'));
     const sA = stored(w).sites.find(s => s.id === 'sA'), nm = sA.machines.find(m => m.name === 'Chiller pump 3');
     ok(nm && nm.hp === 40 && nm.rpm === 1780 && nm.hoursPerDay === 24 && nm.daysPerWeek === 7 && nm.type === 'frame_pump' && nm.tag === 'CH-3' && nm.location === 'Mech room', 'hub: add machine saves all fields as numbers/strings');
-    ok(d.querySelectorAll('#machUl li').length === 7, 'hub: new machine appears in list');
+    ok(listed(d) === 7, 'hub: new machine appears in list');
     ok(sheet(d) && /added/.test(sheet(d).querySelector('h2').textContent) && sheet(d).querySelector(`a[href$="vibration/?m=${nm.id}"]`), 'hub: after add, offers vibration check for it');
     w.AceUI.close();
     // validation: empty name
@@ -159,13 +163,13 @@ const sheet = d => d.querySelector('.ace-sheet');
     ok(e2.name === 'East Yard 2' && e2.address === '1 Demo Way' && e2.notes === 'Gate code at office' && e2.customer === 'Demo Foods', 'sites: rename and set address and notes');
     // switch back
     d.querySelector('[data-site="sA"] [data-act="switch"]').click();
-    ok(stored(w).current.site === 'sA' && d.querySelectorAll('#machUl li').length === 7, 'sites: switch site re-renders');
+    ok(stored(w).current.site === 'sA' && listed(d) === 7, 'sites: switch site re-renders');
     // move machine
     w.AceHub.moveSheet('m3');
     const ms = sheet(d); ms.querySelector('#mvS').value = 'sB'; submit(ms.querySelector('form'));
     st = stored(w);
     ok(st.sites.find(s => s.id === 'sB').machines.some(m => m.id === 'm3') && !st.sites.find(s => s.id === 'sA').machines.some(m => m.id === 'm3'), 'sites: move machine to another site');
-    ok(d.querySelectorAll('#machUl li').length === 6, 'sites: moved machine leaves current list');
+    ok(listed(d) === 6, 'sites: moved machine leaves current list');
     // delete site with confirm
     d.querySelector(`[data-site="${east.id}"] [data-act="delete"]`).click();
     await tick(); sheet(d).querySelector('[data-no]').click(); await tick();
@@ -202,13 +206,13 @@ const sheet = d => d.querySelector('.ace-sheet');
     const { w, d, errors, navs } = await open('app/machine/?id=m1', { data });
     ok(d.getElementById('mName').textContent === 'Boiler feed pump', 'machine: header name');
     ok(/FIX SOON/.test(d.getElementById('head').textContent) && /Strong 1x/.test(d.getElementById('head').textContent), 'machine: condition badge and the finding behind it');
-    ok(/North Plant/.test(d.querySelector('.mhead .sub').textContent) && /Close-coupled pump/.test(d.querySelector('.mhead .sub').textContent), 'machine: type and site in header');
+    ok(/Close-coupled pump/.test(d.querySelector('.mhead .sub').textContent) && /North Plant/.test(d.querySelector('.site-chip').textContent), 'machine: type in the header, the site on the header chip');
     const tools = [...d.querySelectorAll('#tlUl li')].map(li => li.dataset.tool);
     ok(JSON.stringify(tools) === JSON.stringify(['vib', 'route', 'cost']), 'machine: timeline from three tools, newest first');
     ok(d.querySelectorAll('#tlUl li svg').length === 3, 'machine: icon per entry');
     const hrefs = [...d.querySelectorAll('#acts a')].map(a => a.getAttribute('href'));
     ok(['vibration/?m=m1', 'route/?m=m1', 'cost/?m=m1', 'sitemap/?m=m1'].every(x => hrefs.some(h => h.endsWith('/app/' + x))) && hrefs.includes('../report/?m=m1'), 'machine: tool buttons carry ?m=');
-    ok(/0\.312 in\/s/.test(d.getElementById('spots').textContent) && /normal saved/.test(d.getElementById('spots').textContent) && /no normal yet/.test(d.getElementById('spots').textContent), 'machine: spots summary');
+    ok(/Motor\s*FIX SOON\s*0\.312 in\/s/.test(d.getElementById('spots').textContent) && /Pump end\s*Not checked/.test(d.getElementById('spots').textContent), 'machine: spots summary (each spot, its level, its last value)');
     ok(/\$9,800/.test(d.getElementById('cost').textContent), 'machine: cost summary');
     ok(/^mailto:service@example\.test\?/.test(d.getElementById('mailOne').getAttribute('href')) && /Boiler feed pump/.test(decodeURIComponent(d.getElementById('mailOne').href)), 'machine: Send to Ace mailto');
     // inline edits
@@ -231,9 +235,9 @@ const sheet = d => d.querySelector('.ace-sheet');
   }
   {
     const { d, errors } = await open('app/machine/?id=nope', { data: dataSet() });
-    ok(d.getElementById('notFound') && d.querySelector('#notFound a[href="../"]'), 'machine: unknown id shows a message and a link home');
+    ok(d.querySelector('[data-kind="not-found"]') && d.querySelector('[data-kind="not-found"] button, [data-kind="not-found"] a'), 'machine: unknown id shows a message and a way home');
     const r = await open('app/machine/?id=m4', { data: dataSet() });
-    ok(/No readings yet/.test(r.d.getElementById('head').textContent) && /NOT CHECKED/.test(r.d.getElementById('head').textContent), 'machine: never checked machine reads clearly');
+    ok(/No readings yet/.test(r.d.getElementById('head').textContent) && /Not checked/i.test(r.d.getElementById('head').textContent), 'machine: never checked machine reads clearly');
     ok(errors.length === 0 && r.errors.length === 0, 'machine: unknown id no console errors');
   }
 
@@ -324,7 +328,7 @@ const sheet = d => d.querySelector('.ace-sheet');
     const bad = new w.File(['{"nope":1}'], 'x.json');
     Object.defineProperty(inp, 'files', { configurable: true, get: () => [bad] });
     inp.dispatchEvent(new w.Event('change')); await tick(50);
-    ok(!sheet(d) && /isn't an Ace Reliability backup/.test(d.querySelector('.ace-toast:last-of-type').textContent), 'settings: rejects a file that is not a backup');
+    ok(!d.querySelector('#rMerge') && /isn't an Ace Reliability backup/.test(d.querySelector('.ace-toast:last-of-type').textContent), 'settings: rejects a file that is not a backup');
     ok(errors.length === 0, 'settings: no console errors' + (errors.length ? ' ' + errors.join(' | ') : ''));
   }
 
@@ -345,13 +349,13 @@ const sheet = d => d.querySelector('.ace-sheet');
   // ---------- third round: Ace where trouble is ----------
   {
     const { d, errors } = await open('app/', { data: dataSet() });
-    const strip = d.querySelector('#aceStrip .ace-strip');
-    // The count is said once, in the headline at the top; the strip under Needs attention offers to send that same count (WATCH IT and worse).
-    ok(strip && /Send all 3\b/.test(strip.textContent) && /3 machines need a look/.test(d.getElementById('sumH').textContent) && !/need a look/.test(strip.textContent), 'hub: Ace strip under Needs attention counts WATCH IT and worse');
-    ok(d.getElementById('sendAce') && strip.contains(d.getElementById('sendAce')) && /Send these to Ace/.test(d.getElementById('sendAce').textContent), 'hub: strip has Send these to Ace');
-    ok(d.getElementById('callAce') && d.getElementById('callAce').getAttribute('href') === 'tel:+12094646428' && /Call Ace/.test(d.getElementById('callAce').textContent), 'hub: Call Ace when anything is FIX SOON or CALL ACE');
-    ok(!d.querySelector('.talk') && d.getElementById('callAceQuiet'), 'hub: no dark Talk to Ace card, one quiet call line');
-    ok(/GOOD, WATCH IT or CALL ACE/.test(d.getElementById('tools').textContent) && !/OK, WATCH or ALERT/.test(d.getElementById('tools').textContent), 'hub: route tile uses the shared words');
+    const strip = d.getElementById('aceStrip');
+    // The count is said once, in the summary at the top; under Needs attention, the way to send that list (WATCH IT and worse).
+    ok(strip && /3\s*machines need a look/.test(d.getElementById('stats').textContent) && !/need a look/.test(strip.textContent), 'hub: the count once, in the summary; not again under Needs attention');
+    ok(d.getElementById('sendAce') && strip.contains(d.getElementById('sendAce')) && /Send these to Ace/.test(d.getElementById('sendAce').textContent), 'hub: Send these to Ace under Needs attention');
+    ok(d.getElementById('callAceQuiet').getAttribute('href') === 'tel:+12094646428', 'hub: Ace phone number on the quiet call line');
+    ok(!d.querySelector('.talk'), 'hub: no dark Talk to Ace card');
+    ok(/Check a machine/.test(d.getElementById('goCheck').textContent) && /Walk the route/.test(d.getElementById('routeDue').textContent) && !/OK, WATCH or ALERT/.test(d.getElementById('tools').textContent), 'hub: the two buttons, in plain words');
     ok(!errors.length, 'hub strip: no console errors');
   }
   {
@@ -376,14 +380,14 @@ const sheet = d => d.querySelector('.ace-sheet');
     s.machines = [machine('a', 'A', [{ t: now - 35 * DAY, tool: 'vib', level: 1 }]), machine('b', 'B', [{ t: now - 5 * DAY, tool: 'vib', level: 1 }])];
     const { d, w } = await open('app/', { data });
     const due = d.getElementById('routeDue');
-    ok(!due.hidden && /Route due /.test(due.textContent) && /Every 30 days/.test(due.textContent) && !due.classList.contains('late'), 'hub: Route due <date> from the last finished run');
+    ok(!due.hidden && /Walk the route/.test(due.textContent) && /Due [A-Z][a-z]{2} \d+/.test(due.textContent) && !due.classList.contains('late'), 'hub: Walk the route says the due date from the last finished run');
     ok(+d.querySelector('#stats [data-f="overdue"] b').textContent === 1 && /no reading in 30 days/.test(d.querySelector('#stats [data-f="overdue"]').getAttribute('aria-label')), 'hub: overdue follows the route schedule instead of 90 days');
     s.routes[0].finished = now - 40 * DAY;
     const r2 = await open('app/', { data });
-    ok(/Route overdue/.test(r2.d.getElementById('routeDue').textContent) && r2.d.getElementById('routeDue').classList.contains('late'), 'hub: Route overdue when the schedule has passed');
+    ok(/Was due [A-Z][a-z]{2} \d+/.test(r2.d.getElementById('routeDue').textContent) && r2.d.getElementById('routeDue').classList.contains('late'), 'hub: Walk the route says Was due when the schedule has passed');
     delete s.routeSetup;
     const r3 = await open('app/', { data });
-    ok(r3.d.getElementById('routeDue').hidden && !r3.d.querySelector('#stats [data-f="overdue"]'), 'hub: no schedule, no route line, 90 day rule');
+    ok(!/due/i.test(r3.d.getElementById('routeDue').textContent) && !r3.d.querySelector('#stats [data-f="overdue"]'), 'hub: no schedule, no due date, 90 day rule');
     ok(w.AceHub.routeInfo({ routeSetup: { everyDays: 'x' } }) === null, 'hub: a bad schedule is ignored');
   }
   // site spreadsheet
@@ -418,13 +422,13 @@ const sheet = d => d.querySelector('.ace-sheet');
   {
     const { d, errors } = await open('app/machine/?id=m2', { data: dataSet() });   // CALL ACE
     const box = d.getElementById('aceBox');
-    ok(box && box.contains(d.getElementById('mailOne')) && box.contains(d.getElementById('callAce')) && box.contains(d.getElementById('fixedBtn')), 'machine: CALL ACE head card has Send, Call and Mark as fixed');
+    ok(box && box.contains(d.getElementById('mailOne')) && box.contains(d.getElementById('callAce')) && d.querySelector('#acts #fixedBtn'), 'machine: CALL ACE head card has Call and Send; Mark as fixed is with the tools');
     ok(d.getElementById('callAce').getAttribute('href') === 'tel:+12094646428', 'machine: Call Ace dials Ace');
-    ok(d.querySelectorAll('#acts .btn').length === 6 && d.getElementById('noteBtn') && !d.querySelector('#acts #mailOne'), 'machine: five tools plus Photo note, Send moved out of the tool grid');
+    ok(d.querySelector('#acts #noteBtn') && d.querySelector('#acts #fixedBtn') && ['Route', 'Cost', 'Map', 'Report'].every(t => [...d.querySelectorAll('#acts a')].some(a => a.textContent.trim() === t)) && !d.querySelector('#acts #mailOne'), 'machine: the tools, Photo and Mark as fixed; Send is not in the tool grid');
     const a = await open('app/machine/?id=m1', { data: dataSet() });   // WATCH IT
     ok(a.d.getElementById('aceBox') && a.d.getElementById('mailOne') && !a.d.getElementById('callAce'), 'machine: WATCH IT has Send, no Call');
     const g = await open('app/machine/?id=m3', { data: dataSet() });   // GOOD
-    ok(!g.d.getElementById('aceBox') && !g.d.getElementById('fixedBtn') && /Share with Ace/.test(g.d.getElementById('mailOne').textContent) && g.d.getElementById('mailOne').closest('section').querySelector('#mH'), 'machine: GOOD moves it to Manage as Share with Ace');
+    ok(!g.d.getElementById('aceBox') && !g.d.getElementById('fixedBtn') && /Send to Ace/.test(g.d.getElementById('mailOne').textContent) && g.d.getElementById('mailOne').closest('section').querySelector('#mH'), 'machine: GOOD moves Send to Ace down to Manage');
     ok(/condition update/.test(decodeURIComponent(g.d.getElementById('mailOne').href)), 'machine: GOOD share mail is a calm update');
     ok(!errors.length && !a.errors.length && !g.errors.length, 'machine Ace box: no console errors');
   }
@@ -441,7 +445,7 @@ const sheet = d => d.querySelector('.ace-sheet');
     ok(e.fixed === true && e.tool === 'hub' && e.text === 'Marked fixed: Replaced fan bearings and belt. By Pat. Ace job J-20417.' && e.data.job === 'J-20417', 'mark fixed: logs a hub entry with fixed:true, who and job');
     ok(w.AceStore.condition(w.AceStore.machine('m2')).n === 0 && /Marked fixed/.test(d.getElementById('head').textContent) && !d.getElementById('aceBox'), 'mark fixed: condition resets and the Ace box goes away');
     const first = d.querySelector('#tlUl li');
-    ok(first.dataset.fixed === '1' && /FIXED/.test(first.textContent) && /Replaced fan bearings/.test(first.textContent), 'mark fixed: timeline shows it on top');
+    ok(first.dataset.fixed === '1' && /Marked fixed/.test(first.textContent) && /Replaced fan bearings/.test(first.textContent), 'mark fixed: timeline shows it on top');
     const h = await open('app/', { data: stored(w) });
     ok(![...h.d.querySelectorAll('#attUl [data-id]')].some(a => a.dataset.id === 'm2'), 'mark fixed: hub drops it from Needs attention');
     ok(!errors.length && !h.errors.length, 'mark fixed: no console errors');
@@ -492,7 +496,7 @@ const sheet = d => d.querySelector('.ace-sheet');
     const rt = d.getElementById('routeTrends');
     ok(!rt.hidden, 'trends: route readings section shows');
     const temp = rt.querySelector('[data-label="Temperature"]');
-    ok(temp && temp.querySelector('svg.spark line.lim.w') && temp.querySelector('svg.spark line.lim.a') && /Last 155 °F, was 140 °F/.test(temp.textContent), 'trends: temperature line with its limits');
+    ok(temp && temp.querySelector('svg.spark line.lim.w') && temp.querySelector('svg.spark line.lim.a') && /155 °F now, 140 on/.test(temp.textContent), 'trends: temperature line with its limits');
     ok(/22\.5 A on/.test(rt.querySelector('[data-label="Amps"]').textContent) && !rt.querySelector('[data-label="Amps"] svg'), 'trends: one reading shows as text until the next route');
     ok(!rt.querySelector('[data-label="Visual check"]') && rt.querySelector('[data-label="Vibration"]'), 'trends: pass or fail checks left out, route vibration kept');
     ok(!errors.length, 'trends: no console errors');
@@ -561,9 +565,9 @@ const sheet = d => d.querySelector('.ace-sheet');
     data.sites[0].machines.forEach(m => m.log.forEach(e => { if (e.text) e.text = 'Shaking went up at the fan end, a lot more than last month. That points to imbalance, such as ice or buildup on the blades or a lost balance weight. Send this to Ace now.'; }));
     const { d, errors } = await open('app/', { data });
     const sub = d.getElementById('helloSub');
-    ok((sub.textContent.match(/Valley Foods/g) || []).length === 1 && !/\(sample/i.test(sub.textContent) && sub.querySelector('a.smark[href="demo/"]') && /made-up/.test(sub.textContent), 'home: the site shows once, with one small sample mark');
-    ok(d.querySelectorAll('#stats > .stat-btn').length === 5 && [...d.querySelectorAll('#stats > .stat-btn')].map(b => b.dataset.f).join() === '5,4,3,2,1', 'home: the five levels sit in one row, worst first');
-    ok(d.querySelector('#stats .more [data-f="nc"]') && d.querySelector('#stats .more [data-f="all"]') && d.querySelector('#stats .more [data-f="overdue"]'), 'home: Not checked, Overdue and All sit under the row');
+    ok((sub.textContent.match(/Valley Foods/g) || []).length === 1 && !/\(sample/i.test(sub.textContent) && d.querySelector('#helloMark[href="demo/"]') && /made-up/.test(d.getElementById('helloMark').getAttribute('aria-label')), 'home: the site shows once, with one small sample mark');
+    ok([...d.querySelectorAll('#stats .mc-win')].map(b => b.dataset.f).slice(0, 5).join() === '5,4,3,2,1', 'home: the five levels in order, worst first');
+    ok(d.querySelector('#stats [data-f="nc"]') && d.querySelector('#stats .mc-all[data-f="all"]') && d.querySelector('#stats [data-f="overdue"]'), 'home: Not checked, Overdue and All are one tap each');
     ok(!/CALL ACE|FIX SOON|WATCH IT/.test(d.getElementById('sumSub').textContent) && /6 machines/.test(d.getElementById('sumSub').textContent), 'home: the headline line does not repeat the level counts');
     const allText = d.getElementById('main').textContent;
     ok((allText.match(/need a look/g) || []).length === 1, 'home: "need a look" is said once');

@@ -141,6 +141,24 @@ test('W2: a double tap on Save saves once and starts no recording', async () => 
   P.w.close();
 });
 
+// B5: a slow double tap (the second tap 0.75 s after Save) on what has become "Record <next spot>" starts nothing; a tap after 0.9 s
+// records. The page's clock is stepped by hand, so the test doesn't depend on how fast this computer is.
+test('B5: Save, then a second tap 0.75 s later on Record for the next spot, starts no recording', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  await P.record(sig(1), 'm1', 'a');
+  await waitFor(() => step(P) === 'meter' && P.q('.rt-res:not(.busy)'), 8000, 'meter step');
+  P.click('[data-act="meter-open"]'); ['0', '.', '0', '8'].forEach(k => P.click(`[data-kp="${k}"]`));
+  const real = P.w.Date.now, t0 = real(); let at = t0; P.w.Date.now = () => at;
+  P.w.document.querySelector('.rt-bar [data-act="meter-save"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 }));
+  await sleep(30); at = t0 + 750;
+  const tap = () => P.w.document.querySelector('.rt-bar [data-act="rec10"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 }));
+  assert.ok(!P.w.AceRoute.st.rec, 'nothing recording before the tap'); P.state.next = sig(1); tap(); await sleep(40);
+  assert.ok(!P.w.AceRoute.st.rec, 'the slow second tap started nothing');
+  at = t0 + 1700; tap(); P.w.Date.now = real; await sleep(40);
+  assert.ok(P.w.AceRoute.st.rec, 'a deliberate tap records');
+  P.w.close();
+});
+
 test('W3: one message at a time', async () => {
   const P = await load(); await P.start(); await sleep(20);
   P.w.AceRoute.toast('SAMPLE first message'); P.w.AceRoute.toast('SAMPLE second message');
@@ -225,6 +243,37 @@ test('N1: a long freeze mid-recording on the route still grades and keeps the re
   const p = await P.record(sig(1), 'm1', 'a');
   assert.ok(p.vib.level5 >= 1 && !p.vib.ungraded, 'graded: ' + p.vib.ungraded);
   assert.doesNotMatch(P.w.document.body.textContent, /No signal|stopped sending sound/);
+  P.w.close();
+});
+
+// C6: Finish route tapped twice (180 ms apart): the question stays up, the route stays open. Its Finish works once it has been up a moment.
+test('C6: a double tap on "Finish route" never answers "Finish with n not done?"', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  P.click('.rt-top [data-act="review"]'); await sleep(30);
+  const fin = P.w.document.querySelector('.rt-bar [data-act="finish"]'); assert.ok(fin, 'Finish route on Review');
+  fin.click(); await sleep(180);
+  const yes = P.w.document.querySelector('.ace-sheet [data-yes]'); assert.ok(yes && /Finish/.test(yes.textContent), 'question up');
+  yes.click(); await sleep(30);   // the second tap of the double tap lands on the red Finish
+  assert.ok(P.w.document.querySelector('.ace-sheet [data-yes]'), 'question still up'); assert.ok(!P.runNow().finished, 'route still open');
+  await sleep(500); P.w.document.querySelector('.ace-sheet [data-yes]').click(); await sleep(50);
+  assert.ok(P.runNow().finished, 'a deliberate tap finishes it');
+  P.w.close();
+});
+
+// B10: this phone's storage is full: the reading shows a red NOT SAVED and its spot gets no tick (it would be gone after a reload).
+// Once a save goes through again, the reading is kept and the tick comes back.
+test('B10: storage full on the route: red NOT SAVED, no tick on the spot; ticked once a save works again', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  const S = P.w.Storage.prototype, real = S.setItem;
+  S.setItem = function () { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; };
+  const t0 = Date.now(); P.state.next = sig(1); P.click('.rt-bar [data-act="rec10"]');
+  await waitFor(() => P.w.document.querySelector('[data-notsaved]'), 20000, 'NOT SAVED');
+  assert.match(P.w.document.querySelector('[data-notsaved]').textContent, /NOT SAVED\. This phone is full/);
+  const pill = () => P.w.document.querySelector('.rt-rail .rt-spot[data-spot="a"]');
+  assert.ok(pill() && !pill().classList.contains('done'), 'no tick');
+  assert.ok(!(pt(P, 'm1', 'a') || {}).vib, 'nothing in storage');
+  S.setItem = real; P.w.AceStore.save(); P.w.AceRoute.render(); await sleep(30);
+  assert.ok(pt(P, 'm1', 'a').vib.t >= t0 - 50, 'kept once a save works');
   P.w.close();
 });
 

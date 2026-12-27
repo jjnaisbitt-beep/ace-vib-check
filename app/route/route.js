@@ -60,7 +60,11 @@
   // A spot counts as recorded once it has a sensor reading (graded, or of a stopped machine). A phone-mic reading, or one whose two
   // channels didn't match, is kept but the spot still needs a real one: no check mark, and the walk stays on that spot.
   const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1 };
-  const recorded = v => !!v && typeof v === 'object' && !NOT_SENSOR[v.ungraded];
+  // Readings this phone couldn't keep (its storage for the app is full): shown, but with no tick and a red NOT SAVED (B10). Cleared
+  // as soon as a save goes through again (then they are kept after all).
+  let UNSAVED = new WeakSet();
+  const NOT_SAVED = "NOT SAVED. This phone is full, so this reading is lost when the page closes. Send the route to Ace now (Review), then free up space in Settings.";
+  const recorded = v => !!v && typeof v === 'object' && !NOT_SENSOR[v.ungraded] && !UNSAVED.has(v);
   const SCHEDULE = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [60, 'Every 2 months'], [90, 'Every 3 months'], [182, 'Every 6 months'], [365, 'Once a year']];
   const DAY = 864e5;
   const ACE_TEL = 'tel:+12094646428', ACE_PHONE = '(209) 464-6428';
@@ -379,7 +383,7 @@
     return n;
   }
   let saveT = null;
-  function save() { clearTimeout(saveT); saveT = null; S.save(); }
+  function save() { clearTimeout(saveT); saveT = null; S.save(); if (!S.saveError) UNSAVED = new WeakSet(); }
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 400); }
   window.addEventListener('pagehide', () => { if (saveT) save(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) save(); });
@@ -983,7 +987,7 @@
     const v = pt && pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
     if (!v) return '';
     const where = pointText(v), taken = hhmm(v.t || it.t);
-    const warns = (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
+    const warns = (UNSAVED.has(v) ? `<div class="notice warn rt-warn rt-full" role="alert" data-notsaved>${esc(NOT_SAVED)}</div>` : '') + (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
     const again = `<div class="rt-again">${inSpot ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again" aria-label="Record again: 10 seconds of vibration on ${esc(mName(m) + (sp ? ', ' + sp.name : ''))}">Record again</button>`}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
     const num = isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '0.000';
     const side = `<div class="rt-side" data-side>${sideHtml(pt)}</div>`;
@@ -1326,7 +1330,7 @@
     // is never replaced: it moves to the meter reading.
     if (pt0 && recorded(pt0.vib)) {
       const q = 'Replace the reading' + (multi ? ' at ' + sp.name : '') + ' taken at ' + (hhmm(pt0.vib.t || it0.t) || 'an earlier time') + '?';
-      if (!(await U.confirm(q, 'The old reading stays until the new one is saved.', 'Replace'))) return;
+      if (!(await sure(q, 'The old reading stays until the new one is saved.', 'Replace'))) return;
       if (!getRun(run.id, site()) || !S.machine(m.id)) return;
     }
     const live = canListen(), w0 = wayOf(m, sp.id);
@@ -1447,6 +1451,13 @@
     return { chs, pick, fsG, rpm: p.rpm, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // U.confirm, but its red button takes no tap for the first 600 ms: the question slides up under the thumb, so the second tap of a
+  // double tap (Finish route, Remove, Replace) must never answer it (C6).
+  function sure(heading, text, ok) {
+    const p = U.confirm(heading, text, ok), y = [...document.querySelectorAll('.ace-sheet [data-yes]')].pop();
+    if (y) { y.disabled = true; setTimeout(() => { y.disabled = false; }, 600); }
+    return p;
+  }
   // The live view's end, for the recording sheet: "Reading it", then the hand-off picture. Only a show: it never loses a reading.
   async function settleLive(lv) { if (!lv || !lv.reading) return; try { await lv.reading(); if (lv.handoff) lv.handoff(); } catch (e) { /* only the picture */ } }
   // A machine that belongs to the sample plant (never one the person added there): START plays its made-up reading.
@@ -1461,7 +1472,7 @@
     // Replacing this spot's reading asks first (not a phone-mic reading, which only says to record again).
     if (pt0 && recorded(pt0.vib)) {
       const q = 'Replace the reading' + (multi ? ' at ' + sp.name : '') + ' taken at ' + (hhmm(pt0.vib.t || it0.t) || 'an earlier time') + '?';
-      if (!(await U.confirm(q, 'The old reading stays until the new one is saved.', 'Replace'))) return;
+      if (!(await sure(q, 'The old reading stays until the new one is saved.', 'Replace'))) return;
       if (!getRun(run.id, site()) || !S.machine(m.id) || st.rec) return;
     }
     const p = { runId: run.id, mId: m.id, spotId: sp.id, rpm: Number(m.rpm) > 0 ? Number(m.rpm) : null, rpmTyped: false };
@@ -1955,7 +1966,8 @@
       it2.status = 'NC'; it2.auto = false; it2.picked = true; delete it2.autoSet; it2.t = t;
       if (techStopped) it2.saidStopped = true;
     } else applyAuto(run, it2);
-    syncLog(run, m, it2);
+    syncLog(run, m, it2);   // saves
+    if (S.saveError) { UNSAVED.add(pt.vib); toast(NOT_SAVED, 10000); }
     if (saved) {
       const gone = [old, oldPrev].filter(k => k && k !== key);
       for (const k of gone) { try { await S.blobs.del(k); } catch (e) { /* already gone */ } }
@@ -2047,7 +2059,7 @@
     const old = s.routes.findIndex(r => r.id === b.run.id);
     let was = null;
     if (old >= 0) {
-      if (!(await U.confirm('Replace this route?', 'This phone already has "' + s.routes[old].name + '". Replace it with the copy in the file?', 'Replace'))) return null;
+      if (!(await sure('Replace this route?', 'This phone already has "' + s.routes[old].name + '". Replace it with the copy in the file?', 'Replace'))) return null;
       was = s.routes.splice(old, 1)[0];
     }
     const written = [];   // every photo and recording key this copy writes
@@ -2172,7 +2184,9 @@
   // Next, Back and Review and finish share one spot on the bar: the second tap of a gloved double tap (the browser counts it in the
   // click's detail; a real tap within 0.6 s of the last move counts too) is not a second move.
   let navT = 0;
-  const navTooSoon = e => { const now = Date.now(), soon = (e && e.detail > 1) || (e && e.isTrusted && now - navT < 600); if (!soon) navT = now; return !!soon; };
+  // A slow second tap (0.6 to 0.9 s) on what has just become "Record <next spot>" would start a reading with the sensor still on
+  // the last spot, under the new name: Record waits 0.9 s after the tap before it (B5). (detail 1 is a tap, as a browser sends it.)
+  const navTooSoon = (e, ms) => { const now = Date.now(), tap = e && (e.isTrusted || e.detail === 1), soon = (e && e.detail > 1) || (tap && now - navT < (ms || 600)); if (!soon) navT = now; return !!soon; };
   // Said when leaving a machine whose spots aren't all recorded: "Fan: 2 of 4 spots recorded."
   const leftSay = (run, m) => { const l = run && m && spotsLeft(run, m); return l ? (m.name || m.tag || 'Machine') + ': ' + l.done + ' of ' + l.total + ' spots recorded.' : ''; };
   async function onClick(e) {
@@ -2183,7 +2197,7 @@
     if (st.rec && !st.rec.done && act !== 'rec-stop') cancelRec();
     // The bar's big button changes under the thumb (Save becomes Record Fan end, Next: status becomes Next machine): a gloved double
     // tap does the first thing only (FINDINGS M6: a double Save never starts a reading or opens More).
-    if (st.view === 'walk' && b.closest('.rt-bar') && ['meter-save', 'step', 'rec10', 'more'].includes(act) && navTooSoon(e)) return;
+    if (st.view === 'walk' && b.closest('.rt-bar') && ['meter-save', 'step', 'rec10', 'more'].includes(act) && navTooSoon(e, act === 'rec10' ? 900 : 600)) return;
     switch (act) {
       case 'start': {
         // Starts at once when this phone knows who walks it; asks only for the name when it doesn't.
@@ -2238,7 +2252,7 @@
       case 'edit-check': { const c = setup(s).checks.find(x => x.id === b.dataset.id); if (c) checkSheet(c); break; }
       case 'del-check': {
         const set = setup(s), c = set.checks.find(x => x.id === b.dataset.id);
-        if (c && await U.confirm('Remove ' + c.label + '?', 'Past routes keep their readings.', 'Remove')) { set.checks = set.checks.filter(x => x !== c); save(); render(); }
+        if (c && await sure('Remove ' + c.label + '?', 'Past routes keep their readings.', 'Remove')) { set.checks = set.checks.filter(x => x !== c); save(); render(); }
         break;
       }
       case 'open-run': st.view = 'summary'; st.runId = b.dataset.id; render(); window.scrollTo(0, 0); break;
@@ -2296,7 +2310,7 @@
       case 'photo': if (run && m) { photoTarget = { runId: run.id, mId: m.id }; photoIn.click(); } break;
       case 'photo-del': {
         const it = run && m && item(run, m.id);
-        if (it && await U.confirm('Remove this photo?', '', 'Remove')) {
+        if (it && await sure('Remove this photo?', '', 'Remove')) {
           it.photos = it.photos.filter(k => k !== b.dataset.key); if (it.captions) delete it.captions[b.dataset.key]; save();
           try { await S.blobs.del(b.dataset.key); } catch (er) { /* ignore */ }
           drawThumbs(run, m);
@@ -2321,7 +2335,7 @@
       case 'vib-del': {
         const it = run && m && item(run, m.id); if (!it) break;
         const sp = selSpot(it, m), multi = spotsFor(m, it).length > 1;
-        if (await U.confirm('Remove this recording?', 'The vibration reading' + (multi ? ' at ' + sp.name : '') + ' is cleared too. The meter reading stays.', 'Remove')) {
+        if (await sure('Remove this recording?', 'The vibration reading' + (multi ? ' at ' + sp.name : '') + ' is cleared too. The meter reading stays.', 'Remove')) {
           const r2 = getRun(run.id, site()), m2 = S.machine(m.id), it2 = r2 && m2 && item(r2, m2.id); if (!it2) break;
           const pt = pointFor(it2, m2, sp.id, true), v = pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
           const ks = v ? [v.wav, v.prevWav].filter(k => typeof k === 'string' && k) : [];
@@ -2339,7 +2353,7 @@
       case 'finish': {
         const r = getRun(st.runId, s); if (!r) break;
         const todo = walkList(s, r).filter(x => !(item(r, x.id) || {}).status).length;
-        if (todo && !(await U.confirm('Finish with ' + todo + ' not done?', (todo > 1 ? 'They will be' : 'It will be') + ' listed as not checked.', 'Finish'))) break;
+        if (todo && !(await sure('Finish with ' + todo + ' not done?', (todo > 1 ? 'They will be' : 'It will be') + ' listed as not checked.', 'Finish'))) break;
         finishRun(r); render(); window.scrollTo(0, 0);
         break;
       }
@@ -2357,7 +2371,7 @@
       }
       case 'csv': {
         const r = getRun(st.runId, s); if (!r) break;
-        if (await U.confirm('Export a spreadsheet?', 'Spreadsheets are not password protected. Share them only through Ace email or your own company systems.', 'Export')) exportCsv(r);
+        if (await sure('Export a spreadsheet?', 'Spreadsheets are not password protected. Share them only through Ace email or your own company systems.', 'Export')) exportCsv(r);
         break;
       }
     }

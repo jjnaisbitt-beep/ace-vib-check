@@ -185,3 +185,6 @@ body:is(.rt-walking, .rt-review, .rt-home) .ace-toast { bottom: calc(var(--rw-ba
 @media (max-width: 340px) { .rt-readings { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .rt-step.rt-in { animation: none; } .rw-go, .rt-keys button { transition: none; } :is(.rw-go, .rt-keys button):active { transform: none; } }
 @media (forced-colors: active) { .rt-res, .rt-say, .rw-go, .counts div { border: 2px solid CanvasText; } }
+
+/* B10: a reading the phone couldn't keep (storage full) says so in red, never as a quiet note */
+.rt-full { background: color-mix(in srgb, var(--lv5) 14%, var(--surface)); border-color: var(--lv5); color: var(--alert-ink, var(--ink)); font-weight: 700; }

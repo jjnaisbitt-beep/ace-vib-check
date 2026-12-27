@@ -316,4 +316,16 @@ test('S10+B7: a two-spot GOOD machine in 5 taps, no keypad by itself', async () 
   P.w.close();
 });
 
+// Round 4's open question: a FIX SOON reading said WATCH IT on the status step. The readings now say their own five words there.
+test('A FIX SOON reading says FIX SOON on the status step, not WATCH IT', async () => {
+  const st = SEED(); st.sites[0].machines[0].spots = JSON.parse(JSON.stringify(SPOTS)).slice(0, 1);
+  const P = await load('', { store: st }); await P.start(); await sleep(20);
+  const p = await P.record(sig(1.6), 'm1', 'a');
+  assert.equal(lv5(p.vib), 4, 'the reading is FIX SOON');
+  P.click('.rt-rail [data-step="status"]'); await sleep(30);
+  const say = P.w.document.querySelector('[data-say]');
+  assert.match(say.textContent, /Readings say\s*FIX SOON/); assert.ok(say.classList.contains('s4'));
+  P.w.close();
+});
+
 run();

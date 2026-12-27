@@ -905,7 +905,9 @@
     const s0 = stOf(it.status);
     if (!s0) return `<div class="rt-say s-none" data-say><small>Nothing recorded sets it yet</small><div class="big">Pick a status</div></div>`;
     const from = s0 === 'NC' ? 'Not checked' : it.autoSet && !it.picked ? 'Readings say' : 'You marked';
-    return `<div class="rt-say s${ST_LV[s0]}" data-say><small>${esc(from)}</small><div class="big">${shape(ST_LV[s0], 30)}<span>${esc(s0 === 'NC' ? (it.ncReason || 'Not running') : LABEL[s0])}</span></div></div>`;
+    // Set by the readings: their own five words (a FIX SOON reading says FIX SOON, not WATCH IT), as on every other screen.
+    const g = from === 'Readings say' ? grade5(it, S.machine(it.machineId) || m) : null, n = g ? g : ST_LV[s0];
+    return `<div class="rt-say s${n}" data-say><small>${esc(from)}</small><div class="big">${shape(n, 30)}<span>${esc(s0 === 'NC' ? (it.ncReason || 'Not running') : g ? WORD[g] : LABEL[s0])}</span></div></div>`;
   }
   const quieter = it => it.autoSet && !it.picked ? 'Set from the readings. Tap to change.' : 'Your call. Readings set it until you tap one.';
   function panelStatus(s, run, m, it, steps, idx, list) {

@@ -175,6 +175,12 @@
 /* a phone on its side: the overview stands beside the map, as on a wide screen (DESKTOP in sitemap.js) */
 @media (min-width: 600px) and (max-width: 899px) and (max-height: 540px) and (orientation: landscape) {
   .ace-app.sm-page .sm-stage { right: 320px; } .ace-app.sm-page .sm-panel, .ace-app.sm-page .sm-panel[data-state] { left: auto; right: 0; top: calc(var(--header-h) + env(safe-area-inset-top)); width: 320px; height: auto; border-radius: 0; box-shadow: none; border-left: 1px solid var(--line); }
-  .ace-app.sm-page .sm-chips { display: none; }   /* the level tiles beside the map filter the same way */
+  /* the filter chips stay on top: the panel beside the map no longer has level tiles (build 3) */
   .ace-app.sm-page .sm-handle { display: none; } .ace-app.sm-page .sm-panel-body { padding-top: 12px; } .ace-app.sm-page .sm-fabs { bottom: 10px; } .ace-app.sm-page .sm-credit { bottom: 8px; margin-bottom: 0; } .ace-app.sm-page .sm-tiles { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---------- build 3: the map fills the screen; under it one line (the site, how many on the map) and "Find a machine" ---------- */
+.sm-sum { align-items: center; cursor: pointer; }
+.sm-sum .big { display: none; }
+.sm-find { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-weight: 700; font-size: .9rem; }
+.sm-list .item .chev { flex: none; color: var(--muted); font-size: 1.3rem; }

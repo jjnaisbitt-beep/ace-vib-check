@@ -477,6 +477,8 @@
   // Only known values ever reach a class name, so a shared file can't add markup.
   const stOf = s => STATUSES.includes(s) ? s : '';
   const critOf = m => ['A', 'B', 'C'].includes(rinfo(m).crit) ? rinfo(m).crit : 'C';
+  // What a machine's criticality means, said on its own steps of the walk (not in the route's list).
+  const CRIT_SAY = { A: 'Stops the line if it fails', B: 'Slows output if it fails' };
   const stTag = s => { s = stOf(s); return `<span class="st s-${s || 'todo'}">${s ? esc(LABEL[s]) : 'to do'}</span>`; };
   const metaLine = m => [m.tag, typeName(m.type), m.location].filter(Boolean).map(esc).join(' · ');
   // Next due date: last finished route plus the site's schedule (site.routeSetup.everyDays).
@@ -644,6 +646,17 @@
     sh.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'way') { turned = true; onClick(e); return; } U.close(); onClick({ target: b, detail: e.detail, isTrusted: false }); });
   }
 
+  // The walk order as a numbered list: name, place, and during a walk Done or To do (o.here: "You are here"). o.go makes each row
+  // a jump on the walk; otherwise a row opens the machine's route settings (edit-machine). after(m) adds a button beside a row.
+  function orderHtml(ms, run, after, o) {
+    o = o || {}; const all = run ? walkList(site(), run) : null;
+    return `<ol class="rt-order">${ms.map(m => {
+      const i = (all || ms).indexOf(m), done = run && !!(item(run, m.id) || {}).status, place = [m.name ? m.tag : '', m.location].filter(Boolean).map(esc).join(' · ');
+      const act = o.go ? `data-go="${esc(m.id)}"` : `data-act="edit-machine" data-id="${esc(m.id)}"`;
+      return `<li class="rt-orow${done ? ' done' : ''}${o.here === m.id ? ' here' : ''}"><button type="button" class="rt-oitem" ${act}${o.here === m.id ? ' aria-current="true"' : ''}>
+        <span class="n" aria-hidden="true">${i + 1}</span><span class="grow"><b>${esc(mName(m))}</b>${place ? `<small>${place}</small>` : ''}</span>
+        ${run ? `<span class="st">${o.here === m.id ? 'You are here' : done ? svg('check') + 'Done' : 'To do'}</span>` : ''}</button>${after ? after(m) : ''}</li>`; }).join('')}</ol>`;
+  }
   function renderHome(s) {
     const run = activeRun(s), list = walkList(s, run), left = ordered(s).filter(m => rinfo(m).skip && !list.includes(m));
     const done = run ? list.filter(m => (item(run, m.id) || {}).status).length : 0;
@@ -667,17 +680,13 @@
         <div class="rt-meta">${s.id === SAMPLE_ID ? 'Sample plant · ' : ''}${list.length} machine${list.length === 1 ? '' : 's'} on this route${past[0] ? ' · last walked ' + esc(S.ago(past[0].finished)) : ''}</div>${dueHtml(s)}
         ${first ? `<div class="rt-first"><span class="glyph">${AceIcons.svg(first.type || 'motor', { size: 28 })}</span><span class="grow"><small>Starts at</small><b>${esc(mName(first))}</b></span></div>` : ''}</section>`;
     }
-    // The same machine rows as Home and the vibration list (../shared/ace-cards.js): names never cut, the condition as shape and word.
-    const CRIT = { A: 'Stops the line', B: 'Slows output' };
-    const mRow = m => {
-      const p = prevOf(s, run, m.id), c = S.condition(m), w = p && stOf(p.it.status), lw = w && w !== 'NC' ? ST_LV[w] : 0;
-      return AceCards.of(m, { level: c.n, t: c.t, data: { act: 'edit-machine' }, extra: CRIT[critOf(m)] || '', note: lw && lw !== c.n && Math.max(lw, c.n) >= 3 ? 'Last walk said ' + LABEL[w] + '.' : '' });
-    };
+    // Where do I go next: a plain numbered walk order, name and place, and during a walk done or not done. Grades, trends and history
+    // live on Home and on each machine's own page; "stops the line" shows on the machine's step (one fact, one home).
     const upBtn = x => x.id === (list[0] || {}).id ? '' : `<button class="btn order-btn" data-act="up" data-id="${esc(x.id)}" aria-label="Move ${esc(x.name)} up">↑</button>`;
     const few = !st.sorting && !st.allOrder && list.length > 6 ? list.slice(0, 5) : list;
     main.innerHTML = `${hero}
       ${s.machines.length ? `<div class="rt-section-head"><h2>Walk order</h2><button class="btn btn-sm" data-act="add-machine">Add a machine</button></div>
-        ${list.length ? AceCards.list(few.map(mRow), { group: false, after: st.sorting ? upBtn : null }) : '<p class="empty">Every machine is left off the route.</p>'}
+        ${list.length ? orderHtml(few, run, st.sorting ? upBtn : null) : '<p class="empty">Every machine is left off the route.</p>'}
         <div class="rw-two">${few.length < list.length ? `<button class="btn" type="button" data-act="more-order">Show all ${list.length}</button>` : ''}
           ${list.length > 1 ? `<button class="btn" type="button" data-act="sorting" aria-pressed="${!!st.sorting}">${st.sorting ? 'Done' : 'Change the order'}</button>` : ''}</div>
         <p class="hint">${st.sorting ? 'Tap the arrow to move a machine up.' : 'Tap a machine to edit it or leave it off the route.'}</p>
@@ -702,7 +711,7 @@
           <input type="checkbox" id="rtBright" data-bright${bright() ? ' checked' : ''}></label>
       </div>
       <div class="rt-section-head"><h2>Past routes</h2></div>
-      ${past.length ? `<ul class="list">${past.map(r => `<li><button class="item" data-act="open-run" data-id="${esc(r.id)}"><span class="grow"><b>${esc(r.name)}</b><small>${esc(fmtDate(r.finished))}${r.by ? ' · ' + esc(r.by) : ''}</small></span>${miniCounts(r)}<span class="chev">›</span></button></li>`).join('')}</ul>`
+      ${past.length ? `<ul class="list">${past.map(r => `<li><button class="item" data-act="open-run" data-id="${esc(r.id)}"><span class="grow"><b>${esc(r.name)}</b><small>${esc(fmtDate(r.finished))}${r.by ? ' · ' + esc(r.by) : ''}</small></span><span class="chev">›</span></button></li>`).join('')}</ul>`
         : '<p class="muted">Finished routes show here, with their report.</p>'}
       <div class="row" style="margin-top:16px"><button class="btn grow" data-act="import">Open a route file</button><button class="btn btn-ghost" data-act="help">How it works</button></div>`;
     // Start (or Resume) sits under the thumb, whatever the list above shows.
@@ -768,7 +777,7 @@
       : step === 'checks' ? panelChecks(s, run, m, it, steps) : panelStatus(s, run, m, it, steps, idx, list);
     main.innerHTML = `<div class="rt-top"><div class="rt-trow">
         <button class="rt-ibtn" type="button" data-act="list" aria-label="All machines on this route">${svg('list')}</button>
-        <div class="rt-where"><b><span class="nm">${esc(mName(m))}</span></b><small><span class="rw-mw">Machine </span>${idx + 1} of ${list.length} · <span data-done>${done}</span> done<span data-tag hidden>${stTag(it.status)}</span></small></div>
+        <div class="rt-where"><b><span class="nm">${esc(mName(m))}</span></b><small><span class="rw-mw">Machine </span>${idx + 1} of ${list.length} · <span data-done>${done}</span> done<span data-tag hidden>${stTag(it.status)}</span></small>${CRIT_SAY[critOf(m)] ? `<small class="rt-crit">${CRIT_SAY[critOf(m)]}</small>` : ''}</div>
         <button class="btn rt-rev" type="button" data-act="review">Review</button></div>
         ${segsHtml(run, list, m.id)}<div data-bar hidden style="width:${Math.round(100 * done / list.length)}%"></div></div>
       <div data-full${st.full ? '' : ' hidden'}>${warnBox(FULL)}</div>
@@ -1303,9 +1312,10 @@
   function listSheet(run) {
     const s = site();
     const draw = () => {
-      const list = walkList(s, run).filter(m => { const x = (item(run, m.id) || {}).status || ''; return st.filter === 'all' || (st.filter === 'todo' ? !x : (RANK[x] > 0 || x === 'NC')); });
-      sh.querySelector('[data-l]').innerHTML = list.length ? AceCards.list(list.map(m => runRow(run, m, { data: { go: m.id }, note: m.id === st.mId ? 'You are here.' : '' })), { group: false })
-        : `<p class="empty">${st.filter === 'todo' ? 'Everything is done.' : 'Nothing flagged.'}</p>`;
+      // The walk order, numbered, with Done or To do: where to go next. Grades are on Review and on Home.
+      if (st.filter !== 'todo') st.filter = 'all';
+      const list = walkList(s, run).filter(m => st.filter === 'all' || !(item(run, m.id) || {}).status);
+      sh.querySelector('[data-l]').innerHTML = list.length ? orderHtml(list, run, null, { go: true, here: st.mId }) : '<p class="empty">Everything is done.</p>';
       sh.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === st.filter)));
       const cur = [...sh.querySelectorAll('[data-go]')].find(b => b.dataset.go === st.mId); if (cur) cur.setAttribute('aria-current', 'true');
       if (cur && cur.offsetTop > 300) { try { cur.scrollIntoView({ block: 'center' }); } catch (e) { /* old browsers */ } }
@@ -1313,7 +1323,7 @@
         const from = st.mId && S.machine(st.mId), left = from && from.id !== b.dataset.go ? leftSay(run, from) : '';
         U.close(); setAfter(run, null); st.mId = b.dataset.go; st.spot = null; st.step = null; render(); window.scrollTo(0, 0); if (left) toast(left, 4000); });
     };
-    const sh = U.sheet('Machines on this route', `<div class="chips" style="margin-bottom:12px"><button class="chip" data-f="all">All</button><button class="chip" data-f="todo">To do</button><button class="chip" data-f="flag">Flagged</button></div>
+    const sh = U.sheet('Machines on this route', `<div class="chips" style="margin-bottom:12px"><button class="chip" data-f="all">All</button><button class="chip" data-f="todo">To do</button></div>
       <div data-l></div><button class="btn btn-block" style="margin-top:12px" data-add>Add a machine</button>`);
     sh.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { st.filter = b.dataset.f; draw(); });
     sh.querySelector('[data-add]').onclick = async () => { const m = await machineSheet(null); if (m) { st.mId = m.id; render(); } };

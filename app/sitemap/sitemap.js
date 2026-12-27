@@ -85,7 +85,8 @@
     }
     if (!ms.length || !st.kind) { top.innerHTML = ''; return; }
     const ov = lastRow(), c = ov.counts;
-    const chip = (f, label, n, dot) => `<button class="sm-chip" type="button" data-f="${f}" aria-pressed="${String(st.filter === f || (f === 'all' && st.filter == null))}">${dot != null ? `<span class="dot lv${dot}"></span>` : ''}${label} ${n}</button>`;
+    // Filter chips name a pin colour, no counts: the counts are on Home.
+    const chip = (f, label, n, dot) => `<button class="sm-chip" type="button" data-f="${f}" aria-pressed="${String(st.filter === f || (f === 'all' && st.filter == null))}">${dot != null ? `<span class="dot lv${dot}"></span>` : ''}${label}</button>`;
     let h = chip('all', 'All', ov.total);
     [5, 4, 3, 2, 1, 0].forEach(n => { if (c[n]) h += chip(String(n), SHORT[n], c[n], n); });
     if (ov.due) h += chip('due', 'Due for a check', ov.due);
@@ -100,53 +101,43 @@
     refresh();
   }
 
-  // ------------------------------------------------------------------ overview panel
+  // ------------------------------------------------------------------ the panel under the map
+  // Site map = where is it? The map fills the screen; this panel is one slim line (the site and how many machines are on the
+  // map) and, pulled up, a plain A to Z list to find a machine on the map, with the pin colour as its dot. Grade counts and the
+  // problem list live on Home only; a machine's grade and history are on its own page, one tap from a pin or a row.
   function renderPanel() {
     // "Valley Foods (sample plant)" reads "Valley Foods" here; the header chip already marks the sample
     const full = S.siteLabel(st.site), name = full.replace(/\s*\([^)]*\)\s*$/, '').trim() || full;
-    const body = $('panelBody'), ms = machines(), ov = lastRow(), c = ov.counts;
+    const body = $('panelBody'), ms = machines();
     if (!ms.length) {
       body.innerHTML = `<div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>No machines at this site yet.</small></div></div>
         <div class="empty"><p>Add the machines you look after, then drop them on the map.</p><button class="btn btn-primary" type="button" data-add>Add a machine</button></div>
         ${dataButtons()}`;
       bindPanel(body); sizePeek(); return;
     }
-    const mix = [5, 4, 3, 2, 1, 0].filter(n => c[n]).map(n => `<i style="width:${(c[n] / ov.total * 100).toFixed(2)}%;background:var(--lv${n})" title="${SHORT[n]}: ${c[n]}"></i>`).join('');
-    const headline = ov.attention ? `<span class="big" style="color:var(--lv${worstN(ov)})">${ov.attention}</span><div class="grow"><b>${ov.attention === 1 ? 'machine needs' : 'machines need'} a look</b><small>${plural(ov.total, 'machine')} at ${esc(name)}${ov.due ? ' · ' + ov.due + ' due for a check' : ''}</small></div>`
-      : `<span class="big" style="color:var(--lv1)">${ov.total}</span><div class="grow"><b>${ov.total === 1 ? 'machine, no look needed' : 'machines, none need a look'}</b><small>${esc(name)}${ov.due ? ' · ' + ov.due + ' due for a check' : ''}</small></div>`;
-    const tiles = [5, 4, 3, 2, 1, 0].map(n => `<button class="sm-tile t${n}" type="button" data-f="${n}" aria-pressed="${String(st.filter === String(n))}"><b>${c[n]}</b><span>${LABEL[n]}</span></button>`).join('');
-    const rows = ov.rows.filter(r => matches(r.machine, ov));
-    const fl = st.filter == null ? '' : st.filter === 'due' ? 'No reading in 90 days' : SHORT[+st.filter];
-    const buckets = C.trend(ms, Date.now(), 12);
+    const ov = lastRow(), placed = st.kind ? ms.filter(m => C.placed(m, st.kind)).length : 0, off = ms.length - placed;
+    const rows = ms.filter(m => matches(m, ov)).sort((a, b) => String(a.name || a.tag || '').localeCompare(String(b.name || b.tag || ''), undefined, { numeric: true }));
+    const fl = st.filter == null ? '' : st.filter === 'due' ? 'Due for a check' : SHORT[+st.filter];
     body.innerHTML = `
-      <div class="sm-sum" data-toggle>${headline}</div>
-      <div class="sm-mix" role="img" aria-label="${[5, 4, 3, 2, 1, 0].filter(n => c[n]).map(n => c[n] + ' ' + SHORT[n]).join(', ')}">${mix}</div>
-      <div class="sm-tiles" role="group" aria-label="Machines by condition, tap to filter">${tiles}</div>
-      ${ov.due ? `<div class="notice ${ov.overdue ? 'warn' : ''} row"><span class="grow">${ov.overdue ? `<b>${plural(ov.overdue, 'machine')}</b> with no reading in 90 days` : ''}${ov.overdue && ov.notChecked ? ', ' : ''}${ov.notChecked ? `<b>${ov.notChecked}</b> never checked` : ''}.</span>
-        <button class="btn btn-sm" type="button" data-f="due" aria-pressed="${String(st.filter === 'due')}">${st.filter === 'due' ? 'Show all' : 'Show them'}</button></div>` : ''}
-      <div class="sm-h"><h2>Site trend</h2><small class="muted">last 12 months</small></div>
-      <div class="card" style="padding:12px">${trendSVG(buckets)}<p class="small" style="margin:8px 0 0">${esc(C.trendCaption(buckets))}</p>
-        <div class="sm-legend"><span><i class="ln"></i>Average level</span><span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0 12 6 6 12 0 6Z" style="fill:var(--lv5)"/></svg>Worst machine</span></div></div>
-      <div class="sm-h"><h2>${fl ? esc(fl) : 'Worst first'}</h2>${fl ? '<button class="btn btn-sm btn-ghost" type="button" data-f="clear">Show all</button>' : `<small class="muted">${plural(ov.total, 'machine')}</small>`}</div>
+      <div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>${st.kind ? `${plural(placed, 'machine')} on the map${off ? ' · ' + off + ' not placed yet' : ''}` : plural(ms.length, 'machine')}</small></div>
+        <span class="sm-find">Find a machine</span></div>
+      <div class="sm-h"><h2>${fl ? esc(fl) : 'Machines'}</h2>${fl ? '<button class="btn btn-sm btn-ghost" type="button" data-f="clear">Show all</button>' : ''}</div>
       ${rows.length ? `<ul class="list sm-list">${rows.map(rowHTML).join('')}</ul>` : '<p class="muted">No machines in this group.</p>'}
       <div class="sm-h"><h2>More</h2></div>
       <div class="sm-actions"><button class="btn" type="button" data-add>Add a machine</button><a class="btn" href="../report/?site=${encodeURIComponent(AceStore.currentSite().id)}">Site report</a>${dataButtons(true)}</div>
       <p class="small muted" style="margin-top:14px">Readings are screening checks, not a diagnosis. For anything at FIX SOON or CALL ACE, Ace can send a tech: <a href="tel:+12094646428">(209) 464-6428</a>.</p>`;
     bindPanel(body); sizePeek();
   }
-  const worstN = ov => [5, 4, 3].find(n => ov.counts[n]) || 3;
   function dataButtons(inline) {
     const b = `<button class="btn" type="button" data-import>Open a map file</button><button class="btn" type="button" data-export>Download map file</button>`;
     return inline ? b : `<div class="sm-actions" style="margin-top:10px">${b}</div>`;
   }
-  function rowHTML(r) {
-    const m = r.machine, c = r.cond, tags = [];
-    if (r.never) tags.push('<span class="sm-tag warn">Never checked</span>');
-    else if (r.overdue) tags.push('<span class="sm-tag warn">No reading in 90 days</span>');
-    if (st.kind && !C.placed(m, st.kind)) tags.push('<span class="sm-tag">Not on the map</span>');
-    return `<li><button class="item" type="button" data-m="${esc(m.id)}"><span class="dot lv${c.n || 0}"></span><span class="grow"><b>${esc(m.name || 'Machine')}</b>
-      <small>${esc([m.tag, TYPE_LABEL[m.type]].filter(Boolean).join(' · '))}${m.tag || TYPE_LABEL[m.type] ? ' · ' : ''}checked ${esc(S.ago(r.last))}</small>${tags.length ? `<span class="tags">${tags.join('')}</span>` : ''}</span>
-      ${UI().level(c)}</button></li>`;
+  // A row says where the machine is (its tag and place, or that it isn't on the map yet); its dot is its pin's colour.
+  function rowHTML(m) {
+    const n = cond(m).n || 0, onMap = !st.kind || C.placed(m, st.kind);
+    return `<li><button class="item" type="button" data-m="${esc(m.id)}"><span class="dot lv${n}" aria-hidden="true"></span><span class="grow"><b>${esc(m.name || 'Machine')}</b>
+      <small>${esc([m.tag, m.location || TYPE_LABEL[m.type]].filter(Boolean).join(' · '))}</small>${onMap ? '' : '<span class="tags"><span class="sm-tag">Not on the map</span></span>'}</span>
+      <span class="sr-only">${esc(LABEL[n])}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
   }
   function bindPanel(body) {
     body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const f = b.dataset.f; if (f === 'clear') { st.filter = null; refresh(); } else setFilter(f); });
@@ -156,41 +147,15 @@
     body.querySelectorAll('[data-export]').forEach(b => b.onclick = exportMap);
     const t = body.querySelector('[data-toggle]'); if (t) t.onclick = () => setPanel(st.panel === 'peek' ? 'half' : 'peek');
   }
-  // How much of the overview shows under the map: the count and the six levels where the screen has room for them and the
-  // whole drawing, else only the count. Measured, so large text and small phones never cut a line in half.
+  // Under the map only the one summary line shows, so the drawing gets the screen. Measured, so large text never cuts it.
   function sizePeek() {
-    const root = document.body, p = $('panel'), body = $('panelBody'), z = stageSize(), sum = body.querySelector('.sm-mix') || body.querySelector('.sm-sum'), tiles = body.querySelector('.sm-tiles');
+    const root = document.body, p = $('panel'), body = $('panelBody'), sum = body.querySelector('.sm-sum');
     if (DESKTOP() || !p.offsetHeight || !sum) { root.style.removeProperty('--sm-peek'); return; }
-    const end = el => el.offsetTop + el.offsetHeight, m = (st.site && st.site.map) || {}, ratio = +m.w > 0 && +m.h > 0 ? m.h / m.w : .75;
-    const need = 74 + ($('fabs').offsetHeight || 52) + 24 + (st.kind ? Math.min(z.w - 24, 900) * ratio * .92 : 220);
-    const head = body.querySelector('.sm-sum b') || sum, px = tiles && end(tiles) + 14 + need <= z.h ? end(tiles) + 14 : end(sum) + 16 + need <= z.h ? end(sum) + 16 : Math.max(end(head), end(body.querySelector('.sm-sum .big') || head)) + 12;
-    root.style.setProperty('--sm-peek', Math.round(px) + 'px');
+    root.style.setProperty('--sm-peek', Math.round(sum.offsetTop + sum.offsetHeight + 12) + 'px');
   }
   function setPanel(state) {
     st.panel = state; const p = $('panel'); p.dataset.state = state;
     $('handle').setAttribute('aria-expanded', String(state !== 'peek'));
-  }
-
-  // Trend chart: average level line over colored level bands, worst machine as a diamond. Plain SVG, thick marks for sun.
-  function trendSVG(b) {
-    const W = 340, H = 168, L = 66, R = 8, T = 10, B = 26, iw = W - L - R, ih = H - T - B;
-    const y = l => T + (5 - l) / 4 * ih, x = i => L + (b.length === 1 ? iw / 2 : i / (b.length - 1) * iw);
-    let s = `<svg class="sm-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(C.trendCaption(b))}">`;
-    for (let l = 1; l <= 5; l++) {
-      const y0 = l === 5 ? T : y(l + .5), y1 = l === 1 ? T + ih : y(l - .5);
-      s += `<rect x="${L}" y="${y0.toFixed(1)}" width="${iw}" height="${(y1 - y0).toFixed(1)}" style="fill:var(--lv${l});opacity:.16"/>`;
-      s += `<text x="${L - 6}" y="${(y(l) + 4).toFixed(1)}" text-anchor="end">${['', 'Good', 'Okay', 'Watch', 'Fix soon', 'Call Ace'][l]}</text>`;
-    }
-    s += `<line class="ax" x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}"/>`;
-    b.forEach((k, i) => { if (i % 2 === (b.length - 1) % 2) s += `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${k.label}</text>`; });
-    let path = '', pen = false;
-    b.forEach((k, i) => { if (k.avg == null) { pen = false; return; } path += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(k.avg).toFixed(1) + ' '; pen = true; });
-    if (path) s += `<path class="avg" d="${path.trim()}"/>`;
-    b.forEach((k, i) => {
-      if (k.worst) { const cx = x(i), cy = y(k.worst); s += `<path d="M${cx.toFixed(1)} ${(cy - 7).toFixed(1)} l7 7 -7 7 -7 -7Z" style="fill:var(--lv${k.worst});stroke:var(--surface);stroke-width:1.5"><title>${k.label}: worst ${LABEL[k.worst]}</title></path>`; }
-      if (k.avg != null) s += `<circle class="avgdot" cx="${x(i).toFixed(1)}" cy="${y(k.avg).toFixed(1)}" r="4"><title>${k.label}: average ${k.avg.toFixed(1)}, ${plural(k.checked, 'machine')}</title></circle>`;
-    });
-    return s + '</svg>';
   }
 
   // ------------------------------------------------------------------ map: build, pins, interactions
@@ -753,6 +718,6 @@
   }
 
   // Exposed for tests and for other pages that want to reuse the logic.
-  window.AceSiteMap = { state: st, render, refresh, importFile, exportMap, focusMachine, placeAt, setEdit, setFilter, machineSheet, trendSVG };
+  window.AceSiteMap = { state: st, render, refresh, importFile, exportMap, focusMachine, placeAt, setEdit, setFilter, machineSheet };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

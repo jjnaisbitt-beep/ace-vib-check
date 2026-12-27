@@ -18,8 +18,10 @@ const STEP_OF = [
 ];
 const ev = (w, el) => { if (el) el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); return !!el; };
 function stepFind(w, sel) {
-  const d = w.document, here = () => d.querySelector(sel);
-  let e = here(); if (e || typeof sel !== 'string') return e;
+  // A sheet that just closed can still be fading out as ace-motion's ghost copy (.mo-ghost): never look inside it.
+  const d = w.document, here = () => { if (typeof sel !== 'string') return null; for (const e of d.querySelectorAll(sel)) if (!e.closest('.mo-ghost')) return e; return null; };
+  if (typeof sel !== 'string') return d.querySelector(sel);
+  let e = here(); if (e) return e;
   const mach = d.querySelector('.rt-machine'); if (!mach || d.querySelector('.rt-step.is-rec')) return null;
   const want = (STEP_OF.find(([re]) => re.test(sel)) || [])[1]; if (!want) return null;
   const R = w.AceRoute && w.AceRoute.st, step = () => (d.querySelector('.rt-machine') || { dataset: {} }).dataset.step;

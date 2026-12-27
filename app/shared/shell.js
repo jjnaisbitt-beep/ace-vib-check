@@ -226,8 +226,7 @@
       return new Promise(res => {
         const sh = AceUI.sheet(heading, `<p>${esc(text)}</p><div class="row"><button class="btn grow" data-no>Cancel</button><button class="btn btn-primary grow" data-yes>${esc(okLabel || 'OK')}</button></div>`);
         let done = false; const fin = v => { if (!done) { done = true; res(v); } };
-        const t0 = Date.now();   // a double tap on the button that opened this sheet must not answer it (C6)
-        sh.querySelector('[data-yes]').onclick = () => { if (Date.now() - t0 < 600) return; AceUI.close(); fin(true); };
+        sh.querySelector('[data-yes]').onclick = () => { AceUI.close(); fin(true); };
         sh.querySelector('[data-no]').onclick = () => { AceUI.close(); fin(false); };
         const obs = new MutationObserver(() => { if (!document.body.contains(sh)) { obs.disconnect(); fin(false); } }); obs.observe(document.body, { childList: true });
       });

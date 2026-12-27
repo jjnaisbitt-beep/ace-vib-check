@@ -387,7 +387,9 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     // Tables are labelled for the phone list; condition and route tables keep their own phone layout.
     const act = c.d.getElementById('actTable');
     ok(act && act.classList.contains('rp-stack') && act.querySelector('tbody td:nth-child(3)').dataset.h === 'By when', 'action table cells carry their column name');
-    ok(!c.d.getElementById('condTable').classList.contains('rp-stack'), 'condition table keeps its own phone layout');
+    // Round 4 (br-cover.js): every report table becomes a stacked list on a phone, the condition table too, each cell named.
+    { const ct = c.d.getElementById('condTable'), td = ct && ct.querySelector('tbody td:nth-child(2)');
+      ok(ct && ct.classList.contains('rp-stack') && td && td.dataset.h, 'condition table stacks on a phone, its cells carry their column name'); }
     ok(c.d.querySelector('#report > .rp-end') && /\(209\) 464-6428/.test(txt(c.d.querySelector('#report > .rp-end'))), 'a real last line with Ace\'s phone (iPhone print has no page footer)');
     ok(/Share summary/.test(txt(c.d.getElementById('share'))), 'the share button says what it shares');
     // "points to" in a saved finding prints as "consistent with" (Ace report standard).

@@ -129,7 +129,7 @@ test('run report charts: one small spectrum per spot on the card and every spot 
   job.value = 'FR1234'; job.dispatchEvent(new w.Event('input'));
   assert.ok(!d.getElementById('jobRow').hidden && txt(d.getElementById('jobOut')) === 'FR1234' && /^Job number/.test(txt(d.getElementById('jobRow'))));
   assert.match(d.getElementById('rp-page').textContent, /@bottom-left \{ content: "Job FR1234  ·  Ace Electric/);
-  assert.match(d.getElementById('rp-page').textContent, /@top-right \{[^}]*ace-logo\.png/, 'running header logo');
+  assert.match(d.getElementById('rp-page').textContent, /@top-right \{[^}]*ace-logo(-trim)?\.png/, 'running header logo');   // round 4: the trimmed logo
   assert.match(d.getElementById('rp-page').textContent, /@page :first \{ @top-right \{ content: none/, 'not on page 1, which has its own logo');
   assert.equal(JSON.parse(w.localStorage.getItem('ace-report-job-v1'))['run:' + run2.id], 'FR1234');
   w.dispatchEvent(new w.Event('beforeprint')); assert.match(d.title, /^ACE_FR1234_/); w.dispatchEvent(new w.Event('afterprint'));

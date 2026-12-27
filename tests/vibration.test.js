@@ -485,7 +485,7 @@ test('sample plant: spots, levels and history show, and a new check adds to them
   assert.deepEqual([...Q.w.document.querySelectorAll('#spots [data-i]')].map(b => b.textContent.trim()), ['Motor', 'Fan bearing']);
   assert.ok(Q.w.document.querySelector('#spots [data-i="0"] .dot.L4'), 'motor spot shows FIX SOON');
   setMode(Q, 'sensor');
-  const m0 = site.machines.find(x => x.id === 'demo-m02'), h0 = m0.spots[0].hist.length, l0 = (m0.log || []).filter(e => e.tool === 'vib').length;   // the sample plant's own history (demo.js)
+  const m0 = store(Q).sites[0].machines.find(x => x.id === 'demo-m02'), h0 = m0.spots[0].hist.length, l0 = (m0.log || []).filter(e => e.tool === 'vib').length;   // the sample plant's own history, as this page holds it
   const r = await check(Q, sensorSignal());
   assert.match(Q.$('rInfo').textContent, /\d+ readings since/);
   const m = store(Q).sites[0].machines.find(x => x.id === 'demo-m02');

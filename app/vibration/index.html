@@ -38,8 +38,9 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 .check{display:flex;flex-direction:column;min-height:calc(100dvh - var(--header-h) - var(--nav-h) - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 .mhead h1,#vib .mhead h1{font-size:var(--t-2xl);font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.15;overflow-wrap:anywhere}
 .mhead .sub{color:var(--muted);font-size:var(--t-sm);margin:2px 0 0}
-.mhead .mnow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0;font-size:var(--t-sm);color:var(--muted)}.mhead .mnow .mc-word{font-weight:800}.mhead .mnow .over{color:var(--ink-2)}
+.mhead .mnow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:6px 0 0;font-size:var(--t-sm);color:var(--muted)}.mhead .mnow .mc-word{font-weight:800}.mhead .mnow .over{color:var(--ink-2)}.mhead .mnow .mc-trend{display:inline-flex;flex-direction:row;align-items:center;gap:6px}
 #list .mc-plain{min-height:64px}#list .vl-last{margin-bottom:18px}#list section+section{margin-top:18px}
+@media (min-width:900px){#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}#list section+section{margin-top:0}#list .vl-last{grid-column:1/-1;margin:0}}
 .topbar .eyebrow{padding:0 8px}
 .spotbar{display:flex;align-items:center;gap:var(--s3);margin:var(--s5) 0 var(--s2);min-height:24px}
 .spotbar .eyebrow{flex:1}
@@ -1507,8 +1508,9 @@ function finish(w, micLabel, file, rv, rec, running){
   if(D.mode === 'mic' && !rv){ const q0 = signalQuality(w.x);
     if(tooQuiet(q0)){ stopMsg('mic-no-sound'); return; }
     if(tooLoud(q0)) ungraded = 'clip'; }
+  let pre = null;   // the checks' analysis, used again for the grade when it is the same samples on the same scale (the slow part, done once)
   if(D.mode !== 'mic' && !rv){ let pk = null, r0 = null;
-    try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || D.fsG }); }catch(e){ r0 = null; }
+    try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || D.fsG }); pre = { x:pk.x, fsG:pk.fsG || D.fsG, r:r0 }; }catch(e){ r0 = null; }
     // No signal at all (sensor unplugged, a dead input sends silence): never graded, nothing saved.
     if(r0 && signalQuality(pk.x).peak < 1e-6){ stopMsg('sensor-unplugged'); return; }
     // Sensor mode, but the phone's own microphone answered (it hears sound, not vibration), or two channels came in that are not
@@ -1540,7 +1542,7 @@ function finish(w, micLabel, file, rv, rec, running){
   try{ if(D.mode !== 'mic' && (!rv || sample)){ const pk = AceVib.pickChannel(w.chs || [w.x]); w = { ...w, pick:pk }; if(pk.scale){ w.x = pk.x; w.fsG = pk.fsG; w.scale = pk.scale; } else if(pk.x !== w.x) w.x = pk.x; }
     sp = spectra(w);
     const fsG = (rv && rv.fsG) || w.fsG || D.fsG;
-    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG }), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
+    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...(pre && pre.r && pre.x === w.x && pre.fsG === fsG ? pre.r : AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG })), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
     if(r.mode === 'sensor'){ r.status = sensorLevel(r, cur); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; }
     if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; }
     if(ungraded === 'clip'){ r.status = 0; r.ungraded = 'clip'; }   // phone mic cut off at the top: its loudness and its "knocks" are made by the cutting (C1)

@@ -326,10 +326,11 @@ async function check(p, sig, running) {
   p.state.next = sig;
   if (!p.$('res').hidden) { p.$('againBtn').click(); await waitFor(() => !p.$('check').hidden, 3000, 'check again'); }
   p.$('res').hidden = true; p.$('goBtn').click();
-  await waitFor(() => !p.$('res').hidden || !!p.w.document.querySelector('[data-yes], [data-on]'), 30000, 'result or stopped question');
+  await waitFor(() => !p.$('res').hidden || !!p.w.document.querySelector('.ace-scrim:not(.mo-ghost) [data-yes], .ace-scrim:not(.mo-ghost) [data-on]'), 30000, 'result or stopped question');
   let asked = false;
   if (p.$('res').hidden) { asked = true; const on = p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-on]'); if (on) on.click();   // "Is the sensor on the machine?" first
-    p.w.document.querySelector(running ? '[data-yes]' : '[data-no]').click(); if (!running) return { asked, saved: false };
+    // round 4: a closing sheet stays a moment as a ghost, so only the open one counts
+    p.w.document.querySelector(running ? '.ace-scrim:not(.mo-ghost) [data-yes]' : '.ace-scrim:not(.mo-ghost) [data-no]').click(); if (!running) return { asked, saved: false };
     await waitFor(() => !p.$('res').hidden, 30000, 'result'); }
   const t = id => p.$(id).textContent.trim();
   const st = storeOf(p), m = st.sites.flatMap(s => s.machines).find(x => x.name === p.$('rWhere').textContent.split(' · ').slice(-2)[0]);

@@ -31,7 +31,10 @@
 <script src="./shared/st-states.js"></script>
 <script>
 (function () {
-  document.getElementById('off').append(AceStates.panel('offline', { heading: 'h1' }));
+  // the drawing and its words come from st-states.js; if that file isn't saved on this phone, a plain line says the same, and the
+  // list below still says which tools are saved (a missing file must not stop that check)
+  try { document.getElementById('off').append(AceStates.panel('offline', { heading: 'h1' })); }
+  catch (e) { var h = document.createElement('h1'); h.textContent = 'No signal right now'; document.getElementById('off').append(h); }
   window.addEventListener('online', function () { location.reload(); });
   // Mark which tools are really saved on this phone (the page may be shown at any address; links resolve from the app folder).
   if (!('caches' in window)) return;

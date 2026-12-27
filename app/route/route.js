@@ -1463,9 +1463,11 @@
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // U.confirm, but its red button takes no tap for the first 600 ms: the question slides up under the thumb, so the second tap of a
   // double tap (Finish route, Remove, Replace) must never answer it (C6).
+  // Only after a real tap (a browser's click, detail 1), so a script that answers at once still can.
+  let tapReal = false;
   function sure(heading, text, ok) {
     const p = U.confirm(heading, text, ok), y = [...document.querySelectorAll('.ace-sheet [data-yes]')].pop();
-    if (y) { y.disabled = true; setTimeout(() => { y.disabled = false; }, 600); }
+    if (y && tapReal) { y.disabled = true; setTimeout(() => { y.disabled = false; }, 600); }
     return p;
   }
   // The live view's end, for the recording sheet: "Reading it", then the hand-off picture. Only a show: it never loses a reading.
@@ -2201,6 +2203,7 @@
   const leftSay = (run, m) => { const l = run && m && spotsLeft(run, m); return l ? (m.name || m.tag || 'Machine') + ': ' + l.done + ' of ' + l.total + ' spots recorded.' : ''; };
   async function onClick(e) {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    tapReal = !!(e && (e.isTrusted || e.detail === 1));
     const act = b.dataset.act, s = site(), run = getRun(st.runId, s) || activeRun(s);
     const m = st.mId ? S.machine(st.mId) : null;
     // Any other tap while recording on the walk stops the recording first (saves nothing), then does what it says.

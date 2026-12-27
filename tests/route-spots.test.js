@@ -127,7 +127,8 @@ test('F1: spots are big chips; Record 10 s and the meter box apply to the picked
   // the walk shows B's result and meter box itself (no toast): Save names the next spot
   assert.equal(P.q('.rt-machine').dataset.step, 'meter'); assert.match(P.q('.rt-bar [data-act="meter-save"]').textContent, /Next: SAMPLE Pump DE/);
   P.setVal('#rtMeter', '0.300'); await sleep(20);
-  assert.equal(P.picked().spot, 'c', 'moved on to spot C once the meter was typed');
+  P.click('.rt-bar [data-act="meter-save"]'); await sleep(20);   // round 4: the answer first; Save (Next: the next spot) moves on
+  assert.equal(P.picked().spot, 'c', 'moved on to spot C once the meter was saved');
   assert.equal(P.q('#rtMeter').value, '', 'C\'s meter box is empty');
   let it = P.itemOf('m1');
   assert.deepEqual(it.points.map(p => p.spotId), ['a', 'b'], 'a point per spot, nothing overwritten');
@@ -263,7 +264,14 @@ test('F2: one channel from the sensor is still graded (scale not confirmed), and
   for (const mk of [x => { delete x.x2; return x; }, x => Object.assign(x, { x2: x.x.slice() })]) {
     const Q = await load('', { label: 'Android built-in microphone' });
     Q.start(); Q.click('.rt-bar [data-act="next"]'); Q.click('[data-act="status"][data-s="OK"]');
-    const q = await Q.record(mk(sig(4)), 'm2', 'main');
+    // round 4: the live view stops it at once and says why; nothing is saved
+    Q.state.next = mk(sig(4)); Q.click('.rt-bar [data-act="rec10"]');
+    await waitFor(() => /phone's own microphone[^]*Nothing was saved/.test((Q.w.document.querySelector('[data-recmsg]') || {}).textContent || ''), 15000, 'phone mic said');
+    assert.ok(!((Q.itemOf('m2') || {}).points || []).some(p => p.vib), 'nothing saved'); assert.equal(Q.itemOf('m2').status, 'OK');
+    // "Record anyway": kept, never graded as the sensor, the status left alone
+    Q.state.next = mk(sig(4)); Q.click('[data-act="rec-anyway"]');
+    await waitFor(() => { const p = ((Q.itemOf('m2') || {}).points || []).find(x => x.spotId === 'main'); return p && p.vib; }, 20000, 'reading kept'); await sleep(60);
+    const q = Q.itemOf('m2').points.find(x => x.spotId === 'main');
     assert.equal(q.vib.ungraded, 'mic'); assert.equal(Q.itemOf('m2').status, 'OK');
     assert.match(Q.q('.rt-vib .rt-warn').textContent, /phone's own microphone/);
     Q.w.close();
@@ -432,7 +440,7 @@ test('F8: deleting a route says how many recordings are not downloaded yet and o
   assert.equal(P.q('.ace-sheet [data-dl]').getAttribute('href'), '../settings/#vdH'); assert.match(P.q('.ace-sheet [data-dl]').textContent, /Download the data first/);
   P.click('.ace-sheet [data-no]'); await sleep(20);
   assert.equal(P.data().sites[0].routes.length, 1, 'Cancel keeps it');
-  P.click('[data-act="delete-run"]'); await sleep(10); P.click('.ace-sheet [data-yes]'); await sleep(80);
+  P.click('[data-act="delete-run"]'); await sleep(10); P.click('.ace-sheet [data-yes]'); await waitFor(async () => !(await P.blobs()).length, 3000, 'recordings removed').catch(() => {});
   assert.equal(P.data().sites[0].routes.length, 0); assert.deepEqual(await P.blobs(), []);
   assert.deepEqual(JSON.parse(P.w.localStorage.getItem('ace-vib-exported-v1')), {}, 'exported list cleaned');
   P.w.close();

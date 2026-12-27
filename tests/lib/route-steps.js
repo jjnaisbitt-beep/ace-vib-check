@@ -37,7 +37,7 @@ function stepFind(w, sel) {
   else if (want === 'reading') { if (step() === 'status' || step() === 'checks') ev(w, spotPill()); if (!here() && step() === 'spot' && /data-act/.test(sel)) ev(w, d.querySelector('.rt-bar [data-act="more"]')); }   // WAV file, not running and meter only are under More
   else if (want === 'meter') {
     if (step() === 'status' || step() === 'checks') ev(w, spotPill());
-    if (!here() && step() === 'spot') { ev(w, d.querySelector('.rt-bar [data-act="more"]')); ev(w, d.querySelector('.ace-sheet [data-act="meter-only"]')); }
+    if (!here() && step() === 'spot') { ev(w, d.querySelector('.rt-bar [data-act="more"]')); ev(w, [...d.querySelectorAll('.ace-sheet [data-act="meter-only"]')].find(e => !e.closest('.mo-ghost'))); }
     if (!here() && step() === 'meter') ev(w, d.querySelector('.rt-machine [data-act="meter-open"]'));   // the keypad opens only when asked for
   } else if (want === 'spot') {
     // Record 10 s: on a spot's result step it moves on to the next spot with no reading (Skip), or records this one again.
@@ -56,7 +56,7 @@ function stepFind(w, sel) {
 function startWalk(w) {
   const d = w.document;
   ev(w, d.querySelector('[data-act="start"]'));
-  const f = d.querySelector('.ace-sheet form');
+  const f = [...d.querySelectorAll('.ace-sheet form')].find(e => !e.closest('.mo-ghost'));
   if (f) f.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
 }
 module.exports = { stepFind, startWalk };

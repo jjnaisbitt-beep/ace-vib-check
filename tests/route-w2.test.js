@@ -186,20 +186,38 @@ test('W5: the claude.ai sample hand-off says nothing scary', async () => {
   P.w.close();
 });
 
-test('W6: route home rows show the condition today; up arrows only after Change the order', async () => {
+// W6, rewritten for build 3 (one job per tab): Route = where do I go next. The walk order is a plain numbered list, name and place;
+// no grade words or trends (those are on Home and the machine page). Up arrows only after Change the order.
+test('W6: route home is a plain numbered walk order with no grades; up arrows only after Change the order', async () => {
   const seed = SEED(); const T = Date.now() - 864e5;
   seed.sites[0].machines[1].log = [{ t: T, tool: 'vib', status: 'ALERT', text: 'SAMPLE reading', data: { summary: true, bySpot: [{ id: '', level: 5 }] } }];
   const P = await load(null, { store: seed }); await sleep(20);
   assert.ok(!P.w.document.querySelector('[data-act="up"]'), 'no arrows at first');
-  const rows = [...P.w.document.querySelectorAll('.mc-row')];
+  const rows = [...P.w.document.querySelectorAll('.rt-order .rt-orow')];
   assert.equal(rows.length, 2);
-  assert.match(rows[1].textContent, /CALL ACE/, 'a level word on the flagged machine');
+  assert.deepEqual(rows.map(r => r.querySelector('.n').textContent), ['1', '2'], 'numbered');
+  assert.match(rows[1].textContent, /SAMPLE Cooling pump/);
+  const shown = ['.rt-hero', '.rt-order'].map(q => P.w.document.querySelector(q).textContent).join(' ');
+  assert.doesNotMatch(shown, /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE|Stops the line|Last walk said|worse/i, 'no grade, trend or history words in the walk order');
   P.click('[data-act="sorting"]'); await sleep(20);
   assert.ok(P.w.document.querySelector('[data-act="up"]'), 'arrows after Reorder');
   P.click('[data-act="up"]'); await sleep(20);
-  assert.match(P.w.document.querySelector('.mc-row .mc-name, .mc-row b').textContent, /Cooling pump/, 'moved up');
+  assert.match(P.w.document.querySelector('.rt-order .rt-orow b').textContent, /Cooling pump/, 'moved up');
   P.click('[data-act="sorting"]'); await sleep(20);
   assert.ok(!P.w.document.querySelector('[data-act="up"]'), 'Done hides them again');
+  P.w.close();
+});
+// Build 3: during a walk the list says done or to do, and the machine's criticality shows on its own steps, not in the list.
+test('Route list during a walk: numbered, Done or To do, You are here; "Stops the line" on the machine\'s step', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  assert.match(P.w.document.querySelector('.rt-where').textContent, /Stops the line if it fails/, 'criticality A on the step');
+  P.click('.rt-rail [data-step="status"]'); P.click('[data-act="status"][data-s="OK"]'); await sleep(20);
+  P.click('.rt-bar [data-act="next"]'); await sleep(20);
+  P.click('.rt-top [data-act="list"]'); await sleep(30);
+  const sh = [...P.w.document.querySelectorAll('.ace-sheet')].filter(x => !x.closest('.mo-ghost')).pop();
+  const rows = [...sh.querySelectorAll('.rt-orow')];
+  assert.match(rows[0].textContent, /SAMPLE Furnace fan[^]*Done/); assert.match(rows[1].textContent, /You are here/);
+  assert.doesNotMatch(sh.textContent, /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE|Stops the line/, 'no grades or criticality in the list');
   P.w.close();
 });
 
@@ -252,7 +270,7 @@ test('C6: a double tap on "Finish route" never answers "Finish with n not done?"
   const P = await load(); await P.start(); await sleep(20);
   P.click('.rt-top [data-act="review"]'); await sleep(30);
   const fin = P.w.document.querySelector('.rt-bar [data-act="finish"]'); assert.ok(fin, 'Finish route on Review');
-  fin.click(); await sleep(180);
+  fin.dispatchEvent(new P.w.MouseEvent('click', { bubbles: true, detail: 1 })); await sleep(180);   // a real tap (detail 1)
   const yes = P.w.document.querySelector('.ace-sheet [data-yes]'); assert.ok(yes && /Finish/.test(yes.textContent), 'question up');
   yes.click(); await sleep(30);   // the second tap of the double tap lands on the red Finish
   assert.ok(P.w.document.querySelector('.ace-sheet [data-yes]'), 'question still up'); assert.ok(!P.runNow().finished, 'route still open');

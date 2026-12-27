@@ -161,6 +161,26 @@ function bare(seed) {
     ok((await D.remove()) === false, 'remove() with no sample is a no-op');
   }
 
+  // B12: the sample report and data download need recordings: the machines that need a look get short made-up ones, marked sample,
+  // noted as exported (so nothing asks to save made-up data), and removed with the sample.
+  console.log('sample recordings');
+  {
+    const { w, S, D, blobStore } = bare();
+    w.TextEncoder = require('util').TextEncoder;
+    w.eval(read('app/shared/vib-live.js')); w.eval(read('app/route/vib.js')); w.eval(read('app/shared/sample-signal.js'));
+    S.blobs.ok = true; S.load();
+    await D.load();
+    const keys = [...blobStore.keys()].filter(k => /^vibrec:/.test(k)), s = S.site(D.SITE_ID);
+    const flagged = s.machines.filter(m => (m.spots || []).some(x => x.last && x.last.mode === 'sensor' && x.last.level >= 3));
+    ok(flagged.length >= 3 && keys.length >= flagged.length, 'every machine that needs a look has a recording (' + keys.length + ' for ' + flagged.length + ' machines)');
+    const marked = s.machines.flatMap(m => (m.spots || []).map(x => x.last)).filter(l => l && l.wav);
+    ok(marked.length === keys.length && marked.every(l => l.sample === true && keys.includes(l.wav) && l.fsG > 0), 'each recording is on its spot, marked sample, with its scale');
+    const ex = JSON.parse(w.localStorage.getItem('ace-vib-exported-v1') || '{}');
+    ok(keys.every(k => ex[k]), 'noted as exported, so clearing never asks to save made-up data');
+    await D.remove();
+    ok(![...blobStore.keys()].some(k => /^vibrec:/.test(k)), 'remove() deletes the sample recordings');
+  }
+
   console.log('no blobs');
   {
     const { S, D } = bare();

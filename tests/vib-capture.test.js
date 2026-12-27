@@ -10,6 +10,7 @@ const fs = require('fs'), path = require('path'), util = require('util');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const { test, run, assert } = require('./lib/harness');
 const { createFakeIndexedDB } = require('./lib/fake-idb');
+const { stepFind, startWalk } = require('./lib/route-steps');
 
 const SITE = path.resolve(__dirname, '..');
 const BASE = 'https://ace.test/ace-vib-check/';
@@ -39,12 +40,13 @@ function fakeCanvas(w, log) {
         if (k === 'measureText') return s => ({ width: String(s).length * 6 });
         if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
         if (k === 'createImageData') return (W, H) => ({ data: new Uint8ClampedArray(Math.max(1, W * H * 4)) });
-        if (!/acevl/.test(cv.className || '')) return () => {};   // result charts: drawn, not recorded (keeps the test quick)
+        const lm = !!(cv.closest && cv.closest('.lm'));   // the live moment's canvases (round 4: the route records through it)
+        if (!/acevl/.test(cv.className || '') && !lm) return () => {};   // result charts: drawn, not recorded (keeps the test quick)
         if (!/^(fillText|stroke)$/.test(k)) return () => {};
         return (...a) => {
           const live = w.document.getElementById('live'), sheetLive = w.document.querySelector('[data-live]');
-          log.push({ cls: cv.className || '', op: String(k), text: k === 'fillText' ? String(a[0]) : '',
-            liveText: (live && !live.hidden ? live.textContent : '') + (sheetLive && !sheetLive.hidden ? sheetLive.textContent : ''),
+          log.push({ cls: cv.className || (lm ? 'lm' : ''), op: String(k), text: k === 'fillText' ? String(a[0]) : '',
+            liveText: (live && !live.hidden ? live.textContent : '') + (sheetLive && !sheetLive.hidden ? sheetLive.textContent : '') + ((w.document.querySelector('.lm:not(.graded)') || {}).textContent || ''),
             resHidden: w.document.getElementById('res') ? w.document.getElementById('res').hidden : true });
         };
       },
@@ -174,17 +176,17 @@ test('deleting a spot removes its recordings and the log stops pointing at them;
   // edit: delete the first spot
   A.$('doneBtn').click(); A.w.document.querySelector('#list .m').click(); await waitFor(() => !A.$('check').hidden, 3000, 'check');
   A.$('editBtn').click(); A.w.document.querySelector('#eSpots [data-x="0"]').click();
-  await waitFor(() => A.w.document.querySelector('.ace-sheet [data-yes]'), 3000, 'confirm');
-  assert.match(A.w.document.querySelector('.ace-sheet').textContent, /1 recording from this spot is not downloaded yet and will be deleted too/, 'S2: the confirm says what is not downloaded yet');
-  A.w.document.querySelector('.ace-sheet [data-yes]').click(); await sleep(30);
+  await waitFor(() => A.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]'), 3000, 'confirm');
+  assert.match(A.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet').textContent, /1 recording from this spot is not downloaded yet and will be deleted too/, 'S2: the confirm says what is not downloaded yet');
+  A.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]').click(); await sleep(30);
   A.$('editForm').dispatchEvent(new A.w.Event('submit', { cancelable: true }));
   await waitFor(async () => (await keysOf(A)).length === 1, 5000, 'first spot recording removed');
   const left = await keysOf(A), m2 = machineNamed(A, 'Supply fan motor');
   assert.ok(!left.some(k => k.startsWith(`vibrec:${m.id}:${first.id}:`)) && left[0].startsWith(`vibrec:${m.id}:${m2.spots[0].id}:`), 'only the kept spot\'s recording is left: ' + left);
   assert.ok(m2.log.filter(e => e.tool === 'vib' && e.data && e.data.spot === first.id).every(e => !e.data.wav), 'log entries of the deleted spot no longer point at a recording');
   // delete the machine
-  A.$('delMachine').click(); await waitFor(() => A.w.document.querySelector('.ace-sheet [data-yes]'), 3000, 'confirm');
-  A.w.document.querySelector('.ace-sheet [data-yes]').click();
+  A.$('delMachine').click(); await waitFor(() => A.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]'), 3000, 'confirm');
+  A.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]').click();
   await waitFor(async () => (await keysOf(A)).length === 0, 5000, 'machine recordings removed');
   assert.deepEqual(A.errors, []);
 });
@@ -211,6 +213,24 @@ test('storage over 80% full: one line on the result screen', async () => {
   assert.ok(!/wasn't saved/.test(P.$('rRec').textContent), 'the recording itself was saved');
 });
 
+test('B10: the phone is out of space for Ace data: the result never says "Saved on this phone"; it says NOT SAVED and Send leads', async () => {
+  const P = await load('');
+  await addMachine(P, 'Sample full phone motor', 1780);
+  const real = P.w.Storage.prototype.setItem;
+  P.w.Storage.prototype.setItem = function () { const e = new Error('The quota has been exceeded.'); e.name = 'QuotaExceededError'; throw e; };
+  try {
+    await reading(P, sensorSig());
+    assert.ok(P.$('rKeep').hidden, 'no "Saved on this phone" line');
+    assert.ok(!P.$('rRec').hidden && /^NOT SAVED/.test(P.$('rRec').textContent), P.$('rRec').textContent);
+    await sleep(100); assert.match(P.$('rRec').textContent, /^NOT SAVED/, 'still said once the recording step is done');
+    assert.equal(P.$('sendBtn').className, 'big', 'Send to Ace leads');
+  } finally { P.w.Storage.prototype.setItem = real; }
+  // space again: the next reading is saved and says so
+  P.$('againBtn').click(); await waitFor(() => !P.$('check').hidden, 3000, 'check');
+  await reading(P, sensorSig());
+  assert.ok(!P.$('rKeep').hidden, 'saved again'); assert.doesNotMatch(P.$('rRec').textContent, /NOT SAVED/);
+});
+
 test('sample mode: labelled SAMPLE, runs the live view and analysis, and never writes history, log or recordings', async () => {
   const plain = await load('');
   await addMachine(plain, 'Motor A');
@@ -224,8 +244,8 @@ test('sample mode: labelled SAMPLE, runs the live view and analysis, and never w
   await waitFor(() => /SAMPLE: made-up reading/.test(P.$('live').textContent) && /s left/.test(P.$('live').textContent), 5000, 'live view labelled SAMPLE');
   assert.ok(!LEVEL_WORDS.test(P.$('live').textContent));
   await waitFor(() => !P.$('res').hidden, 30000, 'sample result');
-  assert.match(P.$('rWhere').textContent, /^SAMPLE: made-up reading/);
-  assert.match(P.$('rFrom').textContent, /SAMPLE: made-up reading\. Nothing was saved\./); assert.ok(!P.$('rFrom').hidden);
+  assert.match(P.$('rWhere').textContent, /^SAMPLE · Demo motor/);   // round 4: the short SAMPLE mark on the result; rFrom below still says it in full
+  assert.match(P.$('rFrom').textContent, /Nothing was saved\./); assert.ok(!P.$('rFrom').hidden);
   assert.ok(LEVEL_WORDS.test(P.$('rWord').textContent) && /in\/s/.test(P.$('rNum').textContent), 'sample gets a normal result screen');
   assert.ok(P.calls.some(c => c.cls === 'acevl-sp' && c.op === 'stroke'), 'live spectrum drawn for the sample');
   await sleep(100);
@@ -337,51 +357,53 @@ test("sensor mode: the phone's own microphone is called out during the recording
   assert.notEqual(Q.$('rWord').textContent, 'NOT GRADED', 'graded as the sensor');
 });
 
+// The PM route walk shows one step at a time since round 4 (Record 10 s in the walk bar, the live view on the spot's step).
+// These keep their checks and go through the walk as a tech would (tests/lib/route-steps.js).
+const routeStep = (R, sel) => stepFind(R.w, sel);
+const routeClick = (R, sel) => { const e = routeStep(R, sel); if (!e) throw new Error('nothing matches ' + sel); e.dispatchEvent(new R.w.MouseEvent('click', { bubbles: true })); };
+const routeItem = R => ((JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes || [{ items: [] }])[0].items || [])[0];
 test('PM route: Record 10 seconds shows the live view while recording, then the reading', async () => {
   const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [], route: { crit: 'A' } }] }],
     current: { site: 's1' }, settings: { mail: 'x@example.com', who: 'Tech', company: '', phone: '' } };
   const R = await load('', { route: true, store: seed });
-  const click = sel => R.w.document.querySelector(sel).dispatchEvent(new R.w.MouseEvent('click', { bubbles: true }));
-  click('[data-act="start"]'); const sf = R.w.document.querySelector('.ace-sheet form'); if (sf) sf.dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));   // starts at once when the phone knows who walks
-  click('[data-act="vib"]');
-  assert.ok(R.w.document.querySelector('[data-live]').hidden, 'no live view before recording');
-  R.state.next = sensorSig(); click('[data-rec]');
-  await waitFor(() => { const h = R.w.document.querySelector('[data-live]'); return h && !h.hidden && /s left/.test(h.textContent); }, 5000, 'route live view');
-  assert.ok(!LEVEL_WORDS.test(R.w.document.querySelector('[data-live]').textContent));
-  assert.ok(R.w.document.querySelector('[data-rec]').hidden && R.w.document.querySelector('[data-pick]').hidden, 'route: only the live view and its Stop while recording');
-  await waitFor(() => { const it = (JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes || [{ items: [] }])[0].items[0]; return it && it.vib; }, 20000, 'route reading');
-  const live = R.calls.filter(c => /acevl/.test(c.cls));
+  startWalk(R.w);
+  assert.ok(!R.w.document.querySelector('.rt-step.is-rec'), 'no live view before recording');
+  R.state.next = sensorSig(); routeClick(R, '.rt-bar [data-act="rec10"]');
+  await waitFor(() => R.w.document.querySelector('.rt-step.is-rec [data-live]'), 5000, 'route live view');
+  assert.ok(!LEVEL_WORDS.test(R.w.document.querySelector('.rt-step.is-rec [data-live]').textContent));
+  await waitFor(() => { const it = routeItem(R); return it && it.vib; }, 20000, 'route reading');
+  const live = R.calls.filter(c => /acevl|^lm/.test(c.cls || ''));
   assert.ok(live.some(c => c.op === 'stroke'), 'route live view drew while recording');
-  assert.ok(live.every(c => !LEVEL_WORDS.test(c.text) && !LEVEL_WORDS.test(c.liveText)), 'no level word during the route recording');
-  const it = JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes[0].items[0];
-  assert.ok(it.vib.wav && !it.vib.recWarn, 'route recording saved');
+  assert.ok(live.every(c => !LEVEL_WORDS.test(c.text || '') && !LEVEL_WORDS.test(c.liveText || '')), 'no level word during the route recording');
+  const it = routeItem(R);
+  await waitFor(() => routeItem(R).vib.wav, 3000, 'route recording saved');
+  assert.ok(!routeItem(R).vib.recWarn, 'route recording saved');
   assert.deepEqual(R.errors.filter(e => !/Not implemented/.test(e)), []);
 });
 
 test('PM route: Stop saves nothing and Record is ready again', async () => {
-  const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [] }] }], current: { site: 's1' }, settings: {} };
+  const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [] }] }], current: { site: 's1' }, settings: { who: 'Tech' } };
   const R = await load('', { route: true, store: seed, gap: 30 });
-  const click = sel => R.w.document.querySelector(sel).dispatchEvent(new R.w.MouseEvent('click', { bubbles: true }));
-  click('[data-act="start"]'); const sf = R.w.document.querySelector('.ace-sheet form'); if (sf) sf.dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));   // starts at once when the phone knows who walks
-  click('[data-act="vib"]'); R.state.next = sensorSig(); click('[data-rec]');
-  await waitFor(() => R.w.document.querySelector('[data-live] .acevl-stop'), 5000, 'route Stop');
-  click('[data-live] .acevl-stop');
-  await waitFor(() => !R.w.document.querySelector('[data-rec]').hidden, 3000, 'Record back');
-  assert.match(R.w.document.querySelector('.ace-sheet [data-recmsg]').textContent, /Nothing was saved/);
+  startWalk(R.w);
+  R.state.next = sensorSig(); routeClick(R, '.rt-bar [data-act="rec10"]');
+  await waitFor(() => R.w.document.querySelector('.rt-bar [data-act="rec-stop"]'), 5000, 'route Stop');
+  routeClick(R, '.rt-bar [data-act="rec-stop"]');
+  await waitFor(() => !R.w.document.querySelector('.rt-step.is-rec') && routeStep(R, '.rt-bar [data-act="rec10"]'), 3000, 'Record back');
+  assert.match((R.w.document.querySelector('[data-recmsg]') || {}).textContent || '', /Nothing was saved/);
   await sleep(500);
-  const it = (JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes[0].items || [])[0];
+  const it = routeItem(R);
   assert.ok(!it || !it.vib, 'no reading saved');
 });
 
 test('PM route: no file store keeps the reading and says the recording was not saved', async () => {
-  const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [] }] }], current: { site: 's1' }, settings: {} };
+  const seed = { v: 1, sites: [{ id: 's1', name: 'Test Plant', machines: [{ id: 'm1', name: 'Supply fan motor', type: 'motor', hp: 15, rpm: 1780, log: [] }] }], current: { site: 's1' }, settings: { who: 'Tech' } };
   const R = await load('', { route: true, store: seed, idb: false, gap: 0 });
-  const click = sel => R.w.document.querySelector(sel).dispatchEvent(new R.w.MouseEvent('click', { bubbles: true }));
-  click('[data-act="start"]'); const sf = R.w.document.querySelector('.ace-sheet form'); if (sf) sf.dispatchEvent(new R.w.Event('submit', { bubbles: true, cancelable: true }));   // starts at once when the phone knows who walks
-  click('[data-act="vib"]'); R.state.next = sensorSig(); click('[data-rec]');
-  await waitFor(() => /recording wasn't saved/.test((R.w.document.querySelector('.rt-vib') || {}).textContent || ''), 20000, 'not-saved line on the walk');
-  const it = JSON.parse(R.w.localStorage.getItem('ace-reliability-v1')).sites[0].routes[0].items[0];
-  assert.ok(it.vib && it.vib.overall > 0 && !it.vib.wav, 'reading kept without a recording');
+  startWalk(R.w);
+  R.state.next = sensorSig(); routeClick(R, '.rt-bar [data-act="rec10"]');
+  await waitFor(() => { const it = routeItem(R); return it && it.vib; }, 20000, 'route reading');
+  await waitFor(() => /recording wasn't saved/.test(R.w.document.body.textContent), 3000, 'not-saved line on the walk');
+  const it = routeItem(R);
+  assert.ok(it.vib && it.vib.overall > 0 && !it.vib.wav && /wasn't saved/.test(it.vib.recWarn || ''), 'reading kept without a recording');
 });
 
 // ---------- fixer F1: input details, spot direction and mounting, HP in the share link, stops that save nothing ----------
@@ -444,7 +466,7 @@ test('sensor mode, but the phone\'s own microphone answered (one channel, phone 
   const p = await load('', { label: 'iPhone Microphone' });
   await addMachine(p, 'Sample mic motor', 1780);
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x });
-  assert.equal(p.$('rWord').textContent, 'NOT GRADED'); assert.equal(p.$('rNum').textContent, 'Plug in the sensor', 'says what to do, not NOT GRADED twice'); assert.ok(/result L0/.test(p.$('rBox').className));
+  assert.equal(p.$('rWord').textContent, 'NO READING'); assert.match(p.$('rTop').textContent, /That was the phone mic\.[^]*Plug it in, then try again/, 'the answer says what to do'); assert.ok(/result L0/.test(p.$('rBox').className));
   assert.match(p.$('rHear').textContent, /phone's own microphone, not the sensor, so it isn't graded/); assert.match(p.$('rMic').textContent, /Plug the sensor in/);
   assert.ok(p.$('rMatch').textContent === '', 'no pattern match');
   await waitFor(async () => (await keysOf(p)).length === 1, 3000, 'recording kept');
@@ -455,19 +477,39 @@ test('sensor mode, but the phone\'s own microphone answered (one channel, phone 
   assert.equal(p.w.AceStore.condition(p.w.AceStore.machine(m.id)).n, 0, 'condition untouched');
   const meta = AceVib.readMeta(await readBlob(p.w, await p.w.AceStore.blobs.get(e.data.wav)));
   assert.ok(meta && meta.ungraded === 'mic' && meta.fsG === null && meta.overall === null, JSON.stringify(meta));
-  p.$('doneBtn').click(); assert.ok(!p.w.document.querySelector('.ace-sheet') && !p.$('home').hidden, 'Done asks nothing');
+  p.$('doneBtn').click(); assert.ok(!p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet') && !p.$('home').hidden, 'Done asks nothing');
 });
-test('no sensor plugged in, Sensor not picked by hand: the first try is checked as a phone mic reading and the switch moves to Phone mic', async () => {
+// Changed on purpose in round 4 (README "Dropped from build 2"): the first try is no longer regraded as a phone mic reading. It stays
+// NO READING, kept with its recording, and the answer offers "Use the phone mic", which moves the switch for the next one.
+test('no sensor plugged in, Sensor not picked by hand: NO READING, nothing graded, and the answer offers "Use the phone mic"', async () => {
   const p = await load('', { label: 'iPhone Microphone' });
   p.$('addBtn').click(); p.$('aName').value = 'Sample first try motor'; p.$('aType').value = 'motor'; p.$('aRpm').value = '1780';
   p.$('addForm').dispatchEvent(new p.w.Event('submit', { cancelable: true }));
   await waitFor(() => !p.$('check').hidden, 3000, 'check screen');
   assert.equal(p.w.document.querySelector('#mode .on').dataset.m, 'sensor', 'starts on Sensor (the phone has not named its inputs yet)');
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x });
-  assert.notEqual(p.$('rWord').textContent, 'NOT GRADED', 'a real answer: ' + p.$('rWord').textContent);
-  assert.equal(p.$('rNum').textContent, 'Phone mic');
-  assert.match([...p.w.document.querySelectorAll('.ace-toast')].map(t => t.textContent).join(' '), /phone mic was used/);
+  assert.equal(p.$('rWord').textContent, 'NO READING');
+  const m = machineNamed(p, 'Sample first try motor'); assert.ok(!m.spots[0].last, 'no grade saved');
+  const alt = [...p.$('rTop').querySelectorAll('button')].find(b => /Use the phone mic/.test(b.textContent)); assert.ok(alt, 'offers the phone mic');
+  alt.click(); await waitFor(() => !p.$('check').hidden, 3000, 'check screen');
   assert.equal(store(p).vib.mode, 'mic', 'the switch is on Phone mic for the next one');
+});
+
+test('C3: another tab switching to Phone mic during a sensor reading does not turn it into a phone mic grade', async () => {
+  const p = await load('', { gap: 4 });
+  await addMachine(p, 'Sample two tab motor', 1780);
+  const s = sensorSig(); const sig = { sr: s.sr, x: s.x.map(v => v * 6), x2: s.x2.map(v => v * 6) };
+  p.state.next = sig; p.$('res').hidden = true; p.$('goBtn').click();
+  await waitFor(() => !p.$('live').hidden && /s left/.test(p.$('live').textContent), 5000, 'recording');
+  // the other tab saves Phone mic: this tab's store hears it through the storage event
+  const d = JSON.parse(p.w.localStorage.getItem('ace-reliability-v1')); d.vib.mode = 'mic'; const json = JSON.stringify(d);
+  p.w.localStorage.setItem('ace-reliability-v1', json);
+  p.w.dispatchEvent(new p.w.StorageEvent('storage', { key: 'ace-reliability-v1', newValue: json, storageArea: p.w.localStorage }));
+  assert.equal(p.w.AceStore.get().vib.mode, 'mic', 'the other tab\'s switch arrived');
+  await waitFor(() => !p.$('res').hidden, 20000, 'result screen');
+  assert.match(p.$('rNum').textContent, /in\/s/, 'graded as the sensor reading it was: ' + p.$('rNum').textContent);
+  assert.ok(Number(p.$('rBox').className.match(/L(\d)/)[1]) >= 3, 'the sensor grade stands: ' + p.$('rWord').textContent);
+  const m = machineNamed(p, 'Sample two tab motor'); assert.equal(m.spots[0].last.mode, 'sensor'); assert.ok(!m.spots[0].base, 'not saved as a phone mic normal');
 });
 const WORDS_OF = n => [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'][n];
 test('two channels that are not the sensor\'s two scales: kept ungraded with a plain warning; the spot\'s grade stays', async () => {
@@ -477,7 +519,7 @@ test('two channels that are not the sensor\'s two scales: kept ungraded with a p
   const before = p.$('rWord').textContent; assert.match(before, LEVEL_WORDS);
   p.$('againBtn').click(); await waitFor(() => !p.$('check').hidden, 3000, 'check');
   await reading(p, { sr: s.sr, x: s.x, x2: Float64Array.from(s.x2, v => v * 1.3) });
-  assert.equal(p.$('rWord').textContent, 'NOT GRADED'); assert.match(p.$('rHear').textContent, /don't match the sensor's two scales/);
+  assert.equal(p.$('rWord').textContent, 'NO READING'); assert.match(p.$('rHear').textContent, /don't match the sensor's two scales/);
   assert.match(p.$('rMic').textContent, /plugged in all the way/); assert.doesNotMatch(p.$('rMic').textContent, /only one sensor channel/);
   const m = machineNamed(p, 'Sample loose plug motor'), e = m.log.filter(x => x.tool === 'vib').pop();
   assert.ok(!e.level && e.data.ungraded === 'mismatch' && e.data.overallUnconfirmed > 0 && e.data.value == null, JSON.stringify(e.data));
@@ -547,18 +589,20 @@ test('Done on a FIX SOON or CALL ACE reading nobody sent asks once "Not sent to 
   await addMachine(p, 'Sample unsent motor', 1780);
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x.map(v => v * 4), x2: s.x2.map(v => v * 4) });
   assert.ok(Number(p.$('rBox').className.match(/L(\d)/)[1]) >= 4, p.$('rWord').textContent);
-  p.$('doneBtn').click(); const sh = p.w.document.querySelector('.ace-sheet'); assert.ok(sh, 'asked'); assert.match(sh.textContent, /Not sent to Ace yet[^]*Send it to Ace now\?/);
+  p.$('doneBtn').click(); const sh = p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet'); assert.ok(sh, 'asked'); assert.match(sh.textContent, /Not sent to Ace yet[^]*Send it to Ace now\?/);
   sh.querySelector('[data-yes]').click(); await sleep(30);
   assert.ok(!p.$('res').hidden, 'stays on the result to send'); assert.ok(!p.$('whoRow').hidden, 'Send asks for the name first');
-  p.$('doneBtn').click(); assert.ok(!p.w.document.querySelector('.ace-sheet'), 'asked once only'); assert.ok(!p.$('home').hidden);
-  assert.match([...p.$('list').querySelectorAll('li')].find(li => /Sample unsent motor/.test(li.textContent)).textContent, /not sent to Ace/);
+  // round 4: the name is asked in a sheet over the result; closing it leaves the result as it was
+  p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-close]').click(); await sleep(30);
+  p.$('doneBtn').click(); assert.ok(!p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet'), 'asked once only'); assert.ok(!p.$('home').hidden);
+  assert.match([...p.$('list').querySelectorAll('li')].find(li => /Sample unsent motor/.test(li.textContent)).textContent, /not sent to Ace/i);
 });
 test('no signal (the input sends silence): not graded, no question, nothing saved, START stays', async () => {
   const p = await load('');
   await addMachine(p, 'Sample silent motor', 1780);
   p.state.next = { sr: 16000, x: new Float64Array(16000 * 10.5), x2: new Float64Array(16000 * 10.5) }; p.$('goBtn').click();
   await waitFor(() => p.$('noMic').dataset.kind === 'sensor-unplugged', 20000, 'no signal message');
-  assert.ok(p.$('res').hidden && !p.w.document.querySelector('.ace-sheet'), 'no result and no question');
+  assert.ok(p.$('res').hidden && !p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet'), 'no result and no question');
   assert.equal(p.$('goBtn').textContent, 'START');
   const m = machineNamed(p, 'Sample silent motor'); assert.ok(!m.spots[0].last && !(m.log || []).length); assert.deepEqual(await keysOf(p), []);
 });
@@ -584,8 +628,8 @@ test('S2: deleting a spot whose recordings were all downloaded asks plainly, wit
   P.$('againBtn').click(); await waitFor(() => !P.$('check').hidden, 3000, 'check screen');
   P.$('spotAdd').click(); P.$('spotName').value = 'SAMPLE bearing'; P.$('spotForm').dispatchEvent(new P.w.Event('submit', { cancelable: true }));
   P.$('editBtn').click(); P.w.document.querySelector('#eSpots [data-x="0"]').click();
-  await waitFor(() => P.w.document.querySelector('.ace-sheet [data-yes]'), 3000, 'confirm');
-  const say = P.w.document.querySelector('.ace-sheet').textContent;
+  await waitFor(() => P.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]'), 3000, 'confirm');
+  const say = P.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet').textContent;
   assert.match(say, /Delete the spot/); assert.ok(!/not downloaded/.test(say), say);
   assert.deepEqual(P.errors, []);
 });

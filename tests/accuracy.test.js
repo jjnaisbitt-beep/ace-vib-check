@@ -328,7 +328,7 @@ async function check(p, sig, running) {
   p.$('res').hidden = true; p.$('goBtn').click();
   await waitFor(() => !p.$('res').hidden || !!p.w.document.querySelector('[data-yes], [data-on]'), 30000, 'result or stopped question');
   let asked = false;
-  if (p.$('res').hidden) { asked = true; const on = p.w.document.querySelector('.ace-sheet [data-on]'); if (on) on.click();   // "Is the sensor on the machine?" first
+  if (p.$('res').hidden) { asked = true; const on = p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-on]'); if (on) on.click();   // "Is the sensor on the machine?" first
     p.w.document.querySelector(running ? '[data-yes]' : '[data-no]').click(); if (!running) return { asked, saved: false };
     await waitFor(() => !p.$('res').hidden, 30000, 'result'); }
   const t = id => p.$(id).textContent.trim();

@@ -64,7 +64,7 @@ async function load(file, url, opts) {
   const html = fs.readFileSync(file, 'utf8');
   const dom = new JSDOM(html, { url, runScripts: 'dangerously', resources: new Loader(), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
-      w.scrollTo = () => {}; w.scrollBy = () => {};
+      w.scrollTo = () => {}; w.scrollBy = () => {}; w.Element.prototype.scrollIntoView = function () {};   // jsdom has no scrolling
       w.HTMLCanvasElement.prototype.getContext = () => null;
       if (!w.TextEncoder) w.TextEncoder = require('util').TextEncoder;
       if (!w.TextDecoder) w.TextDecoder = require('util').TextDecoder;
@@ -224,9 +224,9 @@ test('multi-spot machine runs as a mini route and logs one whole-machine entry',
 
 test('Send to Ace falls back to an email link to the address in settings', async () => {
   // Done on a FIX SOON summary that nobody sent asks once; Cancel goes home, and the list says it wasn't sent
-  N.$('sDone').click(); await waitFor(() => N.w.document.querySelector('.ace-sheet [data-no]'), 3000, 'not sent question');
-  assert.match(N.w.document.querySelector('.ace-sheet').textContent, /Not sent to Ace yet[^]*FIX SOON\. Send it to Ace now\?/);
-  N.w.document.querySelector('.ace-sheet [data-no]').click(); await waitFor(() => !N.$('home').hidden, 3000, 'home');
+  N.$('sDone').click(); await waitFor(() => N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-no]'), 3000, 'not sent question');
+  assert.match(N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet').textContent, /Not sent to Ace yet[^]*FIX SOON\. Send it to Ace now\?/);
+  N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-no]').click(); await waitFor(() => !N.$('home').hidden, 3000, 'home');
   assert.match([...N.$('list').querySelectorAll('li')].find(li => /Exhaust fan/.test(li.textContent)).textContent, /not sent to Ace/i);
   N.w.document.querySelector('#list .m').click(); setMode(N, 'sensor');
   await check(N, sensorSignal());
@@ -240,7 +240,7 @@ test('Send to Ace falls back to an email link to the address in settings', async
   assert.match(N.$('sendHelp').innerHTML, /mailto:j\.naisbitt%40aceelectricmotor\.com\?subject=Vibration%20check/);
   const sent = N.w.AceStore.currentSite().machines.find(x => x.name === N.$('rWhere').textContent.split(' · ')[0]);
   assert.ok(!sent.log.filter(e => e.tool === 'vib').pop().data.unsent, 'sent: the history line drops its unsent mark');
-  N.$('doneBtn').click(); assert.ok(!N.w.document.querySelector('.ace-sheet'), 'sent: Done asks nothing'); assert.ok(!N.$('home').hidden);
+  N.$('doneBtn').click(); assert.ok(!N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet'), 'sent: Done asks nothing'); assert.ok(!N.$('home').hidden);
 });
 
 test('owner rule: a GOOD sensor reading stays calm even when it hears ticks (no causes, no source)', async ctx => {
@@ -276,7 +276,8 @@ test('Ace can open a sent recording: same screen, nothing saved or logged', asyn
 });
 
 test('site overview lists machines worst first', async () => {
-  N.$('sDone').click(); N.$('ovrBtn').click();
+  // Build 3: the overview button is off the Vibration list (Home has the counts); the screen itself still works.
+  N.$('sDone').click(); assert.ok(N.$('ovrBtn').hidden); N.$('ovrBtn').click();
   assert.ok(!N.$('ovr').hidden);
   const names = [...N.w.document.querySelectorAll('#oRows .orow b')].map(b => b.textContent.trim());
   assert.equal(names[0], 'Conveyor drive');
@@ -289,29 +290,29 @@ test('a stopped machine is not graded GOOD: the page asks, and saves nothing unl
   for (let i = 0; i < n; i++) x[i] = 0.00005 * gauss(r);
   await addMachine(N, 'Standby pump', 'cc_pump', 1780); setMode(N, 'sensor');
   const ask = async () => { N.state.next = { sr, x }; N.$('res').hidden = true; N.$('goBtn').click();
-    await waitFor(() => /Is the sensor on the machine/.test((N.w.document.querySelector('.ace-sheet') || {}).textContent || ''), 15000, 'sensor question');
-    N.w.document.querySelector('.ace-sheet [data-on]').click();
-    await waitFor(() => /Is the machine running/.test((N.w.document.querySelector('.ace-sheet') || {}).textContent || ''), 15000, 'running question'); };
+    await waitFor(() => /Is the sensor on the machine/.test((N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet') || {}).textContent || ''), 15000, 'sensor question');
+    N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-on]').click();
+    await waitFor(() => /Is the machine running/.test((N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet') || {}).textContent || ''), 15000, 'running question'); };
   await ask();
-  const sh = N.w.document.querySelector('.ace-sheet');
+  const sh = N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet');
   assert.ok(sh.querySelector('[data-no]').classList.contains('btn-primary') && !sh.querySelector('[data-yes]').classList.contains('btn-primary'), '"It\'s running" is not the primary button');
   assert.equal(sh.querySelector('[data-no]').textContent, "It's stopped"); assert.equal(sh.querySelector('[data-yes]').textContent, "It's running");
   assert.match(sh.textContent, /Almost no vibration and no running-speed peak\. Is the machine running\?/);
   assert.match(sh.textContent, /Reading: (0\.\d{3}|under 0\.001) in\/s/, 'the reading value, in small text');
-  N.w.document.querySelector('.ace-sheet [data-no]').click(); await sleep(50);
+  N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-no]').click(); await sleep(50);
   assert.equal(N.$('noMic').dataset.kind, 'machine-off');
   let m = store(N).sites.flatMap(s2 => s2.machines).find(q => q.name === 'Standby pump');
   assert.ok(!m.spots[0].last && !(m.log || []).length, 'nothing saved for a stopped machine');
   // "No, it's off" (sensor not on the machine) saves nothing either
   N.state.next = { sr, x }; N.$('res').hidden = true; N.$('goBtn').click();
-  await waitFor(() => N.w.document.querySelector('.ace-sheet [data-off]'), 15000, 'sensor question');
-  N.w.document.querySelector('.ace-sheet [data-off]').click(); await sleep(50);
+  await waitFor(() => N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-off]'), 15000, 'sensor question');
+  N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-off]').click(); await sleep(50);
   assert.equal(N.$('noMic').dataset.kind, 'signal-weak');
   m = store(N).sites.flatMap(s2 => s2.machines).find(q => q.name === 'Standby pump');
   assert.ok(!m.spots[0].last && !(m.log || []).length, 'nothing saved when the sensor was off');
   N.$('goBtn').disabled = false; N.$('goBtn').textContent = 'START';
   await ask();
-  N.w.document.querySelector('.ace-sheet [data-yes]').click();
+  N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]').click();
   await waitFor(() => !N.$('res').hidden, 15000, 'result screen');
   assert.equal(N.$('rWord').textContent.trim(), 'GOOD');
 });
@@ -329,14 +330,18 @@ test('migration: old ace-vib-check-v1 machines and spots show up on the new page
   M = await load(NEW_PAGE, NEW_URL, { storage: { 'ace-vib-check-v1': OLD } });
   assert.deepEqual(M.errors, []);
   const items = [...M.w.document.querySelectorAll('#list .m')];
+  // Build 3 (ONE-TEAM-PLAN): the Vibration list is plain names; the level shows once a machine is tapped, and on Home.
   assert.deepEqual(items.map(b => b.querySelector('b').textContent), ['Cooling tower fan', 'Old supply pump']);
-  assert.ok(items[0].querySelector('.lv.lv2') && items[1].querySelector('.lv.lv3'), 'old levels kept');   // the badge and the card's level stripe
+  assert.ok(!items.some(b => /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE/.test(b.textContent)), 'plain names, no grade chips');
+  const old2 = M.w.AceStore.currentSite().machines.find(x => x.id === 'm2');
+  assert.equal(M.w.AceStore.condition(old2).n, 3, 'old WATCH level kept');
   assert.equal(M.w.AceStore.get().vib.fsG, 58.1);
   assert.equal(M.w.AceStore.settings().who, 'Tech A');
   assert.equal(M.w.AceStore.currentSite().name, 'Demo Plant North');
   assert.ok(M.w.localStorage.getItem('ace-vib-check-v1'), 'old key left alone');
   items[0].click();
   assert.equal(M.$('cName').textContent, 'Cooling tower fan');
+  assert.match(M.$('cNow').textContent, /OKAY/, 'old level kept, shown once the machine is tapped');
   assert.deepEqual([...M.w.document.querySelectorAll('#spots [data-i]')].map(b => b.textContent.trim()), ['Motor', 'Fan bearing']);
 });
 
@@ -376,9 +381,9 @@ test('#site= share link from the old page sets up that site (and the link is cle
   assert.equal(P.w.AceStore.sites().length, 1, 'empty default site replaced');
   assert.deepEqual([...P.w.document.querySelectorAll('#list .m b')].map(b => b.textContent), ['Air compressor 1']);
   assert.notEqual(P.w.AceStore.settings().mail, 'east@example.com', 'the link does not change the mail address on its own');
-  await waitFor(() => P.w.document.querySelector('.ace-sheet [data-yes]'), 2000, 'mail question');
-  assert.match(P.w.document.querySelector('.ace-sheet').textContent, /east@example\.com/);
-  P.w.document.querySelector('.ace-sheet [data-yes]').click(); await sleep(10);
+  await waitFor(() => P.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]'), 2000, 'mail question');
+  assert.match(P.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet').textContent, /east@example\.com/);
+  P.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]').click(); await sleep(10);
   assert.equal(P.w.AceStore.settings().mail, 'east@example.com', 'the address is used after a yes');
   assert.equal(P.w.location.hash, '');
   // a link made on the new page round-trips
@@ -464,17 +469,27 @@ test('sample plant: spots, levels and history show, and a new check adds to them
   assert.deepEqual(P.errors, []);
   const rows = [...P.w.document.querySelectorAll('#list .m')].map(b => b.textContent);
   assert.equal(rows.length, 12);
-  assert.match(rows[0], /Evaporator fan 4.*CALL ACE/); assert.match(rows[1], /Cooling tower fan.*FIX SOON/); assert.match(rows[2], /Boiler feed pump 2.*WATCH IT/);
-  assert.match(rows.find(r => /Conveyor drive 5/.test(r)), /no vibration check yet/);
+  // Build 3 (ONE-TEAM-PLAN): plain names grouped by area; grades and "not checked" are on Home and on each machine once tapped.
+  assert.ok(!rows.some(r => /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE|not checked|no vibration check/i.test(r)), 'no grades in the list');
+  const heads = [...P.w.document.querySelectorAll('#list h2')].map(h => h.textContent);
+  assert.ok(heads.includes('Boiler house') && heads.includes('Packaging line'), heads.join(' | '));
+  const sec = [...P.w.document.querySelectorAll('#list section')].find(x => /Boiler house/.test(x.textContent));
+  assert.deepEqual([...sec.querySelectorAll('.m b')].map(b => b.textContent), ['Boiler feed pump 2', 'Boiler forced draft fan']);
+  [...P.w.document.querySelectorAll('#list .m')].find(b => /Evaporator fan 4/.test(b.textContent)).click();
+  assert.match(P.$('cNow').textContent, /CALL ACE/, 'the grade shows once the machine is tapped');
+  P.$('checkBack').click(); await sleep(20);
+  assert.match(P.w.document.querySelector('#list [data-last]').textContent, /Last used[^]*Evaporator fan 4/, 'the last machine used is at the top');
+  assert.ok(P.$('ovrBtn').hidden, 'site counts are on Home, not here');
   P.$('ovrBtn').click(); assert.match(P.$('oCount').textContent, /1 CALL ACE/); assert.match(P.$('oCount').textContent, /2 not checked/);
   const Q = await load(NEW_PAGE, NEW_URL + '?m=demo-m02', { storage: { 'ace-reliability-v1': { v: 1, sites: [site], current: { site: site.id }, settings: {} } } });
   assert.deepEqual([...Q.w.document.querySelectorAll('#spots [data-i]')].map(b => b.textContent.trim()), ['Motor', 'Fan bearing']);
   assert.ok(Q.w.document.querySelector('#spots [data-i="0"] .dot.L4'), 'motor spot shows FIX SOON');
   setMode(Q, 'sensor');
+  const m0 = site.machines.find(x => x.id === 'demo-m02'), h0 = m0.spots[0].hist.length, l0 = (m0.log || []).filter(e => e.tool === 'vib').length;   // the sample plant's own history (demo.js)
   const r = await check(Q, sensorSignal());
-  assert.match(Q.$('rInfo').textContent, /8 readings since/);
+  assert.match(Q.$('rInfo').textContent, /\d+ readings since/);
   const m = store(Q).sites[0].machines.find(x => x.id === 'demo-m02');
-  assert.equal(m.spots[0].hist.length, 8); assert.equal(m.log.filter(e => e.tool === 'vib').length, 8);
+  assert.equal(m.spots[0].hist.length, h0 + 1); assert.equal(m.log.filter(e => e.tool === 'vib').length, l0 + 1);
   assert.ok(r.word && m.spots[0].last.val === parseFloat(r.num));
 });
 
@@ -640,6 +655,95 @@ test('a cut-off signal is never GOOD or OKAY, and a silent phone mic saves nothi
   const q = store(N).sites.flatMap(z => z.machines).find(z => z.name === 'Silent mic motor');
   assert.ok(!q.spots[0].last && !q.spots[0].base && !(q.log || []).length, 'nothing saved, and silence is not the normal');
   setMode(N, 'sensor');
+}, { timeout: 60000 });
+
+// ---------- build 3: every wrong answer from FINDINGS ends in an honest one ----------
+const clamp1 = v => Math.max(-1, Math.min(1, v));
+const ampOf = (v, f, fsG) => v * Math.SQRT2 * 2 * Math.PI * f / 386.09 / (fsG || 115.6);   // in/s rms of a sine at f Hz -> share of full scale
+const tone = (parts, sr, extra) => { const n = Math.round(SEC * sr), x = new Float64Array(n), r = rng(11);
+  for (let i = 0; i < n; i++) { const t = i / sr; let v = 0.00002 * gauss(r); parts.forEach(([a, f]) => { v += a * Math.sin(2 * Math.PI * f * t); }); x[i] = extra ? extra(v) : v; } return x; };
+const machineOf = (p, name) => store(p).sites.flatMap(q => q.machines).find(q => q.name === name);
+
+test('C1: a phone mic recording that is too loud (cut off) is NO READING at 2x and at 6x, and never becomes the normal', async () => {
+  for (const k of [2, 6]) {
+    await addMachine(N, 'Loud mic motor ' + k, 'motor', 1750); setMode(N, 'mic');
+    const sr = 48000, x = tone([[k, 120]], sr, v => clamp1(v + 0.02 * Math.sin(v * 977)));
+    const b = await check(N, { sr, x });
+    assert.equal(b.word, 'NO READING', k + 'x full scale: ' + b.word);
+    assert.match(N.$('rTop').textContent, /too loud and got cut off/i);
+    assert.doesNotMatch(N.$('rTop').textContent, /Nothing to do|bearing/i);
+    const m = machineOf(N, 'Loud mic motor ' + k);
+    assert.ok(!m.spots[0].base && !m.spots[0].last, 'not saved as the normal, no grade'); assert.equal(m.log[0].data.ungraded, 'clip');
+  }
+  setMode(N, 'sensor');
+}, { timeout: 60000 });
+
+test('S17: a phone mic that hears almost nothing (-90 dB, not just digital silence) saves nothing', async () => {
+  await addMachine(N, 'Covered mic motor', 'motor', 1750); setMode(N, 'mic');
+  const sr = 48000, r = rng(5), x = new Float64Array(Math.round(SEC * sr)); for (let i = 0; i < x.length; i++) x[i] = 0.00003 * gauss(r);
+  N.state.next = { sr, x }; N.$('res').hidden = true; N.$('goBtn').click();
+  await waitFor(() => N.$('noMic').dataset.kind === 'mic-no-sound', 15000, 'no sound message');
+  const m = machineOf(N, 'Covered mic motor'); assert.ok(!m.spots[0].last && !m.spots[0].base && !(m.log || []).length, 'nothing saved');
+  setMode(N, 'sensor');
+}, { timeout: 30000 });
+
+test('C2: a normal phone mic sound on a spot the sensor called CALL ACE says to go by the sensor, and is not saved as normal', async () => {
+  await addMachine(N, 'Sensor said motor', 'motor', 1750); setMode(N, 'sensor');
+  const a = await check(N, scaled(sensorSignal(), 3)); assert.equal(a.word, 'CALL ACE', a.word + ' ' + a.num);
+  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check'); setMode(N, 'mic');
+  const b = await check(N, micSignal(21, 1));
+  assert.ok(['GOOD', 'OKAY'].includes(b.word), b.word);
+  assert.match(b.say, /sensor said CALL ACE on .+\. Go by the sensor\./); assert.doesNotMatch(b.say, /Nothing to do|saved as this spot's normal/);
+  assert.match(N.$('rTop').textContent, /Go by the sensor/); assert.doesNotMatch(N.$('rTop').textContent, /Nothing to do/);
+  const m = machineOf(N, 'Sensor said motor');
+  assert.ok(!m.spots[0].base, 'not the normal'); assert.equal(m.spots[0].last.mode, 'sensor'); assert.equal(m.spots[0].last.level, 5, 'the spot keeps the sensor grade');
+  assert.equal(N.w.AceStore.condition(N.w.AceStore.machine(m.id)).n, 5, 'the machine stays CALL ACE');
+  setMode(N, 'sensor');
+}, { timeout: 60000 });
+
+test('C4: the hardest shaking (both sensor channels cut off) is graded on the coarse channel with a cut-off note, not "Check the plug"', async () => {
+  await addMachine(N, 'Hardest shaking motor', 'motor', 1750); setMode(N, 'sensor');
+  const sr = 16000, x = tone([[1.6, 29.2]], sr, clamp1), x2 = tone([[1.6 * 115.6 / 58.1, 29.2]], sr, clamp1);
+  const b = await check(N, { sr, x, x2 });
+  assert.equal(b.word, 'CALL ACE', b.word + ' ' + b.num);
+  assert.doesNotMatch(N.$('rTop').textContent + b.warn, /plug|channels don't match/i);
+  assert.match(N.$('rTop').textContent + ' ' + b.warn, /every channel got cut off at the top, so the real level is even higher/);   // the first note is on the answer card
+}, { timeout: 30000 });
+
+test('G6: near silence on two channels that are not a clean pair asks about the machine, not "Check the plug"', async () => {
+  await addMachine(N, 'Quiet pair motor', 'motor', 1750); setMode(N, 'sensor');
+  const sr = 16000, n = Math.round(SEC * sr), r1 = rng(31), r2 = rng(32), x = new Float64Array(n), x2 = new Float64Array(n);
+  for (let i = 0; i < n; i++) { x[i] = 0.00003 * gauss(r1); x2[i] = 0.00003 * gauss(r2); }
+  N.state.next = { sr, x, x2 }; N.$('res').hidden = true; N.$('goBtn').click();
+  await waitFor(() => /Is the sensor on the machine/.test((N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet') || {}).textContent || ''), 15000, 'sensor question');
+  N.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-off]').click(); await sleep(50);
+  assert.equal(N.$('noMic').dataset.kind, 'signal-weak'); assert.ok(N.$('res').hidden, 'no result');
+  const m = machineOf(N, 'Quiet pair motor'); assert.ok(!m.spots[0].last && !(m.log || []).length, 'nothing saved');
+  N.$('goBtn').disabled = false;
+}, { timeout: 30000 });
+
+test('S16: still in range but gone up to twice the last reading says to check it again soon, not "Nothing to do"', async () => {
+  await addMachine(N, 'Rising motor', 'motor', 1750); setMode(N, 'sensor');
+  const sr = 16000, f = 1750 / 60;
+  const a = await check(N, { sr, x: tone([[ampOf(0.02, f), f]], sr) }); assert.equal(a.word, 'GOOD', a.num);
+  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
+  const b = await check(N, { sr, x: tone([[ampOf(0.05, f), f]], sr) }); assert.equal(b.word, 'OKAY', b.num);
+  assert.match(b.say, /Still in range, but it has gone up\. Check it again soon\./); assert.doesNotMatch(N.$('rTop').textContent, /Nothing to do/);
+  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
+  const c = await check(N, { sr, x: tone([[ampOf(0.055, f), f]], sr) }); assert.equal(c.say, 'Nothing to do. Check again next time.', 'about the same as last time: calm');
+}, { timeout: 60000 });
+
+test('B8: a slow fan shaking 0.20 in/s at 7 Hz is not GOOD or OKAY: NO READING, kept, and it says why', async () => {
+  await addMachine(N, 'Slow fan', 'belt_fan', 1750); setMode(N, 'sensor');
+  const sr = 16000, f = 1750 / 60;
+  const b = await check(N, { sr, x: tone([[ampOf(0.20, 7), 7], [ampOf(0.031, f), f]], sr) });
+  assert.equal(b.word, 'NO READING', b.word + ' ' + b.num);
+  assert.match(b.hear, /Strong slow movement below 10 Hz \(0\.\d{3} in\/s at 7(\.\d)? Hz\)/);
+  assert.match(N.$('rTop').textContent, /slow movement/i);
+  const m = machineOf(N, 'Slow fan'); assert.ok(!m.spots[0].last, 'no grade'); assert.equal(m.log[0].data.ungraded, 'slow');
+  // the same machine without the slow line grades as before
+  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
+  const c = await check(N, { sr, x: tone([[ampOf(0.031, f), f]], sr) }); assert.ok(['GOOD', 'OKAY'].includes(c.word), c.word);
 }, { timeout: 60000 });
 
 run({ title: 'vibration.test.js' });

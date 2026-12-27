@@ -12,6 +12,7 @@ const { execFileSync } = require('child_process');
 const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
 const idl = require('jsdom/lib/jsdom/living/generated/utils');
 const { test, run, assert } = require('./lib/harness');
+const { stepFind, startWalk } = require('./lib/route-steps');
 const { createFakeIndexedDB } = require('./lib/fake-idb');
 const { Session } = require('./lib/page');
 
@@ -148,9 +149,11 @@ async function vibReading(p, sig, mode) {
   p.state.next = sig; p.$('res').hidden = true; click(p, '#goBtn');
   await waitFor(() => !p.$('res').hidden, 30000, 'result screen');
 }
+// Round 4: the walk shows one step at a time; Record 10 s sits in the walk bar (tests/lib/route-steps.js finds it as a tech would).
+const recBtn = p => stepFind(p.w, '.rt-bar [data-act="rec10"]');
 async function routeReading(p, sig) {
-  if (p.q('[data-act="start"]')) { click(p, '[data-act="start"]'); submit(p, p.q('.ace-sheet form')); await sleep(30); }
-  click(p, '[data-act="vib"]'); p.state.next = sig; click(p, '[data-rec]');
+  if (p.q('[data-act="start"]')) { startWalk(p.w); await sleep(30); }
+  p.state.next = sig; click(p, recBtn(p) || '.rt-bar [data-act="rec10"]');
 }
 const runItem = (ph, mid) => { const s = data(ph).sites[0]; for (const r of s.routes || []) for (const it of r.items || []) if (it.machineId === mid && it.vib) return { run: r, it }; return null; };
 
@@ -364,7 +367,7 @@ async function restoreFile(p, text, how) {
   Object.defineProperty(inp, 'files', { configurable: true, get: () => [file] }); inp.dispatchEvent(new p.w.Event('change')); await sleep(150);
   if (!p.$('rReplace')) how = 'merge';
   click(p, how === 'replace' ? '#rReplace' : '#rMerge'); await sleep(150);
-  if (how === 'replace') { click(p, '.ace-sheet [data-yes]'); await sleep(150); }
+  if (how === 'replace') { click(p, '.ace-scrim:not(.mo-ghost) .ace-sheet [data-yes]'); await sleep(150); }
 }
 test('restoring an old backup works, next to new readings with recordings, and every page still opens', async () => {
   const ph = phone(); ph.storage.set(KEY, P1.storage.get(KEY));
@@ -470,7 +473,7 @@ test('live view: microphone denied stops cleanly, nothing saved, START stays STA
   const r = await open(ph, 'app/route/?m=m1', { sensor: true, deny: true });
   click(r, '[data-start-here]'); await sleep(30); await routeReading(r, sensorSig()); await sleep(100);
   const lv = r.q('[data-live]'); assert.ok(!lv || lv.hidden, 'route live view gone'); assert.match(r.text(), /Microphone access is off/);
-  assert.equal(r.q('[data-rec]').textContent, 'Record 10 seconds'); assert.ok(!r.q('[data-rec]').disabled);
+  assert.ok(recBtn(r) && !recBtn(r).disabled, 'Record 10 s is ready again');
   r.close();
 }, LONG);
 
@@ -479,7 +482,7 @@ test('live view: the sensor stops sending mid-way, the route stops at once (no s
   const r = await open(ph, 'app/route/?m=m1', { sensor: true });   // real guard timers: the silence check alone must catch it
   click(r, '[data-start-here]'); await sleep(30); await routeReading(r, sensorSig({ stopAt: 48000 * 4 }));
   await waitFor(() => /No signal: plug the sensor back in and record again/.test(r.text()), 5000, 'stalled message');
-  const lv = r.q('[data-live]'); assert.ok(!lv || lv.hidden, 'live view gone'); assert.ok(!r.q('[data-rec]').disabled, 'can record again');
+  const lv = r.q('[data-live]'); assert.ok(!lv || lv.hidden, 'live view gone'); assert.ok(recBtn(r) && !recBtn(r).disabled, 'can record again');
   assert.ok(!runItem(ph, 'm1'), 'no reading saved'); assert.ok(r.state.stopped >= 1 && r.state.closed >= 1, 'mic track stopped and audio closed');
   r.close();
 }, LONG);

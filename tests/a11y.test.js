@@ -175,7 +175,7 @@ test('sheet: switching site from the header opens a dialog and returns focus to 
   const p = await s.openHtml('app/_a11y/', page('<p>x</p>', true));
   const w = p.window, d = w.document; w.__aceHandlesSite = true;
   const chip = d.querySelector('.site-chip'); chip.focus(); chip.click();
-  const sh = d.querySelector('.ace-sheet'); assert.ok(sh, 'site sheet open');
+  const sh = d.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet'); assert.ok(sh, 'site sheet open');
   assert.equal(chip.getAttribute('aria-haspopup'), 'dialog');
   key(w, 'Escape'); assert.equal(d.activeElement, chip);
   p.assertClean('site sheet');

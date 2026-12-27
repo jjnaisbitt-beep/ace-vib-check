@@ -324,10 +324,10 @@
     }
     let gone = false;
     function handoff() {   // the trace the person was watching, as its own picture, for the result to settle
-      const r = lens.getBoundingClientRect(), hole = 13, d = r.width - 2 * hole, H = Math.round(d * .9), c = doc.createElement('canvas'); c.width = d * dpr; c.height = H * dpr; c.className = 'lm-trace'; const g = c.getContext('2d'); if (kept) {
+      const r = lens.getBoundingClientRect(), hole = 13, d = r.width - 2 * hole, H = Math.round(d * .9), c = doc.createElement('canvas'); c.width = d * dpr; c.height = H * dpr; c.className = 'lm-trace'; const g = c.getContext('2d'); try { if (kept && g) {
         const { src, si, w, k, st, fr } = kept; g.beginPath(); g.arc(c.width / 2, c.height / 2, c.width / 2, 0, TAU); g.clip(); g.beginPath(); for (let i = 0; i <= w; i += st) { const x = (i - fr) / w * c.width, y = c.height / 2 - src[(si + i) & mask] * k; i ? g.lineTo(x, y) : g.moveTo(x, y); }
         g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.lineWidth = Math.max(2.5, D / 90) * dpr; g.stroke();
-        const f = g.createLinearGradient(0, 0, c.width, 0); f.addColorStop(.03, '#0000'); f.addColorStop(.16, '#000'); f.addColorStop(.84, '#000'); f.addColorStop(.97, '#0000'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }   // soft ends, so no cut pieces travel with it
+        const f = g.createLinearGradient(0, 0, c.width, 0); f.addColorStop(.03, '#0000'); f.addColorStop(.16, '#000'); f.addColorStop(.84, '#000'); f.addColorStop(.97, '#0000'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); } } catch (e) { /* only the picture: the reading is never lost to it */ }   // soft ends, so no cut pieces travel with it
       gone = true; free(); return { from: { left: r.left + hole, top: r.top + (r.height - H) / 2, width: d, height: H }, trace: c };
     }
     function kill() { dead = true; settle(); free(); root.removeEventListener('resize', onSize); if (el.parentNode) el.remove(); X = LO = HI = SQ = V = kept = kids = null; ridges = []; if (last === api) last = null; }

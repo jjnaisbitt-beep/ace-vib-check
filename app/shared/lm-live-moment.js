@@ -1,6 +1,7 @@
 /* Ace Reliability: the live moment (window.AceLiveMoment). Tap START and START itself opens into the machine, live.
  * Takes the place of AceVibLive.create while a reading records, with the same calls. Needs vib-live.js (its FFT and signal check)
- * and lm-live-moment.css. It only shows: it never changes what is captured, never grades, and shows no level or level color.
+ * and lm-live-moment.css. It only shows: it never changes what is captured, never grades, and shows no level or level color while
+ * it records. The level only appears through reveal(), with the grade the page worked out.
  *
  *   const lv = AceLiveMoment.create(host, { mode, seconds, fsG, rpm, sr, label, onStop, onSilence,      as AceVibLive.create, plus:
  *       button      the START button that was tapped: the lens opens exactly where it is. Without it, bottom center.
@@ -9,6 +10,8 @@
  *       onWrongInput(name) once, about half a second in, when the phone's own microphone answered in sensor mode });
  *   lv.push(ch0, ch1)  lv.progress(f)  lv.setSr(sr)  lv.setInput(label)  lv.signal()  lv.destroy()      as before
  *   await lv.reading()     at the end: shows "Reading it" and resolves once that is on the glass, so heavy work can start
+ *   await lv.reveal(r)     after the page graded it: r = { level:0..5, word, value, unit }. The level colour runs round the rim and the
+ *                          word lands in the lens (about 1 s; at once with reduced motion). The grade is the page's, never worked out here.
  *   lv.handoff()           { from, trace } for AceResult.show; then lv.destroy() lets the lens go while the trace travels on
  *   lv.scale               'confirmed' | 'unconfirmed' | '' (not known yet).   lv.stats: chunk, draw and frame timings for tests
  *
@@ -33,7 +36,7 @@
   const WORDS = {
     sensor: { open: ['wait', 'Getting ready'], allow: ['wait', 'Tap Allow if your phone asks'], wait: ['wait', 'Checking the signal'], ok: ['ok', 'Signal good. Hold still.'], calm: ['ok', 'Very little movement. Is it running?'],
       quiet: ['bad', 'Too weak. Press the sensor flat.'], clip: ['bad', 'Too strong. The signal is cut off.'], none: ['bad', 'No signal. Is the sensor plugged in?'], phone: ['bad', "This is the phone's microphone, not the sensor."], read: ['wait', 'Reading it'] },
-    mic: { quiet: ['bad', 'Too quiet. Hold the phone closer.'], clip: ['bad', 'Too loud. Move the phone back a little.'], none: ['bad', 'No sound is coming in.'], ok: ['ok', 'Hearing it. Hold still.'], wait: ['wait', 'Checking the sound'] } };
+    mic: { quiet: ['bad', 'Almost no sound. Uncover the bottom of the phone.'], clip: ['bad', 'Too loud. Move the phone back a little.'], none: ['bad', 'No sound is coming in.'], ok: ['ok', 'Hearing it. Hold still.'], wait: ['wait', 'Checking the sound'] } };
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, near = (x, y) => Math.abs(x / y - 1) < .12;
   let last = null;
 
@@ -99,12 +102,15 @@
     function free() { others.splice(0).forEach(e => { e.inert = false; }); }
 
     // ---------- the samples: averaged 6 to 1 for the picture only. The recording itself is the page's. ----------
-    let sr = Number(o.sr) || 0, step = 1, fs = 0, len = 0, mask = 0, X = null, LO = null, HI = null, V = null, wpos = 0, two = false, acc = [0, 0], lo = [1, 1], hi = [-1, -1], cnt = 0;
+    let sr = Number(o.sr) || 0, step = 1, fs = 0, len = 0, mask = 0, X = null, LO = null, HI = null, SQ = null, V = null, wpos = 0, two = false, acc = [0, 0], sq = [0, 0], lo = [1, 1], hi = [-1, -1], cnt = 0;
+    // The result's rule for "cut off" and "too quiet" (AceVibLive.judge): every raw sample counts, not the averaged ones drawn.
+    // cut: samples at full scale per channel, loud: the loudest sample, both since the count started (the end of the settle), like the saved recording.
+    const SIG = L.SIG || { clipAt: .985, clipShare: .0005, quietDb: -80 }, cut = [0, 0], loud = [0, 0]; let cutN = 0, counting = false;
     let lastChunk = 0, silent = false, silenceT = 0, silenceSaid = false, watching = true, dead = false, over = false, prog = 0, raf = 0;
     const stats = { chunks: 0, worstChunk: 0, frames: 0, draw: 0, worstDraw: 0, worstGap: 0, first: 0 };
     function alloc() {
       if (!sr) sr = 48000; step = Math.max(1, Math.round(sr / 8000)); fs = sr / step; len = 16384; mask = len - 1; const f = () => [new Float32Array(len), new Float32Array(len)];
-      X = f(); LO = f(); HI = f(); V = new Float32Array(len); wpos = 0;
+      X = f(); LO = f(); HI = f(); SQ = f(); V = new Float32Array(len); wpos = 0;
     }
     function setSr(v) { if (v > 0 && v !== sr) { sr = v; X = null; } }
     function push(d, d2) {
@@ -114,11 +120,14 @@
       if (!X) { alloc(); stats.t0 = t; }
       if (d.length > 2048) coarse = true;   // the old capture (ScriptProcessor) loses sound when the page is busy, so it gets half the drawing
       if (d2 && d2 !== d) two = true; else d2 = d;
+      const ca = SIG.clipAt;
       for (let i = 0; i < d.length; i++) {
-        const a = d[i], b = d2[i]; acc[0] += a; acc[1] += b;
+        const a = d[i], b = d2[i], x = a < 0 ? -a : a, y = b < 0 ? -b : b; acc[0] += a; acc[1] += b; sq[0] += a * a; sq[1] += b * b;
+        if (x >= ca) cut[0]++; if (y >= ca) cut[1]++; if (x > loud[0]) loud[0] = x; if (y > loud[1]) loud[1] = y;
         if (a < lo[0]) lo[0] = a; if (a > hi[0]) hi[0] = a; if (b < lo[1]) lo[1] = b; if (b > hi[1]) hi[1] = b;
-        if (++cnt === step) { const p = wpos & mask; X[0][p] = acc[0] / step; X[1][p] = acc[1] / step; LO[0][p] = lo[0]; LO[1][p] = lo[1]; HI[0][p] = hi[0]; HI[1][p] = hi[1]; wpos++; acc[0] = acc[1] = cnt = 0; lo[0] = lo[1] = 9; hi[0] = hi[1] = -9; }
+        if (++cnt === step) { const p = wpos & mask; X[0][p] = acc[0] / step; X[1][p] = acc[1] / step; SQ[0][p] = sq[0] / step; SQ[1][p] = sq[1] / step; LO[0][p] = lo[0]; LO[1][p] = lo[1]; HI[0][p] = hi[0]; HI[1][p] = hi[1]; wpos++; acc[0] = acc[1] = sq[0] = sq[1] = cnt = 0; lo[0] = lo[1] = 9; hi[0] = hi[1] = -9; }
       }
+      cutN += d.length;
       stats.chunks++; const ms = root.performance.now() - t; if (ms > stats.worstChunk) stats.worstChunk = ms;
     }
     function watch() {
@@ -135,13 +144,15 @@
       const n = Math.min(wpos, Math.round(fs / 2)), a = level(0, n), b = two ? level(1, n) : a;
       if (!mic && two && a.rms > 0 && b.rms > 0) {
         const r = b.rms / a.rms, fine = near(r, RATIO) ? 1 : near(r, 1 / RATIO) ? 0 : -1;
-        if (fine >= 0) { scale = 'confirmed'; const f = fine ? b : a; use = f.pk < .98 ? fine : 1 - fine; gFs = use === fine ? FS.B : FS.A; }
+        if (fine >= 0) { scale = 'confirmed'; const f = fine ? b : a; use = f.pk < .98 && loud[fine] < .98 ? fine : 1 - fine; gFs = use === fine ? FS.B : FS.A; }   // B, unless it has been cut off anywhere so far (as pickChannel on the whole recording)
       }
       if (!scale && wpos > fs * .5) scale = 'unconfirmed';
     }
+    // the raw, full-band rms of a channel over the last n points (the drawn samples are averaged, which hides a high whine)
+    function rawRms(c, n) { let m = 0, e = 0; const x = X[c], q2 = SQ[c], a = wpos - n; for (let i = a; i < wpos; i++) { const p = i & mask; m += x[p]; e += q2[p]; } n = n || 1; m /= n; return Math.sqrt(Math.max(0, e / n - m * m)); }
     function check() {
-      const n = Math.min(wpos, Math.round(fs / 4)), s = level(use, n), c = level(1 - use, n), pk = scale === 'confirmed' && gFs === FS.A ? s.pk : two && scale !== 'confirmed' ? Math.max(s.pk, c.pk) : s.pk;
-      return L.check(pk, 20 * Math.log10(Math.max(s.rms, 1e-10)), mic ? 'mic' : 'sensor').key;
+      const n = Math.min(wpos, Math.round(fs / 4)), N = Math.max(1, cutN), share = two && !mic && scale !== 'confirmed' ? Math.max(cut[0], cut[1]) / N : cut[use] / N, db = 20 * Math.log10(Math.max(rawRms(use, n), 1e-10)), md = mic ? 'mic' : 'sensor';
+      return (L.judge ? L.judge(share, db, md) : L.check(share > SIG.clipShare ? 1 : 0, db, md)).key;
     }
     function signal() { if (dead || silent || !X || !wpos) return 'none'; try { return check(); } catch (e) { return 'none'; } }
     // A confirmed sensor that hears next to nothing is a calm or a stopped machine, not a bad plug: the page asks about that at the end.
@@ -275,6 +286,7 @@
     }
     function progress(f) {
       if (dead || over) return; prog = clamp(Number(f) || 0, 0, 1);
+      if (prog > 0 && !counting) { counting = true; cut[0] = cut[1] = cutN = 0; loud[0] = loud[1] = 0; }   // the settle is over: count as the recording does
       if (prog >= 1) { watching = false; clearTimeout(silenceT); silenceT = 0; }
       shown = prog;
       const s = prog > 0 ? Math.max(1, Math.ceil(seconds * (1 - prog))) + ' s left' : ''; if (left.textContent !== s) { left.textContent = s; if (s === '5 s left') text(say, '5 seconds left'); }
@@ -286,6 +298,30 @@
       if (dead) return Promise.resolve(); settle(); shown = 1; try { if (X) integrate(); wave(0); } catch (e) { /* only the picture */ } text(left, ''); num.innerHTML = '&nbsp;'; setState('read'); sig.classList.remove('bad'); el.classList.add('read');
       return new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; ok(); } }; root.requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 250); });
     }
+    // The grade lands on the lens (after the page has graded, unchanged): the wave settles back, the level colour runs round the rim,
+    // then the word comes up in the middle and the number under the lens. About 1 s at about 30 frames a second; with reduced motion
+    // the end state shows at once. Resolves when it is done, so the page then shows its result screen.
+    let graded = false;
+    function reveal(r) {
+      if (dead || graded) return Promise.resolve(); graded = true; settle(); r = r || {};
+      const n = clamp(Math.round(Number(r.level) || 0), 0, 5), cs = root.getComputedStyle(doc.documentElement), col = (cs.getPropertyValue('--lv' + n) || '').trim() || '#6B6D70';
+      const word = String(r.word || (n ? '' : 'NOT GRADED')), val = Number(r.value), hasVal = r.value != null && isFinite(val);
+      const tag = mk('div', 'lm-grade'); tag.innerHTML = '<b></b>'; text(tag.firstChild, word); tag.firstChild.style.fontSize = clamp(D * (word.length > 8 ? .13 : .16), 18, 64) + 'px'; q('.lm-face').appendChild(tag);
+      num.innerHTML = hasVal ? val.toFixed(3) + ' <small>' + String(r.unit || 'in/s rms').replace(/[<>&]/g, '') + '</small>' : '&nbsp;'; text(left, '');
+      el.classList.remove('read'); el.classList.add('graded'); el.style.setProperty('--lm-lv', col); sig.classList.remove('bad'); q('.lm-ico').innerHTML = ICON.ok; text(words, n ? 'Done' : 'Not graded');
+      text(say, word + (hasVal ? ', ' + val.toFixed(3) + ' ' + (r.unit || 'in/s rms') : ''));
+      const g = cT.getContext('2d'), R = cT.width / 2, ring = 13 * dpr, DUR = 620, HOLD = calm ? 350 : 420;
+      const rim = f => { g.clearRect(0, 0, 2 * R, 2 * R); if (f <= 0) return; g.strokeStyle = col; g.lineWidth = ring; g.lineCap = f < 1 ? 'round' : 'butt'; g.beginPath(); g.arc(R, R, R - ring / 2, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, f)); g.stroke(); };
+      return new Promise(ok => {
+        if (calm) { rim(1); tag.classList.add('on'); setTimeout(ok, HOLD); return; }
+        const t0 = root.performance.now(); let lastF = 0, wordOn = false;
+        const step = now => { if (dead) return ok(); const t = now - t0;
+          if (now - lastF >= 28 || t >= DUR) { lastF = now; const f = clamp((t - 120) / (DUR - 120), 0, 1); rim(1 - Math.pow(1 - f, 3)); }   // ease out
+          if (!wordOn && t > DUR * .55) { wordOn = true; tag.classList.add('on'); }
+          if (t < DUR) root.requestAnimationFrame(step); else { rim(1); setTimeout(ok, HOLD); } };
+        root.requestAnimationFrame(step); setTimeout(() => { rim(1); tag.classList.add('on'); }, DUR + 200);   // a stalled frame loop still lands
+      });
+    }
     let gone = false;
     function handoff() {   // the trace the person was watching, as its own picture, for the result to settle
       const r = lens.getBoundingClientRect(), hole = 13, d = r.width - 2 * hole, H = Math.round(d * .9), c = doc.createElement('canvas'); c.width = d * dpr; c.height = H * dpr; c.className = 'lm-trace'; const g = c.getContext('2d'); if (kept) {
@@ -294,7 +330,7 @@
         const f = g.createLinearGradient(0, 0, c.width, 0); f.addColorStop(.03, '#0000'); f.addColorStop(.16, '#000'); f.addColorStop(.84, '#000'); f.addColorStop(.97, '#0000'); g.globalCompositeOperation = 'destination-in'; g.fillStyle = f; g.fillRect(0, 0, c.width, c.height); }   // soft ends, so no cut pieces travel with it
       gone = true; free(); return { from: { left: r.left + hole, top: r.top + (r.height - H) / 2, width: d, height: H }, trace: c };
     }
-    function kill() { dead = true; settle(); free(); root.removeEventListener('resize', onSize); if (el.parentNode) el.remove(); X = LO = HI = V = kept = kids = null; ridges = []; if (last === api) last = null; }
+    function kill() { dead = true; settle(); free(); root.removeEventListener('resize', onSize); if (el.parentNode) el.remove(); X = LO = HI = SQ = V = kept = kids = null; ridges = []; if (last === api) last = null; }
     function destroy() {
       if (dead) return; const back = !gone; dead = true; settle(); free(); el.setAttribute('aria-hidden', 'true');
       if (back) { gW.clearRect(0, 0, cW.width, cW.height); el.classList.remove('on', 'read'); el.classList.add('off'); } else { gW.clearRect(0, 0, cW.width, cW.height); el.classList.add('done'); }
@@ -302,7 +338,7 @@
     }
     const onSize = () => { if (!dead) { const b = o.button && o.button.getBoundingClientRect(); if (b && b.width) box = null; else if (box) box = { x: (root.innerWidth - box.d) / 2, y: 1e5, d: box.d }; layout(); } };
 
-    const api = { el, push, progress, setSr, setInput, signal, reading, handoff, destroy, kill, stats, draw: () => {}, get scale() { return scale; }, get mode() { return mic ? 'mic' : 'sensor'; } };
+    const api = { el, push, progress, setSr, setInput, signal, reading, reveal, handoff, destroy, kill, stats, draw: () => {}, get scale() { return scale; }, get mode() { return mic ? 'mic' : 'sensor'; } };
     last = api; dress(); doc.body.appendChild(el); layout(); setState('open'); shut();
     if (stop) stop.onclick = () => { if (!dead && !over) o.onStop(); };
     root.addEventListener('resize', onSize); try { el.focus({ preventScroll: true }); } catch (e) { /* a help, not a need */ }

@@ -425,7 +425,7 @@ test('page: 2-pole motor with a real 2x (misalignment) is still called 2x when i
 test('page: FIX SOON and CALL ACE lead with the safety line; GOOD and OKAY do not', async () => {
   const p = await page(); await addMachine(p, 'Sample motor safety', 1776);
   const bad = await check(p, both({ sec: 10.5, parts: [{ f: 29.6, v: 0.15 }], noiseG: 0.003 }));
-  assert.equal(bad.word, 'FIX SOON'); assert.match(bad.why, /^Don't open guards or touch a running machine\. Ace will review this\. /);
+  assert.equal(bad.word, 'FIX SOON'); assert.match(bad.why, /^Don't open guards or touch a running machine\. /);
   const ok = await check(p, both({ sec: 10.5, parts: [{ f: 29.6, v: 0.02 }], noiseG: 0.003 }));
   assert.equal(ok.word, 'GOOD'); assert.doesNotMatch(ok.why, /guards/);
 }, T);

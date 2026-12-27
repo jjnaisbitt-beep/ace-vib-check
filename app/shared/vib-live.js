@@ -32,7 +32,9 @@
  * requestAnimationFrame (or when it stalls, e.g. a hidden tab) it falls back to drawing from push() at most 4 times a second.
  *
  *   AceVibLive.sampleSignal({ rpm, sr, seconds }) -> { sr, chs:[chA, chB] }   a made-up two-channel Digiducer-like signal
- *   AceVibLive.check(peak, rmsDb, mode) -> { key:'ok'|'clip'|'quiet', text }   the signal check words
+ *   AceVibLive.check(peak, rmsDb, mode) -> { key:'ok'|'clip'|'quiet', text }   the signal check words (one peak)
+ *   AceVibLive.judge(clipShare, rmsDb, mode) -> the same, on the share of samples cut off: the rule the result uses too
+ *   AceVibLive.SIG { clipAt, clipShare, quietDb }   the numbers of that rule
  *   AceVibLive.viewTop(rpm, sr) -> Hz   the sensor spectrum's range (same rule as AceVibCharts.viewTop)
  *   AceVibLive.isPhoneMic(label) -> true when a track label names an input that isn't the sensor
  *   AceVibLive.meterPos(value, cuts) -> 0..1   where a level sits on the five equal zones of the scale
@@ -94,13 +96,13 @@
     '.acevl-val{font:800 2.6rem/1.05 var(--ff);letter-spacing:-.01em;font-variant-numeric:tabular-nums}' +
     '.acevl-unit{font:600 .85rem/1.2 var(--ff);color:var(--dim);white-space:nowrap}'+
     '@container (max-width:330px){.acevl-rng{display:none}}@container (max-width:300px){.acevl-val{font-size:2.25rem}.acevl-top{font-size:.85rem}}@container (max-width:250px){.acevl-sig::before{display:none}}' +
-    '.acevl-meter{grid-area:meter;position:relative;height:30px;margin:6px 0 0}' +
+    '.acevl-meter{grid-area:meter;position:relative;height:30px;margin:6px 0 0;overflow:hidden;overflow:clip}' +
     '.acevl-zones{position:absolute;left:0;right:0;top:9px;height:12px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}' +
     '.acevl-zones i{border-radius:3px;background:var(--trk);transition:background-color .35s ease,opacity .4s ease}' +
     '.acevl-meter.one .acevl-zones{grid-template-columns:1fr}' +
     '.acevl-fill{position:absolute;left:0;top:9px;height:12px;width:100%;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.55));transform-origin:0 50%;transform:scaleX(0);transition:transform .2s linear,opacity .3s ease}' +
     '.acevl.lt .acevl-fill{background:linear-gradient(90deg,rgba(23,24,26,.08),rgba(23,24,26,.45))}' +
-    '.acevl-ndl{position:absolute;left:0;top:0;bottom:0;width:100%;transform:translateX(0);transition:transform .15s linear;pointer-events:none}' +
+    '.acevl-ndl{position:absolute;left:2px;top:0;bottom:0;width:calc(100% - 4px);transform:translateX(0);transition:transform .15s linear;pointer-events:none}' +
     '.acevl-ndl::after{content:"";position:absolute;left:-2px;top:3px;bottom:3px;width:4px;border-radius:2px;background:var(--tx);box-shadow:0 0 0 2px var(--bg)}' +
     '.acevl-mcap{grid-area:mcap;display:flex;justify-content:space-between;font:500 .75rem/1.2 var(--ff);color:var(--dim);margin:0;pointer-events:none}' +
     '.acevl-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 0 4px;font:700 .85rem/1.2 var(--ff);color:var(--dim);white-space:nowrap}' +
@@ -144,12 +146,22 @@
       }
     }
   }
-  function check(peak, rmsDb, mode) {
-    const mic = mode === 'mic';
-    if (peak >= 0.985) return { key: 'clip', text: mic ? 'Too loud: the sound is being cut off' : 'Too strong: the signal is being cut off' };
-    if (rmsDb < -80) return { key: 'quiet', text: mic ? 'Very quiet: check nothing covers the mic' : 'Very weak: check the sensor is plugged in and on the machine' };
+  // The one rule for "cut off" and "too quiet", shared by the live views (here and lm-live-moment.js) and the result
+  // (vibration/index.html signalQuality): a sample at or past clipAt of full scale is cut off; a recording with more than
+  // clipShare of its samples cut off is too loud (mic) or too strong (sensor) to grade; a raw, full-band rms under quietDb is too quiet.
+  // The live views count every raw sample of the channel in use since the count started, so what they say at the end is
+  // what the result says.
+  const SIG = Object.freeze({ clipAt: 0.985, clipShare: 0.0005, quietDb: -80 });
+  const WORD = { clip: ['Too loud: the sound is being cut off', 'Too strong: the signal is being cut off'],
+    quiet: ['Very quiet: check nothing covers the mic', 'Very weak: check the sensor is plugged in and on the machine'] };
+  function judge(clipShare, rmsDb, mode) {
+    const mic = mode === 'mic' ? 0 : 1;
+    if (clipShare > SIG.clipShare) return { key: 'clip', text: WORD.clip[mic] };
+    if (rmsDb < SIG.quietDb) return { key: 'quiet', text: WORD.quiet[mic] };
     return { key: 'ok', text: 'Signal good' };
   }
+  // older call: one peak instead of a share (a peak at full scale counts as cut off)
+  function check(peak, rmsDb, mode) { return judge(peak >= SIG.clipAt ? 1 : 0, rmsDb, mode); }
   const niceStep = (max, n) => { const raw = max / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; };
   const fmt = v => { const a = Math.abs(v); return a >= 10 ? v.toFixed(0) : a >= 1 ? v.toFixed(1) : a >= 0.1 ? v.toFixed(2) : a >= 0.01 ? v.toFixed(3) : v.toPrecision(2); };
   const fmtDb = v => (v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(1);
@@ -221,6 +233,8 @@
     let nextEnd = 0, specMax = 0, dispTop = 0, specReady = false, found = false;
     // level: running sum of segment powers (sensor: velocity^2 10-1000 Hz; mic: mean square) from countFrom on
     let pre = false, countFrom = 0, sumP = 0, nSeg = 0, nowP = 0, lastLevel = -1, lastNow = -1;
+    // cut-off samples per raw channel and the loudest sample, counted like the saved recording (from the end of the settle)
+    let cut0 = 0, cut1 = 0, cutN = 0, top0 = 0, top1 = 0;
     function alloc() {
       N = sr > 32000 ? 16384 : sr > 12000 ? 8192 : 4096; HOP = N >> 1;
       len = 1; while (len < Math.max(4 * N, Math.ceil(sr * 2.5))) len <<= 1; m = len - 1;
@@ -231,7 +245,7 @@
       avg = new Float64Array(kTop + 1); disp = new Float64Array(kTop + 1); hold = new Float64Array(kTop + 1);
       nextEnd = Math.max(N, total); specReady = false;
     }
-    function setSr(v) { if (v > 0 && v !== sr) { sr = v; ring0 = null; lastRing = null; total = 0; countFrom = 0; sumP = 0; nSeg = 0; nowP = 0; fTopSensor = viewTop(o.rpm, sr); specHead(); } }
+    function setSr(v) { if (v > 0 && v !== sr) { sr = v; ring0 = null; lastRing = null; total = 0; countFrom = 0; sumP = 0; nSeg = 0; nowP = 0; cut0 = cut1 = cutN = 0; top0 = top1 = 0; fTopSensor = viewTop(o.rpm, sr); specHead(); } }
 
     // ---------- silence watch: armed by the first chunk, one timer at a time, ended at progress 1 or destroy ----------
     let lastChunk = 0, silent = false, silenceT = null, watching = true, silenceSaid = false;
@@ -254,10 +268,11 @@
       if (!sr) sr = 48000;
       if (!ring0) alloc();
       if (d2 && d2 !== d) two = true;
-      let p = total & m;
-      if (d2) for (let i = 0; i < d.length; i++, p = (p + 1) & m) { ring0[p] = d[i]; ring1[p] = d2[i]; }
-      else for (let i = 0; i < d.length; i++, p = (p + 1) & m) { ring0[p] = d[i]; ring1[p] = d[i]; }
-      total += d.length;
+      let p = total & m; const ca = SIG.clipAt;
+      if (d2) for (let i = 0; i < d.length; i++, p = (p + 1) & m) { const a = d[i], b = d2[i]; ring0[p] = a; ring1[p] = b; const x = a < 0 ? -a : a, y = b < 0 ? -b : b; if (x >= ca) cut0++; if (y >= ca) cut1++; if (x > top0) top0 = x; if (y > top1) top1 = y; }
+      else for (let i = 0; i < d.length; i++, p = (p + 1) & m) { const a = d[i]; ring0[p] = a; ring1[p] = a; const x = a < 0 ? -a : a; if (x >= ca) cut0++; if (x > top0) top0 = x; }
+      if (!d2) { cut1 = cut0; top1 = top0; }
+      total += d.length; cutN += d.length;
       if (el.classList.contains('idle') && total >= N) el.classList.remove('idle');
       // Backlog guard: never let unprocessed samples be overwritten (e.g. the tab was hidden and frames stopped).
       if (total - nextEnd > len - 2 * N) hops(64);
@@ -268,7 +283,7 @@
       if (dead || done) return;
       f = Math.max(0, Math.min(1, Number(f) || 0));
       if (f <= 0) { if (!pre) { pre = true; sumP = 0; nSeg = 0; } }
-      else if (pre) { pre = false; countFrom = total; sumP = 0; nSeg = 0; }
+      else if (pre) { pre = false; countFrom = total; sumP = 0; nSeg = 0; cut0 = cut1 = cutN = 0; top0 = top1 = 0; }
       if (f >= 1) { watching = false; clearTimeout(silenceT); silenceT = null; }
       barI.style.transform = 'scaleX(' + f.toFixed(3) + ')'; barEl.setAttribute('aria-valuenow', String(Math.round(f * 100)));
       const was = leftEl.textContent;
@@ -295,7 +310,7 @@
       let rA, rB, sa, sb;
       if (near(r, RATIO)) { rA = ring0; rB = ring1; sa = SA; sb = SB; } else if (near(r, 1 / RATIO)) { rA = ring1; rB = ring0; sa = SB; sb = SA; } else return P;
       found = true;
-      if (sb.pk < 0.98) { P.ring = rB; P.fsG = FS.B; } else { P.ring = rA; P.fsG = FS.A; P.peak = sa.pk; }
+      if (sb.pk < 0.98 && (rB === ring1 ? top1 : top0) < 0.98) { P.ring = rB; P.fsG = FS.B; } else { P.ring = rA; P.fsG = FS.A; P.peak = sa.pk; }
       return P;
     }
 
@@ -494,10 +509,10 @@
         if (parts.length === 2) { sigEl.textContent = ''; const box = doc.createElement('span'); parts.forEach((x, i) => { const sp2 = doc.createElement('span'); sp2.className = 'l' + (i + 1); if (i) { const sep = doc.createElement('span'); sep.className = 'acevl-vh'; sep.textContent = ' · '; sp2.appendChild(sep); } sp2.appendChild(doc.createTextNode(x.charAt(0).toUpperCase() + x.slice(1))); box.appendChild(sp2); }); sigEl.appendChild(box); }
         else sigEl.textContent = t; }
     }
-    // signal check on the last half second of the channel in use
+    // signal check, the result's rule (judge): the share of cut-off samples so far on the channel in use, and the raw level of its last half second
     function sigCheck() {
       const sn = Math.min(total, Math.round(sr / 2), len >> 1), ring = lastRing || ring0, s = stats(ring, total, sn, ST);
-      return check(s.pk, 20 * Math.log10(Math.max(s.rms, 1e-10)), mode);
+      return judge((ring === ring1 ? cut1 : cut0) / Math.max(1, cutN), 20 * Math.log10(Math.max(s.rms, 1e-10)), mode);
     }
     function signal() {
       if (dead || silent || !ring0 || !total) return 'none';
@@ -608,5 +623,5 @@
     return { sr, chs: [a, b], rpm };
   }
 
-  root.AceVibLive = { create, check, viewTop, isPhoneMic, sampleSignal, fft, meterPos };
+  root.AceVibLive = { create, check, judge, SIG, viewTop, isPhoneMic, sampleSignal, fft, meterPos };
 })(typeof self !== 'undefined' ? self : this);

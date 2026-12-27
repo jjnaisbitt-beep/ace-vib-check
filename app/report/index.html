@@ -874,10 +874,13 @@
     const rows = list.map(m => ({ m, c: costOf(m) })).filter(x => x.c).sort((a, b) => b.c.annual - a.c.annual);
     if (!rows.length) return '';
     const total = rows.reduce((a, x) => a + x.c.annual, 0), anyExtra = rows.some(x => x.c.extra > 0);
+    // A motor with a horsepower but no saved cost is counted on the Cost tab (with assumed hours) and not here: say so, so the two totals never differ silently.
+    const left = list.filter(m => !costOf(m) && Number(m.hp) > 0);
+    const leftSay = left.length ? `<p class="rp-foot-note" id="costLeft">Not counted here: ${esc(left.map(mName).join(', '))} (no running cost saved yet). Open ${left.length === 1 ? 'it' : 'each'} on the Cost tab and save to add ${left.length === 1 ? 'it' : 'them'}.</p>` : '';
     return sec('Running cost', `<p>Estimated yearly electricity cost for ${plural(rows.length, 'machine')} with run data: <b>${money(total)}</b> a year.</p>
       <div class="rp-wrap"><table class="rp-table rp-scroll" id="costTable"><thead><tr><th>Machine</th><th class="num">HP</th><th class="num">Hours a week</th><th class="num">kWh a year</th><th class="num">Cost a year</th>${anyExtra ? '<th class="num">Premium motor savings</th>' : ''}</tr></thead><tbody>
       ${rows.map(({ m, c }) => `<tr><td>${esc(mName(m))}</td><td class="num">${c.hp ? esc(c.hp) : ''}</td><td class="num">${c.hpd ? Math.round(c.hpd * c.dpw) : ''}</td><td class="num">${c.kwh ? Math.round(c.kwh).toLocaleString('en-US') : ''}</td><td class="num">${money(c.annual)}</td>${anyExtra ? `<td class="num">${c.extra > 0 ? money(c.extra) : ''}</td>` : ''}</tr>`).join('')}
-      </tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${money(total)}</td>${anyExtra ? '<td></td>' : ''}</tr></tfoot></table></div>
+      </tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="num">${money(total)}</td>${anyExtra ? '<td></td>' : ''}</tr></tfoot></table></div>${leftSay}
       <p class="rp-foot-note">Estimates use nameplate horsepower, run hours, load, efficiency and the power rate entered for each motor. Your power bill rate gives the closest figure.</p>`, 'rp-cost');
   }
   function message(title, text) {

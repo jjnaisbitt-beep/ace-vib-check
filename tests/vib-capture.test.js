@@ -501,7 +501,7 @@ test('WATCH IT and up: the safety line, then "What Ace will check" with nothing 
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x.map(v => v * 6), x2: s.x2.map(v => v * 6) });
   assert.ok(Number(p.$('rBox').className.match(/L(\d)/)[1]) >= 3, p.$('rWord').textContent);
   const why = p.$('rWhy').textContent;
-  assert.match(why, /^Don't open guards or touch a running machine\. Ace will review this\. /);
+  assert.match(why, /^Don't open guards or touch a running machine\. /);
   assert.doesNotMatch(why, /Recommendation|tighten|clean |have it|listen at/i, why);
   assert.ok(!/Recommendation/.test(p.w.document.documentElement.outerHTML), 'no Recommendation lines left on the page');
 });

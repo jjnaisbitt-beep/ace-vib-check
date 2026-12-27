@@ -54,14 +54,15 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 .spotchips .chip .tick{width:16px;height:16px;color:var(--lv1-ink)}
 .inrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:var(--s4) 0 0;flex-wrap:wrap}
 .micline{display:flex;gap:10px;align-items:flex-start;margin:var(--s3) 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:var(--t-sm);color:var(--ink-2)}
-.micline .i{width:18px;height:18px;flex:none;margin-top:1px;color:var(--muted)}
+.micline .i{width:18px;height:18px;flex:none;margin-top:1px;color:var(--muted)}.micline.fold{display:none}
 .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--s5) 0 var(--s2);min-height:calc(var(--go-size) + 64px)}
 .stage>*{max-width:100%}
 .gowrap{position:relative;width:var(--go-size);aspect-ratio:1;flex:none}
 .gowrap::before{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid color-mix(in srgb,var(--ace-red) 38%,transparent);animation:breathe 2.6s var(--ease-in-out) infinite;pointer-events:none}
 .gowrap .go{position:absolute;inset:0;width:auto;height:auto;margin:0;border:0;border-radius:50%;color:#fff;cursor:pointer;display:grid;place-items:center;align-content:center;gap:4px;
+  background:#CF4552;background:radial-gradient(120% 120% at 30% 20%,#CF4552 0%,var(--ace-red) 45%,var(--ace-red-dark) 100%);   /* solid, then plain gradient: phones without color-mix() still get a red START (B4) */
   background:radial-gradient(120% 120% at 30% 20%,color-mix(in srgb,#fff 14%,var(--ace-red)) 0%,var(--ace-red) 45%,var(--ace-red-dark) 100%);
-  box-shadow:0 14px 34px color-mix(in srgb,var(--ace-red) 40%,transparent),inset 0 -6px 14px rgb(0 0 0/.18);font:900 2.25rem/1 var(--font);letter-spacing:.04em;
+  box-shadow:0 14px 34px rgba(191,30,46,.4),inset 0 -6px 14px rgba(0,0,0,.18);box-shadow:0 14px 34px color-mix(in srgb,var(--ace-red) 40%,transparent),inset 0 -6px 14px rgb(0 0 0/.18);font:900 2.25rem/1 var(--font);letter-spacing:.04em;
   transition:transform var(--dur-tap) var(--ease-out);-webkit-tap-highlight-color:transparent}
 .gowrap .go[data-sub]::after{content:attr(data-sub);font:700 var(--t-xs)/1 var(--font);letter-spacing:.1em;opacity:.88}
 .gowrap .go:active{transform:scale(.96)}
@@ -203,7 +204,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     <div id="live" hidden></div>
     <div class="stage" id="stage">
       <div id="noMic" hidden></div>
-      <div class="gowrap"><button class="go ring" data-mo="off" id="goBtn" data-sub="10 SECONDS">START</button></div>
+      <div class="gowrap"><button class="go ring" data-mo="off" id="goBtn" data-sub="10 SECONDS" data-toast-clear>START</button></div>
       <p class="gonote" id="goNote"></p>
       <button class="link" id="sampleBtn" type="button" hidden>Try a sample reading</button>
       <button class="link" id="pickLink" type="button" hidden>Or open a saved recording</button>
@@ -1447,14 +1448,22 @@ function askRunning(overall){ return new Promise(res => {
     q.querySelector('[data-yes]').onclick = () => { AceUI.close(); fin('yes'); };
     q.querySelector('[data-no]').onclick = () => { AceUI.close(); fin('stopped'); }; };
   const obs = new MutationObserver(() => { if(!document.body.contains(sh)){ obs.disconnect(); fin('stopped'); } }); obs.observe(document.body, { childList:true }); }); }
-const CLIPPED = 0.0005;   // this share of samples at full scale means the signal was cut off
-function signalQuality(x){ let pk = 0, clip = 0, s2 = 0; for(let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if(a > pk) pk = a; if(a >= 0.985) clip++; s2 += x[i] * x[i]; }
+// The cut-off and too-quiet rule, the same numbers the live view goes by (AceVibLive.SIG), so the live screen and the result never disagree.
+const SIG = (window.AceVibLive && AceVibLive.SIG) || { clipAt:0.985, clipShare:0.0005, quietDb:-80 };
+const CLIPPED = SIG.clipShare;   // this share of samples at full scale means the signal was cut off
+function signalQuality(x){ let pk = 0, clip = 0, s2 = 0; for(let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if(a > pk) pk = a; if(a >= SIG.clipAt) clip++; s2 += x[i] * x[i]; }
   return { peak:pk, clip:clip / Math.max(1, x.length), rmsDb:Math.round(10 * Math.log10(Math.max(s2 / Math.max(1, x.length), 1e-20))) }; }
+const tooLoud = q => q.clip > SIG.clipShare, tooQuiet = q => q.rmsDb < SIG.quietDb;
 // The phone's own microphone named by the track label (an empty label says nothing).
 const phoneMic = label => !!label && !/digiducer|usb|333|sensor|accel/i.test(String(label));
 function finish(w, micLabel, file, rv, rec, running){
   // rv: the reading's own details when Ace opens one that was sent. Checks before a new sensor reading is graded or saved:
-  let ungraded = rv && (rv.ungraded === 'mic' || rv.ungraded === 'mismatch') ? rv.ungraded : '';   // 'mic' | 'mismatch': kept with its recording, not graded
+  let ungraded = rv && (rv.ungraded === 'mic' || rv.ungraded === 'mismatch' || rv.ungraded === 'clip') ? rv.ungraded : '';   // 'mic' | 'mismatch' | 'clip': kept with its recording, not graded
+  // Phone mic, checked in this order (level, then cut off): a mic that heard next to nothing (covered, or a dead input) is never graded
+  // or saved; a recording cut off at the top (too loud) is kept with its recording, not graded.
+  if(D.mode === 'mic' && !rv){ const q0 = signalQuality(w.x);
+    if(tooQuiet(q0)){ stopMsg('mic-no-sound'); return; }
+    if(tooLoud(q0)) ungraded = 'clip'; }
   if(D.mode !== 'mic' && !rv){ let pk = null, r0 = null;
     try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || D.fsG }); }catch(e){ r0 = null; }
     // No signal at all (sensor unplugged, a dead input sends silence): never graded, nothing saved.
@@ -1472,8 +1481,6 @@ function finish(w, micLabel, file, rv, rec, running){
         else if(ans === 'yes') finish(w, micLabel, file, rv, rec, true);
         else stopMsg(ans === 'off' ? 'signal-weak' : 'machine-off', ans === 'off' ? 'Nothing was saved.' : ''); });
       return; } }
-  // The phone mic heard nothing: no grade, and silence never becomes this spot's normal.
-  if(D.mode === 'mic' && !rv && signalQuality(w.x).rmsDb < -80){ stopMsg('mic-no-sound'); return; }
   let r, sp; const baseUsed = spot.base;
   const sample = !!(rv && rv.sample);   // a made-up reading: shown like any other, saved nowhere
   try{ if(D.mode !== 'mic' && (!rv || sample)){ const pk = AceVib.pickChannel(w.chs || [w.x]); w = { ...w, pick:pk }; if(pk.scale){ w.x = pk.x; w.fsG = pk.fsG; w.scale = pk.scale; } else if(pk.x !== w.x) w.x = pk.x; }
@@ -1482,6 +1489,7 @@ function finish(w, micLabel, file, rv, rec, running){
     r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG }), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
     if(r.mode === 'sensor'){ r.status = sensorLevel(r, cur); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; }
     if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; }
+    if(ungraded === 'clip'){ r.status = 0; r.ungraded = 'clip'; }   // phone mic cut off at the top: its loudness and its "knocks" are made by the cutting (C1)
     if(r.incomplete && !r.ungraded){ r.status = 0; r.ungraded = 'incomplete'; }   // the sound dropped out: not graded, not diagnosed
     // Cut off at the top, so the true level is higher than it reads: WATCH IT and up still stand, GOOD and OKAY can't be said.
     if(!r.ungraded && r.status <= 2 && signalQuality(w.x).clip > CLIPPED){ r.status = 0; r.ungraded = 'clip'; } }

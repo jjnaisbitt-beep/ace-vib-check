@@ -65,7 +65,7 @@ small, .small { font-size: .85rem; } .muted { color: var(--muted); }
   .ace-header { background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px); }
   .ace-nav { background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px); }
 }
-.ace-header .logo { display: flex; align-items: center; height: 40px; flex: none; }
+.ace-header .logo { display: flex; align-items: center; justify-content: center; height: 44px; min-width: 44px; margin: 0 -4px; flex: none; }   /* a 44 px tap target; the picture stays where it was */
 .ace-header .logo img { height: 36px; width: 36px; border-radius: 9px; }
 /* The title never truncates: it keeps its width and the site chip gives way (its name ellipsizes, then it becomes a pin). */
 .ace-header .title { margin: 0 auto 0 0; line-height: 1.2; font-weight: 800; font-size: var(--t-lg); letter-spacing: -.015em; white-space: nowrap; flex: 0 0 auto; min-width: 0; }
@@ -89,6 +89,7 @@ small, .small { font-size: .85rem; } .muted { color: var(--muted); }
   .site-chip:has(.tag:not([hidden])) > svg { grid-row: 1 / span 2; } .site-chip:has(.tag:not([hidden])) > span:not(.sr-only) { grid-column: 2; line-height: 1.15; } .site-chip .chev { grid-column: 3; }
   .site-chip .tag { grid-column: 2; grid-row: 2; justify-self: start; padding: 2px 5px; }
 }
+.site-chip.snug { gap: 4px; padding: 0 9px; }   /* a narrow phone: a little less padding before the name is cut (shell.js fitChip) */
 .site-chip.icon-only { padding: 0; width: var(--tap); justify-content: center; }
 .site-chip.icon-only span:not(.sr-only), .site-chip.icon-only .chev, .site-chip.icon-only .tag { display: none; }
 .ace-nav { position: fixed; inset: auto 0 0 0; z-index: 50; height: calc(var(--nav-h) + env(safe-area-inset-bottom));
@@ -195,6 +196,7 @@ html.ace-lock, html.ace-lock body { overflow: hidden; }
 .ace-toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 100; background: var(--ink); color: var(--surface);
   padding: 12px 18px; border-radius: 12px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 90vw; width: max-content; text-align: center; pointer-events: none; }
 @media (min-width: 900px) { .ace-toast { bottom: calc(24px + env(safe-area-inset-bottom)); } }
+.ace-toast.top { top: calc(var(--header-h) + env(safe-area-inset-top) + 12px); bottom: auto; }   /* moved up by shell.js so it never covers START */
 .chart { background: var(--chart-bg); border-radius: var(--radius-sm); }
 
 /* ---------- showcase shared parts (Dec 26): use these on every tool so the app reads as one ---------- */

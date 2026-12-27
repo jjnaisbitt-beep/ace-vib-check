@@ -76,14 +76,21 @@
     const h = document.querySelector('.ace-header'), t = h && h.querySelector('.title'), chip = h && h.querySelector('.site-chip'), c = chip && chip.querySelector('span');
     if (!h) return;
     if (t) t.classList.remove('tight', 'short');
+    if (chip) chip.classList.remove('snug', 'icon-only');
     // under about 4 letters showing (the text is cut and very narrow): pin only
+    const cut = () => { if (!c || !c.clientWidth) return false; if (c.scrollWidth > c.clientWidth + 1) return true;   // scrollWidth rounds: measure the text itself
+      try { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect().width > c.getBoundingClientRect().width + .5; } catch (e) { return false; } };
     const pin = () => { if (!c) return; chip.classList.remove('icon-only'); const em = parseFloat(getComputedStyle(c).fontSize) || 14;
       if (c.clientWidth && c.clientWidth < Math.max(44, 3.2 * em) && c.scrollWidth > c.clientWidth) chip.classList.add('icon-only'); };
-    pin();
-    if (!t || !h.clientWidth) return;
+    if (!t || !h.clientWidth) { pin(); return; }
     const over = () => h.scrollWidth > h.clientWidth + 1 || (chip && chip.getBoundingClientRect().right > h.getBoundingClientRect().right + 1);
-    if (over()) { t.classList.add('tight'); pin(); }
-    if (over() && t.querySelector('.t-short').textContent !== t.querySelector('.t-full').textContent) { t.classList.add('short'); pin(); }
+    // The site's name is cut ("Valley F..."): first a little less padding in the chip, then the title one size down, then its short
+    // form where the page gives one (data-short, e.g. "Vibration"), so both read in full on a 360 phone.
+    const hasShort = me.hasAttribute('data-short') && t.querySelector('.t-short').textContent !== t.querySelector('.t-full').textContent;
+    if (cut()) chip.classList.add('snug');
+    if (over() || cut()) t.classList.add('tight');
+    if ((over() || (hasShort && cut())) && t.querySelector('.t-short').textContent !== t.querySelector('.t-full').textContent) t.classList.add('short');
+    pin();
   }
 
   function siteSheet() {
@@ -145,6 +152,14 @@
     if (e.shiftKey && (a === first || !sh.contains(a))) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && (a === last || !sh.contains(a))) { e.preventDefault(); first.focus(); }
   }
+  // A toast never covers a main button marked data-toast-clear (START): it moves up under the header when it would.
+  function keepClear(t) {
+    const keep = [...document.querySelectorAll('[data-toast-clear]')].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+    if (!keep.length || !t.getBoundingClientRect) return;
+    const hit = () => { const a = t.getBoundingClientRect(); return keep.reduce((n, r) => n + Math.max(0, Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top)) * Math.max(0, Math.min(a.right, r.right) - Math.max(a.left, r.left)), 0); };
+    t.classList.remove('top'); const low = hit(); if (!low) return;
+    t.classList.add('top'); if (hit() > low) t.classList.remove('top');
+  }
   const AceUI = {
     APP, ROOT, esc, backSync,
     // The sample plant's Send and Call buttons say what they do on a real reading. Nothing made up is ever sent.
@@ -193,7 +208,7 @@
     toast(msg, ms) {
       const host = liveRegion() || document.documentElement, t = document.createElement('div');
       if (toastNow) { clearTimeout(toastNow.timer); toastNow.el.remove(); }
-      t.className = 'ace-toast'; t.textContent = msg; host.append(t);
+      t.className = 'ace-toast'; t.textContent = msg; host.append(t); keepClear(t); [60, 400].forEach(ms => setTimeout(() => { if (t.isConnected) keepClear(t); }, ms));   // again once the page has settled
       const me2 = { el: t, timer: setTimeout(() => { t.remove(); if (toastNow === me2) toastNow = null; }, ms || Math.max(2600, Math.min(8000, String(msg).length * 70))) };
       toastNow = me2;
       return t;

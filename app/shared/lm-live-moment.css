@@ -37,6 +37,14 @@
 .lm-face .lm-turn { opacity: 0; }
 .lm.read .lm-turn { opacity: 1; animation: lm-turn 900ms linear infinite; will-change: transform; }
 @keyframes lm-turn { to { transform: rotate(1turn); } }
+/* the grade lands (reveal): the wave settles back, the rim takes the level colour (drawn on .lm-turn), the word comes up */
+.lm.graded .lm-turn { opacity: 1; animation: none; transform: none; }
+.lm.graded .lm-face canvas:first-child { opacity: .22; transform: scale(.94); transition: opacity 280ms var(--ease-out, ease-out), transform 420ms var(--ease-out, ease-out); }
+.lm-grade { position: absolute; inset: 13px; display: grid; place-items: center; text-align: center; border-radius: 50%; pointer-events: none; opacity: 0; transform: scale(.86); transition: opacity 200ms linear, transform 320ms cubic-bezier(.2,1.3,.4,1); }
+.lm-grade b { display: block; max-width: 84%; color: #fff; font: 900 1.6rem/1.02 var(--font); letter-spacing: .02em; overflow-wrap: anywhere; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.lm-grade.on { opacity: 1; transform: none; }
+.lm.graded .lm-row { opacity: 1; } .lm.on.graded .lm-stop { opacity: 0; pointer-events: none; transition: none; }
+.lm.graded .lm-cap > * { box-shadow: none !important; box-shadow: 0 14px 34px color-mix(in srgb, var(--lm-lv) 45%, transparent) !important; transition: box-shadow 400ms ease-out; }
 
 .lm-stop { position: absolute; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; padding: 6px 16px; border: 0; border-radius: 16px; background: var(--ink); color: var(--bg);
   font: 800 1.2rem/1.2 var(--font); cursor: pointer; opacity: 0; transition: opacity 180ms linear, transform var(--m-fast, 120ms); }

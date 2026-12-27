@@ -489,8 +489,10 @@ test('sample plant: spots, levels and history show, and a new check adds to them
   const r = await check(Q, sensorSignal());
   assert.match(Q.$('rInfo').textContent, /\d+ readings since/);
   const m = store(Q).sites[0].machines.find(x => x.id === 'demo-m02');
-  assert.equal(m.spots[0].hist.length, h0 + 1); assert.equal(m.log.filter(e => e.tool === 'vib').length, l0 + 1);
-  assert.ok(r.word && m.spots[0].last.val === parseFloat(r.num));
+  // Build 2 on purpose: on the sample plant with no sensor plugged in, START plays that machine's own made-up reading (AceSampleSignal),
+  // shown like any other, marked SAMPLE and saved nowhere, so the history it is compared with stays as it was.
+  assert.match(Q.$('rWhere').textContent, /^SAMPLE · /); assert.ok(r.word, 'a full answer');
+  assert.equal(m.spots[0].hist.length, h0, 'nothing added to the history'); assert.equal(m.log.filter(e => e.tool === 'vib').length, l0, 'nothing logged');
 });
 
 test('relative links point at the shared probe folder and references', async () => {

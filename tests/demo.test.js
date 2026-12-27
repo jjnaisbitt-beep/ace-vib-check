@@ -86,7 +86,7 @@ function bare(seed) {
     ok(mic.base && Array.isArray(mic.base.bands) && mic.base.bands.length === 8 && typeof mic.base.level === 'number' && mic.base.probe === false, 'phone mic spot has a normal (base) with 8 bands');
     const vibWorst = by('Cooling tower fan');
     ok(Math.max.apply(null, vibWorst.spots.map(x => x.last.level)) === vibOf('Cooling tower fan').pop().level, 'spot levels agree with the log');
-    ok(by('Conveyor drive 5').log.length === 0 && by('Conveyor drive 5').spots.every(x => !x.last), 'new machine has no readings');
+    ok(by('Conveyor drive 5').log.every(e => e.tool === 'cost') && by('Conveyor drive 5').spots.every(x => !x.last), 'new machine has no readings (only its running cost, so Cost and the report add up the same)');
 
     // cost
     const costed = s.machines.filter(m => m.cost);
@@ -201,7 +201,7 @@ function bare(seed) {
     w.AceStore.blobs = { put: (k, v) => { blobs.set(k, v); return Promise.resolve(); }, get: k => Promise.resolve(blobs.get(k)), del: k => { blobs.delete(k); return Promise.resolve(); } };
     const $ = id => w.document.getElementById(id);
     ok(!!w.document.querySelector('.ace-header') && !!w.document.querySelector('.ace-nav'), 'shell header and nav render');
-    ok(!!$('loadBtn') && /Load the sample plant/.test($('loadBtn').textContent), 'shows "Load the sample plant"');
+    ok(!!$('loadBtn') && /Open the sample plant/.test($('loadBtn').textContent), 'shows "Open the sample plant"');
     ok(!$('actions').hasAttribute('aria-live') && $('msg').getAttribute('role') === 'status', 'buttons are not a live region; the short status line is');
     $('loadBtn').click();
     await new Promise(r => setTimeout(r, 50));

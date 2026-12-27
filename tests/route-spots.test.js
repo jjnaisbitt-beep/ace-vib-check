@@ -259,12 +259,36 @@ test('F2: one channel from the sensor is still graded (scale not confirmed), and
   const p = await P.record(s1, 'm2', 'main');
   assert.ok(!p.vib.ungraded && p.vib.level5 >= 1, 'graded'); assert.match(P.q('.rt-vib').textContent, /only one sensor channel/);
   P.w.close();
-  const Q = await load('', { label: 'Android built-in microphone' });
-  Q.start(); Q.click('.rt-bar [data-act="next"]'); Q.click('[data-act="status"][data-s="OK"]');
-  const q = await Q.record(sig(4), 'm2', 'main');
-  assert.equal(q.vib.ungraded, 'mic'); assert.equal(Q.itemOf('m2').status, 'OK');
-  assert.match(Q.q('.rt-vib .rt-warn').textContent, /phone's own microphone/);
-  Q.w.close();
+  // A real phone microphone (one channel, or two identical ones) is never graded as the sensor, whatever it hears (S2 keeps this).
+  for (const mk of [x => { delete x.x2; return x; }, x => Object.assign(x, { x2: x.x.slice() })]) {
+    const Q = await load('', { label: 'Android built-in microphone' });
+    Q.start(); Q.click('.rt-bar [data-act="next"]'); Q.click('[data-act="status"][data-s="OK"]');
+    const q = await Q.record(mk(sig(4)), 'm2', 'main');
+    assert.equal(q.vib.ungraded, 'mic'); assert.equal(Q.itemOf('m2').status, 'OK');
+    assert.match(Q.q('.rt-vib .rt-warn').textContent, /phone's own microphone/);
+    Q.w.close();
+  }
+});
+// S2: two channels in the sensor's 1.99 ratio are the sensor, whatever the input calls itself ("Default"): graded, as on the Vibration tab.
+test('S2: a true two-channel sensor named "Default" is graded on the route', async () => {
+  const P = await load('', { label: 'Default' });
+  P.start(); P.click('.rt-bar [data-act="next"]');
+  const p = await P.record(sig(4), 'm2', 'main');
+  assert.ok(!p.vib.ungraded && p.vib.level5 >= 1, 'graded: ' + p.vib.ungraded);
+  assert.doesNotMatch(P.q('.rt-step').textContent, /phone's own microphone/);
+  P.w.close();
+});
+// Too loud: cut off at the top, so not graded (never GOOD), "Too loud to read ... check again", the recording kept, the spot still to do.
+test('Clip: a too-loud (cut off) recording on the route is kept, not graded, and says too loud', async () => {
+  const P = await load('');
+  P.start(); P.click('.rt-bar [data-act="next"]');
+  const s = sig(1); s.x = s.x.map((v, i) => (i % 40 < 3 ? 1 : v)); s.x2 = s.x.map(v => Math.max(-1, Math.min(1, v * 1.99)));
+  const p = await P.record(s, 'm2', 'main');
+  assert.equal(p.vib.ungraded, 'clip'); assert.equal(p.vib.level5, 0); assert.ok(p.vib.wav, 'recording kept');
+  assert.equal(P.itemOf('m2').status, '', 'status untouched');
+  assert.match(P.q('.rt-vib .rt-warn').textContent, /Too loud to read.*check again/);
+  assert.equal(P.q('.rt-machine').dataset.step, 'spot', 'the walk stays on the spot to check again');
+  P.w.close();
 });
 
 // ---------- F3 ----------

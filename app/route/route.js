@@ -59,7 +59,7 @@
     spotsOf, ptsOf, spotsFor, hasVib, ensurePoints, pointFor, gradeVib, mirror, autoStatus, applyAuto, readingText, logText, writeLog } = RG;
   // A spot counts as recorded once it has a sensor reading (graded, or of a stopped machine). A phone-mic reading, or one whose two
   // channels didn't match, is kept but the spot still needs a real one: no check mark, and the walk stays on that spot.
-  const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1 };
+  const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1 };
   const recorded = v => !!v && typeof v === 'object' && !NOT_SENSOR[v.ungraded];
   const SCHEDULE = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [60, 'Every 2 months'], [90, 'Every 3 months'], [182, 'Every 6 months'], [365, 'Once a year']];
   const DAY = 864e5;
@@ -75,8 +75,8 @@
   const NO_SIGNAL = 'No signal: plug the sensor back in and record again.';
   const BAD = {
     phone: "That was the phone's own microphone, not the sensor. Nothing was saved. Push the sensor's plug in all the way, then tap Record.",
-    quiet: 'Almost no signal. Nothing was saved. Check that the sensor is on the spot and plugged in, then tap Record.',
-    clip: 'The signal is too strong and gets cut off. Nothing was saved. Check that the sensor sits flat and tight, then tap Record.'
+    quiet: 'Almost no signal. Nothing was saved. Is the machine running? If it is, check that the sensor is on the spot and plugged in, then tap Record.',
+    clip: 'The signal is too strong and gets cut off. Nothing was saved. Check that the sensor sits flat and tight, then tap Record. Still cut off? The machine is shaking hard: record anyway and call Ace.'
   };
   const SCREEN_OFF = 'The screen went off, so the recording stopped. Nothing was saved. Record again.';
   const FULL = "This phone's storage for this app is over 80% full. Download the data in Settings, then clear the exported recordings.";
@@ -88,7 +88,8 @@
   };
   Object.assign(UNGRADED, {
     incomplete: 'The sound dropped out during the recording. Saved, not graded. Close other apps, keep the screen on, and record again.',
-    clip: 'The signal was too strong and got cut off at the top, so a low level can\'t be trusted. Saved, not graded. Check that the sensor sits flat and tight, and record again.'
+    clip: 'The signal was too strong and got cut off at the top, so a low level can\'t be trusted. Saved, not graded. Check that the sensor sits flat and tight, and record again.',
+    quiet: 'Almost no signal came in, so this is not graded. Saved. Check that the sensor sits on the machine and that the machine is running, then record again.'
   });
   const EXPORTED = 'ace-vib-exported-v1';   // keys that went out in a saved data file (app/shared/vib-data.js keep rule)
   const hhmm = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
@@ -1363,13 +1364,13 @@
       const host = sh.querySelector('[data-live]'); let lv = null;
       const LV = window.AceLiveMoment || window.AceVibLive;   // the live moment covers the sheet, the older panel sits in it
       try { if (LV) { host.hidden = !!window.AceLiveMoment; lv = LV.create(host, { machine: mName(m), spot: sp.name, mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: 'Recording ' + name,
-        onStop: () => { ctl.stopped = true; if (ctl.cancel) ctl.cancel(); }, onSilence: () => { ctl.silent = true; ctl.stopped = true; if (ctl.cancel) ctl.cancel(); } }); } } catch (e) { lv = null; }
+        onStop: () => { ctl.stopped = true; if (ctl.cancel) ctl.cancel(); }, onSilence: () => { if (ctl.quiet) ctl.quiet(); else { ctl.silent = true; ctl.stopped = true; if (ctl.cancel) ctl.cancel(); } } }); } } catch (e) { lv = null; }
       const stopLive = () => { if (lv) { try { lv.destroy(); } catch (e) { /* gone */ } lv = null; } host.hidden = true; };
       const ready = () => { active = null; hide.forEach(el => { el.hidden = false; }); rec.disabled = false; pick.disabled = false; rec.textContent = 'Record 10 seconds'; };
       try {
         const r = await listen(10, f => { if (lv) lv.progress(f); }, (d, d2, sr) => { if (lv) { lv.setSr(sr); lv.push(d, d2); } }, ctl);
         const q = opts(); p.rpm = q.rpm; p.rpmTyped = q.rpmTyped;   // the RPM box as it is now, not as it was at the start
-        ctl.done = true; if (lv && lv.reading) { await lv.reading(); lv.handoff(); } stopLive(); document.removeEventListener('visibilitychange', onVis);
+        ctl.done = true; await settleLive(lv); stopLive(); document.removeEventListener('visibilitychange', onVis);
         if (document.body.contains(sh)) U.close();
         active = null;
         await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, sample: r.sample });
@@ -1404,6 +1405,22 @@
   // -> '' (the sensor) or the UNGRADED key that says why.
   const otherName = l => !!l && !/digiducer|usb|333|sensor|accel/i.test(String(l));
   const notSensor = (pick, label) => pick.scale ? '' : otherName(label) ? 'mic' : pick.why === 'copies' || pick.why === 'mismatch' ? pick.why : '';
+  // Which channel to read (AceVib.pickChannel), with two cases it can't see that say nothing about the plug (C4, G6):
+  //  - both channels cut off at the top: the machine shakes harder than either scale holds, so the two no longer keep their ratio.
+  //    Read the smaller one on the smaller full scale: the number is then the least it can be ('clipped'; unfit leaves only
+  //    WATCH IT and up graded, as a lower bound).
+  //  - both channels almost silent: a stopped machine or the sensor off it, not a plug fault ('quiet': "Is it running?").
+  const QUIET_RMS = 1e-4;   // -80 dB of full scale, the Vibration tab's "too quiet" line
+  const rmsOf = x => { let m = 0; for (let i = 0; i < x.length; i++) m += x[i]; m /= x.length || 1; let q = 0; for (let i = 0; i < x.length; i++) q += (x[i] - m) * (x[i] - m); return Math.sqrt(q / (x.length || 1)); };
+  const cutShare = x => { let c = 0; for (let i = 0; i < x.length; i++) if (x[i] >= 0.985 || x[i] <= -0.985) c++; return c / Math.max(1, x.length); };
+  function pickOf(chs) {
+    const pick = AceVib.pickChannel(chs);
+    if (pick.scale || chs.length < 2 || !chs.every(x => x && x.length)) return pick;
+    const r = chs.map(rmsOf), lo = r[0] <= r[1] ? 0 : 1;
+    if (chs.every(x => cutShare(x) > CLIPPED)) return { x: chs[lo], fsG: AceVib.FS.B, scale: null, chs: 2, why: 'clipped' };
+    if (r.every(v => v < QUIET_RMS)) return Object.assign({}, pick, { x: chs[lo], why: 'quiet' });
+    return pick;
+  }
   // The same two rules as the vibration check: too much of the sound missing, or cut off at the top while it still reads GOOD or OKAY
   // (the true level is higher than it reads; WATCH IT and up still stand). -> '' or the UNGRADED key.
   const CLIPPED = 0.0005;   // this share of samples at full scale means the signal was cut off
@@ -1415,14 +1432,16 @@
   // The grade the page will give, worked out once the 10 seconds are in, so the live view can land on it before the result screen.
   // Same pick, scale and analysis as addSamples (which then uses this result as it is); null when it won't be graded.
   function preGrade(p, r, m) {
-    const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = AceVib.pickChannel(chs);
-    if (notSensor(pick, r.label)) return null;
-    const fsG = pick.scale ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG });
+    const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = pickOf(chs);
+    if (notSensor(pick, r.label) || pick.why === 'quiet') return null;
+    const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG });
     const stopped = AceVib.maybeStopped(pick.x, r.sr, out);
     if (unfit(pick.x, out, m)) return null;
     return { chs, pick, fsG, rpm: p.rpm, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
+  // The live view's end, for the recording sheet: "Reading it", then the hand-off picture. Only a show: it never loses a reading.
+  async function settleLive(lv) { if (!lv || !lv.reading) return; try { await lv.reading(); if (lv.handoff) lv.handoff(); } catch (e) { /* only the picture */ } }
   // A machine that belongs to the sample plant (never one the person added there): START plays its made-up reading.
   const playsSample = m => !!(window.AceSampleSignal && m && m.demo === true);
   async function recordInline(run, m, spotId, anyway) {
@@ -1451,7 +1470,7 @@
     // ("Record anyway" runs to the end), the same as on the check.
     const stopRec = () => { if (ctl.done) return; ctl.stopped = true; if (ctl.cancel) ctl.cancel(); }, stopFor = k => () => { ctl.bad = k; stopRec(); };
     const o = { machine: mName(m), spot: sp.name === 'Machine' ? '' : sp.name, mode: 'sensor', seconds: 10, fsG: monoFs(), rpm: p.rpm, label: sig ? 'SAMPLE: made-up reading' : 'Recording ' + name, cuts: AceVib.limitsFor(m).cuts,
-      onSilence: () => { if (ctl.done) return; ctl.silent = true; stopRec(); } };
+      onSilence: () => { if (ctl.done) return; if (ctl.quiet) ctl.quiet(); else { ctl.silent = true; stopRec(); } } };
     try { if (window.AceLiveMoment && host) lv = AceLiveMoment.create(host, Object.assign({ button: document.querySelector('.rt-bar .rw-go'), onStop: stopRec, onBad: anyway || sig ? null : k => stopFor(k)(), onWrongInput: anyway || sig ? null : stopFor('phone') }, o)); } catch (e) { lv = null; }
     if (!lv) { const b = document.querySelector('.rt-bar'); if (b) b.classList.add('nolens'); try { if (window.AceVibLive && host) lv = AceVibLive.create(host, o); } catch (e) { lv = null; } }
     const stopLive = () => { if (lv) { try { lv.destroy(); } catch (e) { /* gone */ } lv = null; } };
@@ -1466,14 +1485,16 @@
       if (mine()) { const k = main.querySelector('.rt-step.is-rec .rt-kick'), b = document.querySelector('.rt-bar [data-act="rec-stop"]');
         const ld = main.querySelector('.rt-step.is-rec .lead'); if (ld) ld.textContent = 'Got it.';
         if (k) k.textContent = spotKick(m, it0, sp) + ' · done'; if (b) b.outerHTML = '<button class="btn rt-stop" type="button" disabled>Saving the reading…</button>'; }
-      if (lv && lv.reading) await lv.reading();
+      // From here the reading is kept: the live view's own end ("Reading it", the hand-off picture) is only a show, so nothing it does
+      // (a drawing call a phone doesn't know) can throw the 10 seconds away.
+      if (lv && lv.reading) { try { await lv.reading(); } catch (e) { /* only the picture */ } }
       let pre = null; try { pre = preGrade(p, r, m); } catch (e) { pre = null; }
       // The live view lands on the grade (the scale colours in, the word drops in), then the result step takes over.
       if (lv && typeof lv.reveal === 'function' && pre && pre.level) {
         const left = new Promise(ok => { const t = setInterval(() => { if (!(st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') || !lv) { clearInterval(t); ok(); } }, 60); });   // moved on: no show
         try { await Promise.race([left, Promise.resolve(lv.reveal({ level: pre.level, word: WORD[pre.level], value: pre.out.overall, unit: 'in/s rms' })), wait(2500)]); } catch (e) { /* the reveal is only a show */ }
       }
-      if (lv && lv.handoff) lv.handoff(); stopLive(); if (mine()) st.rec = null;
+      if (lv && lv.handoff) { try { lv.handoff(); } catch (e) { /* only the picture */ } } stopLive(); if (mine()) st.rec = null;
       // While the phone works the reading out, the walk already shows the answer: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id, pre, sample: r.sample === true };
       if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }
@@ -1651,18 +1672,36 @@
     }
     if (!node) node = ctx.createScriptProcessor(4096, 2, 1);
     const mute = ctx.createGain(); mute.gain.value = 0;   // keeps the graph running without playing anything
-    const stop = () => { try { if (worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); } catch (e) { /* already stopped */ }
+    let guard = null, dog = null, waitT = null, lastAt = 0, more = 0;
+    const t0 = Date.now();
+    const stop = () => { clearTimeout(guard); clearInterval(dog); clearTimeout(waitT); if (track) track.onended = null;
+      try { if (worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); } catch (e) { /* already stopped */ }
       stream.getTracks().forEach(t => t.stop()); try { ctx.close(); } catch (e) { /* already closed */ } };
     return new Promise((ok, no) => {
-      const guard = setTimeout(() => { stop(); const e = new Error('The sensor stopped sending sound. Try again, or pick a WAV file.'); e.analysis = true; no(e); }, (seconds + 8) * 1000);
-      if (ctl) { ctl.cancel = () => { if (n >= need) return; n = need; clearTimeout(guard); stop(); const e = new Error('Stopped'); e.name = 'AbortError'; no(e); }; if (ctl.stopped) { ctl.cancel(); return; } }   // Stop pressed while the input was opening
+      const end = e => { if (n >= need) return; n = need; stop(); no(e); };
+      const abort = () => { const e = new Error('Stopped'); e.name = 'AbortError'; end(e); };
+      // No sound: the sensor was unplugged or its cable knocked out (M5). Said as "No signal", nothing saved.
+      const silent = () => { if (ctl) { ctl.silent = true; ctl.stopped = true; } abort(); };
+      // A long freeze of the page (the phone busy drawing or saving) holds the sound back, then hands it over all at once. So before
+      // calling it silence, wait half a second for sound still on its way, and go on if any came (N1).
+      const settle = fn => { if (waitT || n >= need) return; const n0 = n; waitT = setTimeout(() => { waitT = null; if (n < need && n === n0) fn(); }, 500); };
+      // No sound for a second once it started (none at all in the first 3 seconds), as on the Vibration tab; an input that ends
+      // (the plug pulled) stops at once. The live view's own silence watch comes here too (ctl.quiet), so both wait the same way.
+      dog = setInterval(() => { const now = Date.now(); if (lastAt ? now - lastAt > 1000 : now - t0 > 3000) settle(silent); }, 250);
+      if (track) track.onended = silent;
+      // Last resort: the time it should take plus 8 seconds; sound still coming in keeps it going a little longer.
+      const fail = () => { const e = new Error('The sensor stopped sending sound. Try again, or pick a WAV file.'); e.analysis = true; end(e); };
+      const onGuard = () => { const n0 = n; guard = setTimeout(() => { if (n >= need) return; if (n > n0 && more++ < 15) onGuard(); else fail(); }, 500); };
+      guard = setTimeout(onGuard, (seconds + 8) * 1000);
+      if (ctl) { ctl.cancel = abort; ctl.quiet = () => settle(silent); if (ctl.stopped) { ctl.cancel(); return; } }   // Stop pressed while the input was opening
       const take = (d, d2) => {
         if (n >= need) return;
+        lastAt = Date.now();
         if (onChunk) { try { onChunk(d, d2, ctx.sampleRate); } catch (e) { /* the live view never stops a reading */ } }
         if (d2) got2 = true;
         for (let i = 0; i < d.length && n < need; i++, n++) if (n >= 0) { x[n] = d[i]; x2[n] = d2 ? d2[i] : d[i]; }
         tick(Math.max(0, n) / need);
-        if (n >= need) { clearTimeout(guard); stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings, sample }); }
+        if (n >= need) { stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings, sample }); }
       };
       if (worklet) node.port.onmessage = e => Array.isArray(e.data) ? take(e.data[0], e.data[1]) : take(e.data);
       else node.onaudioprocess = e => { const b = e.inputBuffer; take(b.getChannelData(0), b.numberOfChannels > 1 ? b.getChannelData(1) : null); };
@@ -1812,8 +1851,8 @@
     if (!Array.isArray(chs)) chs = [chs];
     // src.pre: the same pick and analysis already worked out on the walk for the live view's grade (preGrade), used as it is.
     const pre = src.pre && src.pre.chs === chs && src.pre.rpm === p.rpm ? src.pre : null;
-    const pick = pre ? pre.pick : AceVib.pickChannel(chs), one = !pick.scale;
-    const fsG = pick.scale ? pick.fsG : p.fsG > 0 ? p.fsG : monoFs();
+    const pick = pre ? pre.pick : pickOf(chs), one = !pick.scale && pick.why !== 'clipped';
+    const fsG = pick.scale || pick.fsG ? pick.fsG : p.fsG > 0 ? p.fsG : monoFs();
     let out;
     if (pre && pre.fsG === fsG) out = pre.out;
     else { try { out = AceVib.analyzeAuto(pick.x, sr, { rpm: p.rpm, fsG }); } catch (e) { e.analysis = true; throw e; } }
@@ -1833,7 +1872,9 @@
       s = site(); run = getRun(p.runId, s); m = S.machine(p.mId);
       if (!run || !m) return;
     }
-    out.scale = pick.scale || (p.fsG > 0 ? 'file' : (localStorage.getItem(MONO_KEY) ? 'set' : 'none'));
+    // Almost silent and not a clean pair, and it runs (or the app can't tell it stopped): not graded, never GOOD (G6).
+    if (!ungraded && !notRunning && pick.why === 'quiet') { ungraded = 'quiet'; micWarn = UNGRADED.quiet; }
+    out.scale = pick.scale || (pick.why === 'clipped' ? 'none' : p.fsG > 0 ? 'file' : (localStorage.getItem(MONO_KEY) ? 'set' : 'none'));
     out.limits = AceVib.limitsFor(m).key;
     const it = item(run, m.id, true);
     // The spot this reading is for: the one it started on, else the one picked on the walk card.
@@ -1852,6 +1893,7 @@
     if (out.steady === false) extra.steadyWarn = out.used
       ? 'The level changed a lot during the 10 seconds (the machine started, stopped or changed speed), so this is graded on the part where it ran. Record again once it runs steady.'
       : 'The level changed a lot during the 10 seconds, so this number may be off. Record again once it runs steady.';
+    if (pick.why === 'clipped' && !ungraded) extra.scaleWarn = 'Both sensor channels were cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.';
     if (one && !ungraded && out.scale === 'none') extra.scaleWarn = "This phone passed only one sensor channel, so the page can't confirm the scale yet (scale not confirmed). The recording is kept, so Ace can check it later.";
     const t = Date.now(), r = rinfo(m), way = wayOf(m, sp.id);
     extra.t = t; extra.input = inputOf(chs, pick, sr, src);
@@ -1933,7 +1975,7 @@
     // a reading saved after the walk moved elsewhere).
     const then = here && next && goNow ? ' Next: ' + next.name + '.' : '';
     const said = notRunning ? 'Marked Not checked: not running. The recording is kept.'
-      : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : pt.vib.ungraded === 'incomplete' ? 'Not graded: the sound dropped out. Record again.' : pt.vib.ungraded === 'clip' ? 'Not graded: the signal was too strong. Check the sensor and record again.' : "Not graded: the sensor channels don't match. Check the plug and record again.")
+      : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : pt.vib.ungraded === 'incomplete' ? 'Not graded: the sound dropped out. Record again.' : pt.vib.ungraded === 'clip' ? 'Not graded: the signal was too strong. Check the sensor and record again.' : pt.vib.ungraded === 'quiet' ? 'Not graded: almost no signal. Is the sensor on the machine?' : "Not graded: the sensor channels don't match. Check the plug and record again.")
       : !lv ? where + 'Saved, not graded.'
       : here && !moved && !goNow ? '' : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
     const shown = here && st.spot === String(sp.id) && NOT_SENSOR[pt.vib.ungraded];

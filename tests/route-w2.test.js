@@ -60,9 +60,8 @@ async function load(query, opts) {
       Object.defineProperty(w.navigator, 'wakeLock', { configurable: true, value: { request: async () => { calls.wake++; return { release: async () => {}, addEventListener() {} }; } } });
       if (opts.noMic) return;
       if (opts.gumErr) { Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { throw opts.gumErr(w); } } }); w.AudioContext = class { constructor() { this.sampleRate = 48000; } close() { return Promise.resolve(); } }; if (opts.before) opts.before(w); return; }
-      Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({
-        getAudioTracks: () => [{ label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) }],
-        getTracks: () => [{ stop() {} }] }) } });
+      Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { const track = state.track = { label: opts.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }) };
+        return { getAudioTracks: () => [track], getTracks: () => [{ stop() {} }] }; } } });
       class FakeAC {
         constructor() { this.sig = state.next; this.sampleRate = this.sig ? this.sig.sr : 48000; this.destination = {}; }
         resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
@@ -72,6 +71,10 @@ async function load(query, opts) {
         feed(node, o) { const x = this.sig.x, x2 = this.sig.x2; if (!node.onaudioprocess || o >= x.length) return;
           const c = Float32Array.from(x.subarray(o, o + node.size)), c2 = x2 ? Float32Array.from(x2.subarray(o, o + node.size)) : null;
           state.chunks++; node.onaudioprocess({ inputBuffer: { numberOfChannels: c2 ? 2 : 1, getChannelData: i => i && c2 ? c2 : c } });
+          // state.cutAt: the plug pulled at that chunk (no more sound; state.endTrack: the input ends too). state.freezeAt: the page
+          // busy for state.freezeMs at that chunk (nothing runs), then the sound that waited comes in.
+          if (state.cutAt && state.chunks >= state.cutAt) { if (state.endTrack && state.track && state.track.onended) state.track.onended(); return; }
+          if (state.freezeAt && state.chunks === state.freezeAt) { const t = Date.now(); while (Date.now() - t < state.freezeMs) { /* busy */ } }
           setTimeout(() => this.feed(node, o + node.size), 2); }
       }
       w.AudioContext = FakeAC;
@@ -199,6 +202,29 @@ test('W8 (B6): a tap on another spot during the answer never deletes the reading
   P.w.document.querySelector('.rt-spot[data-spot="b"]').dispatchEvent(new P.w.MouseEvent('click', { bubbles: true }));
   await waitFor(() => (pt(P, 'm1', 'a') || {}).vib, 8000, 'reading kept'); await sleep(40);
   assert.equal(pt(P, 'm1', 'a').vib.level5, 5); assert.equal(P.w.AceRoute.st.spot, 'b', 'the walk stays where it was tapped');
+  P.w.close();
+});
+
+// M5: the sensor pulled part way (the input ends, or the sound simply stops): stops at once, says so, saves nothing, never graded.
+for (const end of [true, false]) {
+  test('M5: sensor unplugged part way on the route' + (end ? ' (the input ends)' : ' (no more sound)') + ': not graded, nothing saved, says so', async () => {
+    const P = await load(); await P.start(); await sleep(20);
+    Object.assign(P.state, { cutAt: 15, endTrack: end });
+    P.state.next = sig(4); P.click('.rt-bar [data-act="rec10"]');
+    await waitFor(() => /No signal: plug the sensor back in/.test((P.w.document.querySelector('.rt-machine') || {}).textContent || ''), 8000, 'No signal said');
+    await sleep(300);
+    const p = pt(P, 'm1', 'a'); assert.ok(!p || !p.vib, 'nothing saved'); assert.ok(!(P.itemOf('m1') || {}).status, 'status untouched');
+    assert.equal(P.w.AceRoute.st.rec, null, 'recording ended');
+    P.w.close();
+  });
+}
+// N1: the page frozen for 2 s mid-recording (the phone busy): the sound that waited arrives and the reading is graded and kept.
+test('N1: a long freeze mid-recording on the route still grades and keeps the reading', async () => {
+  const P = await load(); await P.start(); await sleep(20);
+  Object.assign(P.state, { freezeAt: 12, freezeMs: 2200 });
+  const p = await P.record(sig(1), 'm1', 'a');
+  assert.ok(p.vib.level5 >= 1 && !p.vib.ungraded, 'graded: ' + p.vib.ungraded);
+  assert.doesNotMatch(P.w.document.body.textContent, /No signal|stopped sending sound/);
   P.w.close();
 });
 

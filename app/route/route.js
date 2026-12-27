@@ -998,9 +998,16 @@
         <div class="notice warn rt-warn" role="note">${esc(why)}</div>
       ${v.scaleWarn ? warnBox(v.scaleWarn) : ''}${v.steadyWarn ? warnBox(v.steadyWarn) : ''}${v.recWarn && !v.wav ? warnBox(v.recWarn) : ''}${again}`; }
     const n = vibLevel(v.overall, v.twoXoverOneX, m), calm = n <= 2, lim = AceVib.limitsFor(m);
+    // In range is not always "nothing": sharp repeating hits, or twice the last reading at this spot or more, are said in words (S16).
+    let calmWhy = 'Nothing stands out.';
+    if (calm) {
+      const prev = S.lastComparable ? (() => { try { return S.lastComparable(m, sp ? sp.id : 'main', 'sensor', Number(v.t) || Date.now()); } catch (e) { return null; } })() : null;
+      if (Number(v.impact) >= 6) calmWhy = 'Level is fine, but there are sharp, repeating hits. Send it to Ace.';
+      else if (prev && prev.val > 0 && Number(v.overall) >= 2 * prev.val) calmWhy = 'Still in range, but it has gone up to ' + (Number(v.overall) / prev.val).toFixed(1) + ' times the last reading. Check it again soon.';
+    }
     // The vibration grade has five words (GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE); the machine status (its own step) is the tech's call.
     return `${bandHtml(n, sp ? sp.name : 'Sensor reading', num, '', isSample(v))}
-      <details class="rt-det"><summary><span class="why hint">${calm ? 'Nothing stands out.' : esc(AceVib.hint(v))}</span><span class="more">Details</span></summary>
+      <details class="rt-det"><summary><span class="why hint">${calm ? esc(calmWhy) : esc(AceVib.hint(v))}</span><span class="more">Details</span></summary>
         ${when}
         ${calm ? '' : `<div class="hint">Largest peak ${esc(v.peakHz)} Hz${v.oneXHz ? ' · 1x ' + esc(v.oneXHz) + ' Hz' : ''}${v.twoXoverOneX != null ? ' · 2x is ' + esc(v.twoXoverOneX) + ' times the 1x' : ''}</div>`}
         <div class="hint">${esc(isSample(v) ? 'Made-up reading' : v.live ? 'Live from the sensor' : v.file || 'Recording')} · ${esc(v.seconds)} s · ${v.rpmSource === 'none' ? 'running speed unknown, add the nameplate RPM' : esc(v.rpm) + ' RPM' + (v.rpmSource === 'reading' ? ' (found in the reading)' : m.rpm ? '' : ' (add the nameplate RPM)')} · ${esc(scaleText(v))}</div>
@@ -1893,12 +1900,17 @@
     if (out.steady === false) extra.steadyWarn = out.used
       ? 'The level changed a lot during the 10 seconds (the machine started, stopped or changed speed), so this is graded on the part where it ran. Record again once it runs steady.'
       : 'The level changed a lot during the 10 seconds, so this number may be off. Record again once it runs steady.';
-    if (pick.why === 'clipped' && !ungraded) extra.scaleWarn = 'Both sensor channels were cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.';
-    if (one && !ungraded && out.scale === 'none') extra.scaleWarn = "This phone passed only one sensor channel, so the page can't confirm the scale yet (scale not confirmed). The recording is kept, so Ace can check it later.";
+    // Graded although cut off at the top (WATCH IT and up, unfit): the number is the least it can be. Say so (C4).
+    const cutWarn = pick.why === 'clipped' ? 'Both sensor channels were cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.'
+      : 'The signal was cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.';
+    if (!ungraded && !notRunning && cutShare(pick.x) > CLIPPED) extra.scaleWarn = cutWarn;
+    else if (one && !ungraded && out.scale === 'none') extra.scaleWarn = "This phone passed only one sensor channel, so the page can't confirm the scale yet (scale not confirmed). The recording is kept, so Ace can check it later.";
     const t = Date.now(), r = rinfo(m), way = wayOf(m, sp.id);
     extra.t = t; extra.input = inputOf(chs, pick, sr, src);
     if (way.dir) extra.dir = way.dir;
     if (way.mount) extra.mount = way.mount;
+    // Sharp, repeating hits (the knock score; a smooth machine is about 3), for the words under a calm grade (S16).
+    if (!notRunning && !ungraded) { try { out.impact = Math.round(AceVib.knock(pick.x, sr).score * 10) / 10; } catch (e) { /* no score: no words */ } }
     if (notRunning) { extra.notRunning = true; extra.ungraded = 'notRunning'; out.level = null; }
     else if (ungraded) { extra.ungraded = ungraded; out.level = null; }
     // Recorded on a machine already marked Not checked and it ran: graded like any reading (askRunNow below offers a status).

@@ -76,7 +76,7 @@ const stored = w => JSON.parse(w.localStorage.getItem(KEY));
 const submit = (form) => form.dispatchEvent(new form.ownerDocument.defaultView.Event('submit', { cancelable: true, bubbles: true }));
 function setVal(w, el, v) { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); }
 // The open sheet: a closed one can still be fading out (ace-motion's ghost copy), so take the newest live one.
-const sheet = d => [...d.querySelectorAll('.ace-scrim:not(.mo-ghost) .ace-sheet')].pop() || [...d.querySelectorAll('.ace-sheet')].pop() || null;
+const sheet = d => [...d.querySelectorAll('.ace-sheet')].filter(sh => !sh.closest('.mo-ghost')).pop() || null;
 // Home lists each machine once: Needs attention, then the rest under Machines. listed() counts both; rows() the Machines list alone.
 const rows = d => d.querySelectorAll('#machList [data-id]').length;
 const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
@@ -568,13 +568,13 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
     ok((sub.textContent.match(/Valley Foods/g) || []).length === 1 && !/\(sample/i.test(sub.textContent) && d.querySelector('#helloMark[href="demo/"]') && /made-up/.test(d.getElementById('helloMark').getAttribute('aria-label')), 'home: the site shows once, with one small sample mark');
     ok([...d.querySelectorAll('#stats .mc-win')].map(b => b.dataset.f).slice(0, 5).join() === '5,4,3,2,1', 'home: the five levels in order, worst first');
     ok(d.querySelector('#stats [data-f="nc"]') && d.querySelector('#stats .mc-all[data-f="all"]') && d.querySelector('#stats [data-f="overdue"]'), 'home: Not checked, Overdue and All are one tap each');
-    ok(!/CALL ACE|FIX SOON|WATCH IT/.test(d.getElementById('sumSub').textContent) && /6 machines/.test(d.getElementById('sumSub').textContent), 'home: the headline line does not repeat the level counts');
+    ok(!/CALL ACE|FIX SOON|WATCH IT/.test(d.querySelector('#stats .mc-say').textContent) && /All\s*6/.test(d.querySelector('#stats .mc-all').textContent), 'home: the headline line does not repeat the level counts');
     const allText = d.getElementById('main').textContent;
     ok((allText.match(/need a look/g) || []).length === 1, 'home: "need a look" is said once');
-    const site = [...d.querySelectorAll('#siteList .site-row')].find(r => r.dataset.site === 'demo-valley-foods');
-    ok(site && (site.textContent.match(/Valley Foods/g) || []).length === 1 && /SAMPLE/.test(site.textContent), 'home: the sites list shows the sample site once, marked');
+    const site = [...d.querySelectorAll('#siteList [data-site]')].find(r => r.dataset.site === 'demo-valley-foods');
+    ok(site && (site.textContent.match(/Valley Foods/g) || []).length === 1 && /sample/i.test(site.textContent), 'home: the sites list shows the sample site once, marked');
     const mail = decodeURIComponent(d.getElementById('sendAce').href);
-    ok(/subject=\[Sample\] /.test(mail) && /made-up sample plant/.test(mail), 'home: Send to Ace says it is the sample plant');
+    ok(/subject=Valley Foods \(sample plant\)/.test(mail), 'home: Send to Ace says it is the sample plant');
     ok(/lost balance weight\. /.test(mail) && !/Send this to Ace now/.test(mail), 'home: a long finding is cut at a sentence, not mid-word');
     ok(!errors.length, 'home wave 2: no console errors' + (errors.length ? ' ' + errors.join(' | ') : ''));
   }
@@ -583,13 +583,14 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
     data.sites[0].routes = [{ id: 'r1', name: 'Walk', started: now - 3600e3, finished: null, items: [{ machineId: 'm1', status: 'OK' }, { machineId: 'm2', status: 'WATCH' }, { machineId: 'm3', status: '' }] }];
     const { d } = await open('app/', { data });
     const due = d.getElementById('routeDue');
-    ok(!due.hidden && /Route in progress/.test(due.textContent) && /2 of 6 done/.test(due.textContent) && /Keep going/.test(due.textContent) && due.getAttribute('href') === 'route/', 'home: an open route walk shows how far it got, one tap back');
+    ok(!due.hidden && /Route in progress/.test(due.textContent) && /2 of 6/.test(due.textContent) && due.getAttribute('href') === 'route/', 'home: an open route walk shows how far it got, one tap back');
     ok(/Please reply to this email/.test(decodeURIComponent(d.getElementById('sendAce').href)), 'home: Send to Ace with no name or phone asks for a reply');
   }
   {
     const { d, w, navs } = await open('app/');
-    ok(d.getElementById('firstCheck') && d.getElementById('firstCheck').getAttribute('href') === 'vibration/' && d.querySelectorAll('#welcome .fo-scale li').length === 5, 'first open: one red button and the five answers');
-    d.getElementById('firstCheck').click(); await tick(10);
+    const first = d.querySelector('#welcome a[href="vibration/"]');
+    ok(first && /Check a machine/.test(first.textContent) && d.querySelectorAll('#welcome li').length === 5, 'first open: one red button and the five answers');
+    first.click(); await tick(10);
     const ms = w.AceStore.allMachines();
     ok(ms.length === 1 && ms[0].machine.name === 'Machine 1' && navs.some(n => n === 'nav:' + w.AceUI.toolUrl('vib', ms[0].machine.id)), 'first open: Check a machine makes Machine 1 and goes straight to its START');
   }

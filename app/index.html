@@ -207,7 +207,7 @@
     if (site.demo) { site = S.sites().find(s => !s.demo) || S.addSite({ name: '' }); S.setCurrentSite(site.id); }
     if (!site.machines.length) id = S.addMachine(site.id, { name: 'Machine 1', type: 'motor' }).id;
     else if (site.machines.length === 1) id = site.machines[0].id;
-    location.href = id ? UI.toolUrl('vib', id) : 'vibration/';
+    (window.__aceNav || (u => { location.href = u; }))(id ? UI.toolUrl('vib', id) : 'vibration/');
   }
   // The sample plant opens right here, in one tap. If that fails, its own page still has the button.
   function openSample() {
@@ -286,10 +286,11 @@
   function renderSites() {
     const cur = S.currentSite(), sites = S.sites();
     $('siteList').innerHTML = sites.map(s => {
+      // The site you are on says its count once, in the summary at the top; the other sites say theirs here.
       const c = needList(s).length, n = s.machines.length;
       const cust = shortName(s.customer), same = cust.toLowerCase() === shortName(S.siteLabel(s)).toLowerCase();   // the customer only when it says something new
       return `<li data-site="${esc(s.id)}"><span class="grow"><b>${esc(S.siteLabel(s))}</b>
-        <small>${[same ? '' : cust, n + (n === 1 ? ' machine' : ' machines'), c ? c + (c === 1 ? ' needs a look' : ' need a look') : ''].filter(Boolean).map(esc).join(' · ')}</small>${s.id === cur.id && sites.length > 1 ? '<small class="here">You are here</small>' : ''}</span>
+        <small>${[same ? '' : cust, n + (n === 1 ? ' machine' : ' machines'), c && s.id !== cur.id ? c + (c === 1 ? ' needs a look' : ' need a look') : ''].filter(Boolean).map(esc).join(' · ')}</small>${s.id === cur.id && sites.length > 1 ? '<small class="here">You are here</small>' : ''}</span>
         <div>${s.id === cur.id ? '' : `<button class="btn btn-sm" type="button" data-act="switch">Switch</button>`}
         <button class="btn btn-sm" type="button" data-act="edit">Edit</button>
         <button class="btn btn-sm btn-ghost" type="button" data-act="delete" aria-label="Delete ${esc(S.siteLabel(s))}">Delete</button></div></li>`;

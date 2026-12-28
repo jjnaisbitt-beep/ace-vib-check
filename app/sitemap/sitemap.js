@@ -612,14 +612,19 @@
         ${!k ? '<button class="btn btn-block" type="button" data-aerial>Use an aerial photo</button><button class="btn btn-block" type="button" data-pic>Use a picture</button>' : ''}
       </div>
       <hr class="divider">
+      <div class="stack"><button class="btn btn-primary btn-block" type="button" data-sfsend>Send site file</button><button class="btn btn-block" type="button" data-sfopen>Open site file</button>
+        <p class="hint">The site file holds this site with its readings, map and pins. Open it on your other device to bring it all across.</p></div>
+      <hr class="divider">
       <div class="stack"><button class="btn btn-block" type="button" data-import>Open a map file</button><button class="btn btn-block" type="button" data-export>Download map file</button>
-        <p class="hint">The map file holds this site's map and pins. Open it on another phone to bring the same map and pins.</p></div>
+        <p class="hint">The map file holds this site's map and pins only, and opens in Ace Site View too.</p></div>
       ${k ? '<hr class="divider"><button class="btn btn-block btn-ghost" type="button" data-remove>Remove the map from this site</button>' : ''}`);
     const b = sel => sh.querySelector(sel);
     if (b('[data-saveview]')) b('[data-saveview]').onclick = () => { const c = st.lmap.getCenter(); Object.assign(st.site.map, { lat: +c.lat.toFixed(7), lon: +c.lng.toFixed(7), zoom: st.lmap.getZoom(), view: 'saved' }); st.key = [st.site.id, 'aerial', st.site.map.lat + ',' + st.site.map.lon].join('|'); S.save(); UI().close(); UI().toast('The map opens here from now on.'); };
     if (b('[data-aerial]')) b('[data-aerial]').onclick = () => { UI().close(); aerialSetup(); };
     if (b('[data-pic]')) b('[data-pic]').onclick = () => { UI().close(); $('fileImg').click(); };
     b('[data-import]').onclick = () => { UI().close(); $('fileJson').click(); };
+    b('[data-sfsend]').onclick = () => { UI().close(); window.AceSiteFile.send(st.site).catch(e => UI().toast("The site file couldn't be made: " + e.message)); };
+    b('[data-sfopen]').onclick = () => { UI().close(); window.AceSiteFile.pick().then(r => { if (r) { st.key = ''; render(); } }); };
     b('[data-export]').onclick = () => { UI().close(); exportMap(); };
     if (b('[data-remove]')) b('[data-remove]').onclick = async () => {
       UI().close();
@@ -699,7 +704,8 @@
       if (dy < -30) setPanel(order[Math.min(2, i + 1)]); else if (dy > 30) setPanel(order[Math.max(0, i - 1)]); else setPanel(order[(i + 1) % 3]);
     };
     h.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const o = ['peek', 'half', 'full']; setPanel(o[(o.indexOf(st.panel) + 1) % 3]); } };
-    $('fileJson').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 50 * 1024 * 1024) { UI().toast('That file is too big to be a map file.'); return; } f.text().then(importFile); };
+    $('fileJson').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 50 * 1024 * 1024) { UI().toast('That file is too big to be a map file.'); return; } f.text().then(t => { const sf = window.AceSiteFile && window.AceSiteFile.parse(t); if (sf) return window.AceSiteFile.open(sf).then(r => { if (r) { st.key = ''; render(); } }); return importFile(t); }); };
+    if (window.AceSiteFile) window.AceSiteFile.dropZone(() => { st.key = ''; render(); });
     $('fileImg').onchange = e => { const f = e.target.files[0]; e.target.value = ''; usePicture(f); };
     window.addEventListener('ace:site', () => { st.edit = false; st.placing = null; st.sel = null; st.filter = null; st.key = ''; render(); });
     S.on((d, src) => { if (src === 'remote') { st.key = ''; render(); } });

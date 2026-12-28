@@ -69,6 +69,21 @@
     </details>
   </section>
 
+  <section class="card" aria-labelledby="mvH" id="move">
+    <h2 id="mvH"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="11" height="16" rx="2"/><rect x="14" y="8" width="7" height="12" rx="1.5"/></svg></span>Use this site on another device</h2>
+    <p class="meta"><b>Site file:</b> the site with its readings, history, map and pins. Send it to your other device and open it there. Opening it twice adds nothing twice.</p>
+    <div class="stack">
+      <button class="btn btn-primary btn-block" type="button" id="sfSend">Send site file: <span id="sfName"></span></button>
+      <button class="btn btn-block" type="button" id="sfOpen">Open site file</button>
+    </div>
+    <p class="under">On a computer you can also drop a site file on this page. Vibration recordings aren't in site files: use Download the data for those.</p>
+    <p class="meta" style="margin-top:14px"><b>Site link:</b> the machines, spots, aerial map and pins, with no readings. Use it to set up another phone.</p>
+    <button class="btn btn-block" type="button" id="slShare">Share a link to this site</button>
+    <div class="field" style="margin-top:10px"><label for="slPaste">Got a site link? Paste it here</label><input id="slPaste" autocomplete="off" inputmode="url" placeholder="Paste the link"></div>
+    <button class="btn btn-block" type="button" id="slOpen">Open the link</button>
+    <p class="under" id="slSay" aria-live="polite">On an iPhone, a link opens in Safari, not the home screen app. Paste it here in the home screen app instead.</p>
+  </section>
+
   <section class="card" aria-labelledby="bkH">
     <h2 id="bkH"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></span>Backup</h2>
     <p class="meta" id="bkMeta">Everything lives on this phone only. Save a backup now and then, and before you switch phones.</p>
@@ -118,7 +133,7 @@
       <a href="https://www.aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a>
       <a href="../../accuracy/">What a phone can and can't measure</a>
     </div>
-    <p class="meta" id="appVer">App version: Build 3, Dec 28, 2026</p>
+    <p class="meta" id="appVer">App version: Build 3.1, Dec 28, 2026 (site link and site file)</p>
   </section>
 
   <section class="card" aria-labelledby="erH">
@@ -135,6 +150,7 @@
 <script src="../route/vib.js"></script>
 <script src="../shared/vib-data.js"></script>
 <script src="../shared/route-grade.js"></script>
+<script src="../shared/site-file.js"></script>
 <script>
 (function () {
   'use strict';
@@ -383,6 +399,7 @@
     if (!file) return;
     if (file.size > MAX_FILE) { UI.toast('That file is too big to be an Ace Reliability backup'); return; }
     let obj;
+    { const txt = await readFile(file).catch(() => ''), sf = window.AceSiteFile && AceSiteFile.parse(txt); if (sf) { if (await AceSiteFile.open(sf)) setTimeout(() => location.reload(), 600); return; } }
     try { obj = clean(JSON.parse(await readFile(file), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v)); const d = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj; if (!d || !Array.isArray(d.sites)) throw new Error('bad'); }
     catch (er) { UI.toast('That file isn\'t an Ace Reliability backup'); return; }
     const d = obj.schema === 'ace-reliability/1' ? obj.data : obj;
@@ -489,5 +506,28 @@
     } catch (e) { /* no picture store: leave it unticked */ }
   })();
   $('withPhotos').addEventListener('input', () => { $('withPhotos').dataset.touched = '1'; });
+  // ---- use this site on another device (site-file.js) ----
+  (function () {
+    const F = window.AceSiteFile; if (!F) { $('move').hidden = true; return; }
+    const name = () => S.siteLabel(S.currentSite()) || 'this site';
+    const paint = () => { $('sfName').textContent = name(); };
+    paint(); window.addEventListener('ace:site', paint);
+    $('sfSend').onclick = async () => { $('sfSend').disabled = true; try { await F.send(S.currentSite()); } catch (e) { UI.toast("The site file couldn't be made: " + e.message); } finally { $('sfSend').disabled = false; } };
+    $('sfOpen').onclick = async () => { const r = await F.pick(); if (r) setTimeout(() => location.reload(), 600); };
+    F.dropZone(() => setTimeout(() => location.reload(), 600));
+    $('slShare').onclick = async () => {
+      let st = S.currentSite();
+      if (!st.name) { const n = await UI.prompt('Name this site first', 'Customer and plant', ''); if (!n || !n.trim()) return; S.updateSite(st.id, { name: n.trim() }); st = S.currentSite(); }
+      await F.ownId(st); st = S.currentSite();
+      const url = F.link(st, S.settings().mail || ''), data = { title: 'Ace Reliability: ' + st.name, text: 'The machines and map for ' + st.name + '. Open this on the other device.', url };
+      try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(url); $('slSay').textContent = 'Link copied. Paste it into a message to the other device.'; } catch (e) { $('slSay').textContent = url; }
+    };
+    $('slOpen').onclick = () => {
+      const h = F.linkHash($('slPaste').value);
+      if (!h) { $('slSay').textContent = "That doesn't look like a site link. Copy the whole link and paste it again."; return; }
+      location.href = '../vibration/' + h;
+    };
+  })();
 })();
 </script></body></html>

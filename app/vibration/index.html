@@ -346,6 +346,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/sample-signal.js"></script>
 <script src="../shared/vib-charts.js"></script>
 <script src="../shared/route-grade.js"></script>
+<script src="../shared/site-file.js"></script>
 <script>
 // Vibration reading from a Digiducer (or any USB accelerometer) WAV recording.
 // Runs in the phone's browser and in Node (for testing), so both give the same numbers.
@@ -2257,7 +2258,8 @@ $('oBack').onclick = renderHome;
 // ---------- sites ----------
 const b64e = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64d = str => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
-function siteLink(st){ const j = { v:1, id:st.id, name:st.name, mail:D.mail, machines:st.machines.map(m => ({ id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, ...(hpOf(m.hp) ? { hp:hpOf(m.hp) } : {}), ...(m.tag ? { tag:String(m.tag) } : {}),
+function siteLink(st){ if(window.AceSiteFile) return AceSiteFile.link(st, D.mail);   // map view and pins too (site-file.js)
+  const j = { v:1, id:st.id, name:st.name, mail:D.mail, machines:st.machines.map(m => ({ id:m.id, name:m.name, type:typeOf(m), rpm:m.rpm || null, ...(hpOf(m.hp) ? { hp:hpOf(m.hp) } : {}), ...(m.tag ? { tag:String(m.tag) } : {}),
     spots:(Array.isArray(m.spots) ? m.spots : []).map(x => ({ id:x.id, name:x.name, ...(DIR_WORD[x.dir] ? { dir:x.dir } : {}), ...(MOUNT_WORD[x.mount] ? { mount:x.mount } : {}) })) })) };
   return location.origin + location.pathname + '#site=' + b64e(JSON.stringify(j)); }
 // Opening a site's link adds only that site (or updates it). On a phone with nothing saved yet, it is the only site.
@@ -2270,9 +2272,10 @@ function importSite(){ if(!/(^#|&)site=/.test(location.hash)) return null;
   try{ const j = mm ? JSON.parse(b64d(mm[1])) : null; if(!j || typeof j !== 'object' || !j.id || !Array.isArray(j.machines)) throw new Error('not a site link');
     const txt = (v, d) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : d, id = v => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 60) : '';
     if(!id(j.id)) throw new Error('not a site link');
-    const d = S.get(); let st = S.site(id(j.id)), nm = 0, ns = 0;
+    const d = S.get(); let sid = id(j.id), st = S.site(sid), nm = 0, ns = 0;
+    if(st && sid === 'main' && (st.name || '') !== txt(j.name, '')){ st = S.sites().find(x => x.linkFrom === 'main:' + txt(j.name, '')) || null; if(!st) sid = uid(); }   // another device's first site: keep it apart from this one's
     if(!st){ if(d.sites.length === 1 && d.sites[0].id === 'main' && !d.sites[0].machines.length && !d.sites[0].name) d.sites = [];
-      st = { id:id(j.id), name:txt(j.name, 'Site'), machines:[] }; d.sites.push(st); }
+      st = { id:sid, name:txt(j.name, 'Site'), machines:[], ...(id(j.id) === 'main' ? { linkFrom:'main:' + txt(j.name, '') } : {}) }; d.sites.push(st); }
     j.machines.filter(jm => jm && typeof jm === 'object' && id(jm.id)).forEach(jm => { let m = st.machines.find(x => x.id === id(jm.id)); nm++;
       if(!m){ m = { id:id(jm.id), name:txt(jm.name, 'Machine'), type:typeof jm.type === 'string' && /^[a-z_]{1,24}$/.test(jm.type) ? jm.type : 'motor', rpm:Number(jm.rpm) > 0 ? Number(jm.rpm) : null, spots:[], log:[], created:Date.now() }; st.machines.push(m); }
       // Size (HP) sets the limits, so it comes along; a machine already here keeps its own size and tag, and only fills in a missing one.
@@ -2283,13 +2286,15 @@ function importSite(){ if(!/(^#|&)site=/.test(location.hash)) return null;
       const js0 = (Array.isArray(jm.spots) ? jm.spots : []).filter(js => js && typeof js === 'object' && id(js.id)); ns += js0.length || 1;
       js0.forEach(js => { if(!m.spots.some(y => y.id === id(js.id))) m.spots.push({ id:id(js.id), name:txt(js.name, 'Spot'), last:null, base:null,
         ...(DIR_WORD[js.dir] ? { dir:js.dir } : {}), ...(MOUNT_WORD[js.mount] ? { mount:js.mount } : {}) }); });
+      const lc = txt(jm.loc, '').slice(0, 80); if(lc && !m.loc) m.loc = lc;
       if(!m.spots.length) m.spots.push({ id:'main', name:'Motor', last:null, base:null }); });
+    const mp = window.AceSiteFile ? AceSiteFile.applyLinkMap(st, j) : { pins:0, mapSet:false };
     const mail = txt(j.mail, '');
     if(mail && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail) && mail.toLowerCase() !== String(D.mail).toLowerCase()) askMail = mail;
-    useSite(st.id); save(); added = { name:st.name, machines:nm, spots:ns }; }
+    useSite(st.id); save(); added = { name:st.name, machines:nm, spots:ns, pins:mp.pins, mapSet:mp.mapSet }; }
   catch(e){ console.warn(e); added = null; }
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
-  if(window.AceUI) AceUI.toast(added ? `Added ${added.name}: ${added.machines} machine${added.machines === 1 ? '' : 's'}, ${added.spots} spot${added.spots === 1 ? '' : 's'}`
+  if(window.AceUI) AceUI.toast(added ? `Added ${added.name}: ${added.machines} machine${added.machines === 1 ? '' : 's'}, ${added.spots} spot${added.spots === 1 ? '' : 's'}${added.mapSet ? ', the map' : ''}${added.pins ? `, ${added.pins} pin${added.pins === 1 ? '' : 's'} placed` : ''}`
     : "That site link couldn't be read. Ask for a new link.", 5000);
   if(askMail && window.AceUI) setTimeout(async () => {
     if(await AceUI.confirm('Send readings to ' + askMail + '?', 'The link you opened suggests sending readings to ' + askMail + '. Right now they go to ' + D.mail + '. Only say yes if you know this address.', 'Use this address')){ D.mail = askMail; save(); AceUI.toast('Readings now go to ' + askMail); } }, 50);
@@ -2302,7 +2307,7 @@ window.addEventListener('hashchange', importLater);
 // Sites are added, renamed and removed on Home (one place for every tool). This page keeps one thing: a share link
 // that sets up the current site's machines and spots on another phone.
 async function shareSite(){ let st = S.currentSite();
-  if(st.id === 'main'){ st.id = uid(); S.get().current.site = st.id; save(); }   // a shared site needs its own id
+  if(st.id === 'main'){ if(window.AceSiteFile) await AceSiteFile.ownId(st); else { st.id = uid(); S.get().current.site = st.id; save(); } }   // a shared site needs its own id (its map picture moves with it)
   if(!st.name){ const n = await AceUI.prompt('Name this site first', 'Customer and plant', ''); if(!n || !n.trim()) return; S.updateSite(st.id, { name:n.trim() }); st = S.currentSite(); $('siteShareName').textContent = st.name; }
   const url = siteLink(st), data = { title:`Ace Reliability vibration check: ${st.name}`, text:`Your machines for ${st.name}. Open this on your phone to check them.`, url };
   try{ if(navigator.share){ await navigator.share(data); return; } }catch(e){ if(e.name === 'AbortError') return; }

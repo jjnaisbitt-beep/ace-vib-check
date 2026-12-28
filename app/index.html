@@ -134,6 +134,7 @@
 <script src="route/vib.js"></script>
 <script src="shared/route-grade.js"></script>
 <script src="settings/site-csv.js"></script>
+<script src="shared/site-file.js"></script>
 <script>
 (function () {
   'use strict';
@@ -430,6 +431,8 @@
   $('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderMachines(S.currentSite()); });
   window.addEventListener('ace:site', () => { filter = 'rest'; allAtt = false; render(); });
   S.on((d, src) => { if (src === 'remote') render(); });
+  // A site file dropped on Home (a computer) comes in after it shows what it adds (site-file.js).
+  if (window.AceSiteFile) window.AceSiteFile.dropZone(() => render());
   window.AceHub = { render, addMachineSheet, moveSheet, mailBody, routeInfo };
   // PM route readings graded on an older HP or type (changed where they couldn't be graded) are graded again before any condition shows.
   try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the page */ }

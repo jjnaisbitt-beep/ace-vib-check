@@ -480,8 +480,9 @@ function makeWav() {
     // a phone mic instead of the sensor gets a warning
     const wm2 = await open('', seed(), new Map(), { signal: { sr, x }, label: 'iPhone Microphone' });
     startWalk(wm2); click(wm2, '[data-act="vib"]'); click(wm2, '[data-rec]');
-    for (let i = 0; i < 100 && !(dataOf(wm2).sites[0].routes[0].items[0] || {}).vib; i++) await sleep(30);
-    ok(/phone's own microphone/.test($(wm2, '.rt-vib').textContent), 'a reading from the phone microphone is flagged as not the sensor');
+    // b4 (S5): it stops about a second in and says so on the sheet; nothing is saved
+    for (let i = 0; i < 200 && !/Nothing was saved/.test(($(wm2, '.ace-sheet [data-recmsg]') || {}).textContent || ''); i++) await sleep(30);
+    ok(/phone's own microphone[^]*Nothing was saved/.test(($(wm2, '.ace-sheet [data-recmsg]') || {}).textContent || '') && !(dataOf(wm2).sites[0].routes[0].items[0] || {}).vib, 'a reading from the phone microphone is flagged as not the sensor');
     wm2.close();
     // microphone denied: a clear message, the WAV pick still works, the walk goes on
     const wd = await open('', seed(), new Map(), { deny: 'NotAllowedError' });

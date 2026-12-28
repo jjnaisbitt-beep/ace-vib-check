@@ -285,14 +285,15 @@ test('page: loads clean with an aerial map, pins colored by condition', async ()
   assert.ok(L.maps.length === 1);
 });
 // Site map = where is it? (build 3, one job per tab): no counts, level tiles, "need a look" headline or trend under the map. One slim
-// line (the site, how many machines are on the map) and, pulled up, an A to Z list to find a machine; its dot is its pin's colour.
+// line (the site's name, no count; b4) and, pulled up, an A to Z list to find a machine: names and places only, no grade icons (b4).
 test('page: under the map one line and an A to Z list; no counts, tiles or trend', async () => {
   assert.equal(page.$$('.sm-tile').length, 0, 'no count tiles'); assert.ok(!page.$('svg.sm-trend'), 'no trend chart');
   assert.doesNotMatch(page.$('#panelBody').textContent, /need a look/);
-  assert.match(page.$('.sm-sum').textContent, /5 machines on the map · 1 not placed yet/);
+  assert.match(page.$('.sm-sum').textContent, /Tap a pin to open its machine/); assert.doesNotMatch(page.$('.sm-sum').textContent, /\d|machines on the map/, 'no machine count (b4)');
   assert.deepEqual(page.$$('.sm-list [data-m]').map(b => b.dataset.m), ['m3', 'm1', 'm2', 'm6', 'm5', 'm4']);
   assert.ok(page.$('.sm-list [data-m="m4"]').textContent.includes('Not on the map'));
-  assert.ok(page.$('.sm-list [data-m="m2"] .dot.lv5'), 'the dot is the pin colour');
+  assert.ok(!page.$('.sm-list .dot') && !page.$('.sm-list .sr-only'), 'no grade icon or grade word in the list (b4: the pins carry it)');
+  assert.doesNotMatch(page.$('.sm-list').textContent, /GOOD|OKAY|WATCH IT|FIX SOON|CALL ACE|NOT CHECKED/);
   assert.ok(page.$$('.sm-chip').length >= 2 && page.$$('.sm-chip').every(c => !/\d/.test(c.textContent)), 'filter chips without counts');
 });
 test('page: filter by level hides other pins', async () => {

@@ -227,8 +227,14 @@ test('W7 (S2): a sensor named "Default" is graded when its two channels confirm 
   assert.ok(!a.vib.ungraded && !a.vib.micWarn && a.vib.level5 > 0, 'graded: the ratio settles it, not the name');
   P.w.close();
   const Q = await load(null, { label: 'Default' }); await Q.start(); await sleep(20);
-  const two = sig(1); two.x2 = two.x.slice();
-  assert.equal((await Q.record(two, 'm1', 'a')).vib.ungraded, 'mic', 'two equal channels: kept, not graded');
+  const two = () => { const s = sig(1); s.x2 = s.x.slice(); return s; };
+  // b4 (S5): an input the reading would call "not the sensor" stops about a second in, nothing saved; Record anyway keeps it, not graded
+  Q.state.next = two(); Q.click('.rt-bar [data-act="rec10"]');
+  await waitFor(() => /isn't the sensor[^]*Nothing was saved/.test((Q.w.document.querySelector('[data-recmsg]') || {}).textContent || ''), 15000, 'not the sensor said');
+  assert.ok(!(pt(Q, 'm1', 'a') || {}).vib, 'nothing saved');
+  Q.state.next = two(); Q.click('[data-act="rec-anyway"]');
+  await waitFor(() => (pt(Q, 'm1', 'a') || {}).vib, 20000, 'kept'); await sleep(40);
+  assert.equal(pt(Q, 'm1', 'a').vib.ungraded, 'mic', 'two equal channels: kept, not graded');
   Q.w.close();
 });
 

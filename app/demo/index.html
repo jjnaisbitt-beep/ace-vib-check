@@ -80,9 +80,9 @@
     } else {
       box.innerHTML = '<button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Open the sample plant</button>';
       $('loadBtn').onclick = async e => {
-        e.currentTarget.disabled = true; say('Opening the sample plant...');
+        const b = e.currentTarget; b.disabled = true; say('Opening the sample plant...');
         try { await AceDemo.load(); location.href = HUB; }
-        catch (err) { e.currentTarget.disabled = false; say('The sample plant did not open: ' + err.message); }
+        catch (err) { b.disabled = false; say('The sample plant did not open: ' + err.message); }
       };
     }
   }

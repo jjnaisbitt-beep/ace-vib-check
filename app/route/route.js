@@ -63,8 +63,12 @@
   // Readings this phone couldn't keep (its storage for the app is full): shown, but with no tick and a red NOT SAVED (B10). Cleared
   // as soon as a save goes through again (then they are kept after all).
   let UNSAVED = new WeakSet();
+  // Any save that goes through (this page's or another part of it) keeps those readings after all.
+  if (S.on) S.on((d, how) => { if (how === 'local' && !S.saveError) UNSAVED = new WeakSet(); });
   const NOT_SAVED = "NOT SAVED. This phone is full, so this reading is lost when the page closes. Send the route to Ace now (Review), then free up space in Settings.";
   const recorded = v => !!v && typeof v === 'object' && !NOT_SENSOR[v.ungraded] && !UNSAVED.has(v);
+  // A machine counts as done once it has a status, unless a reading on it couldn't be saved (B10: it would be gone after a reload).
+  const doneIt = it => !!(it && it.status) && !(Array.isArray(it.points) ? it.points : []).some(p => p && UNSAVED.has(p.vib));
   const SCHEDULE = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [60, 'Every 2 months'], [90, 'Every 3 months'], [182, 'Every 6 months'], [365, 'Once a year']];
   const DAY = 864e5;
   const ACE_TEL = 'tel:+12094646428', ACE_PHONE = '(209) 464-6428';
@@ -80,7 +84,8 @@
   const BAD = {
     phone: "That was the phone's own microphone, not the sensor. Nothing was saved. Push the sensor's plug in all the way, then tap Record.",
     quiet: 'Almost no signal. Nothing was saved. Is the machine running? If it is, check that the sensor is on the spot and plugged in, then tap Record.',
-    clip: 'The signal is too strong and gets cut off. Nothing was saved. Check that the sensor sits flat and tight, then tap Record. Still cut off? The machine is shaking hard: record anyway and call Ace.'
+    clip: 'The signal is too strong and gets cut off. Nothing was saved. Check that the sensor sits flat and tight, then tap Record. Still cut off? The machine is shaking hard: record anyway and call Ace.',
+    other: "This input isn't the sensor: it isn't named like it and doesn't send the sensor's two channels. Nothing was saved. Push the sensor's plug in all the way, then tap Record."
   };
   const SCREEN_OFF = 'The screen went off, so the recording stopped. Nothing was saved. Record again.';
   const FULL = "This phone's storage for this app is over 80% full. Download the data in Settings, then clear the exported recordings.";
@@ -543,7 +548,7 @@
   }
   // One segment per machine on the walk: how far along it is, never a level color (the level is on the machine itself).
   function segsHtml(run, list, curId) {
-    return `<div class="rt-segs" data-segs aria-hidden="true">${list.map(x => `<i class="${x.id === curId ? 'cur' : (item(run, x.id) || {}).status ? 'did' : ''}"></i>`).join('')}</div>`;
+    return `<div class="rt-segs" data-segs aria-hidden="true">${list.map(x => `<i class="${x.id === curId ? 'cur' : doneIt(item(run, x.id)) ? 'did' : ''}"></i>`).join('')}</div>`;
   }
 
   // ---------- where the sensor goes: a small side view of this kind of machine, with the sensor on the spot ----------
@@ -652,7 +657,7 @@
   function orderHtml(ms, run, after, o) {
     o = o || {}; const all = run ? walkList(site(), run) : null;
     return `<ol class="rt-order">${ms.map(m => {
-      const i = (all || ms).indexOf(m), done = run && !!(item(run, m.id) || {}).status, place = [m.name ? m.tag : '', m.location].filter(Boolean).map(esc).join(' · ');
+      const i = (all || ms).indexOf(m), done = run && doneIt(item(run, m.id)), place = [m.name ? m.tag : '', m.location].filter(Boolean).map(esc).join(' · ');
       const act = o.go ? `data-go="${esc(m.id)}"` : `data-act="edit-machine" data-id="${esc(m.id)}"`;
       return `<li class="rt-orow${done ? ' done' : ''}${o.here === m.id ? ' here' : ''}"><button type="button" class="rt-oitem" ${act}${o.here === m.id ? ' aria-current="true"' : ''}>
         <span class="n" aria-hidden="true">${i + 1}</span><span class="grow"><b>${esc(mName(m))}</b>${place ? `<small>${place}</small>` : ''}</span>
@@ -660,7 +665,7 @@
   }
   function renderHome(s) {
     const run = activeRun(s), list = walkList(s, run), left = ordered(s).filter(m => rinfo(m).skip && !list.includes(m));
-    const done = run ? list.filter(m => (item(run, m.id) || {}).status).length : 0;
+    const done = run ? list.filter(m => doneIt(item(run, m.id))).length : 0;
     const past = runs(s).filter(r => r.finished).sort((a, b) => b.finished - a.finished);
     const checks = setup(s).checks, every = Number(setup(s).everyDays);
     let hero;
@@ -714,7 +719,7 @@
       <div class="rt-section-head"><h2>Past routes</h2></div>
       ${past.length ? `<ul class="list">${past.map(r => `<li><button class="item" data-act="open-run" data-id="${esc(r.id)}"><span class="grow"><b>${esc(r.name)}</b><small>${esc(fmtDate(r.finished))}${r.by ? ' · ' + esc(r.by) : ''}</small></span><span class="chev">›</span></button></li>`).join('')}</ul>`
         : '<p class="muted">Finished routes show here, with their report.</p>'}
-      <div class="row" style="margin-top:16px"><button class="btn grow" data-act="import">Open a route file</button><button class="btn btn-ghost" data-act="help">How it works</button></div>`;
+      <div class="row" style="margin-top:16px">${s.machines.length ? '<button class="btn grow" data-act="import">Open a route file</button>' : ''}<button class="btn btn-ghost" data-act="help">How it works</button></div>`;   // empty: the card above offers it
     // Start (or Resume) sits under the thumb, whatever the list above shows.
     if (s.machines.length) {
       const bar = document.createElement('div'); bar.className = 'rt-bar one rw-home';
@@ -776,7 +781,7 @@
     if ((step === 'spot' || step === 'meter') && !vibOnOf(run, m, it)) step = afterSpots(run, m, it);
     st.step = step; st.pickSpot = false; if (step !== 'meter' || !keysOpen(m, sp)) st.keys = null;
     const steps = stepsOf(run, m, it), si = stepIndex(steps, step, sp.id), recNow = !!(st.rec && !st.rec.done);
-    const done = list.filter(x => (item(run, x.id) || {}).status).length;
+    const done = list.filter(x => doneIt(item(run, x.id))).length;
     const panel = step === 'spot' ? panelSpot(s, run, m, it, sp, steps, recNow) : step === 'meter' ? panelMeter(s, run, m, it, sp, steps)
       : step === 'checks' ? panelChecks(s, run, m, it, steps) : panelStatus(s, run, m, it, steps, idx, list);
     main.innerHTML = `<div class="rt-top"><div class="rt-trow">
@@ -908,7 +913,9 @@
     const from = s0 === 'NC' ? 'Not checked' : it.autoSet && !it.picked ? 'Readings say' : 'You marked';
     // Set by the readings: their own five words (a FIX SOON reading says FIX SOON, not WATCH IT), as on every other screen.
     const g = from === 'Readings say' ? grade5(it, S.machine(it.machineId) || m) : null, n = g ? g : ST_LV[s0];
-    return `<div class="rt-say s${n}" data-say><small>${esc(from)}</small><div class="big">${shape(n, 30)}<span>${esc(s0 === 'NC' ? (it.ncReason || 'Not running') : g ? WORD[g] : LABEL[s0])}</span></div></div>`;
+    // A made-up SAMPLE reading (sample plant) says so here too: it is never mistaken for a measured one (S2).
+    const smp = from === 'Readings say' && itemSample(it, S.machine(it.machineId) || m) ? ' <span class="rt-sample" data-sample>SAMPLE</span> made-up reading' : '';
+    return `<div class="rt-say s${n}" data-say><small>${esc(from)}${smp}</small><div class="big">${shape(n, 30)}<span>${esc(s0 === 'NC' ? (it.ncReason || 'Not running') : g ? WORD[g] : LABEL[s0])}</span></div></div>`;
   }
   const quieter = it => it.autoSet && !it.picked ? 'Set from the readings. Tap to change.' : 'Your call. Readings set it until you tap one.';
   function panelStatus(s, run, m, it, steps, idx, list) {
@@ -1002,7 +1009,7 @@
     const v = pt && pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
     if (!v) return '';
     const where = pointText(v), taken = hhmm(v.t || it.t);
-    const warns = (UNSAVED.has(v) ? `<div class="notice warn rt-warn rt-full" role="alert" data-notsaved>${esc(NOT_SAVED)}</div>` : '') + (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
+    const warns = (UNSAVED.has(v) ? `<div class="notice warn rt-warn rt-full" role="alert" data-notsaved data-toast-clear>${esc(NOT_SAVED)}</div>` : '') + (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
     const again = `<div class="rt-again">${inSpot ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again" aria-label="Record again: 10 seconds of vibration on ${esc(mName(m) + (sp ? ', ' + sp.name : ''))}">Record again</button>`}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
     const num = isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '0.000';
     const side = `<div class="rt-side" data-side>${sideHtml(pt)}</div>`;
@@ -1012,8 +1019,11 @@
       ${warnBox(v.nrByStatus ? 'Marked as taken while stopped: this reading is kept, not graded.' : 'Machine not running: the recording and its numbers are kept, not graded. The machine is marked Not checked.')}${warns}${again}`;
     // Not the sensor (phone microphone, channels that don't match) or a number that can't be read: kept, not graded.
     // The why sits under it as a banner, in words: never small grey text.
+    // NO READING, as the Vibration page says it, with no in/s number beside it: a phone mic's or a mismatched input's number isn't
+    // vibration, and one cut off or under strong slow movement can't be read as a level (S5, B8).
     if (!graded(v)) { const why = v.micWarn || 'Saved, not graded. Record again with the sensor.';
-      return `<div class="rt-res g0">${top}<div class="rw-ng">Not graded</div></div>${side}
+      const top0 = `<div class="rw-btop"><span class="k">${isSample(v) ? sampleTag() : ''}${sp ? esc(sp.name) : 'Sensor reading'}</span></div>`;
+      return `<div class="rt-res g0">${top0}<div class="rw-ng" data-noread>NO READING</div></div>${side}
         <div class="notice warn rt-warn" role="note">${esc(why)}</div>
       ${v.scaleWarn ? warnBox(v.scaleWarn) : ''}${v.steadyWarn ? warnBox(v.steadyWarn) : ''}${v.recWarn && !v.wav ? warnBox(v.recWarn) : ''}${again}`; }
     const n = vibLevel(v.overall, v.twoXoverOneX, m), calm = n <= 2, lim = AceVib.limitsFor(m);
@@ -1048,7 +1058,7 @@
     const ov = it.status === 'NC' ? RG.overOf(it, m) : null;
     if (hint) { const show = !!ov || (it.status && it.status !== 'NC' && RANK[it.status] < RANK[auto]); hint.hidden = !show;
       hint.textContent = ov ? 'Readings say ' + RG.overWords(ov) + '. They go to Ace with the flagged machines.' : show ? 'The readings point to ' + LABEL[auto] + '.' : ''; }
-    const s = site(), list = walkList(s, run), done = list.filter(x => (item(run, x.id) || {}).status).length;
+    const s = site(), list = walkList(s, run), done = list.filter(x => doneIt(item(run, x.id))).length;
     const d = main.querySelector('[data-done]'); if (d) d.textContent = done;
     const bar = main.querySelector('[data-bar]'); if (bar) bar.style.width = Math.round(100 * done / list.length) + '%';
     const pill = main.querySelector('.rt-rail [data-step="status"]'); if (pill) pill.classList.toggle('done', grade5(it, m) != null);
@@ -1133,7 +1143,7 @@
   const c6Html = n5 => `<div class="counts counts5 rt-c6">${[5, 4, 3, 2, 1, 0].map(k => `<div class="c-L${k}${n5[k] ? '' : ' z'}"><span class="n">${shape(k, 20)}<b>${n5[k]}</b></span>${k ? WORD[k] : 'Not checked'}</div>`).join('')}</div>`;
   function renderSummary(s, run) {
     const list = walkList(s, run), n5 = counts5(run);
-    const todo = run.finished ? [] : list.filter(m => !(item(run, m.id) || {}).status);
+    const todo = run.finished ? [] : list.filter(m => !doneIt(item(run, m.id)));
     const short = list.map(m => ({ m, l: spotsLeft(run, m) })).filter(x => x.l);
     const gone = run.items.filter(i => i.status && !S.machine(i.machineId)).length;
     const rows = list.map(m => ({ m, it: item(run, m.id) })).filter(x => x.it);
@@ -1147,10 +1157,10 @@
     const flagRows = onPath.concat(others);
     const reportUrl = `../report/?site=${encodeURIComponent(s.id)}&run=${encodeURIComponent(run.id)}`;
     const flagged = rows.filter(x => x.it.status === 'WATCH' || x.it.status === 'ALERT' || x.ov).sort(sev), anyAlert = flagged.some(x => x.it.status === 'ALERT' || (x.ov && x.ov.n >= 5));
-    const done = list.filter(m => (item(run, m.id) || {}).status).length;
-    const flagRow = x => runRow(run, x.m, { data: { act: 'goto' }, note: [itemSample(x.it, x.m) && !s.demo ? 'SAMPLE reading, made up' : '', critReasons(x.m, x.it).join('; '), x.ov ? 'Readings: ' + RG.overWords(x.ov) : '', x.it.status === 'NC' && x.it.ncReason ? x.it.ncReason : '', x.it.action ? 'Action: ' + x.it.action : ''].filter(Boolean).join(' · ') });
+    const done = list.filter(m => doneIt(item(run, m.id))).length;
+    const flagRow = x => runRow(run, x.m, { data: { act: 'goto' }, note: [itemSample(x.it, x.m) ? 'SAMPLE reading, made up' : '', critReasons(x.m, x.it).join('; '), x.ov ? 'Readings: ' + RG.overWords(x.ov) : '', x.it.status === 'NC' && x.it.ncReason ? x.it.ncReason : '', x.it.action ? 'Action: ' + x.it.action : ''].filter(Boolean).join(' · ') });
     const rowsOf = l => AceCards.list(l, { group: false });
-    const notes = `${runSample(run) && !s.demo ? '<p class="hint" data-sample-note style="margin-top:10px">Some readings on this route are made up, not measured. They are marked SAMPLE here, in the report and in every export.</p>' : ''}${gone ? `<p class="hint" style="margin-top:10px">${gone} ${gone > 1 ? 'entries are for machines' : 'entry is for a machine'} no longer saved on this phone. ${gone > 1 ? 'They stay' : 'It stays'} in the counts and the report.</p>` : ''}
+    const notes = `${runSample(run) ? '<p class="hint" data-sample-note style="margin-top:10px">Some readings on this route are made up, not measured. They are marked SAMPLE here, in the report and in every export.</p>' : ''}${gone ? `<p class="hint" style="margin-top:10px">${gone} ${gone > 1 ? 'entries are for machines' : 'entry is for a machine'} no longer saved on this phone. ${gone > 1 ? 'They stay' : 'It stays'} in the counts and the report.</p>` : ''}
         ${overs.length ? `<div class="notice warn rt-over" data-over>Readings above the status you gave: ${overs.map(x => `<b>${esc(x.m.name || x.m.tag || 'Machine')}</b> (you marked ${esc(LABEL[x.it.status])}; readings: ${esc(RG.overWords(x.ov))})`).join('; ')}. ${overs.length > 1 ? 'They go' : 'It goes'} to Ace with the flagged machines.</div>` : ''}`;
     if (!run.finished) {
       // Still to do: one row per machine with what is missing, each a tap away. Spots left out first, then machines not walked yet.
@@ -1405,8 +1415,8 @@
         stopLive(); ready(); document.removeEventListener('visibilitychange', onVis);
         const open = document.body.contains(sh), off = ctl.hidden || document.hidden;
         if (e && e.name === 'AbortError') {
-          const t = ctl.silent ? (off ? SCREEN_OFF : NO_SIGNAL) : 'Stopped. Nothing was saved.';
-          if (open) say(t, ctl.silent); else toast(t, 5000);
+          const t = ctl.silent ? (off ? SCREEN_OFF : NO_SIGNAL) : BAD[ctl.bad] || 'Stopped. Nothing was saved.';
+          if (open) say(t, ctl.silent || !!BAD[ctl.bad]); else toast(t, 5000);
           return;
         }
         if (off && e && e.analysis) { if (open) say(SCREEN_OFF, true); else toast(SCREEN_OFF, 6000); return; }
@@ -1430,6 +1440,7 @@
   // Not the sensor? The same rule as the vibration check: two channels in the sensor's own ratio settle it, whatever the input is called
   // (some tablets name it "Default"). Only without that: a live input that isn't named like the sensor, copies, or a wrong ratio.
   // -> '' (the sensor) or the UNGRADED key that says why.
+  const PHONE_NAME = /iphone|ipad|built-?in|internal|speakerphone|earpiece|phone mic/i;   // the live view's own list (lm-live-moment.js)
   const otherName = l => !!l && !/digiducer|usb|333|sensor|accel/i.test(String(l));
   const notSensor = (pick, label) => pick.scale ? '' : otherName(label) ? 'mic' : pick.why === 'copies' || pick.why === 'mismatch' ? pick.why : '';
   // Which channel to read (AceVib.pickChannel), with two cases it can't see that say nothing about the plug (C4, G6):
@@ -1500,7 +1511,7 @@
     }
     const p = { runId: run.id, mId: m.id, spotId: sp.id, rpm: Number(m.rpm) > 0 ? Number(m.rpm) : null, rpmTyped: false };
     let lv = null;
-    const ctl = { mId: m.id, spotId: sp.id, runId: run.id, onInput: label => { if (lv) lv.setInput(label); } };
+    const ctl = { mId: m.id, spotId: sp.id, runId: run.id, anyway: !!anyway, onInput: label => { if (lv) lv.setInput(label); } };
     st.recMsg = null; st.view = 'walk'; st.runId = run.id; st.mId = m.id; st.spot = sp.id; st.step = 'spot'; setAfter(run, null);
     st.rec = ctl; ctl.drawing = true; render(); ctl.drawing = false;
     const onVis = () => { if (document.hidden) ctl.hidden = true; }; document.addEventListener('visibilitychange', onVis);
@@ -1742,6 +1753,13 @@
         if (d2) got2 = true;
         for (let i = 0; i < d.length && n < need; i++, n++) if (n >= 0) { x[n] = d[i]; x2[n] = d2 ? d2[i] : d[i]; }
         tick(Math.max(0, n) / need);
+        // About a second in: an input the end of the reading would call "not the sensor" (S5: not named like it, and not the sensor's
+        // two channels) stops now, with nothing saved, instead of after the full 10 seconds. Record anyway (ctl.anyway) runs on.
+        if (ctl && !ctl.anyway && !sample && !ctl.inChecked && n >= Math.round(ctx.sampleRate)) {
+          ctl.inChecked = true;
+          const p1 = pickOf(two && got2 ? [x.subarray(0, n), x2.subarray(0, n)] : [x.subarray(0, n)]);
+          if (p1.why !== 'quiet' && p1.why !== 'clipped' && notSensor(p1, label) === 'mic') { ctl.bad = PHONE_NAME.test(label) ? 'phone' : 'other'; abort(); return; }
+        }
         if (n >= need) { stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings, sample }); }
       };
       if (worklet) node.port.onmessage = e => Array.isArray(e.data) ? take(e.data[0], e.data[1]) : take(e.data);
@@ -1992,7 +2010,7 @@
       if (techStopped) it2.saidStopped = true;
     } else applyAuto(run, it2);
     syncLog(run, m, it2);   // saves
-    if (S.saveError) { UNSAVED.add(pt.vib); toast(NOT_SAVED, 10000); }
+    const notSaved = !!S.saveError; if (notSaved) UNSAVED.add(pt.vib);
     if (saved) {
       const gone = [old, oldPrev].filter(k => k && k !== key);
       for (const k of gone) { try { await S.blobs.del(k); } catch (e) { /* already gone */ } }
@@ -2019,16 +2037,20 @@
       st.step = notRunning ? 'status' : null; st.animate = true; st.busy = null;
       refresh();
     }
-    const lv = pt.vib.level5, where = (isSample(pt.vib) && !s.demo ? 'Sample reading (made up). ' : '') + (multi ? sp.name + ': ' : '');
+    const lv = pt.vib.level5, smp = isSample(pt.vib), where = (smp ? 'SAMPLE reading (made up, not measured). ' : '') + (multi ? sp.name + ': ' : '');
     // On the walk the next step itself is the confirmation; a toast only says what the screen doesn't (an error, a moved value,
     // a reading saved after the walk moved elsewhere).
     const then = here && next && goNow ? ' Next: ' + next.name + '.' : '';
     const said = notRunning ? 'Marked Not checked: not running. The recording is kept.'
       : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : pt.vib.ungraded === 'incomplete' ? 'Not graded: the sound dropped out. Record again.' : pt.vib.ungraded === 'clip' ? 'Not graded: the signal was too strong. Check the sensor and record again.' : pt.vib.ungraded === 'quiet' ? 'Not graded: almost no signal. Is the sensor on the machine?' : "Not graded: the sensor channels don't match. Check the plug and record again.")
       : !lv ? where + 'Saved, not graded.'
-      : here && !moved && !goNow ? '' : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
-    const shown = here && st.spot === String(sp.id) && NOT_SENSOR[pt.vib.ungraded];
-    if ((said && !shown) || moved) toast((shown ? '' : said) + (moved ? ' ' + moved : '') + then, moved ? 6000 : undefined);
+      : here && !moved && !goNow && !smp ? '' : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
+    const boxHere = here && st.spot === String(sp.id), shown = boxHere && NOT_SENSOR[pt.vib.ungraded];
+    // Not saved (B10): the red NOT SAVED box on the spot says it; a toast would sit over it. Off this spot, the toast says it.
+    // The store's own "out of space" toast came up with the failed save, before the box was drawn: take it down, the box says it.
+    const dropFull = () => document.querySelectorAll('.ace-toast').forEach(t => { if (/out of space|NOT SAVED/i.test(t.textContent)) t.remove(); });
+    if (notSaved) { if (boxHere) { fullSaid = true; dropFull(); setTimeout(dropFull, 450); } else toast(NOT_SAVED + (moved ? ' ' + moved : ''), 10000); }
+    else if ((said && !shown) || moved) toast((shown ? '' : said) + (moved ? ' ' + moved : '') + then, moved ? 6000 : undefined);
     checkStorage();
     // The tech tapped a status before this reading and the readings now point worse: ask once. A status tapped after a reading is
     // never questioned (the tech's call stands while alarm limits are being set).

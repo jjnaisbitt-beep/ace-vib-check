@@ -102,9 +102,9 @@
   }
 
   // ------------------------------------------------------------------ the panel under the map
-  // Site map = where is it? The map fills the screen; this panel is one slim line (the site and how many machines are on the
-  // map) and, pulled up, a plain A to Z list to find a machine on the map, with the pin colour as its dot. Grade counts and the
-  // problem list live on Home only; a machine's grade and history are on its own page, one tap from a pin or a row.
+  // Site map = where is it? The map fills the screen; this panel is one slim line (the site's name, no counts) and, pulled up, a
+  // plain A to Z list to find a machine: names and places only (the pins carry the colour). Counts, grades and the problem list
+  // live on Home only; a machine's grade and history are one tap from a pin or a row.
   function renderPanel() {
     // "Valley Foods (sample plant)" reads "Valley Foods" here; the header chip already marks the sample
     const full = S.siteLabel(st.site), name = full.replace(/\s*\([^)]*\)\s*$/, '').trim() || full;
@@ -112,14 +112,14 @@
     if (!ms.length) {
       body.innerHTML = `<div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>No machines at this site yet.</small></div></div>
         <div class="empty"><p>Add the machines you look after, then drop them on the map.</p><button class="btn btn-primary" type="button" data-add>Add a machine</button></div>
-        ${dataButtons()}`;
+        ${st.kind ? dataButtons() : ''}`;   // with no map yet, the map card above already offers "Open a map file"
       bindPanel(body); sizePeek(); return;
     }
-    const ov = lastRow(), placed = st.kind ? ms.filter(m => C.placed(m, st.kind)).length : 0, off = ms.length - placed;
+    const ov = lastRow();
     const rows = ms.filter(m => matches(m, ov)).sort((a, b) => String(a.name || a.tag || '').localeCompare(String(b.name || b.tag || ''), undefined, { numeric: true }));
     const fl = st.filter == null ? '' : st.filter === 'due' ? 'Due for a check' : SHORT[+st.filter];
     body.innerHTML = `
-      <div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>${st.kind ? `${plural(placed, 'machine')} on the map${off ? ' · ' + off + ' not placed yet' : ''}` : plural(ms.length, 'machine')}</small></div>
+      <div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>${st.kind ? 'Tap a pin to open its machine' : 'Pick a map above to place the machines'}</small></div>
         <span class="sm-find">Find a machine</span></div>
       <div class="sm-h"><h2>${fl ? esc(fl) : 'Machines'}</h2>${fl ? '<button class="btn btn-sm btn-ghost" type="button" data-f="clear">Show all</button>' : ''}</div>
       ${rows.length ? `<ul class="list sm-list">${rows.map(rowHTML).join('')}</ul>` : '<p class="muted">No machines in this group.</p>'}
@@ -132,12 +132,12 @@
     const b = `<button class="btn" type="button" data-import>Open a map file</button><button class="btn" type="button" data-export>Download map file</button>`;
     return inline ? b : `<div class="sm-actions" style="margin-top:10px">${b}</div>`;
   }
-  // A row says where the machine is (its tag and place, or that it isn't on the map yet); its dot is its pin's colour.
+  // A row says where the machine is: its name, tag and place, or that it isn't on the map yet. No grade: the pin's colour carries it.
   function rowHTML(m) {
-    const n = cond(m).n || 0, onMap = !st.kind || C.placed(m, st.kind);
-    return `<li><button class="item" type="button" data-m="${esc(m.id)}"><span class="dot lv${n}" aria-hidden="true"></span><span class="grow"><b>${esc(m.name || 'Machine')}</b>
+    const onMap = !st.kind || C.placed(m, st.kind);
+    return `<li><button class="item" type="button" data-m="${esc(m.id)}"><span class="grow"><b>${esc(m.name || 'Machine')}</b>
       <small>${esc([m.tag, m.location || TYPE_LABEL[m.type]].filter(Boolean).join(' · '))}</small>${onMap ? '' : '<span class="tags"><span class="sm-tag">Not on the map</span></span>'}</span>
-      <span class="sr-only">${esc(LABEL[n])}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
+      <span class="chev" aria-hidden="true">›</span></button></li>`;
   }
   function bindPanel(body) {
     body.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const f = b.dataset.f; if (f === 'clear') { st.filter = null; refresh(); } else setFilter(f); });

@@ -61,7 +61,7 @@
   function trendOf(m) {
     let fixed = 0; (m && m.log || []).forEach(e => { if (e && e.fixed && e.t > fixed) fixed = e.t; });
     const lines = (m && Array.isArray(m.spots) ? m.spots : []).map(s => {
-      const h = (s && Array.isArray(s.hist) ? s.hist : []).filter(p => p && p.t > fixed); if (!h.length) return null;
+      const h = (s && W.AceStore && W.AceStore.spotHistory ? W.AceStore.spotHistory(m, s.id) : s && Array.isArray(s.hist) ? s.hist : []).filter(p => p && p.t > fixed); if (!h.length) return null;   // the PM route's readings too (S13)
       const last = h[h.length - 1], same = h.filter(p => p.mode === last.mode), val = last.mode === 'sensor' && same.every(p => p.val > 0);
       const v = same.slice(-7).map(p => val ? p.val : lvl(p.level)), lv = lvl(last.level);
       return { v, isLevel: !val, dir: direction(v, !val, lv === 1), lv };

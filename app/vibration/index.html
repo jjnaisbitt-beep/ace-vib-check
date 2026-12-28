@@ -993,7 +993,7 @@ const MICI = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColo
 function renderCheck(){
   const n = cur.spots.length, i = cur.spots.indexOf(spot);
   // spot chips in one row: the level dot (this visit's new dot once checked, with a tick), the current spot outlined in red, + at the end
-  $('spots').innerHTML = cur.spots.map((s, k) => { const now = round.mid === cur.id && round.res[s.id], lv = now ? now.r.status : s.last ? lvOf(s.last.level) : 0;
+  $('spots').innerHTML = cur.spots.map((s, k) => { const now = round.mid === cur.id && round.res[s.id], l = S.spotLast ? S.spotLast(cur, s.id) || s.last : s.last, lv = now ? now.r.status : l ? lvOf(l.level) : 0;   // the PM route's readings too (S13)
     return `<button class="chip${s === spot ? ' on' : ''}" data-i="${k}" aria-pressed="${s === spot}"><span class="dot L${lv}"></span>${esc(s.name)}${now ? TICK : ''}</button>`; }).join('') + `<button class="chip add" id="spotAdd" aria-label="Add a spot">${PLUS}</button>`;
   $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if(busy) return; spot = cur.spots[+b.dataset.i]; renderCheck(); });
   $('spotAdd').onclick = () => { if(busy) return; $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };

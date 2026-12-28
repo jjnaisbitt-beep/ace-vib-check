@@ -159,6 +159,11 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 /* short phones (360x740 and under): tighten the top so START and its note clear the nav */
 @media (max-height:760px){:root{--go-size:clamp(168px,min(56vw,28vh),240px)}#check.busy>.topbar{display:none}#live .acevl-wbox{height:84px}#live .acevl-sp{height:116px}
   .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
+/* Phone mic on a short phone (360x640, 390x664): the mic line takes one short line and START a little less, so all of START stays
+   above the tab bar (S3). The full sentence is still read out, and shows on taller screens. */
+@media (max-height:700px){#check.mic{--go-size:clamp(150px,min(50vw,23vh),200px)}#check.mic .stage{padding-top:var(--s3);min-height:calc(var(--go-size) + 40px)}
+  #check.mic .micline{margin-top:var(--s2);padding:6px 10px;align-items:center}#check.mic .micline .long{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#check.mic .micline .short{display:inline}}
+.micline .short{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.gowrap::before{animation:none}}
 </style>
 <link rel="stylesheet" href="../shared/ace-levels.css">
@@ -831,15 +836,18 @@ const $ = id => document.getElementById(id);
 // so the analysis code reads the same names it always did.
 const S = window.AceStore;
 const V = () => { const d = S.get(); if(!d.vib) d.vib = { mode:'sensor', fsG:115.6 }; return d.vib; };
+// held: the mode (and probe, scale) one reading was taken in, while it is graded and shown. It is read in place of the stored choice and
+// never written back, so another tab that switched Sensor / Phone mic meanwhile keeps its choice (C3). Let go when a check screen opens.
+let held = null;
 const D = {
   get sites(){ return S.get().sites; },
   get site(){ return S.currentSite().id; },
   get machines(){ return S.currentSite().machines; },
   get mail(){ return S.settings().mail || 'j.naisbitt@aceelectricmotor.com'; }, set mail(v){ S.settings().mail = v; },
   get who(){ return S.settings().who || ''; }, set who(v){ S.settings().who = v; },
-  get mode(){ return V().mode === 'mic' ? 'mic' : 'sensor'; }, set mode(v){ V().mode = v; },
-  get fsG(){ return Number(V().fsG) || 115.6; }, set fsG(v){ V().fsG = v; },
-  get probe(){ return !!V().probe; }, set probe(v){ V().probe = !!v; } };
+  get mode(){ if(held && held.mode) return held.mode; return V().mode === 'mic' ? 'mic' : 'sensor'; }, set mode(v){ held = null; V().mode = v; },
+  get fsG(){ if(held && held.fsG > 0) return held.fsG; return Number(V().fsG) || 115.6; }, set fsG(v){ V().fsG = v; },
+  get probe(){ if(held && 'probe' in held) return !!held.probe; return !!V().probe; }, set probe(v){ held = null; V().probe = !!v; } };
 const siteOf = id => S.site(id) || S.currentSite();
 function useSite(id){ return S.setCurrentSite(id); }
 const save = () => S.save();
@@ -853,7 +861,10 @@ const DO = [null, 'Nothing to do. Check again next time.', 'Nothing to do. Check
 const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 })[v] || 0;   // older saves used 3 words
 // Why a reading has no grade, for the picture, the email and the details line. The machine's level stays as it was.
 const UNG_SAY = { mic:"the phone's own microphone answered", mismatch:"the two channels don't match the sensor's scales", incomplete:'the sound dropped out during the recording', clip:'it was too strong and got cut off at the top', slow:'strong slow movement under 10 Hz, below the band it grades' };
-const wordOf = r => r && r.status ? WORD[r.status] : 'NO READING';
+const wordOf = r => r && r.sensorSaid ? 'NOT GRADED' : r && r.status ? WORD[r.status] : 'NO READING';
+// The level the answer shows. A phone mic that sounds normal where the sensor last said WATCH IT or worse is shown neutral, not
+// green (C2): it hears sound, not vibration, so it can't clear the sensor's grade. Its own level is still what is kept.
+const shownLv = r => r && r.sensorSaid ? 0 : r ? r.status : 0;
 // What to do, in one line. At GOOD and OKAY it is "Nothing to do" unless the sensor last said worse at this spot (a phone mic reading,
 // C2) or the level has at least doubled since the last comparable reading (S16). Sharp hits have their own line (ace-result.js).
 const sayOf = r => { if(!r || !r.status) return ''; if(r.status > 2) return DO[r.status];
@@ -962,7 +973,7 @@ const HOW = {
   probe:['Unplug the sensor and clip the Ace probe on.', "Press the probe's tip flat on this spot, the same spot every time.", 'Tap <b>START</b> and hold still. Keep fingers off the probe.'] };
 let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
 // The second half of a double tap on Next spot or Check again must not start a reading (B5): the screen's time is stamped here too.
-function openCheck(m, keepSpot){ ensureSpots(m); checkMsg = ''; if(screenId) shownAt = performance.now(); if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name || 'Machine';
+function openCheck(m, keepSpot){ held = null; ensureSpots(m); checkMsg = ''; if(screenId) shownAt = performance.now(); if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name || 'Machine';
   $('histLink').href = window.AceUI ? AceUI.machineUrl(m.id) : '../machine/?id=' + encodeURIComponent(m.id); nowLine(m); renderCheck(); show('check'); findInput();
   if(m.id !== 'review' && V().lastId !== m.id && S.machine(m.id)){ V().lastId = m.id; save(); }
   // "How to hold it" stays a button: the line under START says enough for a first reading.
@@ -993,7 +1004,9 @@ function renderCheck(){
   if(micBlocked) steps[steps.length - 1] = 'Tap <b>PICK</b> to choose a saved recording.';   // listening is off here: the button opens a file instead
   $('how').innerHTML = $('howInline').innerHTML = steps.map(t => `<li><span>${t}</span></li>`).join('');
   $('probeRow').hidden = $('micNote').hidden = !mic; $('probe').checked = !!D.probe;
-  $('micLine').hidden = !mic; $('micSay').textContent = V().autoMic ? 'No sensor found, so this uses the phone mic. It hears sound, so there is no in/s number.' : 'The phone mic hears sound, not vibration, so there is no in/s number.';
+  $('micLine').hidden = !mic; $('check').classList.toggle('mic', mic);
+  const long = V().autoMic ? 'No sensor found, so this uses the phone mic. It hears sound, so there is no in/s number.' : 'The phone mic hears sound, not vibration, so there is no in/s number.';
+  $('micSay').innerHTML = `<span class="long">${long}</span><span class="short" aria-hidden="true">${V().autoMic ? 'No sensor found: sound only, no in/s.' : 'Sound only, no in/s number.'}</span>`;
   // the machine's tag and place, the spot step and its bar
   $('cSub').textContent = [cur.tag, cur.location || cur.loc].filter(Boolean).join(' · '); $('cSub').hidden = !$('cSub').textContent;
   $('spotStep').textContent = n > 1 ? `Spot ${i + 1} of ${n}` : 'Spot';
@@ -1010,9 +1023,9 @@ function renderCheck(){
   const kind = busy ? '' : micBlocked || micErr ? AceStates.fromMicError(micErr, { mode:D.mode }) : checkMsg;   // checkMsg is one of its kinds
   $('noMic').hidden = !kind; $('noMic').dataset.kind = kind || ''; $('check').classList.toggle('stopped', !!kind);
   if(kind) $('noMic').replaceChildren(AceStates.panel(kind, { inline:true, show:!micBlocked, primary:false, startLabel:micBlocked ? 'PICK' : 'START', error:micErr, note:checkNote,
-    ...(kind === 'signal-weak' || kind === 'signal-strong' ? { secondary:'Record anyway' } : {}),
+    ...(kind === 'signal-weak' || kind === 'signal-strong' || kind === 'sensor-mismatch' ? { secondary:'Record anyway' } : {}),
     ...(kind === 'signal-strong' && mic ? { title:'The sound is too loud', text:'The top of it is cut off. Hold the phone a little farther back{then}' } : {}),
-    onSecondary:kind === 'signal-weak' || kind === 'signal-strong' ? () => { anyway = true; $('goBtn').click(); } : kind === 'sensor-phone-mic' ? () => { pickMode('mic'); stopMsg(''); } : kind === 'machine-off' ? renderHome : kind === 'mic-unsupported' ? null : () => $('pick').click(),
+    onSecondary:kind === 'signal-weak' || kind === 'signal-strong' || kind === 'sensor-mismatch' ? () => { anyway = true; $('goBtn').click(); } : kind === 'sensor-phone-mic' ? () => { pickMode('mic'); stopMsg(''); } : kind === 'machine-off' ? renderHome : kind === 'mic-unsupported' ? null : () => $('pick').click(),
     onAllowed:() => { micErr = null; renderCheck(); } }));
   $('pickLink').hidden = true; }   // the panel offers it
 // ---------- input: Sensor or Phone mic, found by itself where the phone says ----------
@@ -1062,7 +1075,7 @@ $('spotZoom').onclick = () => { const ph = photoOf(spot); if(!ph || !window.AceU
   AceUI.sheet(spot.name, `<figure class="sphoto"><img src="${ph}" alt="Where to put the ${D.mode === 'mic' ? 'phone' : 'sensor'} at ${esc(spot.name)}"><figcaption class="note">${D.mode === 'mic' ? 'Hold the phone here.' : 'Put the sensor here.'}</figcaption></figure>`); };
 // A message above START after a reading that wasn't kept (no signal, stopped machine, phone mic).
 let checkNote = '';
-function stopMsg(kind, note){ liveStop(); micErr = null; checkMsg = kind; checkNote = note || ''; renderCheck(); }
+function stopMsg(kind, note){ held = null; liveStop(); micErr = null; checkMsg = kind; checkNote = note || ''; renderCheck(); }
 // Why listening is off, in plain words. The check never waits on a permission: PICK opens a saved recording instead.
 function micWhy(){ const err = micErr ? micErr.name : '';
   if(!canListen) return "This browser can't listen here, so tap PICK to choose a recording instead.";
@@ -1131,6 +1144,7 @@ async function listen(seconds, tick, onChunk, ctl){
     if(ctl){ ctl.cancel = () => end('AbortError', 'Stopped'); ctl.stall = stall; if(ctl.stopped){ ctl.cancel(); return; } if(ctl.silent){ stall(); return; } }   // Stop pressed while the input was opening
     const take = (d, d2) => { if(n >= need) return; lastAt = Date.now(); if(d2) chIn = 2;
       if(onChunk) try{ onChunk(d, d2, ctx.sampleRate); }catch(e){ /* the live view never stops a reading */ }
+      if(n >= need) return;   // the check on that chunk stopped the reading (S5): it is already over, closed once
       for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0){ x[n] = d[i]; if(two) x2[n] = d2 ? d2[i] : d[i]; }
       tick(Math.max(0, n) / need);
       if(n >= need){ stop();
@@ -1162,21 +1176,29 @@ function liveStop(){ liveHold = false; if(!busy){ $('check').classList.remove('b
 // The live view sees every chunk. In sensor mode it also gets the channel check: the Digiducer sends the same signal on two
 // channels, one 1.99 times the other (AceVib.pickChannel). Two channels in that ratio are the sensor, whatever the input's
 // name says; only when they are not, and the name is the phone's own microphone, does the live view say so.
-function liveFeed(lv, mode, label, onNone){ const chk = { a:[], b:[], n:0, done:mode !== 'sensor' || !lv };   // mode 'sample': no check
+// Not the sensor (S5), whatever the input's name: two channels that are not the sensor's pair (a loose plug, a phone mixing them,
+// two copies of one), or one channel from an input named like a microphone. Either ends in NO READING, so it stops at about half a
+// second instead of "Signal good" for 10 s (onWrong). A near-silent or cut-off start is left to the level check (G6, C4).
+// One channel from anything else can still be the sensor on a tablet that passes one channel: graded, scale not confirmed.
+function liveFeed(lv, mode, label, onNone, onWrong){ const chk = { a:[], b:[], n:0, done:mode !== 'sensor' || !lv };   // mode 'sample': no check
   return (d, d2, sr) => { if(!lv) return; lv.setSr(sr); lv.push(d, d2);
     if(chk.done) return;
     chk.a.push(Float32Array.from(d)); if(d2) chk.b.push(Float32Array.from(d2)); chk.n += d.length;
     if(chk.n < Math.round(0.6 * sr)) return;   // about half a second of signal
     chk.done = true; let pk = null;
+    let chs = null;
     try{ const cat = list => { const x = new Float64Array(list.reduce((t, c) => t + c.length, 0)); let o = 0; list.forEach(c => { x.set(c, o); o += c.length; }); return x; };
-      pk = AceVib.pickChannel(chk.b.length === chk.a.length && chk.b.length ? [cat(chk.a), cat(chk.b)] : [cat(chk.a)]); }catch(e){ pk = null; }
+      chs = chk.b.length === chk.a.length && chk.b.length ? [cat(chk.a), cat(chk.b)] : [cat(chk.a)]; pk = AceVib.pickChannel(chs); }catch(e){ pk = null; }
     chk.a = chk.b = null;
     const lbl = typeof label === 'function' ? label() : label;
+    const fair = chs && chs.every(x => { const q = signalQuality(x); return !tooQuiet(q) && !tooLoud(q); });   // a level the check can trust
     if(pk && pk.scale){ sensorSeen = true; sensorGone = false; }
+    else if(fair && onWrong && pk && chs.length > 1 && (pk.why === 'mismatch' || pk.why === 'copies')) onWrong('sensor-mismatch');
+    else if(fair && onWrong && pk && chs.length === 1 && phoneMic(lbl)){ try{ lv.setInput(lbl); }catch(e){ /* only words */ } onWrong('sensor-phone-mic'); }
     else if(phoneMic(lbl)){ try{ lv.setInput(lbl); }catch(e){ /* only words on the live view */ } if(!ownMic(lbl) && onNone) onNone(); } }; }
 // "Default" can be the phone or the sensor. If the phone lists its own microphones and nothing on USB, ten seconds of it would end in
 // NO READING, so it stops at once and says why. Only once a visit: START again runs to the end and keeps the recording for Ace.
-let noneSaid = false;
+let noneSaid = false, wrongSaid = false;
 function noSensor(ctl){ if(noneSaid) return; try{ navigator.mediaDevices.enumerateDevices().then(list => { const ins = (list || []).filter(d => d.kind === 'audioinput' && d.label), rest = ins.filter(d => !/^(default|communications)\b/i.test(d.label));
   if(!rest.length || !rest.every(d => ownMic(d.label)) || ctl.stopped || ctl.bad || !ctl.cancel) return; noneSaid = true; ctl.bad = 'sensor-phone-mic'; ctl.cancel(); }).catch(() => {}); }catch(e){ /* not offered */ } }
 // The seconds left show once, in the live panel; the ring on START fills as it goes (START is hidden while the screen is locked).
@@ -1204,12 +1226,17 @@ $('goBtn').onclick = async () => {
   const all = anyway; anyway = false;
   // The reading is graded in the mode it was recorded in, even if another tab of the app switched Sensor / Phone mic meanwhile (C3).
   const mode0 = D.mode, probe0 = D.probe;
-  try{ const rec = await listen(10, countdown(b, lv), liveFeed(lv, D.mode, () => inLabel, all ? null : () => noSensor(ctl)), ctl);
+  // Not the sensor (S5): stops once a visit; START again runs to the end, so the recording can still be kept for Ace.
+  const wrong = all || wrongSaid ? null : k => { if(ctl.bad || ctl.stopped || !ctl.cancel) return; wrongSaid = true; ctl.bad = k; ctl.cancel(); };
+  try{ const rec = await listen(10, countdown(b, lv), liveFeed(lv, D.mode, () => inLabel, all ? null : () => noSensor(ctl), wrong), ctl);
     await liveRead(); wakeOff(); liveHold = !!live; const was = unlockCheck(); if(!was || $('check').hidden){ liveStop(); return; }
-    if(D.mode !== mode0 || D.probe !== probe0){ D.mode = mode0; D.probe = probe0; }
+    if(D.mode !== mode0 || D.probe !== probe0) held = { mode:mode0, probe:probe0 };   // graded as recorded; the stored choice is left alone (C3)
     finish(rec, rec.label, null, null, rec); }
   catch(e){ wakeOff(); liveStop(); unlockCheck();
-    if(e && e.name === 'AbortError'){ if(ctl.bad) stopMsg(ctl.bad, ctl.bad === 'mic-no-sound' ? '' : 'Nothing was saved.'); else saidStop(); return; }   // Stop: nothing saved, back to ready
+    if(e && e.name === 'AbortError'){
+      // Sensor mode, almost nothing for 2 s (G6): ask about the machine before any word about the plug, as the PM route does.
+      if(ctl.bad === 'signal-weak' && mode0 !== 'mic' && window.AceUI && AceUI.sheet){ askRunning(null, true).then(a => a === 'running' ? stopMsg('signal-weak', 'Nothing was saved.') : stopMsg('machine-off')); return; }
+      if(ctl.bad) stopMsg(ctl.bad, ctl.bad === 'mic-no-sound' ? '' : 'Nothing was saved.'); else saidStop(); return; }   // Stop: nothing saved, back to ready
     console.warn(e); micErr = e && e.name === 'StalledError' && ctl.hid ? { name:'HiddenError' } : e || { name:'Error' }; renderCheck(); }
 };
 // The screen stays on while a reading records (where the browser allows it). If the page is hidden part way (screen off,
@@ -1255,11 +1282,16 @@ $('sampleBtn').onclick = async () => {
   const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; V().mode = 'sensor'; V().probe = false;   // not saved: put back right after
   try{ finish(rec, null, null, { t:Date.now(), who:'', sample:true }); } finally { V().mode = keep.mode; V().fsG = keep.fsG; V().probe = keep.probe; }
 };
+// A WAV file opened on a machine's check screen is graded on this spot and shown, but saved nowhere until the person taps
+// "Save as this spot's reading" (an old recording opened to look at never becomes the machine's new reading). A recording this
+// app made is read in the mode and scale it was taken in, the same as Settings > "Open a reading" reads it.
 $('pick').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   try{ const buf = await f.arrayBuffer(); let w = AceVib.parseWav(buf);
     const own = readMeta(buf); if(w && own && own.fsG > 0 && (own.scale === 'A' || own.scale === 'B' || (own.input && (own.input.used === 'A' || own.input.used === 'B')))){ w.fsG = own.fsG; w.scale = own.scale || own.input.used; }   // a recording this app made says its own full scale
     if(!w){ const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(); const ab = await ctx.decodeAudioData(buf.slice(0)); w = { sr:ab.sampleRate, x:Float64Array.from(ab.getChannelData(0)) }; ctx.close(); }
-    finish(w, null, f); }
+    const as = own && own.app ? { mode:own.mode === 'mic' ? 'mic' : 'sensor', probe:!!own.probe, ...(own.ungraded === 'mic' ? {} : { fsG:Number(own.fsG) || 0 }) } : null;
+    const w0 = { ...w }, look = { t:own && own.app && own.t || 0, who:own && own.app ? own.who || '' : '', name:f.name || '', save:() => { held = as; finish({ ...w0 }, null, f); } };
+    held = as; finish(w, null, f, null, null, false, look); }
   catch(err){ stopMsg('file-unreadable'); } };
 
 // The pattern's plain name, and what the screen may say of it: the best fit and at most one other, both only from 50 up. No number.
@@ -1482,18 +1514,22 @@ const plain = s => String(s || '')
 // A reading that looks stopped: first "Is the sensor on the machine?", then "Is the machine running?". AceUI.confirm takes only
 // the OK label, so this sheet is built here. Resolves 'yes' for "It's running", 'off' for "No, it's off" (sensor not on),
 // 'stopped' for "It's stopped" or a closed sheet. Only 'yes' grades and saves the reading.
-function askRunning(overall){ return new Promise(res => {
-  const val = `<p class="note" style="font-size:.85rem;color:var(--muted)">Reading: ${Number(overall) < 0.001 ? 'under 0.001' : esc(Number(overall).toFixed(3))} in/s rms</p>`;
-  const sh = AceUI.sheet('Almost no vibration', `<div class="askq"><p>Almost no vibration came in. Is the sensor on the machine?</p>${val}
-    <div class="row"><button class="btn grow" type="button" data-off>No, it's off</button><button class="btn grow" type="button" data-on>Yes, it's on</button></div></div>`);
+// Next to nothing came in (G6): first "Is the machine running?" (a stopped machine is the usual reason, as on the PM route), and only
+// if it is, whether the sensor is on the spot and plugged in. Answers: 'stopped' | 'off' (sensor not on) | 'yes' (running, sensor on).
+// live: asked while it records, from 2 s of signal: "It's running" answers 'running' at once (nothing to grade yet; the page then
+// says to check the sensor and offers Record anyway). Closing the sheet counts as stopped: nothing is saved.
+function askRunning(overall, live){ return new Promise(res => {
+  const val = live ? '' : `<p class="note" style="font-size:.85rem;color:var(--muted)">Reading: ${Number(overall) < 0.001 ? 'under 0.001' : esc(Number(overall).toFixed(3))} in/s rms</p>`;
+  const sh = AceUI.sheet('Almost no vibration', `<div class="askq"><p>Almost no vibration ${live ? 'is coming' : 'came'} in. Is the machine running?</p>${val}
+    <div class="row"><button class="btn btn-primary grow" type="button" data-no>It's stopped</button><button class="btn grow" type="button" data-on>It's running</button></div></div>`);
   let done = false; const fin = v => { if(!done){ done = true; res(v); } };
   const q = sh.querySelector('.askq');
-  sh.querySelector('[data-off]').onclick = () => { AceUI.close(); fin('off'); };
-  sh.querySelector('[data-on]').onclick = () => {
-    q.innerHTML = `<p>Almost no vibration and no running-speed peak. Is the machine running?</p>${val}
-      <div class="row"><button class="btn btn-primary grow" type="button" data-no>It's stopped</button><button class="btn grow" type="button" data-yes>It's running</button></div>`;
+  sh.querySelector('[data-no]').onclick = () => { AceUI.close(); fin('stopped'); };
+  sh.querySelector('[data-on]').onclick = () => { if(live){ AceUI.close(); fin('running'); return; }
+    q.innerHTML = `<p>Running, but almost no vibration and no running-speed peak. Is the sensor stuck on the spot, with its plug all the way in?</p>${val}
+      <div class="row"><button class="btn grow" type="button" data-off>No</button><button class="btn grow" type="button" data-yes>Yes, it's on</button></div>`;
     q.querySelector('[data-yes]').onclick = () => { AceUI.close(); fin('yes'); };
-    q.querySelector('[data-no]').onclick = () => { AceUI.close(); fin('stopped'); }; };
+    q.querySelector('[data-off]').onclick = () => { AceUI.close(); fin('off'); }; };
   const obs = new MutationObserver(() => { if(!document.body.contains(sh)){ obs.disconnect(); fin('stopped'); } }); obs.observe(document.body, { childList:true }); }); }
 // The cut-off and too-quiet rule, the same numbers the live view goes by (AceVibLive.SIG), so the live screen and the result never disagree.
 const SIG = (window.AceVibLive && AceVibLive.SIG) || { clipAt:0.985, clipShare:0.0005, quietDb:-80 };
@@ -1511,8 +1547,11 @@ function slowBand(x, sr, fsG){ try{ let N = 1; while(N * 2 <= Math.min(x.length,
   return { v:Math.round(Math.sqrt(p / 1.5) * 1000) / 1000, f:Math.round(bf * 10) / 10 }; }catch(e){ return null; } }
 // The phone's own microphone named by the track label (an empty label says nothing).
 const phoneMic = label => !!label && !/digiducer|usb|333|sensor|accel/i.test(String(label));
-function finish(w, micLabel, file, rv, rec, running){
-  // rv: the reading's own details when Ace opens one that was sent. Checks before a new sensor reading is graded or saved:
+function finish(w, micLabel, file, rv, rec, running, look){
+  // rv: the reading's own details when Ace opens one that was sent. look: { t, who } when a WAV file was opened on this machine's
+  // check screen: graded like a new reading on this spot, but saved nowhere until the person taps "Save as this spot's reading".
+  const rvL = !!rv || !!look;   // shown, never saved
+  // Checks before a new sensor reading is graded or saved:
   let ungraded = rv && (rv.ungraded === 'mic' || rv.ungraded === 'mismatch' || rv.ungraded === 'clip' || rv.ungraded === 'slow') ? rv.ungraded : '';   // 'mic' | 'mismatch' | 'clip': kept with its recording, not graded
   // Phone mic, checked in this order (level, then cut off): a mic that heard next to nothing (covered, or a dead input) is never graded
   // or saved; a recording cut off at the top (too loud) is kept with its recording, not graded.
@@ -1545,7 +1584,7 @@ function finish(w, micLabel, file, rv, rec, running){
       liveStop(); askRunning(r0.overall).then(ans => {
         // Running, but next to nothing came in: still not graded (a GOOD 0.000 would hide an unplugged or loose sensor).
         if(ans === 'yes' && r0.overall < 0.0005) stopMsg('signal-weak', 'Nothing was saved.');
-        else if(ans === 'yes') finish(w, micLabel, file, rv, rec, true);
+        else if(ans === 'yes') finish(w, micLabel, file, rv, rec, true, look);
         else stopMsg(ans === 'off' ? 'signal-weak' : 'machine-off', ans === 'off' ? 'Nothing was saved.' : ''); });
       return; } }
   let r, sp; const baseUsed = spot.base;
@@ -1567,7 +1606,7 @@ function finish(w, micLabel, file, rv, rec, running){
       if(lo && lo.v > cut && lo.v > 0.5 * r.overall){ r.slow = lo; if(r.status <= 2){ r.status = 0; r.ungraded = 'slow'; } } } }
   catch(e){ liveStop(); renderCheck(); $('noMic').hidden = false; $('noMic').innerHTML = '<div class="warn"></div>'; $('noMic').firstChild.textContent = e.message; return; }
   w.input = inputOf(w, micLabel, rec, r);
-  const t = rv ? rv.t : Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : rv || !S.lastComparable ? spot.last : S.lastComparable(cur, spot.id, r.mode, t);   // the same reading the trend ends on, the PM route's too
+  const t = rv ? rv.t : look && look.t || Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : rv || !S.lastComparable ? spot.last : S.lastComparable(cur, spot.id, r.mode, t);   // the same reading the trend ends on, the PM route's too
   const histBefore = sample ? rv.past || [] : (spot.hist || (spot.last ? [spot.last] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
   if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
   if(r.ungraded) pt.ungraded = r.ungraded;
@@ -1579,23 +1618,29 @@ function finish(w, micLabel, file, rv, rec, running){
     if(g && lvOf(g.level) >= 3){ r.sensorSaid = { level:lvOf(g.level), t:g.t }; r.first = false; } }
   // Gone up to twice the last comparable reading or more while still in range: said, so it is checked again soon (S16).
   if(r.mode === 'sensor' && !r.ungraded && prev && prev.mode === 'sensor' && Number(prev.val) > 0) r.rise = Math.round(r.overall / Number(prev.val) * 10) / 10;
-  if(!rv && r.ungraded){ spot.hist = histBefore.concat(pt); save(); }   // kept in the history (with its recording), but the spot's last grade stays
-  else if(!rv){ spot.hist = histBefore.concat(pt);
+  if(!rvL && r.ungraded){ spot.hist = histBefore.concat(pt); save(); }   // kept in the history (with its recording), but the spot's last grade stays
+  else if(!rvL){ spot.hist = histBefore.concat(pt);
     if(r.mode === 'mic' && !spot.base && r.status <= 2 && !r.sensorSaid) spot.base = { level:r.level, bands:r.bands, t, probe:r.probe };   // only a healthy sound becomes normal
     // A phone mic grade never lowers the spot's sensor grade (its dot on the check screen stays the sensor's, S15).
     const keepSensor = r.mode === 'mic' && spot.last && spot.last.mode !== 'mic' && lvOf(spot.last.level) > r.status;
     if(keepSensor) spot.lastMic = { t, level:r.status, mode:'mic' };
     else { spot.last = { t, level:r.status, mode:r.mode }; if(r.mode === 'sensor') spot.last.val = r.overall; }
     save(); }
-  const who = rv ? rv.who || '' : D.who;
+  const who = rv ? rv.who || '' : look ? look.who || D.who : D.who;
   // The recording carries what the phone knew (machine, type, speed, spot, normal, last reading), so Ace can open it and see this same screen.
   const meta = { app:'ace-vib-check', v:1, t, who, machine:cur.name, type:typeOf(cur), rpm:cur.rpm || null, hp:hpOf(cur.hp), spot:spot.name, mode:r.mode, fsG:r.ungraded === 'mic' ? null : r.fsG || D.fsG, ...(r.ungraded ? { ungraded:r.ungraded } : {}), probe:!!D.probe, base:baseUsed || null, prev:prev || null, label:micLabel || null, hist:histBefore,
     input:w.input, ...spotWay(spot) };
-  last = { r, t, w, sp, who, meta, review:!!rv, machine:cur.name, spot:spot.name, file:rv ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
-  $('rBox').className = 'result L' + r.status; $('rWord').textContent = wordOf(r);
-  const ins = r.ungraded ? { hear:r.ungraded === 'incomplete' ? "The sound dropped out during the recording, so this isn't graded." : r.ungraded === 'clip' ? (r.mode === 'mic' ? "The sound was too loud for the mic and got cut off at the top, so this isn't graded." : r.strong ? "The shaking was too strong for the sensor: every channel got cut off at the top, so this isn't graded." : "The signal was too strong and got cut off at the top, so this isn't graded.")
+  last = { r, t, w, sp, who, meta, review:rvL, look:look || null, machine:cur.name, spot:spot.name, file:rvL ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
+  $('rBox').className = 'result L' + shownLv(r); $('rWord').textContent = wordOf(r);
+  let ins = r.ungraded ? { hear:r.ungraded === 'incomplete' ? "The sound dropped out during the recording, so this isn't graded." : r.ungraded === 'clip' ? (r.mode === 'mic' ? "The sound was too loud for the mic and got cut off at the top, so this isn't graded." : r.strong ? "The shaking was too strong for the sensor: every channel got cut off at the top, so this isn't graded." : "The signal was too strong and got cut off at the top, so this isn't graded.")
       : r.ungraded === 'slow' ? `Strong slow movement below 10 Hz${r.slow ? ` (${r.slow.v.toFixed(3)} in/s at ${r.slow.f} Hz)` : ''}. This check covers 10 to 1000 Hz, so it isn't graded.` : r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
-    why:"The machine's level stays as it was. The recording is kept for Ace.", ref:'' } : insight(r, sp, prev); $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm ? [] : patternMatch(r, sp), top = M[0], hear0 = ins.hear;
+    why:"The machine's level stays as it was. The recording is kept for Ace.", ref:'' } : insight(r, sp, prev);
+  // Cut off at the top and graded anyway (WATCH IT and up stand, the true level is higher): the cutting itself makes sharp "hits"
+  // and lines that aren't the machine's, so no pattern, cause or knock number is read from it (C4).
+  const cutOff = r.mode === 'sensor' && !r.ungraded && (!!w.strong || signalQuality(w.x).clip > CLIPPED);
+  if(r.sensorSaid) ins.why = 'Go by the sensor.';   // the mic can't clear the sensor's grade: never "Nothing to do now" (C2)
+  if(cutOff) ins = { hear:"The signal was cut off at the top, so the pattern can't be read. The real level is higher than this number.", why:'Send it to Ace.', ref:'' };
+  $('rHear').textContent = ins.hear; const calm = r.status <= 2, M = calm || cutOff ? [] : patternMatch(r, sp), top = M[0], hear0 = ins.hear;
   // Owner's rule: GOOD and OKAY stay calm, with no failure causes and no standards references (the Source line starts at WATCH IT).
   if(calm) ins.ref = '';
   // A sensor reading in the good range can still carry the knock wording.
@@ -1643,33 +1688,33 @@ function finish(w, micLabel, file, rv, rec, running){
   $('charts').open = false; zoom = r.mode === 'sensor' && window.AceVibCharts ? 'low' : 'full';
   $('sendHelp').hidden = true;
   $('sendNote').innerHTML = sendTo() + " The recording includes this machine's name, your name and its past readings.";
-  $('rFrom').hidden = !rv; $('rFrom').textContent = sample ? 'Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : '';
+  $('rFrom').hidden = !rvL; $('rFrom').textContent = sample ? 'Nothing was saved.' : rv ? `Sent by ${who || 'someone'} · ${new Date(t).toLocaleString('en-US')}` : look ? `Opened from a file${look.name ? ` (${look.name})` : ''}. Nothing was saved. Tap "Save as this spot's reading" to keep it as ${spot.name}'s reading.` : '';
   $('rRec').hidden = true;
   const plant = sample && rv.plant;   // the sample plant's own reading: its round goes on spot by spot, and is saved nowhere
-  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = !!rv && !plant); if(rv) $('baseBtn').hidden = true;
-  if(!rv) Object.keys(round.res).forEach(k => { if(round.res[k].sample) delete round.res[k]; });   // made-up readings never count in a real round
-  if((!rv || plant) && !r.ungraded){ last.photo = photoOf(spot) || null; if(round.mid === cur.id) round.res[spot.id] = last; }
-  const multi = (!rv || plant) && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
-  if(!rv){ const entry = logReading(r, hear0, multi && !next && !r.ungraded, w); last.entry = entry; keepRecording(w, r, t, entry); }
+  ['sendBtn', 'againBtn'].forEach(id => $(id).hidden = rvL && !plant); if(rvL) $('baseBtn').hidden = true;
+  if(!rvL) Object.keys(round.res).forEach(k => { if(round.res[k].sample) delete round.res[k]; });   // made-up readings never count in a real round
+  if((!rvL || plant) && !r.ungraded){ last.photo = photoOf(spot) || null; if(round.mid === cur.id) round.res[spot.id] = last; }
+  const multi = (!rvL || plant) && cur.spots.length > 1, next = multi ? cur.spots.find(x => !round.res[x.id]) : null;
+  if(!rvL){ const entry = logReading(r, hear0, multi && !next && !r.ungraded, w); last.entry = entry; keepRecording(w, r, t, entry); }
   $('nextBtn').hidden = !multi || !!r.ungraded;
   hpLine(r);
   // Out of space (B10): the reading could not be kept, so it never says "Saved on this phone"; it says so in red and Send leads.
-  const lost = !rv && !sample && !!S.saveError; last.lost = lost;
-  $('rKeep').hidden = !!rv || sample || lost;   // the recording stays on this phone until it is exported (Settings), whatever the level
-  if(lost){ $('rRec').hidden = false; $('rRec').classList.add('unsent'); $('rRec').textContent = NOT_SAVED; } else $('rRec').classList.remove('unsent');
+  const lost = !rvL && !sample && !!S.saveError; last.lost = lost;
+  $('rKeep').hidden = rvL || sample || lost;   // the recording stays on this phone until it is exported (Settings), whatever the level
+  $('rRec').classList.toggle('unsent', lost);   // NOT SAVED itself is on the answer card (B10), white on red, not repeated down here
   $('rFacts').hidden = $('rKeep').hidden && $('rHp').hidden;
   if(multi) $('nextBtn').textContent = next ? `Next spot: ${next.name}` : 'See the whole machine';
-  layoutActions(r.status, { multi:multi && !r.ungraded, review:!!rv && !plant, hits:hitsOf(r) || lost });
+  layoutActions(r.status, { multi:multi && !r.ungraded, review:rvL && !plant, hits:hitsOf(r) || lost });
   $('nextBtn').onclick = () => { if(next){ spot = next; openCheck(cur, true); } else showSummary(); };
-  last.png = null; if(!rv) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 700);   // after the motion, so it stays smooth
+  last.png = null; if(!rvL) setTimeout(() => reportPng().then(b => { if(b) last.png = new File([b], last.file.name.replace(/\.wav$/, '.png'), { type:'image/png' }); }).catch(e => console.warn(e)), 700);   // after the motion, so it stays smooth
   const mine = last, showRes = () => { if(last !== mine) return;
     const h = lv && lv.handoff ? lv.handoff() : {};   // the wave the person was watching is the one that settles into the answer
-    show('res'); resultTop(r, w, warns, prev, !!rv && !plant, sample, h); resultInfo(r, ins, M, hear0);
+    show('res'); resultTop(r, w, warns, prev, rvL && !plant, sample, h); resultInfo(r, ins, M, hear0);
     if(lv && lv.handoff && live === lv) liveStop();   // the answer is under it now
-    if(!rv) buzz(r.status >= 4 ? [30, 60, 30] : r.status ? 20 : 0); };
+    if(!rvL) buzz(r.status >= 4 ? [30, 60, 30] : r.status ? 20 : 0); };
   // The graded reading first lands on the live card (live.reveal), then the result screen shows.
   const lv = liveHold ? live : null; liveHold = false;
-  if(lv && lv.reveal){ let p; try{ p = lv.reveal({ level:r.status, word:wordOf(r), value:r.mode === 'sensor' && !r.ungraded ? r.overall : undefined, unit:r.mode === 'sensor' && !r.ungraded ? 'in/s rms' : r.ungraded ? 'not graded' : undefined }); }catch(e){ p = null; }
+  if(lv && lv.reveal){ let p; try{ p = lv.reveal({ level:shownLv(r), word:wordOf(r), value:r.mode === 'sensor' && !r.ungraded ? r.overall : undefined, unit:r.mode === 'sensor' && !r.ungraded ? 'in/s rms' : r.ungraded ? 'not graded' : undefined }); }catch(e){ p = null; }
     Promise.resolve(p).then(() => { if(live === lv) liveStop(); showRes(); }); }
   else { if(lv && !lv.handoff) liveStop(); showRes(); } }
 // Which button does what under a result. The answer (../shared/ace-result.js) shows the first ones in its settled order: levels 1 and 2
@@ -1703,18 +1748,24 @@ const pressSend = (send, help) => async () => { await $(send).onclick(); if($(he
 const callAce = made => made ? [CALL, () => sampleNote(true)] : [CALL, 'tel:+12094646428'];   // nothing made up calls Ace
 function resultTop(r, w, warns, prev, review, sample, h){
   const none = r.ungraded ? NOREAD[r.ungraded === 'clip' && r.mode === 'mic' ? 'clipMic' : r.ungraded === 'clip' && r.strong ? 'strong' : r.ungraded === 'mismatch' && last.quality.clip > CLIPPED ? 'clip' : r.ungraded] : null, act = $('sendBtn').parentNode === $('rAct'), step = none && !review ? $('againBtn') : $('nextBtn').hidden || review ? $('doneBtn') : $('nextBtn');
-  const same = prev && prev.mode === r.mode && !r.ungraded, note = !none && warns.length ? firstSentence(warns[0]) : '';
+  // "Same as last time" never sits under "it has gone up" (S16): the level word is the same, but the number has doubled.
+  const rose = r.mode === 'sensor' && r.rise >= 2 && r.status <= 2, same = prev && prev.mode === r.mode && !r.ungraded && !(rose && lvOf(prev.level) === r.status), note = !none && warns.length ? firstSentence(warns[0]) : '';
+  const said = r.sensorSaid ? [`Go by the sensor. It said ${WORD[r.sensorSaid.level]} on ${new Date(r.sensorSaid.t).toLocaleDateString('en-US', { month:'short', day:'numeric' })}.`,
+    "The phone mic hears sound, not vibration, so it can't clear that. This machine's level did not change."] : null;
   const o = AceResult.actions({ level:r.status, impacts:hitsOf(r) && !review, step:[none && !review ? 'Try again' : step.textContent, press(step.id)], send:act && ['Send to Ace', pressSend('sendBtn', 'sendHelp')], call:act && callAce(sample) });
+  // Not saved (B10): sending it is the way to keep it, so Send leads at every level, with the usual next step under it.
+  if(last.lost && act && !none && !o.onCall && o.nextLabel !== 'Send to Ace'){ o.altLabel = o.nextLabel; o.onAlt = o.onNext; o.nextLabel = 'Send to Ace'; o.onNext = pressSend('sendBtn', 'sendHelp'); }
   if(r.ungraded === 'mic' && !review){ o.altLabel = 'Use the phone mic'; o.onAlt = () => { pickMode('mic'); openCheck(cur, true); }; }
-  AceResult.show($('rTop'), { level:r.status, word:wordOf(r), machine:cur.name, spot:spot.name, mode:r.mode, sample, impacts:hitsOf(r) && !review,
-    value:r.mode === 'sensor' && !none ? r.overall.toFixed(3) : null, unit:'in/s rms', line:none ? none[0] : r.status === 5 ? 'Do not wait on this one.' : sayOf(r),
-    todo:none ? [none[1], "This machine's level did not change."] : '',
-    note, prevLevel:same ? lvOf(prev.level) : 0, prevWhen:same ? prev.t : '', wave:w.x, sr:w.sr, ...h, ...o });
+  if(last.look && !sample){ const keep = last.look; o.altLabel = "Save as this spot's reading"; o.onAlt = () => { if(last.look === keep){ last.look = null; keep.save(); } }; }   // the person's choice: only then is it saved
+  AceResult.show($('rTop'), { level:shownLv(r), word:wordOf(r), machine:cur.name, spot:spot.name, mode:r.mode, sample, impacts:hitsOf(r) && !review,
+    value:r.mode === 'sensor' && !none ? r.overall.toFixed(3) : null, unit:'in/s rms', line:none ? none[0] : said ? said[0] : r.status === 5 ? 'Do not wait on this one.' : sayOf(r),
+    todo:none ? [none[1], "This machine's level did not change."] : said ? said[1] : '',
+    note, alarm:last.lost ? NOT_SAVED : '', prevLevel:same ? lvOf(prev.level) : 0, prevWhen:same ? prev.t : '', wave:w.x, sr:w.sr, ...h, ...o });
   const mic = $('rMic'), all = mic.textContent;   // its first sentence is in the answer: only the rest shows here
   if(none || all === note) mic.hidden = true; else if(note){ const s = document.createElement('span'); s.hidden = true; s.textContent = note + ' '; mic.replaceChildren(s, all.slice(note.length).trim()); } }
 // Under the fold: what it found, the trend with its bands named, the data closed until asked for.
 function resultInfo(r, ins, M, hear){
-  const bad = r.status >= 3, T = last.trend, calm = /^(Nothing to check now|Nothing stands out)/.test(ins.why) ? '' : ins.why, first = /This sound is saved/.test($('rSay').textContent);
+  const bad = r.status >= 3, T = last.trend, calm = r.sensorSaid || /^(Nothing to check now|Nothing stands out)/.test(ins.why) ? '' : ins.why, first = /This sound is saved/.test($('rSay').textContent);
   AceResult.details($('rInfo'), { found:r.ungraded ? '' : [plain(hear), first ? "This sound is saved as this spot's normal." : ''], ...(bad ? looksLike(M) : {}),
     check:r.ungraded ? '' : bad ? canCheck(ins.why) || ins.why.replace(SAFE, '').trim() : calm, safe:bad ? KEEP : '',
     trend:T && T.length && !r.ungraded ? { canvas:$('cTrend'), draw:drawTrend, caption:trendCap(T, r.mode) } : null,
@@ -1775,7 +1826,7 @@ function keepRecording(w, r, t, entry){
     if(h) h.wav = key; if(e && e.data) e.data.wav = key; save(); return true; }).catch(err => { console.warn(err); return false; });
   saved.then(ok => { if(ok) keepStorage(); });
   Promise.all([saved, storageFull()]).then(([ok, full]) => { if(!last || last.t !== t || last.review) return;
-    const lines = []; if(last.lost) lines.push(NOT_SAVED); else if(!ok) lines.push("The recording wasn't saved on this phone, so only the result was kept.");
+    const lines = []; if(last.lost){ /* said on the answer card */ } else if(!ok) lines.push("The recording wasn't saved on this phone, so only the result was kept.");
     if(full) lines.push("This phone's storage for this app is over 80% full. Download the data in Settings, then clear the exported recordings.");
     $('rRec').hidden = !lines.length; $('rRec').textContent = lines.join(' '); });
   return saved; }
@@ -2263,8 +2314,8 @@ $('openPick').onchange = async e => { const f = e.target.files[0]; e.target.valu
   try{ const buf = await f.arrayBuffer(), m = readMeta(buf) || {}, w = AceVib.parseWav(buf); if(!w) throw new Error('not a WAV');
     cur = { id:'review', name:m.machine || f.name.replace(/\.wav$/i, ''), type:m.type || 'motor', rpm:m.rpm || null, hp:m.hp || '', spots:[] };
     spot = { id:'review', name:m.spot || 'Spot', last:m.prev || null, base:m.base || null, hist:Array.isArray(m.hist) ? m.hist : null };
-    const keep = { mode:D.mode, fsG:D.fsG, probe:D.probe }; D.mode = m.mode || 'sensor'; D.fsG = m.fsG || D.fsG; D.probe = !!m.probe;
-    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '', ungraded:m.ungraded || '' }); } finally { D.mode = keep.mode; D.fsG = keep.fsG; D.probe = keep.probe; }
+    held = { mode:m.mode === 'mic' ? 'mic' : 'sensor', fsG:Number(m.fsG) || 0, probe:!!m.probe };   // read as it was taken; the stored choice is not touched
+    try{ finish(w, m.label || null, f, { t:m.t || f.lastModified || Date.now(), who:m.who || '', ungraded:m.ungraded || '' }); } finally { held = null; }
     if(!m.app){ $('rFrom').textContent = 'This recording has no details from the page, so it was read as a sensor reading on a motor with no speed set.'; } }
   catch(err){ $('openErr').hidden = false; $('openErr').textContent = "That file couldn't be read. Open a WAV recording sent from this page."; } };
 

@@ -221,14 +221,24 @@ test('B10: the phone is out of space for Ace data: the result never says "Saved 
   try {
     await reading(P, sensorSig());
     assert.ok(P.$('rKeep').hidden, 'no "Saved on this phone" line');
-    assert.ok(!P.$('rRec').hidden && /^NOT SAVED/.test(P.$('rRec').textContent), P.$('rRec').textContent);
-    await sleep(100); assert.match(P.$('rRec').textContent, /^NOT SAVED/, 'still said once the recording step is done');
+    // Build 4 (B10): said once, on the answer card (below); the grey line under the buttons no longer repeats it.
+    assert.match(P.$('rTop').querySelector('.rs-alarm').textContent, /^NOT SAVED/);
+    await sleep(100); assert.match(P.$('rTop').querySelector('.rs-alarm').textContent, /^NOT SAVED/, 'still said once the recording step is done');
+    assert.doesNotMatch(P.$('rRec').hidden ? '' : P.$('rRec').textContent, /NOT SAVED/, 'not repeated under the buttons');
     assert.equal(P.$('sendBtn').className, 'big', 'Send to Ace leads');
+    assert.equal(P.$('rTop').querySelector('.rs-go').textContent, 'Send to Ace', 'the answer card leads with Send to Ace, at any level');
+    // Build 4 (B10): NOT SAVED is on the answer card itself, white on red and said at once, not small grey text under the buttons.
+    const al = P.$('rTop').querySelector('.rs-alarm');
+    assert.ok(al, 'NOT SAVED on the answer card'); assert.match(al.textContent, /^NOT SAVED/); assert.equal(al.getAttribute('role'), 'alert');
+    assert.ok(P.$('rTop').querySelector('.rs-head').contains(al), 'at the top of the card, above the level');
+    const css = require('fs').readFileSync(require('path').join(__dirname, '../app/shared/ace-result.css'), 'utf8');
+    assert.match(css, /\.rs-alarm \{[^}]*background: #961522;[^}]*color: #fff;[^}]*font-weight: 800/, 'white on dark red, bold');
   } finally { P.w.Storage.prototype.setItem = real; }
   // space again: the next reading is saved and says so
   P.$('againBtn').click(); await waitFor(() => !P.$('check').hidden, 3000, 'check');
   await reading(P, sensorSig());
   assert.ok(!P.$('rKeep').hidden, 'saved again'); assert.doesNotMatch(P.$('rRec').textContent, /NOT SAVED/);
+  assert.ok(!P.$('rTop').querySelector('.rs-alarm'), 'no NOT SAVED once it saves');
 });
 
 test('sample mode: labelled SAMPLE, runs the live view and analysis, and never writes history, log or recordings', async () => {

@@ -404,7 +404,15 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     const { Session } = require('./lib/page');
     const sess = new Session();
     let p = await sess.open('app/demo/');
-    await p.click('#loadBtn', 300);
+    // Wait for the sample plant to finish loading (its recordings too) before leaving the page, however slow the machine is: a fixed
+    // 300 ms left the load running on a closed page under load, and its failure showed up as an error on the report page (b3-tester).
+    // The click still runs the page's own handler; a load that fails still shows as an error.
+    const AD = p.window.AceDemo, load0 = AD.load; let loading = null; AD.load = function () { return (loading = load0.apply(this, arguments)); };
+    await p.click('#loadBtn', 0);
+    ok(!!loading, 'sample plant: the button starts the load');
+    await Promise.race([Promise.resolve(loading).catch(e => { p.errors.push('sample plant load failed: ' + (e && e.message)); }), new Promise(r => setTimeout(r, 30000))]);
+    await p.settle(50);
+    ok(!p.errors.filter(e => !/navigation/i.test(e)).length, 'sample plant page: no console errors' + (p.errors.length ? ': ' + p.errors.join(' | ') : ''));
     p = await sess.open('app/report/?site=demo-valley-foods&run=demo-run-7');
     const t = p.text();
     ok(/10 of 11 machines/.test(t), 'sample run: 10 of 11 checked');

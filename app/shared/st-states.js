@@ -106,6 +106,7 @@
     'mic-failed': ['missing', "The sensor didn't start", 'Push the plug in all the way{then}', 'Try again', 'Use a saved recording', 'bad'],
     'sensor-missing': ['missing', 'No sensor found', 'Push the plug all the way into the {dev}{then}', 'Try again', 'Use a saved recording', 'bad'],
     'sensor-phone-mic': ['phonemic', "That was the {dev}'s own microphone", "It hears sound, not vibration, so there is no grade. Push the sensor's plug in all the way{then}", 'Try again', 'Use the phone mic', 'bad'],
+    'sensor-mismatch': ['unplugged', "This doesn't look like the sensor", "Its two channels don't match the sensor's, so there would be no grade. Push the sensor's plug in all the way{then}", 'Try again', '', 'bad'],
     'sensor-unplugged': ['unplugged', 'The sensor stopped partway', 'Nothing was saved. Check the plug at the {dev} and at the sensor{then}', 'Try again', '', 'bad'],
     'signal-strong': ['strong', 'The signal is too strong', 'The top of it is cut off, so the number is rough. Check that the sensor sits flat and tight{then}', 'Check again', '', 'bad'],
     'signal-weak': ['weak', 'Almost no signal', 'Check that the sensor is stuck on the spot and the plug is all the way in{then}', 'Check again', '', 'bad'],

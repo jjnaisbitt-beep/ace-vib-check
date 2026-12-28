@@ -333,11 +333,14 @@
     let st = null; try { st = await VD().keepStatus(S); } catch (er) { st = null; }
     if (gen !== keepGen || !st || !window.document) return;   // a newer paint is on its way, or the page has gone
     const cl = dataCount(S.sites()).cleared;
-    $('keepSay').textContent = (st.count ? `Recordings on this device: ${st.count} (${mb(st.bytes)}). ` + (st.notExported ? `Not yet exported: ${st.notExported} (${mb(st.notExportedBytes)}). ` : 'All of them are in a saved data file. ')
+    // The sample plant's made-up recordings (st.samples) were never exported: they are named as samples, not "already exported".
+    const sm = (st.samples || []).length, real = st.exported.length - sm;
+    $('keepSay').textContent = (st.count ? `Recordings on this device: ${st.count} (${mb(st.bytes)}). ` + (st.notExported ? `Not yet exported: ${st.notExported} (${mb(st.notExportedBytes)}). ` : real ? 'All of them are in a saved data file' + (sm ? ' or are made-up samples. ' : '. ') : 'All of them are made-up sample recordings. ')
       : 'No recordings on this device. ') + 'Recordings stay until you download the data and choose to clear them.'
       + (cl ? ` ${plural(cl, 'recording was', 'recordings were')} exported and cleared earlier; ${cl === 1 ? 'its reading stays' : 'their readings stay'}.` : '');
     const n = st.exported.length, b = $('keepClear');
-    b.hidden = !n; b.textContent = n ? `Clear ${VD().recWord(n)} already exported (${mb(st.exportedBytes)})` : 'Clear exported recordings';
+    b.hidden = !n; b.textContent = !n ? 'Clear exported recordings' : !real ? `Clear ${sm} sample ${sm === 1 ? 'recording' : 'recordings'} (${mb(st.exportedBytes)})`
+      : sm ? `Clear ${VD().recWord(n)}: ${real} exported, ${sm} sample (${mb(st.exportedBytes)})` : `Clear ${VD().recWord(n)} already exported (${mb(st.exportedBytes)})`;
     b.dataset.n = String(n);
   }
   $('keepClear').onclick = async () => {
@@ -346,7 +349,8 @@
     const keys = st ? st.exported : [];
     if (!keys.length) { UI.toast('No exported recordings to clear'); paintKeep(); return; }
     const n = keys.length;
-    if (!await UI.confirm(`Clear ${VD().recWord(n)}?`, `These went out in a saved data file (${mb(st.exportedBytes)}). The readings, grades and charts history stay; only the sound files go. ${VD().REPORT_FIRST || ''}`.trim(), 'Clear')) return;
+    const sm = (st.samples || []).length;
+    if (!await UI.confirm(`Clear ${VD().recWord(n)}?`, `${sm === n ? 'These are made-up sample recordings' : sm ? `${n - sm} went out in a saved data file and ${sm} ${sm === 1 ? 'is a made-up sample' : 'are made-up samples'}` : 'These went out in a saved data file'} (${mb(st.exportedBytes)}). The readings, grades and charts history stay; only the sound files go. ${VD().REPORT_FIRST || ''}`.trim(), 'Clear')) return;
     if (!await UI.confirm('Are you sure?', VD().CLEAR_SURE, 'Yes, clear ' + (n === 1 ? 'it' : 'them'))) return;
     const r = await VD().clear(keys, S);
     UI.toast(VD().clearedSay(r)); paintData();

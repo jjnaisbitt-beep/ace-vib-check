@@ -35,7 +35,8 @@
   const ICON = { wait: ico('<circle cx="12" cy="12" r="10" stroke-dasharray="4 4"/>'), ok: ico('<circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/>'), bad: ico('<circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.8v.1"/>') };
   const WORDS = {
     sensor: { open: ['wait', 'Getting ready'], allow: ['wait', 'Tap Allow if your phone asks'], wait: ['wait', 'Checking the signal'], ok: ['ok', 'Signal good. Hold still.'], calm: ['ok', 'Very little movement. Is it running?'],
-      quiet: ['bad', 'Too weak. Press the sensor flat.'], clip: ['bad', 'Too strong. The signal is cut off.'], none: ['bad', 'No signal. Is the sensor plugged in?'], phone: ['bad', "This is the phone's microphone, not the sensor."], read: ['wait', 'Reading it'] },
+      quiet: ['bad', 'Almost nothing coming in. Is it running?'],   /* G6: the machine first, then the sensor (the page asks at 2 s) */ clip: ['bad', 'Too strong. The signal is cut off.'], none: ['bad', 'No signal. Is the sensor plugged in?'], phone: ['bad', "This is the phone's microphone, not the sensor."], read: ['wait', 'Reading it'],
+      one: ['wait', 'One channel only. Scale not confirmed.'], odd: ['bad', "This doesn't look like the sensor."] },
     mic: { quiet: ['bad', 'Almost no sound. Uncover the bottom of the phone.'], clip: ['bad', 'Too loud. Move the phone back a little.'], none: ['bad', 'No sound is coming in.'], ok: ['ok', 'Hearing it. Hold still.'], wait: ['wait', 'Checking the sound'] } };
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, near = (x, y) => Math.abs(x / y - 1) < .12;
   let last = null;
@@ -164,6 +165,9 @@
     }
     function judge(now) {
       let k = silent ? 'none' : phone && scale !== 'confirmed' ? 'phone' : check(); if (k === 'quiet' && scale === 'confirmed') k = 'calm';
+      // Sensor mode, a good level, but the sensor's two channels in their 1.99 ratio never came (FINDINGS S5): never "Signal good. Hold
+      // still." One channel can still be the sensor (scale not confirmed); two that don't match are not. Whatever the input's name.
+      if (k === 'ok' && !mic && scale === 'unconfirmed') k = two ? 'odd' : 'one';
       if (k !== cand) { cand = k; candAt = now; }
       if (state === 'wait' || state === 'open' || state === 'allow' ? wpos > fs / 4 : k === 'none' || now - candAt > HOLD_MS) { if (!stats.first && k === 'ok') stats.first = now - stats.t0; setState(k, now); }
       const call = (f, a) => { if (typeof f === 'function') try { f(a); } catch (e) { /* the page decides */ } };
@@ -280,7 +284,7 @@
       cost = cost ? cost * .9 + ms * .1 : ms; if (!calm) every = cost > 22 ? 100 : cost > 11 || coarse ? 1000 / 15 : 1000 / 30;   // a slow phone draws less often, so the audio always comes first
     }
     function numbers() {
-      const good = state === 'ok' || state === 'calm';
+      const good = state === 'ok' || state === 'calm' || state === 'one';
       if (mic) { const s = wpos ? level(use, Math.min(wpos, Math.round(fs / 2))) : null; num.innerHTML = s && good ? Math.round(20 * Math.log10(Math.max(s.rms, 1e-9))).toString().replace('-', '\u2212') + ' dB <small>sound level</small>' : '&nbsp;'; return; }
       num.innerHTML = !good ? '&nbsp;' : scale === 'confirmed' ? (live ? live.toFixed(2) + ' in/s <small>rms, live</small>' : '&nbsp;') : scale ? '<small>Scale not confirmed</small>' : '&nbsp;';
     }

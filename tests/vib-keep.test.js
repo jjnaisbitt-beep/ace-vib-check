@@ -254,4 +254,34 @@ test('Settings with a per-spot route: counts one reading per spot; after a save 
   p.assertClean(); s.close();
 }, { timeout: 90000 });
 
+// Build 4, item 9: the sample plant notes its made-up recordings as exported (so nothing asks to save them), but they never went out
+// in a file. A fresh sample load must not say "Clear 7 recordings already exported".
+function sampleMarked() {
+  const { sites, blobs } = KEYS(true), copy = JSON.parse(JSON.stringify(sites)), made = [...blobs.keys()].filter(k => k.startsWith('vibrec:'));
+  copy.forEach(st => st.machines.forEach(m => (m.spots || []).forEach(x => (x.hist || []).concat(x.last ? [x.last] : []).forEach(h => { if (made.includes(h.wav)) h.sample = true; }))));
+  return { sites: copy, blobs, made };
+}
+test('item 9: keepStatus lists the sample plant\'s made-up recordings as samples, apart from ones that really went out in a file', async () => {
+  const { sites, blobs, made } = sampleMarked(), st = fakeStore(sites, blobs), map = {}; made.forEach(k => { map[k] = 1; });
+  const ls = fakeLs({ [D.EXPORTED]: JSON.stringify(map) }), out = await D.keepStatus(st, ls);
+  assert.deepEqual(out.samples.slice().sort(), made.slice().sort()); assert.equal(out.exported.length, made.length); assert.equal(out.notExported, blobs.size - made.length);
+  const plain = await D.keepStatus(fakeStore(KEYS(true).sites, blobs), ls); assert.equal(plain.samples.length, 0, 'unmarked recordings are not samples');
+});
+test('item 9: Settings on a fresh sample load names the made-up recordings as samples, never "already exported"', async () => {
+  const { sites, blobs, made } = sampleMarked(), map = {}; made.forEach(k => { map[k] = Date.now(); });
+  const { s, p } = await settings(sites, { blobs, ls: { [D.EXPORTED]: JSON.stringify(map) } });
+  await until(p, () => !p.$('#keepClear').hidden);
+  assert.equal(p.$('#keepClear').textContent.replace(/ \([^)]*\)$/, ''), `Clear ${made.length} sample recordings`);
+  assert.doesNotMatch(p.$('#keepClear').textContent + p.$('#keepSay').textContent, /already exported|All of them are in a saved data file/);
+  p.assertClean(); s.close();
+  // every one of them made up: the card says so
+  const all = {}; [...blobs.keys()].forEach(k => { all[k] = Date.now(); });
+  const only = sampleMarked(); only.sites.forEach(st => (st.routes || []).forEach(r => [r].concat(r.runs || []).forEach(run => (run.items || []).forEach(it => { if (it.vib) it.vib.sample = true; (it.points || []).forEach(q => { if (q.vib) q.vib.sample = true; }); }))));
+  const t = await settings(only.sites, { blobs, ls: { [D.EXPORTED]: JSON.stringify(all) } });
+  await until(t.p, () => /made-up sample recordings/.test(t.p.$('#keepSay').textContent));
+  assert.match(t.p.$('#keepSay').textContent, /All of them are made-up sample recordings\./);
+  assert.match(t.p.$('#keepClear').textContent, /^Clear \d+ sample recordings/);
+  t.p.assertClean(); t.s.close();
+});
+
 run();

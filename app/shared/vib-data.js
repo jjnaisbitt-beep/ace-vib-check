@@ -854,11 +854,14 @@ LEVELS
   // What is on this device: every stored recording, how many have not gone out in a saved data file, and their sizes.
   async function keepStatus(store, ls) {
     let all = []; try { all = ((await store.blobs.keys()) || []).filter(recKey); } catch (e) { all = []; }
-    const map = exportedMap(ls), out = { count: all.length, bytes: 0, notExported: 0, notExportedBytes: 0, exported: [], exportedBytes: 0 };
+    const map = exportedMap(ls), out = { count: all.length, bytes: 0, notExported: 0, notExportedBytes: 0, exported: [], exportedBytes: 0, samples: [], samplesBytes: 0 };
+    // The sample plant's made-up recordings are noted as exported so nothing asks to save them, but they never went out in a file:
+    // they are listed in samples (also in exported, so they can be cleared), and the words say so.
+    const made = new Set(); try { eachRef(store.get().sites, o => { if (o.sample === true && typeof o.wav === 'string') made.add(o.wav); }); } catch (e) { /* none known */ }
     for (const k of all) {
       let n = 0; try { n = sizeOf(await store.blobs.get(k)); } catch (e) { n = 0; }
       out.bytes += n;
-      if (map[k]) { out.exported.push(k); out.exportedBytes += n; } else { out.notExported++; out.notExportedBytes += n; }
+      if (map[k]) { out.exported.push(k); out.exportedBytes += n; if (made.has(k)) { out.samples.push(k); out.samplesBytes += n; } } else { out.notExported++; out.notExportedBytes += n; }
     }
     return out;
   }

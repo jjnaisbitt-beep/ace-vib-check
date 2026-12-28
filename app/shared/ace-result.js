@@ -7,6 +7,7 @@
        value      number or text, shown as given (0.224 or '0.224'). Leave it out for a phone mic reading: no in/s number is shown.
        line       one plain sentence: what it means. prevLevel, prevWhen ('Nov 22' or a time in ms): left out when not known.
        todo, note, why   optional: a second, quieter sentence; one short warning about this reading; longer text under the action.
+       alarm      optional: one sentence that must be seen (the reading was NOT SAVED). White on red, at the top of the card, said at once.
        altLabel, onAlt   optional quieter second button. callLabel, callHref, onCall: the white Call button inside the card.
        impacts    true when the page heard sharp, repeating hits at a low level: marks the card and changes the line.
        wave, sr, from    optional: the recording's own samples, its sample rate, and the live trace's getBoundingClientRect(), so the
@@ -67,7 +68,7 @@
 
     const el = doc.createElement('div'); el.className = 'rs' + (n ? '' : ' rs-none') + (spots ? ' rs-all' : '') + (call ? ' rs-hot' : ''); el.tabIndex = -1; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Result');
     el.innerHTML = '<div class="rs-head"><p class="rs-machine">' + esc(o.machine) + '</p>' + (o.spot ? '<p class="rs-spot">' + esc(o.spot) + '</p>' : '') +
-      (o.sample ? '<p class="rs-sample">SAMPLE: made-up reading</p>' : '') + '</div>' +
+      (o.sample ? '<p class="rs-sample">SAMPLE: made-up reading</p>' : '') + (o.alarm ? '<p class="rs-alarm" role="alert">' + esc(o.alarm) + '</p>' : '') + '</div>' +
       '<div class="rs-ladder">' + ladder + '</div><div class="rs-text">' +
       (line ? '<p class="rs-line">' + whole(line) + '</p>' : '') +
       [].concat(o.todo || []).map(t => '<p class="rs-todo">' + esc(t) + '</p>').join('') +
@@ -83,7 +84,7 @@
     if (q('.rs-call')) q('.rs-call').onclick = e => { if (!o.callHref) e.preventDefault(); if (typeof o.onCall === 'function') o.onCall(e); };
 
     // The whole answer in one breath for a screen reader: level first, then where, number, meaning, change.
-    const say = (o.sample ? 'Sample, a made-up reading. ' : '') + word + (n ? ', level ' + n + ' of 5. ' : '. ') + [o.machine, o.spot].filter(Boolean).join(', ') + '. ' +
+    const say = (o.alarm ? o.alarm + ' ' : '') + (o.sample ? 'Sample, a made-up reading. ' : '') + word + (n ? ', level ' + n + ' of 5. ' : '. ') + [o.machine, o.spot].filter(Boolean).join(', ') + '. ' +
       (hasVal ? o.value + ' ' + unit.replace('in/s', 'inches per second').replace('rms', 'R M S') + '. ' : mic && n ? 'Phone mic reading. ' : '') + [line, [].concat(o.todo || []).join(' '), chg && chg.t, o.note, spots && spots.map(x => x.name + ', ' + (WORD[x.level] || 'not checked') + '.').join(' ')].filter(Boolean).join(' ');
 
     // Fill the first screen between the header and the bottom bar, then make the word as big as the open rung allows.

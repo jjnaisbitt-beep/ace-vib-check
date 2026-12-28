@@ -328,9 +328,11 @@ async function check(p, sig, running) {
   p.$('res').hidden = true; p.$('goBtn').click();
   await waitFor(() => !p.$('res').hidden || !!p.w.document.querySelector('.ace-scrim:not(.mo-ghost) [data-yes], .ace-scrim:not(.mo-ghost) [data-on]'), 30000, 'result or stopped question');
   let asked = false;
-  if (p.$('res').hidden) { asked = true; const on = p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet [data-on]'); if (on) on.click();   // "Is the sensor on the machine?" first
-    // round 4: a closing sheet stays a moment as a ghost, so only the open one counts
-    p.w.document.querySelector(running ? '.ace-scrim:not(.mo-ghost) [data-yes]' : '.ace-scrim:not(.mo-ghost) [data-no]').click(); if (!running) return { asked, saved: false };
+  // Build 4 (G6): "Is the machine running?" first ([data-no] It's stopped, [data-on] It's running), then "Is the sensor on?" ([data-yes]).
+  // round 4: a closing sheet stays a moment as a ghost, so only the open one counts
+  if (p.$('res').hidden) { asked = true; const q = s => p.w.document.querySelector('.ace-scrim:not(.mo-ghost) .ace-sheet ' + s);
+    if (!running) { q('[data-no]').click(); return { asked, saved: false }; }
+    q('[data-on]').click(); q('[data-yes]').click();
     await waitFor(() => !p.$('res').hidden, 30000, 'result'); }
   const t = id => p.$(id).textContent.trim();
   const st = storeOf(p), m = st.sites.flatMap(s => s.machines).find(x => x.name === p.$('rWhere').textContent.split(' · ').slice(-2)[0]);
@@ -369,9 +371,13 @@ test('page: channels A,B and B,A agree; one channel warns the scale is not confi
   for (const sr of [8000, 16000, 44100]) { const r = await check(p, both({ ...o, sr })); assert.equal(r.num, '0.150 in/s', 'sr ' + sr); }
 }, T);
 test('[APP PROBLEM 7] page: two channels that are not in the 1.99 ratio are told "this phone passed only one sensor channel"', async () => {
-  const p = await page(), o = { sec: 10.5, parts: [{ f: 29.6, v: 0.15 }], noiseG: 0.003 };
-  const r = await check(p, { sr: 48000, x: make({ ...o, fsG: FA }), x2: Float64Array.from(make({ ...o, fsG: FB }), v => v * 1.3) });
-  assert.doesNotMatch(r.warn, /passed only one sensor channel/, 'two different channels came in: ' + r.warn);
+  const p = await page(), o = { sec: 10.5, parts: [{ f: 29.6, v: 0.15 }], noiseG: 0.003 }, sig = { sr: 48000, x: make({ ...o, fsG: FA }), x2: Float64Array.from(make({ ...o, fsG: FB }), v => v * 1.3) };
+  // Build 4 (S5): the first try stops at about half a second, "This doesn't look like the sensor"; START again keeps it ungraded
+  p.state.next = sig; if (!p.$('res').hidden) { p.$('againBtn').click(); await waitFor(() => !p.$('check').hidden, 3000, 'check again'); }
+  p.$('res').hidden = true; p.$('goBtn').click(); await waitFor(() => p.$('noMic').dataset.kind === 'sensor-mismatch', 30000, 'not the sensor');
+  assert.doesNotMatch(p.$('noMic').textContent, /passed only one sensor channel/);
+  const r = await check(p, sig);
+  assert.equal(r.word, 'NO READING'); assert.doesNotMatch(r.warn, /passed only one sensor channel/, 'two different channels came in: ' + r.warn);
 }, T);
 test('page (scale not confirmed, by design): a phone passing only channel B, or a mono mix, reads 1.99x or 1.5x high', async ctx => {
   const p = await page(), o = { sec: 10.5, parts: [{ f: 29.6, v: 0.15 }], noiseG: 0.003 }, A = make({ ...o, fsG: FA }), B = make({ ...o, fsG: FB });

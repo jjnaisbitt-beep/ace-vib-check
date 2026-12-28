@@ -2173,6 +2173,8 @@ $('ePhoto').onchange = e => { const f = e.target.files[0]; e.target.value = ''; 
 function machineRead(list){
   const ty = typeOf(cur), lv = Math.max(...list.map(x => x.r.status)), byLv = (a, b) => b.r.status - a.r.status || (b.r.overall || 0) - (a.r.overall || 0);
   const worst = [...list].sort(byLv)[0], val = x => x.r.mode === 'sensor' ? `${x.r.overall.toFixed(3)} in/s rms` : WORD[x.r.status];
+  const said = list.find(x => x.r.sensorSaid);   // a phone mic that sounded normal where the sensor said WATCH IT or worse (C2)
+  if(lv <= 2 && said) return { lv, worst, hear:`${said.spot}: the phone mic sounds normal, but the sensor said ${WORD[said.r.sensorSaid.level]} there.`, why:'Go by the sensor.' };
   if(lv <= 2) return { lv, worst, hear:`All ${list.length} spots are in good shape.`, why:'Nothing to do now. Check again next time.' };
   let hear = `${worst.spot} is the worst spot, ${WORD[worst.r.status]} at ${val(worst)}.`, why = '';
   const sens = list.filter(x => x.r.mode === 'sensor');

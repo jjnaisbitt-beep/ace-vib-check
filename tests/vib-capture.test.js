@@ -114,6 +114,15 @@ async function reading(p, sig) {
   await waitFor(() => !p.$('res').hidden, 20000, 'result screen');
 }
 const keysOf = p => p.w.AceStore.blobs.keys().then(k => (k || []).filter(x => /^vibrec:/.test(x)));
+// Build 4 (S5): input that isn't the sensor (two channels out of the 1.99 ratio, or one channel named like a microphone) stops at about
+// half a second the first time, saving nothing. START again runs to the end and keeps it, ungraded, for Ace.
+async function stopsFirst(p, sig, kind) {
+  const keys0 = await keysOf(p), st0 = p.w.localStorage.getItem('ace-reliability-v1');
+  p.state.next = sig; p.$('res').hidden = true; p.$('goBtn').click();
+  await waitFor(() => p.$('noMic').dataset.kind === kind, 20000, kind + ' stop');
+  assert.ok(p.$('res').hidden, 'no result'); assert.match(p.$('noMic').textContent, /Nothing was saved/);
+  await sleep(50); assert.deepEqual(await keysOf(p), keys0, 'no recording kept'); assert.equal(p.w.localStorage.getItem('ace-reliability-v1'), st0, 'nothing saved');
+}
 const readBlob = (w, b) => new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsArrayBuffer(b); });
 
 let A;
@@ -354,8 +363,9 @@ test("sensor mode: the phone's own microphone is called out during the recording
   await addMachine(P, 'Wrong input motor', 1780);
   const s1 = sensorSig(); P.state.next = { sr: s1.sr, x: s1.x }; P.$('goBtn').click();
   await waitFor(() => /s left/.test(P.$('live').textContent), 5000, 'recording');
-  await waitFor(() => /phone's own microphone, not the sensor/.test(P.$('live').querySelector('.acevl-sig').textContent), 3000, 'phone mic called out');
-  await waitFor(() => !P.$('res').hidden, 20000, 'result');
+  // Build 4 (S5): called out after the channel check (about half a second), and the reading stops there, nothing saved
+  await waitFor(() => P.$('noMic').dataset.kind === 'sensor-phone-mic', 5000, 'phone mic called out');
+  assert.match(P.$('noMic').textContent, /own microphone/); assert.ok(P.$('res').hidden);
   // two channels in the sensor's 1.99 ratio are the sensor, whatever the input's name says (some phones name a USB input oddly)
   const Q = await load('', { gap: 30, label: 'iPhone Microphone' });
   await addMachine(Q, 'Odd name motor', 1780);
@@ -475,7 +485,7 @@ test('share link carries each machine\'s HP and tag (and spot direction and moun
 test('sensor mode, but the phone\'s own microphone answered (one channel, phone label): kept with its recording, not graded, condition unchanged', async () => {
   const p = await load('', { label: 'iPhone Microphone' });
   await addMachine(p, 'Sample mic motor', 1780);
-  const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x });
+  const s = sensorSig(); await stopsFirst(p, { sr: s.sr, x: s.x }, 'sensor-phone-mic'); await reading(p, { sr: s.sr, x: s.x });
   assert.equal(p.$('rWord').textContent, 'NO READING'); assert.match(p.$('rTop').textContent, /That was the phone mic\.[^]*Plug it in, then try again/, 'the answer says what to do'); assert.ok(/result L0/.test(p.$('rBox').className));
   assert.match(p.$('rHear').textContent, /phone's own microphone, not the sensor, so it isn't graded/); assert.match(p.$('rMic').textContent, /Plug the sensor in/);
   assert.ok(p.$('rMatch').textContent === '', 'no pattern match');
@@ -497,7 +507,9 @@ test('no sensor plugged in, Sensor not picked by hand: NO READING, nothing grade
   p.$('addForm').dispatchEvent(new p.w.Event('submit', { cancelable: true }));
   await waitFor(() => !p.$('check').hidden, 3000, 'check screen');
   assert.equal(p.w.document.querySelector('#mode .on').dataset.m, 'sensor', 'starts on Sensor (the phone has not named its inputs yet)');
-  const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x });
+  const s = sensorSig(); await stopsFirst(p, { sr: s.sr, x: s.x }, 'sensor-phone-mic');
+  assert.ok([...p.$('noMic').querySelectorAll('button')].some(b => /Use the phone mic/.test(b.textContent)), 'the stop offers the phone mic too');
+  await reading(p, { sr: s.sr, x: s.x });
   assert.equal(p.$('rWord').textContent, 'NO READING');
   const m = machineNamed(p, 'Sample first try motor'); assert.ok(!m.spots[0].last, 'no grade saved');
   const alt = [...p.$('rTop').querySelectorAll('button')].find(b => /Use the phone mic/.test(b.textContent)); assert.ok(alt, 'offers the phone mic');
@@ -528,6 +540,7 @@ test('two channels that are not the sensor\'s two scales: kept ungraded with a p
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x, x2: s.x2 });
   const before = p.$('rWord').textContent; assert.match(before, LEVEL_WORDS);
   p.$('againBtn').click(); await waitFor(() => !p.$('check').hidden, 3000, 'check');
+  await stopsFirst(p, { sr: s.sr, x: s.x, x2: Float64Array.from(s.x2, v => v * 1.3) }, 'sensor-mismatch');
   await reading(p, { sr: s.sr, x: s.x, x2: Float64Array.from(s.x2, v => v * 1.3) });
   assert.equal(p.$('rWord').textContent, 'NO READING'); assert.match(p.$('rHear').textContent, /don't match the sensor's two scales/);
   assert.match(p.$('rMic').textContent, /plugged in all the way/); assert.doesNotMatch(p.$('rMic').textContent, /only one sensor channel/);

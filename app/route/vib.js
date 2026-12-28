@@ -465,5 +465,15 @@
     return lowLines(x, sr).prominence < 6;
   }
 
-  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore };
+  // Velocity rms from 2 to 10 Hz (in/s), below the band the grade covers, and its biggest line (the vibration check's slowBand).
+  function slowBand(x, sr, fsG) {
+    let N = 1; while (N * 2 <= Math.min(x.length, 1 << 18)) N *= 2; if (N < 4 * sr) return null;
+    const re = new Float64Array(N), im = new Float64Array(N); let m = 0; for (let i = 0; i < N; i++) m += x[i]; m /= N;
+    for (let i = 0; i < N; i++) re[i] = (x[i] - m) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    fft(re, im); const df = sr / N, G = (Number(fsG) || 115.6) * 386.09; let p = 0, best = 0, bf = 0;
+    for (let k = Math.ceil(2 / df); k <= Math.floor(10 / df); k++) { const v = Math.hypot(re[k], im[k]) * 4 / N * G / (2 * Math.PI * k * df); p += v * v / 2; if (v > best) { best = v; bf = k * df; } }
+    return { v: Math.round(Math.sqrt(p / 1.5) * 1000) / 1000, f: Math.round(bf * 10) / 10 };
+  }
+
+  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore, slowBand };
 });

@@ -59,7 +59,7 @@
     spotsOf, ptsOf, spotsFor, hasVib, ensurePoints, pointFor, gradeVib, mirror, autoStatus, applyAuto, readingText, logText, writeLog } = RG;
   // A spot counts as recorded once it has a sensor reading (graded, or of a stopped machine). A phone-mic reading, or one whose two
   // channels didn't match, is kept but the spot still needs a real one: no check mark, and the walk stays on that spot.
-  const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1 };
+  const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1, slow: 1 };
   // Readings this phone couldn't keep (its storage for the app is full): shown, but with no tick and a red NOT SAVED (B10). Cleared
   // as soon as a save goes through again (then they are kept after all).
   let UNSAVED = new WeakSet();
@@ -93,7 +93,8 @@
   Object.assign(UNGRADED, {
     incomplete: 'The sound dropped out during the recording. Saved, not graded. Close other apps, keep the screen on, and record again.',
     clip: 'The signal was too strong and got cut off at the top, so a low level can\'t be trusted. Saved, not graded. Check that the sensor sits flat and tight, and record again.',
-    quiet: 'Almost no signal came in, so this is not graded. Saved. Check that the sensor sits on the machine and that the machine is running, then record again.'
+    quiet: 'Almost no signal came in, so this is not graded. Saved. Check that the sensor sits on the machine and that the machine is running, then record again.',
+    slow: 'Strong slow movement below 10 Hz. This check covers 10 to 1000 Hz, so it is not graded. Saved. If it is a slow fan or a rocking base, send it to Ace.'
   });
   const EXPORTED = 'ace-vib-exported-v1';   // keys that went out in a saved data file (app/shared/vib-data.js keep rule)
   const hhmm = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
@@ -1443,17 +1444,22 @@
     const pick = AceVib.pickChannel(chs);
     if (pick.scale || chs.length < 2 || !chs.every(x => x && x.length)) return pick;
     const r = chs.map(rmsOf), lo = r[0] <= r[1] ? 0 : 1;
-    if (chs.every(x => cutShare(x) > CLIPPED)) return { x: chs[lo], fsG: AceVib.FS.B, scale: null, chs: 2, why: 'clipped' };
+    if (chs.every(x => cutShare(x) > CLIPPED)) return { x: chs[lo], fsG: AceVib.FS.A, scale: null, chs: 2, why: 'clipped' };
     if (r.every(v => v < QUIET_RMS)) return Object.assign({}, pick, { x: chs[lo], why: 'quiet' });
     return pick;
   }
   // The same two rules as the vibration check: too much of the sound missing, or cut off at the top while it still reads GOOD or OKAY
   // (the true level is higher than it reads; WATCH IT and up still stand). -> '' or the UNGRADED key.
   const CLIPPED = 0.0005;   // this share of samples at full scale means the signal was cut off
-  function unfit(x, out, m) {
+  // Strong movement below 10 Hz (a slow fan, a rocking base) is outside the graded band: GOOD and OKAY can't be said, as on the vibration check.
+  function slowHides(x, out, m, sr) {
+    if (vibLevel(out.overall, out.twoXoverOneX, m) > 2) return false;
+    const lo = AceVib.slowBand(x, sr, out.fsG); return !!lo && lo.v > AceVib.limitsFor(m).cuts[1] && lo.v > 0.5 * out.overall;
+  }
+  function unfit(x, out, m, sr) {
     if (out.incomplete) return 'incomplete';
     let c = 0; for (let i = 0; i < x.length; i++) if (x[i] >= 0.985 || x[i] <= -0.985) c++;
-    return c / Math.max(1, x.length) > CLIPPED && vibLevel(out.overall, out.twoXoverOneX, m) <= 2 ? 'clip' : '';
+    return c / Math.max(1, x.length) > CLIPPED && vibLevel(out.overall, out.twoXoverOneX, m) <= 2 ? 'clip' : slowHides(x, out, m, sr) ? 'slow' : '';
   }
   // The grade the page will give, worked out once the 10 seconds are in, so the live view can land on it before the result screen.
   // Same pick, scale and analysis as addSamples (which then uses this result as it is); null when it won't be graded.
@@ -1462,7 +1468,7 @@
     if (notSensor(pick, r.label) || pick.why === 'quiet') return null;
     const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG });
     const stopped = AceVib.maybeStopped(pick.x, r.sr, out);
-    if (unfit(pick.x, out, m)) return null;
+    if (unfit(pick.x, out, m, r.sr)) return null;
     return { chs, pick, fsG, rpm: p.rpm, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1840,7 +1846,9 @@
       try { const ab = await ctx.decodeAudioData(buf.slice(0)), ch = [0, 1].filter(i => i < ab.numberOfChannels).map(i => Float64Array.from(ab.getChannelData(i))); w = { sr: ab.sampleRate, x: ch[0], chs: ch }; }
       catch (e) { throw new Error('Could not read the recording. Save it as WAV.'); } finally { if (ctx.close) ctx.close(); }
     }
-    return addSamples(p, w.sr, w.chs || [w.x], { file: file.name || 'recording.wav' });
+    let own = null; try { own = AceVib.readMeta(buf); } catch (e) { own = null; }   // a recording this app made says its own full scale
+    const used = own && (own.scale || (own.input && own.input.used)), q = own && own.fsG > 0 && (used === 'A' || used === 'B') ? Object.assign({}, p, { fsG: own.fsG }) : p;
+    return addSamples(q, w.sr, w.chs || [w.x], { file: file.name || 'recording.wav' });
   }
   // One vibration reading on a route item, from a WAV file or 10 seconds live from the sensor. Analysis: AceVib (vib.js), unchanged.
   // chs: the recording's channels (one or two). Which Digiducer channel is which is worked out here, never picked by hand.
@@ -1895,7 +1903,7 @@
     let ungraded = null, micWarn = '';
     const wrong = notSensor(pick, src.live ? src.label : '');
     if (wrong) { ungraded = wrong === 'mismatch' ? 'mismatch' : 'mic'; micWarn = UNGRADED[wrong]; }
-    else { const u = unfit(pick.x, out, m); if (u) { ungraded = u; micWarn = UNGRADED[u]; } }
+    else { const u = unfit(pick.x, out, m, sr); if (u) { ungraded = u; micWarn = UNGRADED[u]; } }
     // A stopped machine is not graded GOOD: ask. "It's stopped" marks it Not checked (Not running) and still keeps the recording
     // and its numbers, as a reading that isn't graded. Closing the question asks again.
     let notRunning = false, techStopped = false;

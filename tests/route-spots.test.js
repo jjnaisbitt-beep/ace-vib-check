@@ -81,7 +81,7 @@ async function load(query, opts) {
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
-  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
+  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x) && !/:all$/.test(x)).sort(); };
   const start = () => startWalk(w);
   const picked = () => (q('.rt-spot[aria-pressed="true"]') || {}).dataset;
   const toast = () => { const t = [...w.document.querySelectorAll('.ace-toast')].pop(); return t ? t.textContent : ''; };
@@ -229,7 +229,7 @@ test('F1: an old route (it.vib only) loads, shows and re-records without losing 
   const it = P.itemOf('m2');
   assert.equal(it.points.length, 1); assert.deepEqual(it.points[0].meter, { val: 0.06, unit: 'in/s', tool: 'Betavib LT', point: 'DE' }, 'the old meter value kept');
   assert.ok(/^vib:oldrun:m2:main:\d+$/.test(it.vib.wav));
-  assert.deepEqual(await P.blobs(), ['vib:oldrun:m1', it.vib.wav].sort(), 'old recording removed after the new one was saved');
+  assert.deepEqual(await P.blobs(), ['vib:oldrun:m1', 'vib:oldrun:m2', it.vib.wav].sort(), 'old recording kept as an earlier reading (Build 3.1.1)'); assert.equal(it.points[0].earlier[0].wav, 'vib:oldrun:m2');
   P.w.close();
 });
 
@@ -527,5 +527,62 @@ test('Sample sensor (artifact preview, track.aceSample): the reading is kept as 
   assert.doesNotMatch(R.q('.rt-spot[data-spot="a"] small').textContent, /SAMPLE/);
   R.w.close();
 });
+
+
+// ---------- Build 3.1.1: every channel, every repeat, what made it ----------
+test('3.1.1: 20 spots walked with repeats keep every recording, every channel and the app and browser details; the data ZIP carries them all', async () => {
+  const zlib = require('zlib');
+  const unzip = buf => { const b = Buffer.from(buf), out = new Map(); const e = b.length - 22, n = b.readUInt16LE(e + 10); let o = b.readUInt32LE(e + 16);
+    for (let i = 0; i < n; i++) { const method = b.readUInt16LE(o + 10), cs = b.readUInt32LE(o + 20), nl = b.readUInt16LE(o + 28), el = b.readUInt16LE(o + 30), cl = b.readUInt16LE(o + 32), lo = b.readUInt32LE(o + 42), name = b.slice(o + 46, o + 46 + nl).toString('utf8');
+      const lnl = b.readUInt16LE(lo + 26), lel = b.readUInt16LE(lo + 28), raw = b.slice(lo + 30 + lnl + lel, lo + 30 + lnl + lel + cs); out.set(name, method === 8 ? zlib.inflateRawSync(raw) : raw); o += 46 + nl + el + cl; }
+    return out; };
+  // 7 machines, 20 spots (made-up plant), old saved data shape
+  const store = SEED(); const ms = []; let n = 0;
+  for (let i = 1; i <= 7; i++) { const k = i === 7 ? 2 : 3, spots = []; for (let j = 0; j < k; j++) { spots.push({ id: 'p' + (++n), name: 'SAMPLE point ' + n, hist: [] }); }
+    ms.push({ id: 'x' + i, name: 'SAMPLE machine ' + i, type: 'motor', hp: 25, rpm: 1780, log: [], route: { crit: 'B' }, spots }); }
+  store.sites[0].machines = ms;
+  const before = JSON.stringify(store);
+  const P = await load('', { store });
+  assert.ok(P.data().sites[0].machines.length === 7, 'old saved data opens unchanged'); assert.equal(JSON.stringify(P.data().sites[0].machines.map(m => m.spots.map(x => x.id))), JSON.stringify(JSON.parse(before).sites[0].machines.map(m => m.spots.map(x => x.id))));
+  P.start();
+  const repeat = new Set(['p2', 'p9', 'p20']); let recs = 0;
+  for (const m of ms) {
+    P.click('.rt-top [data-act="list"]'); P.click('.ace-sheet [data-go="' + m.id + '"]'); await sleep(10);
+    for (const sp of m.spots) {
+      for (let r = 0; r < (repeat.has(sp.id) ? 2 : 1); r++) { P.click('.rt-spot[data-spot="' + sp.id + '"]'); await sleep(5); await P.record(sig(1 + r), m.id, sp.id); recs++; }
+    }
+  }
+  assert.equal(recs, 23);
+  const run = P.runNow(), pts = run.items.flatMap(it => it.points || []);
+  assert.equal(pts.filter(p => p.vib).length, 20, 'one current reading per spot');
+  const again = pts.filter(p => Array.isArray(p.earlier) && p.earlier.length);
+  assert.deepEqual(again.map(p => p.spotId).sort(), ['p2', 'p20', 'p9'], 'the repeated spots keep their earlier reading');
+  again.forEach(p => { assert.ok(p.earlier[0].wav && p.earlier[0].wav !== p.vib.wav && p.earlier[0].t < p.vib.t && p.earlier[0].overall > 0, 'earlier keeps its own time, numbers and recording'); assert.ok(p.vib.overall > p.earlier[0].overall, 'the route shows the newest'); });
+  pts.forEach(p => { assert.ok(p.vib.raw === p.vib.wav + ':all', 'all-channels file kept: ' + p.spotId); assert.ok(p.vib.env && /^Build 3\.1\.1/.test(p.vib.env.app) && p.vib.env.input && p.vib.env.input.channelCount === 2, 'app, browser and input settings kept'); });
+  const all = (await P.w.AceStore.blobs.keys()).filter(k => /^vib:/.test(k));
+  assert.equal(all.length, 46, '23 recordings plus 23 all-channels files');
+  // the all-channels file: two channels, 24-bit, as received
+  const rb = await P.w.AceStore.blobs.get(pts[0].vib.raw), ab = Buffer.from(await new Promise(res => { const fr = new P.w.FileReader(); fr.onload = () => res(fr.result); fr.readAsArrayBuffer(rb); }));
+  assert.equal(ab.readUInt16LE(22), 2, 'two channels'); assert.equal(ab.readUInt16LE(34), 24, '24-bit');
+  // the data ZIP
+  const D = P.w.AceVibData, list = D.collect(P.data().sites);
+  assert.equal(list.length, 23, 'every recording is a reading in the data file');
+  const z = await D.build(list, k => P.w.AceStore.blobs.get(k), { Blob: null });
+  const f = unzip(Buffer.concat(z.parts.map(x => Buffer.from(x.buffer ? new Uint8Array(x.buffer, x.byteOffset, x.byteLength) : x))));
+  const dirs = [...f.keys()].filter(k => k.endsWith('/reading.json')).map(k => k.slice(0, -'reading.json'.length));
+  assert.equal(dirs.length, 23, 'a folder per recording');
+  assert.ok(dirs.every(d => f.has(d + 'recording.wav') && f.has(d + 'recording_all_channels.wav')), 'each folder has the graded channel and every channel');
+  const js = dirs.map(d => JSON.parse(f.get(d + 'reading.json').toString()));
+  assert.equal(js.filter(j => j.earlier_recording).length, 3, 'three earlier recordings marked');
+  assert.ok(js.every(j => j.made_with && /^Build 3\.1\.1/.test(j.made_with.app) && j.made_with.input && j.made_with.ua != null), 'made_with in every reading.json');
+  assert.ok(js.every(j => /every channel the phone passed/.test(j.recording_all_channels)), 'reading.json says what the all-channels file is');
+  assert.match(f.get('README.txt').toString(), /recording_all_channels\.wav/); assert.match(f.get('README.txt').toString(), /earlier_recording/);
+  assert.equal(z.keys.length, 46, 'all 46 files noted as exported');
+  // deleting the route removes all of them, earlier and all-channels files included
+  const live = P.w.AceStore.currentSite().routes.find(r => r.id === run.id);
+  await P.w.AceRoute.deleteRun(live); await sleep(50);
+  assert.deepEqual((await P.w.AceStore.blobs.keys()).filter(k => /^vib:/.test(k)), [], 'deleting the route removes every file');
+  P.w.close();
+}, { timeout: 400000 });
 
 run();

@@ -84,7 +84,7 @@ async function load(query, opts) {
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
-  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
+  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x) && !/:all$/.test(x)).sort(); };
   const start = () => startWalk(w);
   const picked = () => (q('.rt-spot[aria-pressed="true"]') || {}).dataset;
   const toast = () => { const t = [...w.document.querySelectorAll('.ace-toast')].pop(); return t ? t.textContent : ''; };

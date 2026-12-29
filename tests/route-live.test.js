@@ -77,7 +77,7 @@ async function load(query, opts) {
   const data = () => JSON.parse(w.localStorage.getItem('ace-reliability-v1'));
   const runNow = () => (data().sites[0].routes || []).find(r => !r.finished) || (data().sites[0].routes || [])[0];
   const itemOf = id => ((runNow() || {}).items || []).find(i => i.machineId === id);
-  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x)).sort(); };
+  const blobs = async () => { const k = await w.AceStore.blobs.keys(); return k.filter(x => /^vib:/.test(x) && !/:all$/.test(x)).sort(); };
   const start = () => startWalk(w);
   return { dom, w, q, click, setVal, data, runNow, itemOf, blobs, start, errors, state };
 }
@@ -219,7 +219,8 @@ test('route: recording again asks "Replace the reading taken at ...?" and keeps 
   const second = P.itemOf('m1').vib;
   assert.ok(second.dir === 'H' && second.mount === 'magnet', 'remembered direction and mounting are used again');
   assert.ok(second.wav && second.wav !== first.wav && /^vib:[\w]+:m1:main:\d+$/.test(second.wav) && second.wav.endsWith(':' + second.t), 'the new recording has its own key, with the spot and the time: ' + second.wav);
-  assert.deepEqual(await P.blobs(), [second.wav], 'the old recording was removed after the new one was saved');
+  assert.deepEqual(await P.blobs(), [first.wav, second.wav].sort(), 'the old recording is kept beside the new one (Build 3.1.1)');
+  { const pt = P.itemOf('m1').points[0]; assert.ok(Array.isArray(pt.earlier) && pt.earlier.length === 1 && pt.earlier[0].wav === first.wav && pt.earlier[0].t === first.t && pt.earlier[0].overall === first.overall, 'the earlier reading keeps its own time, numbers and recording'); assert.equal(pt.vib.wav, second.wav, 'the newest is the one the route shows'); }
   P.w.close();
 });
 

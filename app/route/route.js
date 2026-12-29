@@ -36,8 +36,10 @@
  *   site.routeSetup.meterTool = the meter named last (default "Betavib LT")
  *   machine.log gets one entry per machine per run (tool 'route', data.runId), kept up to date while the run is open.
  * Photos: AceStore.blobs under 'photo:<runId>:<machineId>:<n>' (JPEG, about 1600 px).
- * Recordings: 'vib:<runId>:<machineId>:<spotId>:<t>' (older routes: 'vib:<runId>:<machineId>'). A replacement is written under its
- * own new key first, and the old one is removed only once the new one is saved. A removed recording's key also leaves the list of
+ * Recordings: 'vib:<runId>:<machineId>:<spotId>:<t>' (older routes: 'vib:<runId>:<machineId>'), the channel graded from. When two
+ * channels came in, vib.raw is '<that key>:all': every channel as received (Build 3.1.1). Recording a spot again keeps the earlier
+ * reading, with its recordings, in points[i].earlier (oldest first); the newest stays points[i].vib. Removing a spot's reading
+ * removes its earlier ones too. env: app version, browser and input settings (AceStore.envInfo). A removed recording's key also leaves the list of
  * exported recordings ('ace-vib-exported-v1'), and new keys carry the time, so a new recording never counts as exported.
  */
 (function () {
@@ -300,11 +302,14 @@
       if (n) localStorage.setItem(EXPORTED, JSON.stringify(o));
     } catch (e) { /* no storage: nothing noted */ }
   }
-  // Every recording a run refers to (points, the copy in it.vib, and an old one kept after a failed save).
+  // A reading's stored files: the recording it was graded from, every channel as it came in (raw), and an old one kept after a failed save.
+  const vibKeys = v => [v.wav, v.raw, v.prevWav].filter(k => typeof k === 'string' && k);
+  // Every recording a run refers to (points, earlier recordings at a point, the copy in it.vib, and an old one kept after a failed save).
   function runRecKeys(run) {
     const ks = new Set();
-    (run.items || []).forEach(it => { if (!it) return; const vs = [it.vib].concat(Array.isArray(it.points) ? it.points.map(p => p && p.vib) : []);
-      vs.forEach(v => { if (v && typeof v === 'object') [v.wav, v.prevWav].forEach(k => { if (typeof k === 'string' && k) ks.add(k); }); }); });
+    (run.items || []).forEach(it => { if (!it) return; const pts = Array.isArray(it.points) ? it.points.filter(p => p && typeof p === 'object') : [];
+      const vs = [it.vib].concat(pts.map(p => p.vib), ...pts.map(p => Array.isArray(p.earlier) ? p.earlier : []));
+      vs.forEach(v => { if (v && typeof v === 'object') vibKeys(v).forEach(k => ks.add(k)); }); });
     return [...ks];
   }
   // Ask the phone once to keep this app's storage (the browser may not clear it when space runs low).
@@ -420,7 +425,7 @@
   }
   // Delete a route: say how many of its recordings aren't in a data download yet, and offer the download first.
   function askDeleteRun(run) {
-    const ex = exportedMap(), n = runRecKeys(run).filter(k => !ex[k]).length;
+    const ex = exportedMap(), n = runRecKeys(run).filter(k => !ex[k] && !/:all$/.test(k)).length;   // an all-channels file goes with its reading: one recording
     return new Promise(res => {
       const sh = U.sheet('Delete this route?', `<p>Its statuses, readings and photos are removed from this phone. Machine records stay.</p>
         ${n ? `${warnBox(n + (n > 1 ? ' recordings on this route are' : ' recording on this route is') + ' not in a data download yet. Deleting removes ' + (n > 1 ? 'them' : 'it') + ' for good.')}
@@ -1025,7 +1030,7 @@
       const top0 = `<div class="rw-btop"><span class="k">${isSample(v) ? sampleTag() : ''}${sp ? esc(sp.name) : 'Sensor reading'}</span></div>`;
       return `<div class="rt-res g0">${top0}<div class="rw-ng" data-noread>NO READING</div></div>${side}
         <div class="notice warn rt-warn" role="note">${esc(why)}</div>
-      ${v.scaleWarn ? warnBox(v.scaleWarn) : ''}${v.steadyWarn ? warnBox(v.steadyWarn) : ''}${v.recWarn && !v.wav ? warnBox(v.recWarn) : ''}${again}`; }
+      ${v.scaleWarn ? warnBox(v.scaleWarn) : ''}${v.steadyWarn ? warnBox(v.steadyWarn) : ''}${v.recWarn && !v.wav ? warnBox(v.recWarn) : ''}${v.rawWarn ? warnBox(v.rawWarn) : ''}${again}`; }
     const n = vibLevel(v.overall, v.twoXoverOneX, m), calm = n <= 2, lim = AceVib.limitsFor(m);
     // In range is not always "nothing": sharp repeating hits, or twice the last reading at this spot or more, are said in words (S16).
     let calmWhy = 'Nothing stands out.';
@@ -1960,7 +1965,7 @@
     if (!ungraded && !notRunning && cutShare(pick.x) > CLIPPED) extra.scaleWarn = cutWarn;
     else if (one && !ungraded && out.scale === 'none') extra.scaleWarn = "This phone passed only one sensor channel, so the page can't confirm the scale yet (scale not confirmed). The recording is kept, so Ace can check it later.";
     const t = Date.now(), r = rinfo(m), way = wayOf(m, sp.id);
-    extra.t = t; extra.input = inputOf(chs, pick, sr, src);
+    extra.t = t; extra.input = inputOf(chs, pick, sr, src); extra.env = S.envInfo ? S.envInfo(src.settings) : undefined;
     if (way.dir) extra.dir = way.dir;
     if (way.mount) extra.mount = way.mount;
     // Sharp, repeating hits (the knock score; a smooth machine is about 3), for the words under a calm grade (S16).
@@ -1970,19 +1975,24 @@
     // Recorded on a machine already marked Not checked and it ran: graded like any reading (askRunNow below offers a status).
     // Keep the recording (the channel used, 24-bit WAV), so Ace can look again and re-check the scale.
     // The 'acev' chunk says what the reading was (contract v2): acceleration in g = sample x fsG.
-    // Every recording gets its own key (spot and time in it). The old one on this spot is removed only once the new one is saved.
-    const pt0 = pointFor(it, m, sp.id, false), oldV = pt0 && pt0.vib && typeof pt0.vib === 'object' ? pt0.vib : null;
-    const old = oldV && oldV.wav, oldPrev = oldV && oldV.prevWav, key = `vib:${run.id}:${m.id}:${safeId(sp.id)}:${t}`;
+    // Every recording gets its own key (spot and time in it). An earlier reading on this spot is kept with the point (pt.earlier).
+    const key = `vib:${run.id}:${m.id}:${safeId(sp.id)}:${t}`;
     const meta = { app: 'ace-reliability', v: 2, kind: 'route', t, siteId: s.id, machineId: m.id, machine: m.name || '', spotId: sp.id, spot: sp.name, mode: ungraded === 'mic' ? 'mic' : 'sensor', sr: Math.round(sr), fsG,
       scale: out.scale, rpm: out.rpm || null, rpmSource: out.rpmSource || 'none', overall: out.overall, units: 'sample x fsG = acceleration in g',
-      input: extra.input, dir: extra.dir || null, mount: extra.mount || null, notRunning: !!extra.notRunning };
+      input: extra.input, dir: extra.dir || null, mount: extra.mount || null, notRunning: !!extra.notRunning, env: extra.env || null };
     if (extra.ungraded) meta.ungraded = extra.ungraded;
     if (extra.sample) meta.sample = true;
     askPersist();
     let saved = false;
     try { await S.blobs.put(key, new Blob([AceVib.toWav(pick.x, Math.round(sr), meta)], { type: 'audio/wav' })); extra.wav = key; saved = true; }
     catch (e) { extra.recWarn = "The recording wasn't saved on this phone, so only the reading was kept."; }   // no file store or it is full: the reading still counts
-    if (!saved && (old || oldPrev)) extra.prevWav = old || oldPrev;   // the old recording stays findable (and is removed with the route)
+    // Every channel that came in, as it came in (Build 3.1.1): a second file beside the one graded from, which stays as it was.
+    const raws = chs.filter(c => c && c.length);
+    if (raws.length > 1 && S.wavAll) {
+      const rawKey = key + ':all';
+      try { await S.blobs.put(rawKey, new Blob([S.wavAll(raws, Math.round(sr), Object.assign({}, meta, { channels: raws.length, file: 'all channels as received, interleaved; the reading was graded from ' + (pick.scale || 'one channel') }))], { type: 'audio/wav' })); extra.raw = rawKey; }
+      catch (e) { extra.rawWarn = "The second channel wasn't saved on this phone. The main recording was" + (saved ? '' : "n't either") + '.'; }
+    }
     // Look the records up again: the save took a moment.
     s = site(); run = getRun(p.runId, s); m = S.machine(p.mId);
     if (!run || !m) { if (saved) { try { await S.blobs.del(key); } catch (e) { /* gone */ } } return; }
@@ -2002,6 +2012,8 @@
       delete it2.readings.Vibration;
     }
     const pt = pointFor(it2, m, sp.id, true);
+    // Recorded again: the earlier reading and its recordings stay with the point (Build 3.1.1); the newest is the one the route shows.
+    if (pt.vib && typeof pt.vib === 'object') { const e = Object.assign({}, pt.vib); delete e.earlier; pt.earlier = (Array.isArray(pt.earlier) ? pt.earlier : []).concat([e]); }
     pt.vib = Object.assign(extra, out);
     mirror(it2, m);
     if (notRunning) {
@@ -2011,11 +2023,6 @@
     } else applyAuto(run, it2);
     syncLog(run, m, it2);   // saves
     const notSaved = !!S.saveError; if (notSaved) UNSAVED.add(pt.vib);
-    if (saved) {
-      const gone = [old, oldPrev].filter(k => k && k !== key);
-      for (const k of gone) { try { await S.blobs.del(k); } catch (e) { /* already gone */ } }
-      forgetExported(gone);
-    }
     // On the walk: a reading from the sensor stays on its spot so its meter value can be typed beside it ("Meter at <spot>"); the
     // walk moves on to the next spot once the meter is typed, Record 10 s is tapped again or another spot is tapped. A meter value
     // typed before recording moves it on at once. A phone-mic reading, or a stopped machine, stays where it is (no "Next").
@@ -2134,6 +2141,7 @@
         if (typeof u === 'string' && /^data:audio\/(wav|x-wav|wave);base64,/.test(u)) { try { await S.blobs.put(key, fromDataURL(u)); newKey[v.wav] = key; v.wav = key; kept = true; written.push(key); } catch (e) { /* no file store */ } }
         if (!kept) delete v.wav;
         delete v.prevWav;   // an old recording kept after a failed save is not in the file
+        delete v.raw; delete v.rawWarn;   // the all-channels recording stays on the phone that made it
       };
       if (it.points != null) {
         it.points = (Array.isArray(it.points) ? it.points : []).filter(p => p && typeof p === 'object');
@@ -2142,9 +2150,10 @@
           p.spotId = String(p.spotId == null ? 'main' : p.spotId); p.spot = String(p.spot == null ? 'Spot' : p.spot);
           if (p.vib != null && typeof p.vib !== 'object') delete p.vib;
           if (p.meter != null && typeof p.meter !== 'object') delete p.meter;
+          delete p.earlier;   // earlier recordings at a point stay on the phone that made them
           if (p.vib) await putRec(p.vib, `vib:${run.id}:${safeId(it.machineId)}:${safeId(p.spotId)}:${Number(p.vib.t) > 0 ? Math.round(Number(p.vib.t)) : 'f' + (++pn2)}`);
         }
-        if (it.vib && typeof it.vib === 'object') { const k = typeof it.vib.wav === 'string' ? it.vib.wav : null; if (k && newKey[k]) it.vib.wav = newKey[k]; else delete it.vib.wav; delete it.vib.prevWav; }
+        if (it.vib && typeof it.vib === 'object') { const k = typeof it.vib.wav === 'string' ? it.vib.wav : null; if (k && newKey[k]) it.vib.wav = newKey[k]; else delete it.vib.wav; delete it.vib.prevWav; delete it.vib.raw; }
       } else if (it.vib && typeof it.vib === 'object') await putRec(it.vib, `vib:${run.id}:${it.machineId}`);
     }
     // Replacing a route on this phone: the old copy goes the way a deleted route does (its history lines, photos and recordings),
@@ -2386,14 +2395,14 @@
         if (await sure('Remove this recording?', 'The vibration reading' + (multi ? ' at ' + sp.name : '') + ' is cleared too. The meter reading stays.', 'Remove')) {
           const r2 = getRun(run.id, site()), m2 = S.machine(m.id), it2 = r2 && m2 && item(r2, m2.id); if (!it2) break;
           const pt = pointFor(it2, m2, sp.id, true), v = pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
-          const ks = v ? [v.wav, v.prevWav].filter(k => typeof k === 'string' && k) : [];
-          delete pt.vib;
+          const ks = (v ? vibKeys(v) : []).concat(...(Array.isArray(pt.earlier) ? pt.earlier : []).filter(e => e && typeof e === 'object').map(vibKeys));
+          delete pt.vib; delete pt.earlier;
           if (!pt.meter) it2.points = it2.points.filter(x => x !== pt);
           mirror(it2, m2);
           if (!hasVib(it2, m2)) { delete it2.readings.Vibration; delete it2.vib; }
           applyAuto(r2, it2); syncLog(r2, m2, it2); st.spot = sp.id; st.step = 'spot'; setAfter(r2, null); render();   // Record 10 s now records this spot again
-          for (const k of ks) { try { await S.blobs.del(k); } catch (e) { /* already gone */ } }
           forgetExported(ks);
+          for (const k of ks) { try { await S.blobs.del(k); } catch (e) { /* already gone */ } }
         }
         break;
       }

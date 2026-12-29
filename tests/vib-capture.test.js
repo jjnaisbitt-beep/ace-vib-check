@@ -113,7 +113,7 @@ async function reading(p, sig) {
   p.state.next = sig; p.$('res').hidden = true; p.$('goBtn').click();
   await waitFor(() => !p.$('res').hidden, 20000, 'result screen');
 }
-const keysOf = p => p.w.AceStore.blobs.keys().then(k => (k || []).filter(x => /^vibrec:/.test(x)));
+const keysOf = p => p.w.AceStore.blobs.keys().then(k => (k || []).filter(x => /^vibrec:/.test(x) && !/:all$/.test(x)));
 // Build 4 (S5): input that isn't the sensor (two channels out of the 1.99 ratio, or one channel named like a microphone) stops at about
 // half a second the first time, saving nothing. START again runs to the end and keeps it, ungraded, for Ace.
 async function stopsFirst(p, sig, kind) {
@@ -162,9 +162,16 @@ test('the recording is saved as a WAV with its details, and the spot history and
   await waitFor(() => { const mm = machineNamed(A, 'Supply fan motor'); return mm.spots[0].hist.slice(-1)[0].wav === keys[0]; }, 3000, 'hist point refers to the recording');
   const m2 = machineNamed(A, 'Supply fan motor'), e2 = m2.log.filter(x => x.tool === 'vib').pop();
   assert.equal(e2.data.wav, keys[0], 'log entry data.wav');
+  // Build 3.1.1: when two channels came in, every channel is kept beside it, and the reading keeps the app and browser details
+  { const all = await A.w.AceStore.blobs.keys(), two = (A.w.AceStore.blobs && true);
+    await waitFor(() => { const mm = machineNamed(A, 'Supply fan motor'), hh = mm.spots[0].hist.slice(-1)[0]; return hh.env && (hh.raw || hh.rawWarn || !all.includes(keys[0] + ':all')); }, 3000, 'env and raw noted');
+    const mm = machineNamed(A, 'Supply fan motor'), hh = mm.spots[0].hist.slice(-1)[0], ee = mm.log.filter(x => x.tool === 'vib').pop();
+    assert.ok(hh.env && /^Build 3\.1\.1/.test(hh.env.app) && ee.data.env && ee.data.env.app === hh.env.app, 'app version on the history point and the log line');
+    if ((await A.w.AceStore.blobs.keys()).includes(keys[0] + ':all')) assert.ok(hh.raw === keys[0] + ':all' && ee.data.raw === hh.raw, 'all-channels file referenced'); void two; }
   assert.equal(e2.data.sr, 16000); assert.equal(e2.data.fsG, 58.1); assert.equal(e2.data.scale, 'B'); assert.equal(e2.data.rpm, 1780); assert.equal(e2.data.rpmSource, 'record');
   const blob = await A.w.AceStore.blobs.get(keys[0]), ab = await readBlob(A.w, blob), meta = AceVib.readMeta(ab), wav = AceVib.parseWav(ab);
-  assert.deepEqual(Object.keys(meta).sort(), ['app', 'fsG', 'input', 'kind', 'machine', 'machineId', 'mode', 'overall', 'rpm', 'rpmSource', 'scale', 'siteId', 'spot', 'spotId', 'sr', 't', 'units', 'v'].sort());
+  assert.deepEqual(Object.keys(meta).sort(), ['app', 'env', 'fsG', 'input', 'kind', 'machine', 'machineId', 'mode', 'overall', 'rpm', 'rpmSource', 'scale', 'siteId', 'spot', 'spotId', 'sr', 't', 'units', 'v'].sort());
+  assert.ok(meta.env && /^Build 3\.1\.1/.test(meta.env.app) && typeof meta.env.ua === 'string', 'app version and browser kept with the recording (Build 3.1.1)');
   assert.equal(meta.app, 'ace-reliability'); assert.equal(meta.v, 2); assert.equal(meta.kind, 'vib-check'); assert.equal(meta.machineId, m.id); assert.equal(meta.spotId, sp.id);
   assert.equal(meta.mode, 'sensor'); assert.equal(meta.fsG, 58.1); assert.equal(meta.scale, 'B'); assert.equal(meta.t, h.t); assert.equal(meta.overall, h.val); assert.equal(meta.siteId, A.w.AceStore.currentSite().id);
   assert.equal(wav.sr, 16000); assert.equal(wav.x.length, 160000, '10 seconds, the channel used');

@@ -114,12 +114,14 @@
     return Object.assign({ site: '', siteId: '', machine: '', machineId: '', spot: '', spotId: '', t: 0, mode: 'sensor', source: 'check',
       overall: null, levelNum: 0, level: '', rpm: null, rpmSource: '', fsG: null, sr: null, scale: '', wav: null, peakHz: null, twoX: null,
       micValue: null, micVs: '', route: '', runId: '', hp: null, cleared: null, input: null, dir: '', mount: '', meter: null, accel: null,
-      steady: null, blocks: null, used: null, ungraded: '', storedLevel: null, why: '', twoXInf: null, limitsKey: '', gradedHp: null, routeStatus: '', ncWhy: '' }, o);
+      steady: null, blocks: null, used: null, ungraded: '', storedLevel: null, why: '', twoXInf: null, limitsKey: '', gradedHp: null, routeStatus: '', ncWhy: '', raw: null, rawWarn: '', env: null, earlier: false }, o);
   }
   // How the sound came in (the capture page and the route save it): device label, channels received and which was used,
   // the browser's voice processing (echo cancellation, noise suppression, auto gain), the actual sample rate and the clipped fraction.
   const str = (v, max) => (v == null || v === '' ? '' : String(v).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max || 120));
   const bool = v => (v === true || v === 'on' || v === 1 ? true : v === false || v === 'off' || v === 0 ? false : null);
+  // What made the reading (Build 3.1.1): app version, browser and the input's own settings. Kept as stored, plain values only.
+  const envOf = e => (isObj(e) ? JSON.parse(JSON.stringify(e, (k, v) => (typeof v === 'string' ? v.slice(0, 400) : v))) : null);
   function inputOf(x) {
     if (!isObj(x)) return null;
     const o = { label: str(x.label), channels: num(x.channels), used: x.used == null || x.used === '' ? null : str(x.used, 20), ec: bool(x.ec), ns: bool(x.ns), agc: bool(x.agc), sr: num(x.sr), clip: num(x.clip) };
@@ -176,7 +178,12 @@
     if (!isObj(it)) return [];
     const all = Array.isArray(it.points) ? it.points.filter(isObj) : [];
     const pts = all.map((p, i) => ({ p, i })).filter(({ p }) => isObj(p.vib) || meterOf(p.meter));
-    const out = pts.map(({ p, i }) => ({ vib: isObj(p.vib) ? p.vib : null, meter: p.meter, spotId: str(p.spotId, 60) || 'main', spot: str(p.spot, 60) || 'Machine', pt: true, idx: i }));
+    const out = pts.flatMap(({ p, i }) => {
+      const spotId = str(p.spotId, 60) || 'main', spot = str(p.spot, 60) || 'Machine';
+      // Earlier readings at this point (recorded again on the same run, Build 3.1.1), oldest first, then the one the route shows.
+      const before = (Array.isArray(p.earlier) ? p.earlier : []).filter(isObj).map(v => ({ vib: v, meter: null, spotId, spot, pt: true, idx: i, earlier: true }));
+      return before.concat([{ vib: isObj(p.vib) ? p.vib : null, meter: p.meter, spotId, spot, pt: true, idx: i }]);
+    }).filter(q => q.vib || meterOf(q.meter));
     // Points with meter readings only, beside an older machine-level sensor reading (it.vib) that no point holds: that reading stays a row.
     if (isObj(it.vib) && !out.some(q => q.vib)) out.unshift({ vib: it.vib, meter: out.length ? null : it.meter, spotId: 'route', spot: 'Route', pt: false, idx: -1 });
     if (!out.length && meterOf(it.meter)) out.push({ vib: null, meter: it.meter, spotId: 'route', spot: 'Route', pt: false, idx: -1 });
@@ -206,7 +213,7 @@
           mine.push(reading(Object.assign({}, base, { site: nameFor(s, fk), fake: fk, spotId: d.spot || (spots.length === 1 ? spots[0].id || '' : ''), spot: d.spotName || spotName.get(d.spot) || (spots.length === 1 ? spots[0].name : '') || 'Spot',
             input: inputOf(d.input), dir: str(d.dir || sp.dir, 20), mount: str(d.mount || sp.mount, 20), meter: meterOf(d.meter),
             t: Number(e.t) || 0, mode, overall: inS ? num(d.value) : null, levelNum: Number(e.level) || 0, rpm: num(d.rpm), rpmSource: d.rpmSource || '',
-            fsG: num(d.fsG), sr: num(d.sr), scale: d.scale || '', wav: recKey(d.wav), cleared: clearedAt(d), peakHz: num(d.peakHz), twoX: num(d.twoX),
+            fsG: num(d.fsG), sr: num(d.sr), scale: d.scale || '', wav: recKey(d.wav), cleared: clearedAt(d), peakHz: num(d.peakHz), twoX: num(d.twoX), raw: recKey(d.raw), rawWarn: str(d.rawWarn), env: envOf(d.env),
             micValue: mode === 'mic' ? num(d.value) : null, micVs: mode === 'mic' ? d.vs || '' : '', ungraded: ungradedOf(d), why: scaleWhy(d, d.input),
             twoXInf: num(d.twoXInferred), limitsKey: limitsKeyOf(d), gradedHp: gradedHpOf(d) }, steadyOf(d))));
         });
@@ -216,13 +223,13 @@
           const twin = mine.find(r => (wav && r.wav === wav) || (r.spotId === x.id && r.mode === mode && Math.abs(r.t - t) < 2000));
           if (twin) {
             if (!twin.wav && wav) { twin.wav = wav; twin.cleared = null; } if (!twin.wav && !twin.cleared) twin.cleared = clearedAt(h); if (twin.overall == null && mode === 'sensor') twin.overall = num(h.val);
-            if (!twin.input) twin.input = inputOf(h.input); if (!twin.dir) twin.dir = str(h.dir || x.dir, 20); if (!twin.mount) twin.mount = str(h.mount || x.mount, 20);
+            if (!twin.raw) twin.raw = recKey(h.raw); if (!twin.env) twin.env = envOf(h.env); if (!twin.input) twin.input = inputOf(h.input); if (!twin.dir) twin.dir = str(h.dir || x.dir, 20); if (!twin.mount) twin.mount = str(h.mount || x.mount, 20);
             return;
           }
           const fk = base.fake || h.sample === true;
           mine.push(reading(Object.assign({}, base, { site: nameFor(s, fk), fake: fk, spotId: x.id || '', spot: x.name || 'Spot', t, mode, overall: mode === 'sensor' ? num(h.val) : null, levelNum: Number(h.level) || 0, wav, cleared: clearedAt(h),
             limitsKey: limitsKeyOf(h), gradedHp: gradedHpOf(h), twoX: num(h.twoXoverOneX), scale: h.sc === 'A' || h.sc === 'B' ? h.sc : '',   // kept with the reading
-            input: inputOf(h.input), dir: str(h.dir || x.dir, 20), mount: str(h.mount || x.mount, 20) })));
+            input: inputOf(h.input), dir: str(h.dir || x.dir, 20), mount: str(h.mount || x.mount, 20), raw: recKey(h.raw), rawWarn: str(h.rawWarn), env: envOf(h.env) })));
         }));
         mine.forEach(r => { if (r.rpm == null && num(m.rpm) > 0) { r.rpm = num(m.rpm); r.rpmSource = r.rpmSource || 'record'; } });
         out.push(...mine);
@@ -247,7 +254,7 @@
           wav: recKey(v.wav), cleared: clearedAt(v), peakHz: num(v.peakHz), twoX: num(v.twoXoverOneX), twoXInf: num(v.twoXInferred),
           input: inputOf(v.input), dir: str(v.dir, 20), mount: str(v.mount, 20), notRunning: !!v.notRunning,
           ungraded: ungradedOf(v) || (nc && !(num(v.level5) >= 1) ? ncReason(it) : ''), storedLevel: num(v.level5), why: scaleWhy(v, v.input),
-          limitsKey: limitsKeyOf(v), gradedHp: gradedHpOf(v) }, steadyOf(v))));
+          limitsKey: limitsKeyOf(v), gradedHp: gradedHpOf(v), raw: recKey(v.raw), rawWarn: str(v.rawWarn), env: envOf(v.env), earlier: !!p.earlier }, steadyOf(v))));
       })));
     });
     // A file of several sites that holds real readings leaves the made-up ones out.
@@ -426,7 +433,7 @@
     'direction', 'mount', 'input_device', 'input_channels', 'input_channel_used', 'input_echo_cancellation', 'input_noise_suppression', 'input_auto_gain',
     'input_sample_rate_hz', 'input_clipped_fraction', 'meter_value', 'meter_unit', 'meter_tool', 'meter_point',
     'steady', 'used_from_s', 'used_to_s', 'block_levels_in_s', 'overall_from_recording_in_s_rms', 'sensor_scale_note', 'not_graded',
-    'route_status', 'not_checked_reason'];
+    'route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version'];
   const LIMIT_RULE = 'GOOD under okay_from; OKAY from okay_from; WATCH IT from watch_it_from; FIX SOON from fix_soon_from up to call_ace_over; CALL ACE over call_ace_over. A 2x line over 3 times the 1x line makes it at least WATCH IT. No HP on the machine uses the small-machine limits (the strictest).';
   const onOff = v => (v === true ? 'on' : v === false ? 'off' : '');
 
@@ -456,6 +463,10 @@
       not_graded: r.ungraded ? UNGRADED[r.ungraded] : undefined,
       route_status: r.source === 'route' ? r.routeStatus || null : undefined,
       not_checked_reason: r.source === 'route' && r.ncWhy ? r.ncWhy : undefined,
+      earlier_recording: r.earlier ? 'An earlier reading at this spot on the same route run: the spot was recorded again later, and the route shows the newest. Kept as it was.' : undefined,
+      recording_all_channels: (extra.files || []).includes('recording_all_channels.wav') ? 'recording_all_channels.wav: every channel the phone passed, exactly as received, 24-bit PCM, channels interleaved (channel 1 first). recording.wav is the channel the reading was graded from (see input.channel_used); fsG applies to that channel. Digiducer 333D06: channel A is the 0 to 1 scale, channel B reads about 1.99 times higher.'
+        : r.raw ? 'The all-channels recording was not found on this device.' : r.rawWarn ? r.rawWarn : undefined,
+      made_with: r.env || undefined,
       level: r.level || null, level_number: r.levelNum || null,
       limits: lim ? Object.assign({ units: 'in/s rms, 10 to 1000 Hz', rule: LIMIT_RULE }, lim) : undefined,
       peak_hz: r.peakHz, two_x_over_one_x: r.twoX,
@@ -549,6 +560,12 @@ readings.csv
     not_checked_reason (PM route rows marked Not checked): the reason given, for example
       Not running or No access. A reading on such a machine keeps its level only when it
       was graded while the machine ran.
+    earlier_recording (PM route rows, Build 3.1.1 on): yes for a reading kept when the
+      same spot was recorded again on the same walk. The route shows the newest; every
+      recording keeps its own row and folder.
+    all_channels_file: recording_all_channels.wav when the folder has every channel the
+      phone passed (two channels came in), as received.
+    app_version: the app version that took the reading (Build 3.1.1 on; blank before).
   A PM route walked spot by spot has one row per spot (spot is the spot's name); an
   older route reading has one row per machine, with spot "Route". Rows go site by site:
   vibration check readings first (by machine, spot and time), then each PM route run in
@@ -569,12 +586,20 @@ Each folder: Site/Machine/Spot_YYYY-MM-DD_HHMM/ (local time of the device that e
                       sample rate), coarser lines with more averages. Lines over 8 kHz say
                       "beyond the sensor's rated range" in the note column.
   envelope.csv        Sensor only: the envelope spectrum, 0 to 500 Hz (see BEARING DATA).
+  recording_all_channels.wav
+                      Only when the phone passed two channels (readings from Build 3.1.1
+                      on): every channel exactly as received, 24-bit PCM, interleaved.
+                      recording.wav stays the one channel the reading was graded from.
   reading.json        The reading's details: ids, machine, spot, time and UTC offset, mode,
                       sample rate, fsG, sensor scale and whether it is confirmed, direction
                       and mount, input details, RPM and where it came from, overall,
                       level and its limits, the biggest lines read with a flat-top window
                       (peaks_flat_top), bearing data, the meter reading, and the units of
-                      every column.
+                      every column. From Build 3.1.1 also made_with: the app version, the
+                      browser and the input settings the browser reported; and
+                      earlier_recording when a route spot was recorded again (each
+                      recording of a spot on a run gets its own folder; the route shows
+                      the newest).
   The note column of every spectrum file: the first row says the window, overlap,
   number of averages and line spacing. Other rows are blank unless marked.
   When used_from_s and used_to_s are set, the spectrum files are of that part of the
@@ -721,8 +746,12 @@ LEVELS
         }
         r.overallRec = analyzed ? analyzed.overall : null;
         const env = bd && bd.env;
-        const files = ['recording.wav'].concat(wantWave ? ['waveform.csv'] : [], ['spectrum.csv'], full ? ['spectrum_full.csv'] : [], env ? ['envelope.csv'] : [], ['reading.json']);
+        // Every channel as it came in (Build 3.1.1), when the phone passed more than one: the file exactly as stored.
+        let rawBuf = null; if (r.raw) { try { rawBuf = await toBytes(await getBlob(r.raw)); } catch (e) { rawBuf = null; } }
+        if (r.raw && !rawBuf) r.rawMissing = true;
+        const files = ['recording.wav'].concat(rawBuf ? ['recording_all_channels.wav'] : [], wantWave ? ['waveform.csv'] : [], ['spectrum.csv'], full ? ['spectrum_full.csv'] : [], env ? ['envelope.csv'] : [], ['reading.json']);
         entries.push({ name: folder + 'recording.wav', chunks: [new Uint8Array(buf)], date });
+        if (rawBuf) { entries.push({ name: folder + 'recording_all_channels.wav', chunks: [new Uint8Array(rawBuf)], date }); keys.push(r.raw); }
         if (wantWave) entries.push({ name: folder + 'waveform.csv', chunks: waveformCsv(w.x, w.sr, fsG, r.mode), date, deflate: true });
         entries.push({ name: folder + 'spectrum.csv', chunks: fine.chunks, date, deflate: true });
         if (full) entries.push({ name: folder + 'spectrum_full.csv', chunks: full.chunks, date, deflate: true });
@@ -748,7 +777,7 @@ LEVELS
         blank(mt.val), mt.unit, mt.tool, mt.point,
         sensor && r.steady != null ? (r.steady ? 'yes' : 'no') : '', sensor && r.used ? r.used[0] : '', sensor && r.used ? r.used[1] : '', sensor && r.blocks ? r.blocks.join(' ') : '',
         sensor && r.overallRec != null ? Math.round(r.overallRec * 10000) / 10000 : '', scaleNote(r), r.ungraded ? UNGRADED[r.ungraded] : '',
-        r.source === 'route' ? r.routeStatus : '', r.source === 'route' ? r.ncWhy : ''].map(csvCell).join(','));
+        r.source === 'route' ? r.routeStatus : '', r.source === 'route' ? r.ncWhy : '', r.earlier ? 'yes' : '', folder && (r.raw && !r.rawMissing) ? 'recording_all_channels.wav' : '', r.env && r.env.app ? r.env.app : ''].map(csvCell).join(','));
     }
     const head = HEAD.join(',');
     entries.unshift({ name: 'README.txt', chunks: [enc.encode(README.replace(/\n/g, '\r\n'))], date: now, deflate: true });
@@ -769,6 +798,7 @@ LEVELS
       const n = b ? (typeof b.size === 'number' ? b.size : b.byteLength || 0) : 0;
       if (n < 256) continue;
       bytes += n + (squeeze ? 120000 : 330000); wave += Math.max(0, (n - 300) / 3) * 19; recordings++;
+      if (r.raw) { let b2 = null; try { b2 = await getBlob(r.raw); } catch (e) { b2 = null; } bytes += b2 ? (typeof b2.size === 'number' ? b2.size : b2.byteLength || 0) : 0; }
     }
     return { bytes: Math.round(bytes), withWaveform: Math.round(bytes + wave * (squeeze ? 0.33 : 1)), recordings };
   }
@@ -823,13 +853,13 @@ LEVELS
       (Array.isArray(s.routes) ? s.routes : []).filter(isObj).forEach(r => [r].concat((Array.isArray(r.runs) ? r.runs : []).filter(isObj))
         .forEach(run => (Array.isArray(run.items) ? run.items : []).filter(isObj).forEach(it => {
           if (isObj(it.vib)) fn(it.vib);   // a copy of the worst spot in the per-spot shape: same key, marked the same way
-          (Array.isArray(it.points) ? it.points : []).filter(q => isObj(q) && isObj(q.vib)).forEach(q => fn(q.vib));
+          (Array.isArray(it.points) ? it.points : []).filter(isObj).forEach(q => { if (isObj(q.vib)) fn(q.vib); (Array.isArray(q.earlier) ? q.earlier : []).filter(isObj).forEach(fn); });
         })));
     });
   }
   function markCleared(sites, keys, t) {
     const set = keys instanceof Set ? keys : new Set(keys || []); let n = 0; t = num(t) || Date.now();
-    eachRef(sites, o => { if (typeof o.wav === 'string' && set.has(o.wav)) { delete o.wav; o.wavCleared = t; n++; } });
+    eachRef(sites, o => { if (typeof o.wav === 'string' && set.has(o.wav)) { delete o.wav; o.wavCleared = t; n++; } if (typeof o.raw === 'string' && set.has(o.raw)) { delete o.raw; o.rawCleared = t; } });
     return n;
   }
   const sizeOf = b => (!b ? 0 : typeof b.size === 'number' ? b.size : typeof b.byteLength === 'number' ? b.byteLength : typeof b === 'string' ? b.length : 0);
@@ -861,7 +891,9 @@ LEVELS
     for (const k of all) {
       let n = 0; try { n = sizeOf(await store.blobs.get(k)); } catch (e) { n = 0; }
       out.bytes += n;
-      if (map[k]) { out.exported.push(k); out.exportedBytes += n; if (made.has(k)) { out.samples.push(k); out.samplesBytes += n; } } else { out.notExported++; out.notExportedBytes += n; }
+      const extra = /:all$/.test(k);   // an all-channels file (Build 3.1.1) goes with its reading: counted in bytes, not as a recording
+      if (extra) out.count--;
+      if (map[k]) { out.exported.push(k); out.exportedBytes += n; if (made.has(k)) { out.samples.push(k); out.samplesBytes += n; } } else { if (!extra) out.notExported++; out.notExportedBytes += n; }
     }
     return out;
   }

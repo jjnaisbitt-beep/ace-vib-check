@@ -1606,7 +1606,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
     if(r.mode === 'sensor' && !r.ungraded){ const lo = slowBand(w.x, w.sr, fsG), cut = AceVib.limitsFor(cur).cuts[1];
       if(lo && lo.v > cut && lo.v > 0.5 * r.overall){ r.slow = lo; if(r.status <= 2){ r.status = 0; r.ungraded = 'slow'; } } } }
   catch(e){ liveStop(); renderCheck(); $('noMic').hidden = false; $('noMic').innerHTML = '<div class="warn"></div>'; $('noMic').firstChild.textContent = e.message; return; }
-  w.input = inputOf(w, micLabel, rec, r);
+  w.input = inputOf(w, micLabel, rec, r); w.env = S.envInfo ? S.envInfo(rec && rec.settings) : null;
   const t = rv ? rv.t : look && look.t || Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : rv || !S.lastComparable ? spot.last : S.lastComparable(cur, spot.id, r.mode, t);   // the same reading the trend ends on, the PM route's too
   const histBefore = sample ? rv.past || [] : (spot.hist || (spot.last ? [spot.last] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
   if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
@@ -1818,13 +1818,22 @@ function keepRecording(w, r, t, entry){
   const meta = { app:'ace-reliability', v:2, kind:'vib-check', t, siteId:f && f.site ? f.site.id : S.currentSite().id, machineId:m.id, machine:m.name || '', spotId:sp.id, spot:sp.name || '',
     mode:r.ungraded === 'mic' ? 'mic' : r.mode, sr:info.sr, fsG:info.fsG, scale:info.scale, rpm:info.rpm, rpmSource:info.rpmSource, overall:r.mode === 'sensor' && !r.ungraded ? r.overall : null, units:'sample x fsG = acceleration in g',
     ...(r.ungraded ? { ungraded:r.ungraded } : {}),
-    ...(info.input ? { input:info.input } : {}), ...(info.dir ? { dir:info.dir } : {}), ...(info.mount ? { mount:info.mount } : {}) };
+    ...(info.input ? { input:info.input } : {}), ...(info.dir ? { dir:info.dir } : {}), ...(info.mount ? { mount:info.mount } : {}), ...(w.env ? { env:w.env } : {}) };
+  // Every channel that came in, as it came in (Build 3.1.1): a second file beside the one graded from, which stays as it was.
+  const raws = (w.chs || []).filter(c => c && c.length), rawKey = key + ':all';
+  const rawSaved = raws.length > 1 && S.wavAll ? Promise.resolve().then(() => S.blobs.put(rawKey, new Blob([S.wavAll(raws, info.sr, Object.assign({}, meta, { channels:raws.length, file:'all channels as received, interleaved; the reading was graded from ' + (info.scale || 'one channel') }))], { type:'audio/wav' }))).then(() => true, () => false) : Promise.resolve(null);
   const saved = Promise.resolve().then(() => S.blobs.put(key, new Blob([AceVib.toWav(w.x, info.sr, meta)], { type:'audio/wav' }))).then(() => {
     // look the records up again: another tab may have swapped them since
     const mm = S.machine(m.id); if(!mm) return S.blobs.del(key).then(() => false, () => false);   // machine deleted meanwhile
     const ss = (mm.spots || []).find(x => x.id === sp.id), h = ss && (ss.hist || []).find(x => x && x.t === t);
     const e = (mm.log || []).includes(entry) ? entry : (mm.log || []).find(x => x && x.tool === 'vib' && x.data && !x.data.summary && x.data.spot === sp.id && Math.abs(x.t - t) < 2000);
     if(h) h.wav = key; if(e && e.data) e.data.wav = key; save(); return true; }).catch(err => { console.warn(err); return false; });
+  // The reading keeps the app version, browser and input settings (env), and the all-channels file's key (raw), or says it wasn't saved.
+  Promise.all([saved, rawSaved]).then(([ok, rawOk]) => { const mm = S.machine(m.id); if(!mm) return;
+    const ss = (mm.spots || []).find(x => x.id === sp.id), h = ss && (ss.hist || []).find(x => x && x.t === t);
+    const e = (mm.log || []).includes(entry) ? entry : (mm.log || []).find(x => x && x.tool === 'vib' && x.data && !x.data.summary && x.data.spot === sp.id && Math.abs(x.t - t) < 2000);
+    [h, e && e.data].forEach(o => { if(!o) return; if(w.env) o.env = w.env; if(rawOk === true) o.raw = rawKey; else if(rawOk === false) o.rawWarn = "The second channel wasn't saved on this phone." + (ok ? ' The main recording was.' : ''); });
+    save(); if(rawOk === false && last && last.t === t && !last.review){ const el = $('rRec'); el.hidden = false; el.textContent = (el.textContent ? el.textContent + ' ' : '') + "The second channel wasn't saved on this phone."; } });
   saved.then(ok => { if(ok) keepStorage(); });
   Promise.all([saved, storageFull()]).then(([ok, full]) => { if(!last || last.t !== t || last.review) return;
     const lines = []; if(last.lost){ /* said on the answer card */ } else if(!ok) lines.push("The recording wasn't saved on this phone, so only the result was kept.");
@@ -1834,16 +1843,16 @@ function keepRecording(w, r, t, entry){
 // Deleting a spot or a machine on this page takes its recordings along. spotId null: the whole machine.
 // recKeys: the recordings of a machine (or one spot) that are on this phone: { keys, saved } (saved = the keys in the file store).
 function recKeys(m, spotId){ const pre = 'vibrec:' + m.id + ':' + (spotId != null ? spotId + ':' : ''), keys = new Set(), saved = new Set();
-  (m.spots || []).filter(x => x && (spotId == null || x.id === spotId)).forEach(x => (x.hist || []).forEach(h => { if(h && h.wav) keys.add(h.wav); }));
-  (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.data && e.data.wav && (spotId == null || e.data.spot === spotId)) keys.add(e.data.wav); });
-  return Promise.resolve().then(() => S.blobs.keys()).then(all => (all || []).forEach(k => { if(typeof k !== 'string') return; if(keys.has(k)) saved.add(k); if(k.startsWith(pre) && (spotId == null || /^\d+$/.test(k.slice(pre.length)))){ keys.add(k); saved.add(k); } }), () => {})
+  (m.spots || []).filter(x => x && (spotId == null || x.id === spotId)).forEach(x => (x.hist || []).forEach(h => { if(h && h.wav) keys.add(h.wav); if(h && h.raw) keys.add(h.raw); }));
+  (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.data && (e.data.wav || e.data.raw) && (spotId == null || e.data.spot === spotId)) { if(e.data.wav) keys.add(e.data.wav); if(e.data.raw) keys.add(e.data.raw); } });
+  return Promise.resolve().then(() => S.blobs.keys()).then(all => (all || []).forEach(k => { if(typeof k !== 'string') return; if(keys.has(k)) saved.add(k); if(k.startsWith(pre) && (spotId == null || /^\d+(:all)?$/.test(k.slice(pre.length)))){ keys.add(k); saved.add(k); } }), () => {})
     .then(() => ({ keys:[...keys].filter(k => typeof k === 'string' && k.startsWith('vibrec:')), saved:[...saved].filter(k => k.startsWith('vibrec:')) })); }
 // How many of those recordings never went out in a saved data file (Settings > Download the data notes them in 'ace-vib-exported-v1').
 function unexportedCount(m, spotId){ let ex = {}; try { const o = JSON.parse(localStorage.getItem('ace-vib-exported-v1') || '{}'); if(o && typeof o === 'object') ex = o; } catch(e){ ex = {}; }
-  return recKeys(m, spotId).then(r => r.saved.filter(k => !(Number(ex[k]) > 0)).length, () => 0); }
+  return recKeys(m, spotId).then(r => r.saved.filter(k => !(Number(ex[k]) > 0) && !/:all$/.test(k)).length, () => 0); }
 function dropRecordings(m, spotId){
   const got = recKeys(m, spotId);   // reads the keys at once, before the log lets go of them
-  if(spotId != null) (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.data && e.data.wav && e.data.spot === spotId) delete e.data.wav; });
+  if(spotId != null) (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.data && e.data.spot === spotId) { delete e.data.wav; delete e.data.raw; } });
   return got.then(r => Promise.all(r.keys.map(k => Promise.resolve().then(() => S.blobs.del(k)).catch(() => {})))); }
 $('baseBtn').onclick = () => { if(!last || last.r.mode !== 'mic') return; spot.base = { level:last.r.level, bands:last.r.bands, t:last.t, probe:!!last.r.probe }; save(); $('baseBtn').textContent = 'Saved as normal'; };
 

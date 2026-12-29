@@ -562,8 +562,8 @@ test('R8: route rows carry the route status the tech set and the Not-checked rea
   assert.deepEqual(l.map(r => [r.spot, r.routeStatus, r.ncWhy, r.level]), [['Motor DE', '', '', 'GOOD'], ['Motor DE', 'Not checked', 'No access', 'CALL ACE'],
     ['Motor NDE', 'Not checked', 'No access', 'Not graded (not running)'], ['Machine', 'WATCH IT', '', 'GOOD']]);
   const z = await D.build(l, async () => null), f = readZip(bytes(z.parts)), r = csv(f.get('readings.csv').data), get = (row, n) => row[col(r, n)];
-  assert.deepEqual(r.head.slice(-2), ['route_status', 'not_checked_reason'], 'new columns at the end, older columns stay where they were');
-  assert.equal(col(r, 'not_graded'), r.head.length - 3);
+  assert.deepEqual(r.head.slice(-5), ['route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version'], 'new columns at the end, older columns stay where they were');
+  assert.equal(col(r, 'not_graded'), r.head.length - 6);
   const de = r.rows.find(x => x[2] === 'Motor DE' && get(x, 'source') === 'PM route'), chk = r.rows.find(x => get(x, 'source') === 'Vibration check'), pump = r.rows.find(x => x[1] === 'SAMPLE pump');
   assert.equal(get(de, 'route_status'), 'Not checked'); assert.equal(get(de, 'not_checked_reason'), 'No access'); assert.equal(get(de, 'level'), 'CALL ACE');
   assert.equal(get(chk, 'route_status'), ''); assert.equal(get(chk, 'not_checked_reason'), '');

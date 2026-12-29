@@ -450,9 +450,45 @@
     const dd = Math.round(s / 86400); return dd < 45 ? dd + ' days ago' : new Date(t).toLocaleDateString();
   }
 
+  // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
+  const APP_VERSION = 'Build 3.1.1, Dec 29, 2026';
+  function envInfo(settings) {
+    const o = { app: APP_VERSION, t: Date.now() };
+    try {
+      const n = typeof navigator !== 'undefined' ? navigator : {};
+      o.ua = String(n.userAgent || '').slice(0, 400);
+      if (n.platform) o.platform = String(n.platform).slice(0, 60);
+      if (n.language) o.lang = String(n.language).slice(0, 20);
+      const u = n.userAgentData; if (u && typeof u === 'object') o.uaData = { mobile: !!u.mobile, platform: String(u.platform || '').slice(0, 40), brands: (u.brands || []).map(b => String(b.brand) + ' ' + String(b.version)).slice(0, 6) };
+      if (typeof screen !== 'undefined' && screen) o.screen = [screen.width, screen.height, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1];
+    } catch (e) { /* not offered here */ }
+    if (settings && typeof settings === 'object') {   // MediaTrackSettings: every plain value the browser gave
+      const st = {}; for (const k in settings) { const v = settings[k]; if (v == null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') st[k] = typeof v === 'string' ? v.slice(0, 200) : v; }
+      o.input = st;
+    }
+    return o;
+  }
+  // Every channel as it came in, as one 24-bit PCM WAV with the channels side by side (interleaved), plus the same 'acev' JSON chunk
+  // the one-channel recordings carry. Kept beside the one-channel recording the app grades from, which it leaves as it is.
+  function wavAll(chs, sr, meta) {
+    const k = chs.length, n = Math.min(...chs.map(c => c.length)), bytes = n * 3 * k, pad = bytes & 1;
+    const mj = meta ? new TextEncoder().encode(JSON.stringify(meta)) : null, ml = mj ? mj.length + (mj.length & 1) : 0;
+    const buf = new ArrayBuffer(44 + bytes + pad + (mj ? 8 + ml : 0)), v = new DataView(buf);
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + bytes + pad + (mj ? 8 + ml : 0), true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, k, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 3 * k, true); v.setUint16(32, 3 * k, true); v.setUint16(34, 24, true);
+    str(36, 'data'); v.setUint32(40, bytes, true);
+    for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < k; c++, o += 3) {
+      const s = Math.max(-8388608, Math.min(8388607, Math.round(chs[c][i] * 8388608)));
+      v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255);
+    }
+    if (mj) { const o = 44 + bytes + pad; str(o, 'acev'); v.setUint32(o + 4, mj.length, true); new Uint8Array(buf, o + 8, mj.length).set(mj); }
+    return buf;
+  }
+
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, spotHistory, spotLast, lastComparable, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, saveError: null };
+    log, condition, lastChecked, spotHistory, spotLast, lastComparable, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
   return api;
 });

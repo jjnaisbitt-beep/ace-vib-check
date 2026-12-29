@@ -238,8 +238,9 @@ test('vibration check: a stereo sensor reading (B = 1.99 x A) is graded, saved, 
   await vibReading(p, sensorSig(), 'sensor');
   got.pageNum = p.$('rNum').textContent; got.pageWord = p.$('rWord').textContent;
   assert.equal(got.pageNum, '0.300 in/s'); assert.equal(got.pageWord, 'CALL ACE', '15 HP: small-machine limits');
-  let keys = []; await waitFor(async () => (keys = (await blobKeys(P1)).filter(k => k.startsWith('vibrec:m1:main:'))).length === 1, 5000, 'recording saved');
+  let keys = []; await waitFor(async () => (keys = (await blobKeys(P1)).filter(k => k.startsWith('vibrec:m1:main:') && !k.endsWith(':all'))).length === 1, 5000, 'recording saved');
   await waitFor(() => { const m = data(P1).sites[0].machines[0]; return m.spots[0].hist.slice(-1)[0].wav === keys[0]; }, 5000, 'history point refers to it');
+  await waitFor(async () => (await blobKeys(P1)).includes(keys[0] + ':all') && data(P1).sites[0].machines[0].spots[0].hist.slice(-1)[0].raw === keys[0] + ':all', 5000, 'every channel kept beside it (Build 3.1.1)');
   const m = data(P1).sites[0].machines[0], h = m.spots[0].hist.slice(-1)[0], e = m.log.filter(x => x.tool === 'vib').pop();
   assert.equal(e.data.wav, keys[0]); assert.equal(e.data.scale, 'B', 'channel found automatically'); assert.equal(e.data.fsG, 58.1); assert.equal(e.data.sr, 48000);
   got.hist = h.val; got.key = keys[0];

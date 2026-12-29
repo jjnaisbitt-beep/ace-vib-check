@@ -1,6 +1,6 @@
 # Ace Reliability
 
-Free phone tools for maintenance teams: PM route, vibration check, site map, motor running cost and a condition report, all sharing one list of machines.
+Phone tools for maintenance teams: PM route, vibration check, site map, motor running cost and a condition report, all sharing one list of machines.
 Built by Ace Electric Motor & Pump Co. (Stockton, CA), with Ace analysts, shop and field crews behind every reading.
 
 Live site: https://jjnaisbitt-beep.github.io/ace-vib-check/

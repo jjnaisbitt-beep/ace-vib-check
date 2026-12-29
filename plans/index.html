@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#BF1E2E">
-<meta name="description" content="Ace Reliability plans: free phone tools for maintenance teams, plus Ace condition monitoring, Reliability Guard preventive maintenance and custom partner programs from Ace Electric Motor & Pump Co.">
+<meta name="description" content="Ace Reliability plans: phone tools for maintenance teams, plus Ace condition monitoring, Reliability Guard preventive maintenance and custom partner programs from Ace Electric Motor & Pump Co.">
 <link rel="apple-touch-icon" href="../app/icons/icon-180.png">
 <link rel="icon" href="../app/icons/icon-192.png">
 <link rel="stylesheet" href="../app/shared/ace.css">
@@ -115,25 +115,17 @@
 <main class="mk-wrap" id="top">
   <div class="mk-hero">
     <h1>Plans that grow with your maintenance program</h1>
-    <p>Start with the free tools on your phone. When you want Ace watching your machines with you, pick a plan. Every plan is backed by Ace technicians, analysts and our EASA accredited service center in Stockton, fixing motors and pumps since 1952.</p>
+    <p>Every level starts with the tools on your phone, and every level is paid. When you want Ace watching your machines with you, pick a plan. Every plan is backed by Ace technicians, analysts and our EASA accredited service center in Stockton, fixing motors and pumps since 1952.</p>
   </div>
 
   <div class="proposal" role="note" id="proposalBanner" data-proposal>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/></svg>
-    <div><b>Proposed pricing, for discussion. Final pricing comes from Ace.</b>
-    The amounts on this page are a starting point, not a quote. Ace confirms price, scope and terms for your site in writing.</div>
+    <div><b>Every plan is priced per machine. Ace gives the price for your site.</b>
+    The plans below show what each level includes. Ace confirms price, scope and terms for your site in writing.</div>
   </div>
 
   <section aria-labelledby="h-plans" style="margin-top:8px">
     <h2 id="h-plans">Choose a plan</h2>
-    <div class="billing-row">
-      <div class="billing" role="group" aria-label="Billing">
-        <button type="button" data-billing="monthly" aria-pressed="true">Monthly</button>
-        <button type="button" data-billing="annual" aria-pressed="false">Annual</button>
-      </div>
-      <span class="save-tag" id="saveTag"></span>
-      <span class="sr-only" role="status" id="billingStatus"></span>
-    </div>
     <div class="plans" id="plans">
       <noscript><p class="notice">Turn on JavaScript to see plan details, or call Ace at <a href="tel:+12094646428">(209) 464-6428</a>.</p></noscript>
     </div>
@@ -148,7 +140,7 @@
         <li>Trend lines on each machine's page</li>
       </ul>
     </div>
-    <p class="small muted" style="margin-top:12px">Prices are per site. A site is one plant or facility address. Machines beyond a plan's count are added by quote.</p>
+    <p class="small muted" style="margin-top:12px">Every level is priced per machine. Tell Ace which machines to cover and Ace gives the price.</p>
   </section>
 
   <section aria-labelledby="h-compare">
@@ -197,13 +189,13 @@
     </details>
     <details>
       <summary>We have more than one plant.</summary>
-      <div><p>Plans are priced per site. For three or more sites, or a mix of plans across sites, the Partner plan puts everything under one agreement with one Ace contact.</p></div>
+      <div><p>Plans are priced per machine. For three or more sites, or a mix of plans across sites, the Partner plan puts everything under one agreement with one Ace contact.</p></div>
     </details>
   </section>
 
   <section class="cta-band" aria-labelledby="h-talk">
     <h2 id="h-talk">Talk it through with Ace</h2>
-    <p>Tell us about your plant and the machines that keep you up at night. We'll suggest the plan that fits, or tell you if the free tools are enough.</p>
+    <p>Tell us about your plant and the machines that keep you up at night. We'll suggest the plan that fits, or tell you if tool access on its own is enough.</p>
     <div class="row">
       <a class="btn btn-primary" id="talkGeneral" href="mailto:j.naisbitt@aceelectricmotor.com">Email Ace</a>
       <a class="btn" href="tel:+12094646428">Call (209) 464-6428</a>
@@ -215,7 +207,7 @@
   <div class="in">
     <nav aria-label="Footer">
       <a href="../">Home</a>
-      <a href="../app/">Free tools</a>
+      <a href="../app/">Tools</a>
       <a href="../plans/">Plans</a>
       <a href="../accuracy/">What a phone can measure</a>
       <a href="../probe/">Ace mic probe</a>
@@ -228,14 +220,13 @@
 <script>
 /* ======================================================================
    EDIT PRICES AND PLAN DETAILS HERE. Everything on the page comes from
-   this one object. All amounts are PROPOSALS until Ace sets final pricing.
-   monthly: dollars per site per month, billed monthly (null = custom quote).
-   annualDiscount: share taken off when a year is paid up front (0.10 = 10%).
+   this one object. Every level is priced per machine and Ace gives the
+   price, so no amounts are shown. priceLabel and priceNote show instead.
+   monthly: null on every plan (no number set).
    Text can use {machines}, {visits}, {allowanceHours}, {repairDiscount}.
    ====================================================================== */
 const ACE_PLANS = {
   proposal: true,
-  annualDiscount: 0.10,
   contact: {
     email: 'j.naisbitt@aceelectricmotor.com',
     phone: '(209) 464-6428',
@@ -243,8 +234,9 @@ const ACE_PLANS = {
   },
   plans: [
     {
-      id: 'free', name: 'Free tools', paid: false, monthly: 0,
-      tagline: 'Every tool on your phone. No account, no cost.',
+      id: 'free', name: 'Tool access', paid: true, monthly: null, priceLabel: 'Per machine',
+      priceNote: 'Paid access, a one-time or ongoing charge. The Ace USB sensor is an added cost. Ace gives the price.',
+      tagline: 'Every tool on your phone, priced by Ace.',
       machines: 'Unlimited',
       leadIn: 'Includes:',
       includes: [
@@ -258,21 +250,23 @@ const ACE_PLANS = {
       ]
     },
     {
-      id: 'monitor', name: 'Ace Monitor', paid: true, monthly: 395,
+      id: 'monitor', name: 'Ace Monitor', paid: true, monthly: null, priceLabel: 'Per machine',
+      priceNote: 'Priced per machine. Ace gives the price for your site.',
       tagline: 'An Ace sensor in your hands and an Ace analyst behind it.',
       machines: 20,
-      leadIn: 'Everything in Free tools, plus:',
+      leadIn: 'Everything in Tool access, plus:',
       includes: [
         'Ace USB vibration sensor placed with you, true in/s readings',
         'On-site setup and training for your team',
         'Ace analyst reviews your readings every month',
-        'Monthly condition report for up to {machines} machines',
+        'Monthly condition report on the machines in your plan',
         'Priority scheduling when a machine needs field service',
         '{repairDiscount}% off Ace repair labor'
       ]
     },
     {
-      id: 'guard', name: 'Ace Reliability Guard', paid: true, monthly: 1295, featured: true, flag: 'Ace recommends',
+      id: 'guard', name: 'Ace Reliability Guard', paid: true, monthly: null, priceLabel: 'Per machine',
+      priceNote: 'Priced per machine. Ace gives the price for your site.', featured: true, flag: 'Ace recommends',
       tagline: 'Ace techs walk your route on site, with alignment and balancing built in.',
       machines: 40, visits: 4, allowanceHours: 8,
       leadIn: 'Everything in Ace Monitor, plus:',
@@ -281,12 +275,13 @@ const ACE_PLANS = {
         'Quarterly condition report and review meeting',
         '{allowanceHours} hours a year of laser alignment or balancing included',
         'Motor circuit testing on your critical motors once a year',
-        'Coverage for up to {machines} machines',
+        'Coverage for the machines you choose',
         '{repairDiscount}% off Ace repair labor'
       ]
     },
     {
       id: 'partner', name: 'Partner', paid: true, monthly: null, priceLabel: 'Custom',
+      priceNote: 'Priced per machine across your sites, after a walk-through.',
       tagline: 'One reliability program across your sites, built with Ace.',
       machines: 'Any',
       leadIn: 'Everything in Ace Reliability Guard, plus:',
@@ -301,12 +296,12 @@ const ACE_PLANS = {
     }
   ],
   repairDiscount: { monitor: 5, guard: 10 },
-  // Comparison table rows. Values in plan order: Free tools, Ace Monitor, Ace Reliability Guard, Partner.
+  // Comparison table rows. Values in plan order: Tool access, Ace Monitor, Ace Reliability Guard, Partner.
   // true = included, false = not included, text = shown as written ({...} tokens work here too).
   compare: [
     ['Phone tools: route, vibration, site map, cost, reports', true, true, true, true],
     ['Send a reading to Ace for a second look', true, true, true, true],
-    ['Machines covered', 'Your own use', 'Up to {monitor.machines}', 'Up to {guard.machines}', 'Any'],
+    ['Pricing', 'Per machine', 'Per machine', 'Per machine', 'Per machine, after a walk-through'],
     ['Ace USB vibration sensor placed with you', false, true, true, true],
     ['On-site setup and training', false, true, true, true],
     ['Ace analyst reviews your readings', false, 'Monthly', 'Monthly', 'Monthly'],
@@ -319,7 +314,7 @@ const ACE_PLANS = {
     ['Root cause analysis and consulting', false, false, false, true],
     ['Training at ProTech Institute', false, false, false, true],
     ['Discount on Ace repair labor', false, '{monitor.repairDiscount}%', '{guard.repairDiscount}%', 'Per agreement'],
-    ['Term (proposed)', 'None', 'Month to month', '12 months', 'Custom']
+    ['Term (proposed)', 'One time or ongoing', 'Month to month', '12 months', 'Custom']
   ]
 };
 </script>
@@ -340,13 +335,8 @@ const ACE_PLANS = {
   });
 
   function priceFor(p, billing) {
-    if (p.monthly == null) return { amt: p.priceLabel || 'Custom', per: '', note: 'Priced for your sites after a walk-through.' };
-    if (!p.monthly) return { amt: '$0', per: '', note: 'Free to use. No account needed.' };
-    if (billing === 'annual') {
-      const m = p.monthly * (1 - D.annualDiscount);
-      return { amt: money(m), per: 'per site / month', note: 'Billed ' + money(m * 12) + ' a year.' };
-    }
-    return { amt: money(p.monthly), per: 'per site / month', note: 'Billed monthly. Or ' + money(p.monthly * (1 - D.annualDiscount)) + ' a month paid yearly.' };
+    if (p.monthly == null) return { amt: p.priceLabel || 'Custom', per: '', note: p.priceNote || 'Priced for your sites after a walk-through.' };
+    return { amt: money(p.monthly), per: 'per machine', note: '' };
   }
 
   function mailtoFor(p, billing) {
@@ -355,7 +345,7 @@ const ACE_PLANS = {
     const body = [
       'Hi Ace,',
       '',
-      'I\u2019d like to talk about the ' + p.name + ' plan for our site (' + (billing === 'annual' ? 'annual' : 'monthly') + ' billing).',
+      'I\u2019d like a per machine price for the ' + p.name + ' plan at our site.',
       '',
       'Company:',
       'Site city:',
@@ -374,7 +364,8 @@ const ACE_PLANS = {
     const actions = p.paid
       ? '<a class="btn btn-block ' + (p.featured ? 'btn-primary' : 'btn-dark') + '" data-plan-cta="' + esc(p.id) + '" href="' + esc(mailtoFor(p, state.billing)) + '">Talk to Ace about this plan</a>' +
         '<a class="btn btn-block btn-ghost" href="tel:' + esc(D.contact.tel) + '">Call ' + esc(D.contact.phone) + '</a>'
-      : '<a class="btn btn-block" data-plan-cta="' + esc(p.id) + '" href="../app/">Open the free tools</a>' +
+      + (p.id === 'free' ? '<a class="btn btn-block btn-ghost" href="../app/demo/">Try the sample plant</a>' : '')
+      : '<a class="btn btn-block" data-plan-cta="' + esc(p.id) + '" href="../app/">Open the tools</a>' +
         '<a class="btn btn-block btn-ghost" href="../app/demo/">Try the sample plant</a>';
     return '<article class="card plan' + (p.featured ? ' featured' : '') + '" data-plan="' + esc(p.id) + '" aria-labelledby="plan-' + esc(p.id) + '">' +
       (p.flag ? '<span class="flag">' + esc(p.flag) + '</span>' : '') +
@@ -403,19 +394,13 @@ const ACE_PLANS = {
   function render() {
     $('plans').innerHTML = D.plans.map(card).join('');
     $('compare').innerHTML = table();
-    $('saveTag').textContent = D.annualDiscount > 0 ? (D.proposal ? 'Proposed: save ' : 'Save ') + Math.round(D.annualDiscount * 100) + '% when you pay yearly' : '';
-    document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === state.billing)));
     $('proposalBanner').hidden = !D.proposal;
   }
 
-  document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => {
-    state.billing = b.dataset.billing; render();
-    $('billingStatus').textContent = state.billing === 'annual' ? 'Showing prices paid yearly.' : 'Showing prices paid monthly.';
-  }));
   $('talkGeneral').href = 'mailto:' + D.contact.email + '?subject=' + encodeURIComponent('Ace Reliability: which plan fits our plant?') +
     '&body=' + encodeURIComponent('Hi Ace,\r\n\r\nWe\u2019d like help choosing a plan.\r\n\r\nCompany:\r\nSite city:\r\nAbout how many machines:\r\nBest phone number:\r\n\r\nThanks');
   render();
-  window.AcePlans = { data: D, render, mailtoFor, priceFor, setBilling: b => { state.billing = b; render(); } };
+  window.AcePlans = { data: D, render, mailtoFor, priceFor };
 })();
 </script>
 </body>

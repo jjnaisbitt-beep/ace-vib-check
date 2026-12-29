@@ -114,8 +114,9 @@ function load(url, opts = {}) {
   const planNames = pdom.window.AcePlans.data.plans.map(p => p.name);
   const teaser = [...doc.querySelectorAll('#plans .tier h3')].map(h => h.textContent.trim());
   ok(JSON.stringify(teaser) === JSON.stringify(planNames), 'plan teaser names match plans page', JSON.stringify(teaser) + ' vs ' + JSON.stringify(planNames));
-  ok(JSON.stringify(planNames) === JSON.stringify(['Free tools', 'Ace Monitor', 'Ace Reliability Guard', 'Partner']), 'plan names as agreed');
+  ok(JSON.stringify(planNames) === JSON.stringify(['Tool access', 'Ace Monitor', 'Ace Reliability Guard', 'Partner']), 'plan names as agreed');
   ok(!/\$\s?[1-9]/.test(doc.querySelector('#plans').textContent), 'teaser quotes no paid price');
+  { const t = doc.body.textContent.replace(/Free USGS imagery|free space|hands-free/gi, ''); ok(!/\bfree\b|\$0(?![.\d])|no cost|cost nothing|for nothing/i.test(t) && !/\bfree\b/i.test(doc.querySelector('meta[name=description]').content + doc.querySelector('meta[property="og:description"]').content), 'nothing on the home page says the tools are free'); }
 
   // 6c. new tool features listed lightly, outside the hero
   const also = doc.getElementById('alsoTools');

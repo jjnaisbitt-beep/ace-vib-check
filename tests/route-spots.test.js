@@ -558,7 +558,7 @@ test('3.1.1: 20 spots walked with repeats keep every recording, every channel an
   const again = pts.filter(p => Array.isArray(p.earlier) && p.earlier.length);
   assert.deepEqual(again.map(p => p.spotId).sort(), ['p2', 'p20', 'p9'], 'the repeated spots keep their earlier reading');
   again.forEach(p => { assert.ok(p.earlier[0].wav && p.earlier[0].wav !== p.vib.wav && p.earlier[0].t < p.vib.t && p.earlier[0].overall > 0, 'earlier keeps its own time, numbers and recording'); assert.ok(p.vib.overall > p.earlier[0].overall, 'the route shows the newest'); });
-  pts.forEach(p => { assert.ok(p.vib.raw === p.vib.wav + ':all', 'all-channels file kept: ' + p.spotId); assert.ok(p.vib.env && /^Build 3\.1\.1/.test(p.vib.env.app) && p.vib.env.input && p.vib.env.input.channelCount === 2, 'app, browser and input settings kept'); });
+  pts.forEach(p => { assert.ok(p.vib.raw === p.vib.wav + ':all', 'all-channels file kept: ' + p.spotId); assert.ok(p.vib.env && /^Build 3\.1\.\d/.test(p.vib.env.app) && p.vib.env.input && p.vib.env.input.channelCount === 2, 'app, browser and input settings kept'); });
   const all = (await P.w.AceStore.blobs.keys()).filter(k => /^vib:/.test(k));
   assert.equal(all.length, 46, '23 recordings plus 23 all-channels files');
   // the all-channels file: two channels, 24-bit, as received
@@ -574,7 +574,7 @@ test('3.1.1: 20 spots walked with repeats keep every recording, every channel an
   assert.ok(dirs.every(d => f.has(d + 'recording.wav') && f.has(d + 'recording_all_channels.wav')), 'each folder has the graded channel and every channel');
   const js = dirs.map(d => JSON.parse(f.get(d + 'reading.json').toString()));
   assert.equal(js.filter(j => j.earlier_recording).length, 3, 'three earlier recordings marked');
-  assert.ok(js.every(j => j.made_with && /^Build 3\.1\.1/.test(j.made_with.app) && j.made_with.input && j.made_with.ua != null), 'made_with in every reading.json');
+  assert.ok(js.every(j => j.made_with && /^Build 3\.1\.\d/.test(j.made_with.app) && j.made_with.input && j.made_with.ua != null), 'made_with in every reading.json');
   assert.ok(js.every(j => /every channel the phone passed/.test(j.recording_all_channels)), 'reading.json says what the all-channels file is');
   assert.match(f.get('README.txt').toString(), /recording_all_channels\.wav/); assert.match(f.get('README.txt').toString(), /earlier_recording/);
   assert.equal(z.keys.length, 46, 'all 46 files noted as exported');

@@ -3,7 +3,7 @@
 .sm-page.ace-app { padding-bottom: 0; overflow: hidden; }
 .sm-stage { position: fixed; z-index: 1; left: 0; right: 0; top: calc(var(--header-h) + env(safe-area-inset-top)); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
   background: #23262a; overflow: hidden; }
-.sm-canvas { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sm-canvas { position: absolute; inset: 0; z-index: 0; isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sm-canvas.placing, .sm-canvas.placing .leaflet-container { cursor: crosshair !important; }
 
 /* top overlay: filter chips or the edit bar */

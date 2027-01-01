@@ -126,11 +126,11 @@
   </section>
 
   <p class="quiet" id="quiet">Questions? Call Ace, <a href="tel:+12094646428" id="callAceQuiet">(209) 464-6428</a></p>
-  <p class="foot"><span class="fo-only"><a href="#" id="firstAdd">Add a machine by hand</a></span><a href="settings/">Settings and backup</a><a href="../accuracy/">What a phone can measure</a></p>
+  <p class="foot"><span class="fo-only"><a href="#" id="firstAdd">Add a machine by hand</a></span><a href="settings/">Settings and backup</a><a href="../accuracy/">What a phone can measure</a><a href="../plans/?from=app" id="plansLink">Ace plans</a></p>
 </main>
 <script src="shared/ace-icons.js"></script>
 <script src="shared/store.js"></script>
-<script src="shared/bearing.js"></script><script src="shared/ace-cards.js"></script>
+<script src="shared/bearings.js"></script><script src="shared/bearing.js"></script><script src="shared/ace-cards.js"></script>
 <script src="shared/first-open.js"></script>
 <script src="shared/shell.js" data-page="home" data-title="Home"></script>
 <script src="shared/st-states.js"></script>
@@ -294,7 +294,7 @@
       if (plain) { $('machList').innerHTML = ''; return; }
       $('machList').replaceChildren(AceStates.panel(query ? 'search-empty' : 'filter-empty', { inline: true, query: $('q').value.trim(), onPrimary: () => setFilter('all') })); return;
     }
-    $('machList').innerHTML = AceCards.list(rows.map(({ machine: m, cond: c }) => rowOf(m, c, { note: c.over ? overSay(c) + '.' : '' })), { id: 'machUl', group: plain, heading: 'h3' });
+    $('machList').innerHTML = AceCards.list(rows.map(({ machine: m, cond: c }) => rowOf(m, c, { note: c.over ? overSay(c) + '.' : c.n && S.scaleUnsure && S.scaleUnsure(m) ? S.SCALE_SAY : '' })), { id: 'machUl', group: plain, heading: 'h3' });
   }
 
   function renderSites() {
@@ -349,9 +349,9 @@
     // pictures that belong to the site (map, route photos, photo notes, spot photos) are removed from the phone too
     // The sample plant keeps a person's own machines (they move to My machines with their runs, store.js keepOwn): their pictures stay.
     const gone = x => !s.demo || (x && x.demo), runsOf = (Array.isArray(s.routes) ? s.routes : []).filter(r => !s.demo || (r && r.demo));
-    const keys = ['map:' + s.id, s.map && s.map.blob].concat(runsOf.flatMap(r => (r && Array.isArray(r.items) ? r.items : []).filter(it => !s.demo || gone(s.machines.find(m => it && m.id === it.machineId) || { demo: true })).flatMap(it => (it && Array.isArray(it.photos) ? it.photos : []))))
+    const keys = ['map:' + s.id, s.map && s.map.blob, 'scan:' + s.id, 'scan:' + s.id + ':meta'].concat(runsOf.flatMap(r => (r && Array.isArray(r.items) ? r.items : []).filter(it => !s.demo || gone(s.machines.find(m => it && m.id === it.machineId) || { demo: true })).flatMap(it => (it && Array.isArray(it.photos) ? it.photos : []).concat([it && it.thermal, it && it.meterPic].flatMap(o => (o && typeof o === 'object' ? [o.pic, o.orig] : []))))))
       .concat(s.machines.filter(gone).flatMap(m => (m.log || []).map(e => e && e.data && e.data.photo).concat((Array.isArray(m.spots) ? m.spots : []).map(x => x && x.photoKey))))
-      .filter(k => typeof k === 'string' && /^(map|photo|note|spot):/.test(k));
+      .filter(k => typeof k === 'string' && /^(map|photo|note|spot|scan):/.test(k));
     S.removeSite(id); filter = 'rest'; allAtt = false; render(); UI.toast('Site deleted');
     keys.forEach(k => { try { Promise.resolve(S.blobs.del(k)).catch(() => {}); } catch (er) {} });
   }

@@ -55,9 +55,12 @@ function pointsTree() {
   fan.log = [{ t: i1.t, tool: 'route', status: i1.status, level: { OK: 1, WATCH: 3, ALERT: 5 }[i1.status], text: 'Route check.' }, { t: i2.t, tool: 'route', status: i2.status, level: { OK: 1, WATCH: 3, ALERT: 5 }[i2.status], text: 'Route check.' }];
   return { tree: { v: 1, current: { site: site.id }, settings: { who: 'Sample Tech' }, sites: [site] }, site, fan, p, shift };
 }
+// Build 3.4: the trend is the one rule (app/shared/trend.js), against the spot's usual (median of the last few earlier readings,
+// at least 2). The sample has one earlier walk, so a made-up vibration check at Motor DE a month before it gives the spot a usual.
+const olderCheck = (fan, r1) => fan.log.unshift({ t: r1.started - 30 * DAY, tool: 'vib', level: 2, text: 'SAMPLE check', data: { spot: 'de', mode: 'sensor', overall: 0.07, unit: 'in/s' } });
 
 test('site report: one route row per spot, each printed with the grade stored with its reading; stopped and phone-mic readings get no grade (F4, F6)', async () => {
-  const { tree, fan, p } = pointsTree();
+  const { tree, fan, p, site: s0 } = pointsTree(); olderCheck(fan, s0.routes[0]);
   const { d, errors } = await open('?site=' + tree.sites[0].id, tree);
   const rows = [...d.querySelectorAll('#condTable tbody tr')], fanRow = rows.find(r => r.dataset.id === fan.id), pumpRow = rows.find(r => r.dataset.id === 'sample-standby');
   assert.equal(fanRow.dataset.level, '3', 'the machine level is the tech\'s status (WATCH IT), from its history');
@@ -72,7 +75,8 @@ test('site report: one route row per spot, each printed with the grade stored wi
   assert.equal(txt(de.querySelector('.rb')), WORDS[want.level5], 'printed grade = stored grade');
   assert.equal(txt(de.querySelector('.rb')), 'FIX SOON');
   assert.equal(parseFloat(txt(de.cells[2])), +want.overall.toFixed(3));
-  assert.match(txt(de.cells[3]), /^0\.071 on .*\u2191 up$/, 'last visit: the same spot on the run before: ' + txt(de.cells[3]));
+  // Last visit: the run before, with the trend against this spot's usual (was "up" at 10% over the last visit; now the one rule).
+  assert.match(txt(de.cells[3]), /^0\.071 on .*\u2191 Up \d+% from this spot's usual \(about 0\.07\d in\/s\)$/, 'last visit: the same spot on the run before: ' + txt(de.cells[3]));
   assert.equal(txt(route[1].querySelector('.rb')), WORDS[p.expect.nde.level5]);
   assert.ok(!/ISO|Limits for this machine/.test(txt(card)), 'no limits on the card');
   assert.ok(d.querySelector('#limTable tr[data-id="' + fan.id + '"]'), 'limits for the fan in the appendix');
@@ -88,7 +92,7 @@ test('the reading\'s own time is printed (vib.t), not the time the status was ch
 });
 
 test('run report: five words, the tech\'s band; spot table with stored grades, meter readings and last visit (F5, C3)', async () => {
-  const { tree, site, fan, p } = pointsTree(), run2 = site.routes[1];
+  const { tree, site, fan, p } = pointsTree(), run2 = site.routes[1]; olderCheck(fan, site.routes[0]);
   const { d, errors } = await open('?site=' + site.id + '&run=' + run2.id, tree);
   const rows = [...d.querySelectorAll('#runTable tbody tr')];
   assert.equal(rows[0].dataset.status, 'WATCH'); assert.equal(txt(rows[0].querySelector('.rb')), 'FIX SOON', 'a WATCH with a FIX SOON reading prints FIX SOON, not WATCH IT');
@@ -98,13 +102,15 @@ test('run report: five words, the tech\'s band; spot table with stored grades, m
   assert.equal(counts['FIX SOON'], 1); assert.equal(counts['WATCH IT'], 0); assert.equal(counts['NOT CHECKED'], 1);
   const act = d.querySelector('#actTable tbody tr');
   assert.match(txt(act), /FIX SOON/); assert.match(txt(act), /Within 30 days, sooner if an outage comes first/);
-  assert.match(txt(act.querySelector('.rp-why')), /^up about 2\.1\u00d7 since \w{3} \d+/, 'short why: the trend at the spot behind the grade: ' + txt(act.querySelector('.rp-why')));
+  // The why is the one trend rule's words (was "up about 2.1x since" the last visit).
+  assert.match(txt(act.querySelector('.rp-why')), /^Up \d+% from this spot's usual \(about 0\.07\d in\/s\)$/, 'short why: the trend at the spot behind the grade: ' + txt(act.querySelector('.rp-why')));
   const card = d.querySelector('#detailSec .rp-m'), pts = [...card.querySelectorAll('.rp-pts tbody tr')];
   assert.deepEqual(pts.map(r => r.dataset.spot), ['de', 'nde', 'fan']);
   assert.equal(txt(pts[0].querySelector('.rb')), WORDS[p.expect.de.level5]); assert.equal(txt(pts[1].querySelector('.rb')), WORDS[p.expect.nde.level5]);
   assert.ok(!pts[2].querySelector('.rb') && /Not graded: phone mic, not the sensor/.test(txt(pts[2])), 'phone-mic spot: not graded');
   assert.match(txt(pts[0].cells[3]), /^0\.16 in\/s \(SAMPLE handheld meter, Motor DE H\)$/, 'meter reading beside each spot');
-  assert.match(txt(pts[0].cells[4]), /^0\.071 on .*\u2191 up$/);
+  // Build 3.4: the arrow carries the one trend rule's words.
+  assert.match(txt(pts[0].cells[4]), /^0\.071 on .*\u2191 Up \d+% from this spot's usual \(about 0\.07\d in\/s\)$/);
   assert.equal(card.querySelector('.hd .rb').textContent, 'FIX SOON');
   assert.ok(!/ISO|Limits for this machine|times the 1x/.test(txt(card)));
   assert.ok(d.querySelector('#limTable tr[data-id="' + fan.id + '"]') && !d.querySelector('#limTable tr[data-id="sample-standby"]'), 'appendix limits: the graded machine only');
@@ -161,7 +167,8 @@ test('stopped machine on an older route (it.vib notRunning, status NC) never sho
 });
 
 test('page 1: missing HP said on the row, dated grades and "recheck first", trend in the action list, calm "check again sooner" (C2, C5, C6, C9)', async () => {
-  const sp = (id, name, prevT, prev, t, v, lv) => ({ id, name, hist: [{ t: prevT, level: 1, mode: 'sensor', val: prev }, { t, level: lv, mode: 'sensor', val: v }], last: { t, level: lv, mode: 'sensor', val: v } });
+  // Two earlier readings at the same level, so the spot has a usual for the one trend rule (Build 3.4 needs at least 2).
+  const sp = (id, name, prevT, prev, t, v, lv) => ({ id, name, hist: [{ t: prevT - 30 * DAY, level: 1, mode: 'sensor', val: prev }, { t: prevT, level: 1, mode: 'sensor', val: prev }, { t, level: lv, mode: 'sensor', val: v }], last: { t, level: lv, mode: 'sensor', val: v } });
   const tree = { v: 1, current: { site: 'p' }, settings: {}, sites: [{ id: 'p', name: 'SAMPLE', machines: [
     { id: 'nohp', name: 'SAMPLE no-HP fan', type: 'dd_fan', spots: [sp('de', 'Drive end', NOW - 40 * DAY, 0.05, NOW - 2 * DAY, 0.15, 4)],
       log: [{ t: NOW - 2 * DAY, tool: 'vib', level: 4, text: 'Drive end: 91% of the shaking is at running speed (29.7 Hz). That\'s 3 times higher than 0.050.', data: { spot: 'de', mode: 'sensor', value: 0.15 } }] },
@@ -177,7 +184,7 @@ test('page 1: missing HP said on the row, dated grades and "recheck first", tren
   assert.ok(!/recheck first/.test(txt(row('nohp'))));
   const act = [...d.querySelectorAll('#actTable tbody tr')], aOld = act.find(r => /old reading/.test(txt(r))), aNo = act.find(r => /no-HP/.test(txt(r)));
   assert.match(txt(aOld), new RegExp(day(NOW - 200 * DAY).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '.*over 6 months old: recheck first'), 'action list: dated, recheck first');
-  assert.match(txt(aNo.querySelector('.rp-why')), /^up about 3\u00d7 since /, 'action list: why (trend): ' + txt(aNo.querySelector('.rp-why')));
+  assert.equal(txt(aNo.querySelector('.rp-why')), "Up 200% from this spot's usual (about 0.050 in/s)", 'action list: why (the one trend rule): ' + txt(aNo.querySelector('.rp-why')));
   assert.match(txt(row('nohp').querySelector('.finding')), /^Drive end: Most of the shaking is at running speed\./, 'plain finding');
   assert.equal(txt(row('tick').querySelector('.finding')), 'Running normally at the last check. Check again sooner than usual.', 'C6: calm reading with ticks says check again sooner, no cause');
   assert.equal(txt(row('calm').querySelector('.finding')), 'Running normally at the last check.');

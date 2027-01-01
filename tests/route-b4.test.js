@@ -163,12 +163,15 @@ test('1 B8: a 7 Hz shake of 0.20 in/s (1780 RPM): NO READING (slow) on both page
   assert.equal(a.ungraded, 'slow', 'Vibration page: ' + a.word); assert.equal(b.ungraded, 'slow', 'route: ' + b.word);
   assert.match(b.warn, /Strong slow movement below 10 Hz/);
 }, { timeout: 90000 });
-test('1 B8: a 300 RPM machine shaking 0.30 in/s: NO READING (slow) on both pages, never GOOD', async () => {
+// Build 3.4 (input audit G): a machine whose speed is under 600 RPM is now 'range' (below this check's range, needs 2 to 1000 Hz)
+// before the slow-movement rule looks at it, and the Vibration page no longer asks whether the bare 5 Hz line is running. This test
+// encoded 'slow' and the running question; it now checks the same thing the new way: not graded, never GOOD, on both pages.
+test('1 B8: a 300 RPM machine shaking 0.30 in/s: NO READING (below this check\'s range) on both pages, never GOOD', async () => {
   const [a, b] = await both([{ f: 5, v: 0.30 }, { f: 120, v: 0.02 }], { rpm: 300 });
-  assert.equal(a.ungraded, 'slow', 'Vibration page: ' + a.word); assert.equal(b.ungraded, 'slow', 'route: ' + b.word);
-  // the bare 5 Hz line with nothing else: the Vibration page asks whether it is running first; the route still never says GOOD
+  assert.equal(a.ungraded, 'range', 'Vibration page: ' + a.word); assert.equal(b.ungraded, 'range', 'route: ' + b.word);
+  // the bare 5 Hz line with nothing else: no question first, and never GOOD
   const [c, d] = await both([{ f: 5, v: 0.30 }], { rpm: 300 });
-  assert.ok(!/^(GOOD|OKAY)$/.test(c.word) && !/^(GOOD|OKAY)$/.test(d.word), c.word + ' / ' + d.word); assert.equal(d.ungraded, 'slow');
+  assert.ok(!/^(GOOD|OKAY)$/.test(c.word) && !/^(GOOD|OKAY)$/.test(d.word), c.word + ' / ' + d.word); assert.equal(c.ungraded, 'range'); assert.equal(d.ungraded, 'range');
 }, { timeout: 120000 });
 test('1 B8: the line moves where the Vibration page moves it: 9.8 Hz not graded, 10.2 Hz graded the same on both', async () => {
   for (const [f, slow] of [[9.8, true], [10.2, false]]) {

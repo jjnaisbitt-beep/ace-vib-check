@@ -24,6 +24,20 @@
   const tel = t => esc(t).replace(/\(\d{3}\) \d{3}-\d{4}/g, '<span class="tel">$&</span>');   // a phone number never breaks across lines
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
+  // Paper is one page for the cover (Letter, 0.65 + 0.7 in margins leave 9.65 in). When the print layout still comes out taller
+  // (long findings, a phone's own print margins), the closer lines of .tight are used for that print, so the caveat under the list
+  // never lands on a page of its own. Measured only while print styles apply; the screen view is untouched.
+  let fitOn = false;
+  function fitCover() {
+    const c = document.querySelector('.br-cover'); if (!c || c.classList.contains('tight')) return;
+    if (c.getBoundingClientRect().height > 9.45 * 96) c.classList.add('tight', 'fit-tight');
+  }
+  function fitWatch() {
+    if (fitOn || !window.matchMedia) return; fitOn = true;
+    const mq = matchMedia('print'), go = () => { if (mq.matches) fitCover(); };
+    if (mq.addEventListener) mq.addEventListener('change', go); else if (mq.addListener) mq.addListener(go);
+    window.addEventListener('beforeprint', go);
+  }
   const tight = d => d.more > 0 || String(d.site || '').length > 40 || (d.first || []).some(x => String(x.name).length > 60);   // long content: closer lines, so it stays one page
   // The cover carries the finding's first sentences, never a sentence cut in half. The whole finding is inside the report.
   function short(t, max) {
@@ -66,7 +80,7 @@
     render(host, data) {
       const old = host.querySelector(':scope > .br-cover'); if (old) old.remove();
       const s = document.createElement('section'); s.className = 'br-cover' + (tight(data || {}) ? ' tight' : ''); s.setAttribute('aria-label', 'Report cover'); s.innerHTML = html(data || {});
-      host.prepend(s); return s;
+      host.prepend(s); fitWatch(); return s;
     },
     // The job number is typed on the page after the report is drawn.
     setJob(host, job) { const j = host.querySelector('[data-br-job]'); if (j) { j.hidden = !job; j.querySelector('dd').textContent = job || ''; } }

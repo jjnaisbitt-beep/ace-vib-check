@@ -19,6 +19,18 @@
   if (window.__smLeafletPaths) Object.assign(LEAFLET, window.__smLeafletPaths);   // tests: point at a file that fails to load
   const TILE_URL = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
   const CREDIT = 'Aerial: USGS The National Map';
+  // The newer photo inside California: the state's NAIP 2022 (60 cm, CDFW, CC BY). It is an image service with no tile cache,
+  // so each 256 px tile is asked for by its own box. Outside California, or when it fails, the USGS layer stays.
+  const NAIP = 'https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage';
+  const NAIP_CREDIT = 'Aerial: NAIP 2022 (60 cm), California Department of Fish and Wildlife';
+  const inCA = m => m && m.lat > 32.5 && m.lat < 42.01 && m.lon > -124.45 && m.lon < -114.1;
+  const photoOf = m => (m && m.photo === 'usgs') || !inCA(m) ? 'usgs' : 'naip';
+  function naipLayer(L, opts) {
+    const E = 20037508.342789244;
+    const T = L.TileLayer.extend({ getTileUrl(c) { const n = Math.pow(2, c.z), w = 2 * E / n, x0 = -E + c.x * w, y1 = E - c.y * w;
+      return NAIP + '?bbox=' + [x0, y1 - w, x0 + w, y1].map(v => v.toFixed(2)).join(',') + '&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image'; } });
+    return new T('', opts);
+  }
   const LABEL = ['NOT CHECKED', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
   const SHORT = ['Not checked', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
   const TYPE_LABEL = { motor: 'Motor', cc_pump: 'Close-coupled pump', frame_pump: 'Frame-mounted pump', vert_pump: 'Vertical pump motor',
@@ -27,6 +39,7 @@
 
   const st = {
     site: null, filter: null, edit: false, placing: null, sel: null, panel: 'peek',
+    walk: null, undo: null, lastDrop: 0,   // Place pins: the machines still to place, one at a time; the last pin change, for Undo
     kind: null, key: '', lmap: null, layer: null, markers: new Map(),
     pic: null, view: null, fit: null, deep: null, failed: false, gen: 0
   };
@@ -65,7 +78,19 @@
     const top = $('top'), ms = machines();
     $('fEdit').setAttribute('aria-pressed', String(st.edit));
     ['fEdit', 'fIn', 'fOut', 'fFit'].forEach(id => { $(id).hidden = !st.kind || st.failed; });
+    if ($('f3d')) $('f3d').hidden = !st.kind || st.edit || !!st.placing;
     $('canvas').classList.toggle('placing', !!st.placing);
+    document.body.classList.toggle('sm-walking', !!st.placing);
+    if (st.lmap && st.lmap.doubleClickZoom) { try { st.placing ? st.lmap.doubleClickZoom.disable() : st.lmap.doubleClickZoom.enable(); } catch (e) {} }   // a double tap must not drop two pins
+    const undoBtn = st.undo ? `<button class="btn btn-sm" type="button" data-undo>Undo</button>` : '';
+    if (st.walk && st.placing) {
+      const w = st.walk, m = S.machine(st.placing.id);
+      top.innerHTML = `<div class="sm-bar sm-walkbar" role="status"><div class="msg">Tap where <b>${esc(m ? m.name || 'it' : 'it')}</b> is<small>${w.i + 1} of ${w.ids.length}. Drag to move the map, pinch to zoom.</small></div>
+        ${undoBtn}<button class="btn btn-sm" type="button" data-skip>Skip</button><button class="btn btn-sm btn-primary" type="button" data-done>Done</button></div>`;
+      top.querySelector('[data-skip]').onclick = () => { w.skipped++; nextInWalk(); };
+      top.querySelector('[data-done]').onclick = () => endWalk(true);
+      bindUndo(top); return;
+    }
     if (st.placing) {
       const m = st.placing.id && S.machine(st.placing.id);
       top.innerHTML = `<div class="sm-bar" role="status"><div class="msg">${st.placing.isNew ? 'Tap the spot for the new machine' : 'Tap the spot where ' + esc(m ? m.name : 'it') + ' stands'}<small>Zoom in first for a close spot.</small></div>
@@ -75,27 +100,70 @@
     }
     if (st.edit) {
       const un = ms.filter(m => !isPlaced(m));
-      top.innerHTML = `<div class="sm-bar"><div class="msg">Editing pins<small>${un.length ? 'Tap a machine below, then tap the map. Drag pins to move them.' : 'Drag a pin to move it. Tap a pin to change it.'}</small></div>
-        <button class="btn btn-sm" type="button" data-new>+ New machine</button><button class="btn btn-sm btn-primary" type="button" data-done>Done</button></div>
+      top.innerHTML = `<div class="sm-bar"><div class="msg">Editing pins<small>${un.length ? 'Tap Place pins, or a machine below. Drag a pin to move it.' : 'Drag a pin to move it. Tap a pin to change it.'}</small></div>
+        ${undoBtn}${un.length ? '<button class="btn btn-sm" type="button" data-walk>Place pins</button>' : ''}<button class="btn btn-sm" type="button" data-new>+ New machine</button><button class="btn btn-sm btn-primary" type="button" data-done>Done</button></div>
         ${un.length ? `<div class="sm-tray" role="list" aria-label="Machines not on the map yet">${un.map(m => `<button type="button" role="listitem" data-place="${esc(m.id)}"><span class="dot lv${cond(m).n || 0}"></span>${esc(m.name || 'Machine')}</button>`).join('')}</div>` : ''}`;
       top.querySelector('[data-done]').onclick = () => setEdit(false);
       top.querySelector('[data-new]').onclick = () => { st.placing = { isNew: true }; renderTop(); };
+      if (top.querySelector('[data-walk]')) top.querySelector('[data-walk]').onclick = () => startWalk();
       top.querySelectorAll('[data-place]').forEach(b => b.onclick = () => { st.placing = { id: b.dataset.place }; renderTop(); });
-      return;
+      bindUndo(top); return;
     }
     if (!ms.length || !st.kind) { top.innerHTML = ''; return; }
     const ov = lastRow(), c = ov.counts;
     // Filter chips name a pin colour, no counts: the counts are on Home.
     const chip = (f, label, n, dot) => `<button class="sm-chip" type="button" data-f="${f}" aria-pressed="${String(st.filter === f || (f === 'all' && st.filter == null))}">${dot != null ? `<span class="dot lv${dot}"></span>` : ''}${label}</button>`;
-    let h = chip('all', 'All', ov.total);
+    const un = st.failed ? 0 : ms.filter(m => !isPlaced(m)).length;
+    let h = un ? `<button class="sm-chip sm-go" type="button" data-walk>${svgIcon('<path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/>')}Place pins</button>` : '';
+    h += chip('all', 'All', ov.total);
     [5, 4, 3, 2, 1, 0].forEach(n => { if (c[n]) h += chip(String(n), SHORT[n], c[n], n); });
     if (ov.due) h += chip('due', 'Due for a check', ov.due);
     top.innerHTML = `<div class="sm-chips" role="toolbar" aria-label="Show pins by condition">${h}</div>`;
     top.querySelectorAll('[data-f]').forEach(b => b.onclick = () => setFilter(b.dataset.f === 'all' ? null : b.dataset.f));
+    const go = top.querySelector('[data-walk]'); if (go) go.onclick = () => startWalk();
   }
+  function bindUndo(top) { const b = top.querySelector('[data-undo]'); if (b) b.onclick = undo; }
+
+  // ------------------------------------------------------------------ Place pins: the unplaced machines one at a time
+  // One tap on Place pins, then "Tap where <machine> is" with Skip; a short tap drops the pin and the next machine follows.
+  // A drag still moves the map and a pinch zooms, so panning never drops a pin.
+  function startWalk(ids) {
+    const list = ids || machines().filter(m => !isPlaced(m)).sort((a, b) => String(a.name || a.tag || '').localeCompare(String(b.name || b.tag || ''), undefined, { numeric: true })).map(m => m.id);
+    if (!list.length || !st.kind || st.failed) { UI().toast('Every machine is on the map. Drag a pin in Edit to move it.'); return; }
+    st.walk = { ids: list, i: 0, placed: 0, skipped: 0 }; st.edit = false; st.sel = null; st.filter = null;
+    st.placing = { id: list[0], walk: true };
+    if (!DESKTOP() && st.panel !== 'peek') setPanel('peek');
+    refresh();
+  }
+  function nextInWalk() {
+    const w = st.walk; if (!w) return;
+    w.i++;
+    while (w.i < w.ids.length && (!S.machine(w.ids[w.i]) || isPlaced(S.machine(w.ids[w.i])))) w.i++;   // placed some other way meanwhile
+    if (w.i >= w.ids.length) { endWalk(false); return; }
+    st.placing = { id: w.ids[w.i], walk: true }; renderTop();
+  }
+  function endWalk(early) {
+    const w = st.walk; st.walk = null; st.placing = null;
+    if (w) {
+      const left = machines().filter(m => !isPlaced(m)).length;
+      UI().toast(w.placed ? `Placed ${plural(w.placed, 'pin')}.` + (left ? ` ${left} still not on the map; they are marked in the list.` : ' Every machine is on the map.') : early ? 'No pins placed.' : left ? `${plural(left, 'machine')} still not on the map.` : 'Every machine is on the map.', 4200);
+    }
+    refresh();
+  }
+  // Undo the last pin placed or moved (one step).
+  function undo() {
+    const u = st.undo; if (!u) return; st.undo = null;
+    const m = S.machine(u.id); if (!m) { renderTop(); return; }
+    if (u.prev) m.map = u.prev; else delete m.map;
+    S.save();
+    if (st.walk && u.walkAt != null) { st.walk.i = u.walkAt; st.walk.placed = Math.max(0, st.walk.placed - 1); st.placing = { id: u.id, walk: true }; }
+    UI().toast((u.moved ? 'Moved back: ' : 'Taken off the map: ') + (m.name || 'machine') + '.');
+    refresh();
+  }
+  function keepUndo(id, prev, extra) { st.undo = Object.assign({ id, prev: prev ? JSON.parse(JSON.stringify(prev)) : null }, extra || {}); }
   function setFilter(f) { st.filter = st.filter === f ? null : f; refresh(); }
   function setEdit(on) {
-    st.edit = on; st.placing = null;
+    st.edit = on; st.placing = null; st.walk = null; if (!on) st.undo = null;
     document.body.classList.toggle('sm-editing', on);
     if (on) { const un = machines().filter(m => !isPlaced(m)).length; UI().toast(un ? plural(un, 'machine') + ' to place. Tap one, then tap the map.' : 'Drag pins to move them.'); }
     refresh();
@@ -119,7 +187,7 @@
     const rows = ms.filter(m => matches(m, ov)).sort((a, b) => String(a.name || a.tag || '').localeCompare(String(b.name || b.tag || ''), undefined, { numeric: true }));
     const fl = st.filter == null ? '' : st.filter === 'due' ? 'Due for a check' : SHORT[+st.filter];
     body.innerHTML = `
-      <div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>${st.kind ? 'Tap a pin to open its machine' : 'Pick a map above to place the machines'}</small></div>
+      <div class="sm-sum" data-toggle><div class="grow"><b>${esc(name)}</b><small>${esc(pinNote() || (st.kind ? 'Tap a pin to open its machine' : 'Pick a map above to place the machines'))}</small></div>
         <span class="sm-find">Find a machine</span></div>
       <div class="sm-h"><h2>${fl ? esc(fl) : 'Machines'}</h2>${fl ? '<button class="btn btn-sm btn-ghost" type="button" data-f="clear">Show all</button>' : ''}</div>
       ${rows.length ? `<ul class="list sm-list">${rows.map(rowHTML).join('')}</ul>` : '<p class="muted">No machines in this group.</p>'}
@@ -127,6 +195,13 @@
       <div class="sm-actions"><button class="btn" type="button" data-add>Add a machine</button><a class="btn" href="../report/?site=${encodeURIComponent(AceStore.currentSite().id)}">Site report</a>${dataButtons(true)}</div>
       <p class="small muted" style="margin-top:14px">Readings are screening checks, not a diagnosis. For anything at FIX SOON or CALL ACE, Ace can send a tech: <a href="tel:+12094646428">(209) 464-6428</a>.</p>`;
     bindPanel(body); sizePeek();
+  }
+  // Pins set on the other kind of map (a site picture, when this site shows the aerial photo, or the other way round) don't show
+  // here. Say so, so a missing pin is never a mystery.
+  function pinNote() {
+    if (!st.kind || st.failed) return '';
+    const other = st.kind === 'aerial' ? 'picture' : 'aerial', n = machines().filter(m => !isPlaced(m) && C.placed(m, other)).length;
+    return n ? `${plural(n, 'machine has', 'machines have')} a pin on ${other === 'picture' ? 'a site picture' : 'the aerial photo'}, not on this map.` : '';
   }
   function dataButtons(inline) {
     const b = `<button class="btn" type="button" data-import>Open a map file</button><button class="btn" type="button" data-export>Download map file</button>`;
@@ -184,6 +259,7 @@
     const div = document.createElement('div'); div.className = 'sm-setup';
     div.innerHTML = `<div class="card"><h2>Put ${esc(name)} on a map</h2>
       <p class="muted">See every machine where it stands, colored by its last check. Pick one to start. You can change it later.</p>
+      ${waiting() ? `<p class="sm-note">${esc(plural(waiting(), 'machine already has', 'machines already have'))} a pin. Pick Aerial photo and ${waiting() === 1 ? 'it shows' : 'they show'} where ${waiting() === 1 ? 'it was' : 'they were'} placed.</p>` : ''}
       <button class="sm-choice" type="button" data-aerial>${svgIcon('<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>')}<span><b>Aerial photo</b><small>Paste a Google Maps link or the plant's coordinates. Free USGS imagery for US sites. Needs a signal.</small></span></button>
       <button class="sm-choice" type="button" data-picture>${svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4v4H7zM13 9h4M13 13h4M7 17h10"/>')}<span><b>Plant drawing or photo</b><small>Upload a site plan, a photo of the floor plan, or a screenshot. Works with no signal.</small></span></button>
       <button class="sm-choice" type="button" data-sv>${svgIcon('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>')}<span><b>Open a map file</b><small>A map file saved from this app or from Ace. Machines come in with their pins.</small></span></button></div>`;
@@ -192,6 +268,7 @@
     div.querySelector('[data-picture]').onclick = () => $('fileImg').click();
     div.querySelector('[data-sv]').onclick = () => $('fileJson').click();
   }
+  const waiting = () => machines().filter(m => C.placed(m, 'aerial')).length;
   function showFallback(kind) {
     st.failed = true;
     const div = document.createElement('div'); div.className = 'sm-setup';
@@ -226,22 +303,27 @@
       const map = L.map($('canvas'), { zoomControl: false, attributionControl: false, maxZoom: 21, minZoom: 3, tapTolerance: 20, worldCopyJump: false });
       st.lmap = map;
       const native = C.clamp(Math.round(+m.maxNative || 19), 14, 20);
-      const layer = L.tileLayer(TILE_URL, { maxZoom: 21, maxNativeZoom: native, detectRetina: false });
-      // Some areas stop short of zoom 19 or 20. When most tiles at a zoom fail, step the detail down one level and remember it.
-      const fails = {}, oks = {};
-      layer.on('tileload', e => { const z = e.coords && e.coords.z; oks[z] = (oks[z] || 0) + 1; });
-      layer.on('tileerror', e => {
-        const z = e.coords && e.coords.z; fails[z] = (fails[z] || 0) + 1;
-        if (navigator.onLine === false) { UI().toast('Offline: the aerial photo needs a signal.'); return; }
-        if (z > 15 && fails[z] >= 4 && fails[z] > (oks[z] || 0) * 2 && layer.options.maxNativeZoom >= z) {
-          layer.options.maxNativeZoom = z - 1; st.site.map.maxNative = z - 1; S.save(); layer.redraw && layer.redraw();
-        }
-      });
+      // Some areas stop short of zoom 19 or 20 in the USGS photo. When most tiles at a zoom fail, step the detail down one level and remember it.
+      const stepDown = layer => { const fails = {}, oks = {};
+        layer.on('tileload', e => { const z = e.coords && e.coords.z; oks[z] = (oks[z] || 0) + 1; });
+        layer.on('tileerror', e => {
+          const z = e.coords && e.coords.z; fails[z] = (fails[z] || 0) + 1;
+          if (navigator.onLine === false) { UI().toast('Offline: the aerial photo needs a signal.'); return; }
+          if (z > 15 && fails[z] >= 4 && fails[z] > (oks[z] || 0) * 2 && layer.options.maxNativeZoom >= z) {
+            layer.options.maxNativeZoom = z - 1; st.site.map.maxNative = z - 1; S.save(); layer.redraw && layer.redraw();
+          }
+        });
+        return layer; };
+      const which = photoOf(m);
+      const layer = which === 'naip' ? naipLayer(L, { maxZoom: 21, maxNativeZoom: 18, detectRetina: false }) : stepDown(L.tileLayer(TILE_URL, { maxZoom: 21, maxNativeZoom: native, detectRetina: false }));
+      // If the 2022 photo won't load here, fall back to the USGS photo for this visit and say so.
+      if (which === 'naip') { let bad = 0, good = 0; layer.on('tileload', () => good++); layer.on('tileerror', () => { bad++; if (navigator.onLine === false) { UI().toast('Offline: the aerial photo needs a signal.'); return; } if (bad >= 6 && good === 0 && navigator.onLine !== false && st.layer === layer) {
+        map.removeLayer(layer); const u = stepDown(L.tileLayer(TILE_URL, { maxZoom: 21, maxNativeZoom: native, detectRetina: false })).addTo(map); st.layer = u; $('credit').textContent = CREDIT; UI().toast("The 2022 photo didn't load, so this is the older USGS photo."); } }); }
       layer.addTo(map); st.layer = layer;
       map.on('click', e => { if (st.placing) placeAt({ lat: e.latlng.lat, lon: e.latlng.lng }); });
       map.on('zoomend', () => refreshPins());
       map.setView([m.lat, m.lon], C.clamp(+m.zoom || 18, 3, 21));
-      const cr = $('credit'); cr.textContent = CREDIT; cr.hidden = false;
+      const cr = $('credit'); cr.textContent = which === 'naip' ? NAIP_CREDIT : CREDIT; cr.hidden = false;
       refreshPins();
       fitPins(true);
       afterMapReady();
@@ -415,9 +497,12 @@
         const icon = L.divIcon({ className: 'sm-licon', iconSize: [36, 36], iconAnchor: [18, 18],
           html: `<div class="${pinClass(m, ov)}${labels || n >= 3 || st.sel === m.id ? '' : ' nolabel'}"><b class="k">${n || '?'}</b><span>${esc(labelOf(m))}</span></div>` });
         const mk = L.marker([m.map.lat, m.map.lon], { icon, draggable: st.edit, keyboard: true, title: (m.name || 'Machine') + ', ' + LABEL[n], alt: m.name || 'Machine', riseOnHover: true, zIndexOffset: n * 100 });
-        mk.on('click', () => onPin(m.id));
-        mk.on('dragend', () => { const p = mk.getLatLng(); setPos(m.id, { lat: p.lat, lon: p.lng }); UI().toast('Moved ' + (m.name || 'machine') + '.'); });
+        mk.on('click', () => { if (mk._smHeld) { mk._smHeld = false; return; } if (!st.placing && !justDropped()) onPin(m.id); });
+        let before = null;
+        mk.on('dragstart', () => { before = m.map ? JSON.parse(JSON.stringify(m.map)) : null; });
+        mk.on('dragend', () => { const p = mk.getLatLng(); keepUndo(m.id, before || m.map, { moved: true }); setPos(m.id, { lat: p.lat, lon: p.lng }); UI().toast('Moved ' + (m.name || 'machine') + '. Undo is at the top.'); renderTop(); });
         mk.addTo(map); st.markers.set(m.id, mk);
+        holdToMove(mk.getElement && mk.getElement(), m.id, () => { mk._smHeld = true; });
       });
       return;
     }
@@ -429,30 +514,62 @@
     }
   }
   function bindPicPin(el) {
-    const id = el.dataset.id, btn = el.querySelector('.k'); let d = null;
+    const id = el.dataset.id, btn = el.querySelector('.k'); let d = null, hold = 0;
     btn.addEventListener('pointerdown', e => {
-      e.stopPropagation(); if (!st.edit) return;
-      d = { x: e.clientX, y: e.clientY, moved: 0 }; try { btn.setPointerCapture(e.pointerId); } catch (er) {}
+      e.stopPropagation(); if (st.placing) return;
+      const m0 = S.machine(id);
+      d = { x: e.clientX, y: e.clientY, moved: 0, on: st.edit, prev: m0 && m0.map ? JSON.parse(JSON.stringify(m0.map)) : null }; try { btn.setPointerCapture(e.pointerId); } catch (er) {}
+      // Not editing: press and hold the pin to pick it up, then drag it (no need to lift the finger).
+      if (!st.edit) { clearTimeout(hold); hold = setTimeout(() => { if (!d || d.moved >= 8) return; d.on = true; el.dataset.dragged = '1'; liftPin(id); el.classList.add('sel', 'drag'); }, HOLD_MS); }
     });
     btn.addEventListener('pointermove', e => {
-      if (!d) return; d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y)); if (d.moved < 6) return;
+      if (!d) return; d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y)); if (!d.on) { if (d.moved >= 8) clearTimeout(hold); return; } if (d.moved < 6) return;
       el.classList.add('drag'); const r = $('canvas').getBoundingClientRect();
       const p = C.clampPic(C.screenToPic(e.clientX - r.left, e.clientY - r.top, st.view, st.pic.w, st.pic.h));
       const m = S.machine(id); if (!m) return; m.map = Object.assign({}, m.map, p); positionPins();
     });
-    const up = () => { if (!d) return; const moved = d.moved >= 6; d = null; el.classList.remove('drag'); if (moved) { S.save(); el.dataset.dragged = '1'; UI().toast('Moved.'); } };
+    const up = () => { clearTimeout(hold); if (!d) return; const moved = d.on && d.moved >= 6, prev = d.prev; d = null; el.classList.remove('drag');
+      if (moved) { const m = S.machine(id); keepUndo(id, prev, { moved: true }); if (m && m.map) m.map.pat = Date.now(); S.save(); el.dataset.dragged = '1'; UI().toast('Moved. Undo is at the top.'); renderTop(); setTimeout(() => { if (!st.placing) refreshPins(); }, 350); } };   // name tags laid out again once the finger is off
     btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up);
-    btn.addEventListener('click', e => { e.stopPropagation(); if (el.dataset.dragged) { delete el.dataset.dragged; return; } onPin(id); });
+    btn.addEventListener('click', e => { e.stopPropagation(); if (el.dataset.dragged) { delete el.dataset.dragged; return; } if (!st.placing && !justDropped()) onPin(id); });
+  }
+  // The click a phone sends after the tap that dropped a pin lands on that new pin: it must not open the machine's sheet.
+  // The same for the click after a press and hold that picked a pin up (st.eatClick, cleared by the next touch).
+  const justDropped = () => { if (st.eatClick) { st.eatClick = 0; return true; } return Date.now() - st.lastDrop < 700; };
+  // Press and hold a pin (about half a second, without moving) to move it: edit mode comes on with that pin picked.
+  const HOLD_MS = 500;
+  function liftPin(id) {
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    st.sel = id; st.eatClick = Date.now();
+    if (!st.edit) { st.edit = true; document.body.classList.add('sm-editing'); renderTop(); }
+    const m = S.machine(id); UI().toast('Drag ' + (m && m.name || 'the pin') + ' to its spot. Done when finished.');
+  }
+  function holdToMove(el, id, held) {
+    if (!el || !el.addEventListener) return; let t = 0, at = null;
+    el.addEventListener('pointerdown', e => { if (st.edit || st.placing) return; at = { x: e.clientX, y: e.clientY }; clearTimeout(t);
+      t = setTimeout(() => { at = null; held(); liftPin(id); refreshPins(); }, HOLD_MS); });
+    el.addEventListener('pointermove', e => { if (at && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 8) { clearTimeout(t); at = null; } });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => el.addEventListener(k, () => { clearTimeout(t); at = null; }));
+    el.addEventListener('contextmenu', e => e.preventDefault());
   }
   function setPos(id, p) {
     const m = S.machine(id); if (!m) return;
-    const pos = Object.assign({}, m.map || {});
-    if (p.lat != null) { pos.lat = +(+p.lat).toFixed(7); pos.lon = +(+p.lon).toFixed(7); }
-    if (p.x != null) { pos.x = p.x; pos.y = p.y; }
+    const pos = Object.assign({}, m.map || {}), now = Date.now();
+    if (p.lat != null) { pos.lat = +(+p.lat).toFixed(7); pos.lon = +(+p.lon).toFixed(7); pos.at = now; }   // at, pat: when it was placed, so the newer pin wins on another device
+    if (p.x != null) { pos.x = p.x; pos.y = p.y; pos.pat = now; }
     m.map = pos; S.save();
   }
   async function placeAt(p) {
-    const pl = st.placing; st.placing = null;
+    if (Date.now() - st.lastDrop < 450) return;   // the second tap of a double tap
+    const pl = st.placing;
+    if (pl && pl.walk) {
+      const m = S.machine(pl.id); if (!m) { nextInWalk(); return; }
+      st.lastDrop = Date.now(); keepUndo(m.id, m.map, { walkAt: st.walk ? st.walk.i : null, moved: isPlaced(m) });
+      setPos(m.id, p); if (st.walk) st.walk.placed++;
+      refreshPins(); nextInWalk(); return;
+    }
+    st.placing = null;
+    if (pl && pl.id) { const m0 = S.machine(pl.id); if (m0) keepUndo(m0.id, m0.map, { moved: isPlaced(m0) }); st.lastDrop = Date.now(); }
     if (pl && pl.isNew) {
       const name = await UI().prompt('New machine', 'Machine name or tag', '');
       if (!name || !name.trim()) { renderTop(); return; }
@@ -535,7 +652,9 @@
 
   // ------------------------------------------------------------------ setup and settings sheets
   function aerialSetup() {
-    const m = st.site.map || {}, cur = m.lat != null ? C.fmtLatLon(m) : (st.site.lat != null && st.site.lon != null ? st.site.lat + ', ' + st.site.lon : '');
+    const m = st.site.map || {}, pins = machines().filter(x => C.placed(x, 'aerial')).map(x => x.map);
+    const mid = pins.length ? { lat: pins.reduce((a, p) => a + p.lat, 0) / pins.length, lon: pins.reduce((a, p) => a + p.lon, 0) / pins.length } : null;
+    const cur = m.lat != null ? C.fmtLatLon(m) : (st.site.lat != null && st.site.lon != null ? st.site.lat + ', ' + st.site.lon : mid ? C.fmtLatLon(mid) : '');
     const sh = UI().sheet('Aerial photo', `<form>
       <div class="field"><label for="smLoc">Google Maps link or coordinates</label><input id="smLoc" value="${esc(cur)}" placeholder="37.9577, -121.2908" autocomplete="off" inputmode="text">
       <div class="hint">In Google Maps, press and hold on the plant and copy the numbers that show up. A shared link works too.</div></div>
@@ -607,6 +726,7 @@
     const sh = UI().sheet('Map settings', `
       ${k ? `<p class="muted">${on} of ${plural(ms.length, 'machine')} on the ${k === 'aerial' ? 'aerial photo' : 'site picture'}.</p>` : ''}
       <div class="stack">
+        ${k === 'aerial' && inCA(st.site.map) ? `<button class="btn btn-block" type="button" data-photo>${photoOf(st.site.map) === 'naip' ? 'Use the older USGS photo' : 'Use the 2022 California photo'}</button>` : ''}
         ${k === 'aerial' ? '<button class="btn btn-block" type="button" data-saveview>Start the map at this view</button><button class="btn btn-block" type="button" data-aerial>Change the location</button><button class="btn btn-block" type="button" data-pic>Use a picture instead</button>' : ''}
         ${k === 'picture' ? '<button class="btn btn-block" type="button" data-pic>Replace the picture</button><button class="btn btn-block" type="button" data-aerial>Use an aerial photo instead</button>' : ''}
         ${!k ? '<button class="btn btn-block" type="button" data-aerial>Use an aerial photo</button><button class="btn btn-block" type="button" data-pic>Use a picture</button>' : ''}
@@ -621,6 +741,7 @@
     const b = sel => sh.querySelector(sel);
     if (b('[data-saveview]')) b('[data-saveview]').onclick = () => { const c = st.lmap.getCenter(); Object.assign(st.site.map, { lat: +c.lat.toFixed(7), lon: +c.lng.toFixed(7), zoom: st.lmap.getZoom(), view: 'saved' }); st.key = [st.site.id, 'aerial', st.site.map.lat + ',' + st.site.map.lon].join('|'); S.save(); UI().close(); UI().toast('The map opens here from now on.'); };
     if (b('[data-aerial]')) b('[data-aerial]').onclick = () => { UI().close(); aerialSetup(); };
+    if (b('[data-photo]')) b('[data-photo]').onclick = () => { UI().close(); st.site.map.photo = photoOf(st.site.map) === 'naip' ? 'usgs' : 'naip'; S.save(); st.key = ''; render(); UI().toast(st.site.map.photo === 'naip' ? 'Showing the 2022 California photo.' : 'Showing the older USGS photo.'); };
     if (b('[data-pic]')) b('[data-pic]').onclick = () => { UI().close(); $('fileImg').click(); };
     b('[data-import]').onclick = () => { UI().close(); $('fileJson').click(); };
     b('[data-sfsend]').onclick = () => { UI().close(); window.AceSiteFile.send(st.site).catch(e => UI().toast("The site file couldn't be made: " + e.message)); };
@@ -679,6 +800,7 @@
     msg = msg[0].toUpperCase() + msg.slice(1);
     if (res.placed) msg += ' ' + res.placed + ' on the map.';
     if (res.noGeo && !(am && am.kind === 'picture')) msg += ' The file had no location, so place them by hand.';
+    else if (!res.placed && (res.added + res.updated) && !machines().some(m => isPlaced(m) || C.placed(m, 'aerial') || C.placed(m, 'picture'))) msg += ' This file has no pin positions; place them on the map.';
     st.key = ''; render(); UI().toast(msg, 4200);
     return res;
   }
@@ -707,7 +829,8 @@
     $('fileJson').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 50 * 1024 * 1024) { UI().toast('That file is too big to be a map file.'); return; } f.text().then(t => { const sf = window.AceSiteFile && window.AceSiteFile.parse(t); if (sf) return window.AceSiteFile.open(sf).then(r => { if (r) { st.key = ''; render(); } }); return importFile(t); }); };
     if (window.AceSiteFile) window.AceSiteFile.dropZone(() => { st.key = ''; render(); });
     $('fileImg').onchange = e => { const f = e.target.files[0]; e.target.value = ''; usePicture(f); };
-    window.addEventListener('ace:site', () => { st.edit = false; st.placing = null; st.sel = null; st.filter = null; st.key = ''; render(); });
+    document.addEventListener('pointerdown', () => { if (st.eatClick && Date.now() - st.eatClick > 50) st.eatClick = 0; }, true);
+    window.addEventListener('ace:site', () => { st.edit = false; st.placing = null; st.walk = null; st.undo = null; st.sel = null; st.filter = null; st.key = ''; render(); });
     S.on((d, src) => { if (src === 'remote') { st.key = ''; render(); } });
     let rt = 0;
     // Turned, split or larger text: a map that showed the whole drawing goes on showing the whole drawing.
@@ -724,6 +847,6 @@
   }
 
   // Exposed for tests and for other pages that want to reuse the logic.
-  window.AceSiteMap = { state: st, render, refresh, importFile, exportMap, focusMachine, placeAt, setEdit, setFilter, machineSheet };
+  window.AceSiteMap = { state: st, render, refresh, importFile, exportMap, focusMachine, placeAt, setEdit, setFilter, machineSheet, startWalk, undo };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

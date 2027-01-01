@@ -47,6 +47,7 @@
   .rows b, .rows small { display: block; } .rows b { font-size: 1rem; font-weight: 700; } .rows small { font-weight: 500; color: var(--muted); margin-top: 2px; } .rows > *::after { content: "\203A"; margin-left: auto; color: var(--muted); font-size: 1.3rem; }
   .rows > *:active { background: var(--surface-2); } .rows .file-btn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
   .about .small { display: block; margin-top: 2px; }
+  #modeBox .lab { display: block; font-weight: 700; margin: 0 0 8px; } #modeBox .tabs { margin-bottom: 10px; }
   @media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
 </style>
 <link rel="stylesheet" href="../shared/ace-levels.css">
@@ -99,6 +100,9 @@
 
   <section class="card" aria-labelledby="youH">
     <h2 id="youH"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>You</h2>
+    <div class="field" id="modeBox"><span class="lab" id="modeH">Who uses this app</span>
+      <div class="tabs" role="group" aria-labelledby="modeH"><button class="chip" type="button" data-mode="ace" aria-pressed="true">Ace technician</button><button class="chip" type="button" data-mode="customer" aria-pressed="false">Customer</button></div>
+      <p class="under" id="modeSay" style="margin-top:-4px" role="status">Set up for an Ace technician: everything shows, the tech's own take too.</p></div>
     <p class="meta">Goes at the bottom of anything you send to Ace, so they know who to call back.</p>
     <form id="youForm">
       <div class="field"><label for="who">Your name</label><input id="who" autocomplete="name"></div>
@@ -134,7 +138,7 @@
       <a href="https://www.aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a>
       <a href="../../accuracy/">What a phone can and can't measure</a>
     </div>
-    <p class="meta" id="appVer">App version: Build 3.3, Dec 31, 2026 (early bearing check; running speed from the recording; route first)</p>
+    <p class="meta" id="appVer">App version: Build 3.4, Jan 1, 2027 (3D site map, tech's take, amps and thermal, bearing numbers, Ace and customer copies)</p>
   </section>
 
   <section class="card" aria-labelledby="erH">
@@ -149,8 +153,11 @@
 <script src="../shared/shell.js" data-page="settings" data-title="Settings" data-nosite></script>
 <script src="site-csv.js"></script>
 <script src="../route/vib.js"></script>
+<script src="../shared/bearings.js"></script>
 <script src="../shared/vib-data.js"></script>
 <script src="../shared/route-grade.js"></script>
+<script src="../shared/trend.js"></script>
+<script src="../shared/route-take.js"></script>
 <script src="../shared/site-file.js"></script>
 <script>
 (function () {
@@ -194,7 +201,11 @@
     (data.sites || []).forEach(s => {
       if (!s) return;
       add('map:' + s.id); if (s.map && typeof s.map.blob === 'string') add(s.map.blob);
-      (Array.isArray(s.routes) ? s.routes : []).forEach(r => (r && Array.isArray(r.items) ? r.items : []).forEach(it => (it && Array.isArray(it.photos) ? it.photos : []).forEach(add)));
+      (Array.isArray(s.routes) ? s.routes : []).forEach(r => (r && Array.isArray(r.items) ? r.items : []).forEach(it => {
+        (it && Array.isArray(it.photos) ? it.photos : []).forEach(add);
+        // the thermal picture (and the file as shared) and the clamp meter's screenshot on a route item, kept like route photos
+        [it && it.thermal, it && it.meterPic].forEach(o => { if (o && typeof o === 'object') { add(o.pic); add(o.orig); } });
+      }));
       (Array.isArray(s.machines) ? s.machines : []).forEach(m => {
         (Array.isArray(m.spots) ? m.spots : []).forEach(x => { if (x) { add(x.photoKey); add(x.photo); } });
         (Array.isArray(m.log) ? m.log : []).forEach(e => { if (e && e.data) add(e.data.photo); });
@@ -491,6 +502,16 @@
       navigator.storage.estimate().then(e => { if (e && e.usage > 0) { const el = $('bkMeta'); if (el && !/storage/.test(el.textContent)) el.textContent += ` Ace uses about ${mb(e.usage)} of phone storage.`; } }).catch(() => {});
     } catch (er) {}
   }
+
+  // ---------- who uses this app (a preference on this device only: never touches saved data) ----------
+  const MODE_SAY = { ace: "Set up for an Ace technician: everything shows, the tech's own take too.", customer: "Set up for a customer: the route leaves out the tech's own take, and reports open on the customer copy." };
+  function paintMode() {
+    const v = S.appMode ? S.appMode() : 'ace';
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === v)));
+    $('modeSay').textContent = MODE_SAY[v];
+  }
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (S.setAppMode) S.setAppMode(b.dataset.mode); paintMode(); });
+  if (!S.appMode) $('modeBox').hidden = true; else paintMode();
 
   // ---------- install steps ----------
   document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => {

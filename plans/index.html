@@ -108,7 +108,7 @@
       <a href="../plans/" aria-current="page">Plans</a>
       <a href="../accuracy/">Accuracy</a>
     </nav>
-    <a class="btn btn-sm btn-primary" href="../app/">Open tools</a>
+    <a class="btn btn-sm btn-primary" href="../app/" id="toolsBtn">Open tools</a>
   </div>
 </header>
 
@@ -401,6 +401,8 @@ const ACE_PLANS = {
     '&body=' + encodeURIComponent('Hi Ace,\r\n\r\nWe\u2019d like help choosing a plan.\r\n\r\nCompany:\r\nSite city:\r\nAbout how many machines:\r\nBest phone number:\r\n\r\nThanks');
   render();
   window.AcePlans = { data: D, render, mailtoFor, priceFor };
+  // Opened from the app's Home (?from=app): the header button reads as the way back.
+  if (/[?&]from=app(&|$)/.test(location.search)) $('toolsBtn').textContent = 'Back to the tools';
 })();
 </script>
 </body>

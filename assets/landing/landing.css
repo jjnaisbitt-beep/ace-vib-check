@@ -25,7 +25,11 @@ body.lp { background: var(--bg); }
 .top nav a { color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: .95rem; padding: 10px 10px; border-radius: 10px; }
 .top nav a:hover { background: var(--surface-2); color: var(--ink); }
 .top .btn { min-height: var(--tap); padding: 0 14px; font-size: .95rem; }
-@media (min-width: 900px) { .top nav { display: flex; } }
+/* Phones: the section links are hidden, so Plans gets its own link beside the button (one tap from the top of the page) */
+.top-plans { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 8px; border-radius: 10px; color: var(--ink); font-weight: 700; font-size: .95rem; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; white-space: nowrap; }
+.top-plans:hover { background: var(--surface-2); }
+@media (max-width: 519px) { .top .wrap { gap: 6px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); } .top-wide { display: none; } }
+@media (min-width: 900px) { .top nav { display: flex; } .top-plans { display: none; } }
 
 /* sections */
 section { padding: 56px 0; }

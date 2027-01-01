@@ -549,10 +549,10 @@ test('FIX SOON and CALL ACE: big Send to Ace plus Call Ace (tel:+12094646428)', 
   // back to FIX SOON: no Call button on the card, a plain one below
   N.$('againBtn').click(); b = await check(N, sensorSignal());
   assert.equal(b.word, 'FIX SOON'); assert.equal(shown(N).call, ''); assert.equal(N.$('callBtn').parentNode, N.$('actRow'));
-  // more than double the last reading: "N times higher", not "up 1100%"
+  // Far above this spot's usual: the one trend rule's words (Build 3.4, app/shared/trend.js; was "N times higher than" the last reading).
   N.$('againBtn').click();
   b = await check(N, scaled(sensorSignal(), 6));
-  assert.match(b.hear, /\d+(\.\d)? times higher than 0\.\d{3}/, b.hear); assert.doesNotMatch(b.hear, /up \d{3,}%/);
+  assert.match(b.hear, /Up \d+% from this spot's usual \(about 0\.\d{3} in\/s\)\./, b.hear); assert.doesNotMatch(b.hear, /times higher/);
   assert.match(N.$('rInfo').textContent, /readings since .*First 0\.\d{3}, now \d+\.\d{3} in\/s rms/);
 });
 test('vibration settings: "Your name", no sites list or email box, links to Settings and Home Sites, share link kept', async () => {
@@ -598,7 +598,7 @@ test('See data: sensor charts match the report (g, in/s, time-frequency) over 0 
   assert.doesNotMatch(N.$('charts').textContent, /pitch/i, 'sensor mode says frequency and vibration, not pitch');
   assert.ok(ch.classList.contains('sensor'));
   assert.match(N.$('cWaveCap').textContent, /Waveform in g: about five turns of the shaft \(\d+ ms\)/);
-  assert.match(N.$('cSpecCap').textContent, /in\/s rms at each frequency, 0 to 450 Hz\. Dashed lines: running speed \(1x\) and 2x\. The overall number covers 10 to 1000 Hz\./);
+  assert.match(N.$('cSpecCap').textContent, /in\/s rms at each frequency, 0 to 450 Hz\. Dashed lines: 1x and 2x of the running speed \(found in the recording\)\. The overall number covers 10 to 1000 Hz\./);
   assert.match(N.$('cSgCap').textContent, /0 to 450 Hz: brighter means stronger vibration/);
   full.click();
   assert.equal(full.getAttribute('aria-pressed'), 'true'); assert.match(full.textContent, /0 to 1000 Hz/);
@@ -613,6 +613,36 @@ test('See data: sensor charts match the report (g, in/s, time-frequency) over 0 
   N.$('againBtn').click();
   try { await check(N, sensorSignal()); await waitFor(() => drawn.length >= 6, 5000, 'picture charts').catch(e => { throw new Error(e.message + ': ' + drawn); }); } finally { Object.assign(C, keep); CP.getContext = gc; CP.toBlob = tb; }
   ['waveform', 'spectrum', 'timeFreq'].forEach(k => assert.ok(drawn.includes(k + ':450:2'), k + ' drawn for the picture at 0 to 450 Hz: ' + drawn));
+  assert.deepEqual(N.errors, [], 'no console errors');
+});
+
+test('See data: the dashed 1x and 2x lines sit at the speed the analysis used (found, typed), never the nameplate over it', async () => {
+  // The nameplate says 1776 RPM; the motor runs at 1730 (the recording shows it). Then a tach speed typed today (1731) is used as typed.
+  await addMachine(N, 'Speed line motor', 'motor', 1776); setMode(N, 'sensor');
+  const C = N.w.AceVibCharts, keep = C.spectrum, got = []; C.spectrum = (...a) => { got.push(a[6].rpm); return keep(...a); };
+  // a do-nothing 2D context, so the drawing calls run here whether or not node-canvas is installed
+  const CP = N.w.HTMLCanvasElement.prototype, gc = CP.getContext;
+  CP.getContext = function () { return new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? s => ({ width: String(s).length * 6 }) : k === 'createImageData' ? (W, H) => ({ data: new Uint8ClampedArray(Math.max(4, W * H * 4)) }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: (t, k, v) => { t[k] = v; return true; } }); };
+  try {
+    await check(N, sensorSignal());
+    const ch = N.$('charts'); ch.open = true; ch.dispatchEvent(new N.w.Event('toggle')); await sleep(20);
+    assert.ok(got.length && got.every(v => Math.abs(v - 1730) < 6), 'lines at the found 1730 RPM, not the 1776 nameplate: ' + got);
+    assert.match(N.$('cSpecCap').textContent, /Dashed lines: 1x and 2x of the running speed \(found in the recording\)\./);
+    // typed on the machine's form today (the tach reading), as a tech would
+    N.$('editBtn').click(); await sleep(20); N.$('eRun').value = '1731'; N.$('eRun').dispatchEvent(new N.w.Event('input'));
+    N.$('editForm').dispatchEvent(new N.w.Event('submit', { cancelable: true })); await waitFor(() => !N.$('check').hidden, 3000, 'check screen');
+    const mm = N.w.AceStore.currentSite().machines.find(x => x.name === 'Speed line motor');
+    assert.equal(mm.runRpm, 1731, 'typed speed saved'); assert.ok(Math.abs(mm.runRpmT - Date.now()) < 60e3, 'dated today');
+    got.length = 0; await check(N, sensorSignal());
+    const rs = N.w.AceStore.currentSite().machines.find(x => x.name === 'Speed line motor').log.filter(e => e.tool === 'vib').pop();
+    assert.equal(rs && rs.data.rpmSource, 'typed', 'the reading used the typed speed: ' + JSON.stringify(rs && rs.data).slice(0, 300));
+    ch.open = true; ch.dispatchEvent(new N.w.Event('toggle')); await sleep(20);
+    // the lines sit on the 1x line the analysis read at the typed speed (to 0.1 Hz), labelled typed
+    assert.ok(got.length && got.every(v => Math.abs(v - Math.round(rs.data.oneXHz * 600) / 10) < 0.01 && Math.abs(v - 1731) < 6), 'lines at the 1x the analysis used: ' + got);
+    assert.match(N.$('cSpecCap').textContent, /Dashed lines: 1x and 2x of the running speed \(typed\)\./);
+  } finally { C.spectrum = keep; CP.getContext = gc; }
+  const src = fs.readFileSync(NEW_PAGE, 'utf8'), tail = src.slice(src.indexOf('const specCap'));
+  assert.doesNotMatch(tail.slice(0, tail.indexOf('function drawCharts')), /cur\.rpm \?/, 'no caption from the nameplate alone for a sensor reading');
   assert.deepEqual(N.errors, [], 'no console errors');
 });
 
@@ -745,28 +775,31 @@ test('G6: near silence on two channels that are not a clean pair asks about the 
 // The page's clock, moved on as a real walk would: two readings at one spot less than 2 s apart count as one (store.js spotHistory),
 // and a real reading takes 10 s, so tests that take readings one after another wait at least that long (simulated).
 function later(p, ms) { if (!p.now0) { p.now0 = p.w.Date.now.bind(p.w.Date); p.off = 0; } p.off += ms; const off = p.off; p.w.Date.now = () => p.now0() + off; }
-test('S16: still in range but gone up to twice the last reading says to check it again soon, not "Nothing to do"', async () => {
+// Build 3.4: the one trend rule (app/shared/trend.js) replaces "twice the last reading": a reading is up when it is at least 25% of the
+// machine's B/C limit (0.07 in/s here, no HP) AND 30% over the spot's usual (median of up to the last 5 earlier readings, at least 2).
+test('S16: still in range but up from this spot\'s usual says to check it again soon, not "Nothing to do"', async () => {
   await addMachine(N, 'Rising motor', 'motor', 1750); setMode(N, 'sensor');
-  const sr = 16000, f = 1750 / 60;
+  const sr = 16000, f = 1750 / 60, again = async () => { N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check'); };
   later(N, 12000); const a = await check(N, { sr, x: tone([[ampOf(0.02, f), f]], sr) }); assert.equal(a.word, 'GOOD', a.num);
-  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
-  later(N, 12000); const b = await check(N, { sr, x: tone([[ampOf(0.05, f), f]], sr) }); assert.equal(b.word, 'OKAY', b.num);
-  assert.match(b.say, /Still in range, but it has gone up\. Check it again soon\./); assert.doesNotMatch(N.$('rTop').textContent, /Nothing to do/);
-  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
-  later(N, 12000); const c = await check(N, { sr, x: tone([[ampOf(0.055, f), f]], sr) }); assert.equal(c.say, 'Nothing to do. Check again next time.', 'about the same as last time: calm');
-}, { timeout: 60000 });
+  await again(); later(N, 12000); const a2 = await check(N, { sr, x: tone([[ampOf(0.05, f), f]], sr) }); assert.equal(a2.word, 'OKAY', a2.num);
+  assert.doesNotMatch(a2.say, /Still in range/, 'one earlier reading is not enough history yet: ' + a2.say);
+  await again(); later(N, 12000); const a3 = await check(N, { sr, x: tone([[ampOf(0.02, f), f]], sr) }); assert.equal(a3.word, 'GOOD', a3.num);
+  await again(); later(N, 12000); const b = await check(N, { sr, x: tone([[ampOf(0.05, f), f]], sr) }); assert.equal(b.word, 'OKAY', b.num);
+  assert.match(b.say, /^Still in range\. Up \d+% from this spot's usual \(about 0\.0\d\d in\/s\)\. Check it again soon\.$/, b.say); assert.doesNotMatch(N.$('rTop').textContent, /Nothing to do/);
+  await again(); later(N, 12000); const c = await check(N, { sr, x: tone([[ampOf(0.022, f), f]], sr) }); assert.equal(c.say, 'Nothing to do. Check again next time.', 'about the same as usual: calm');
+}, { timeout: 90000 });
 
-test('S16 (build 4): "Same as last time" never sits under "it has gone up" (same level word, twice the number)', async () => {
+// Build 3.4: GOOD to GOOD can still be up from usual when the rise is big enough for both tests (0.010 to 0.029 on the 0.07 B/C limit).
+test('S16 (build 4): "Same as last time" never sits under "up from usual" (same level word, a big rise)', async () => {
   await addMachine(N, 'Rising GOOD motor', 'motor', 1750); setMode(N, 'sensor');
-  const sr = 16000, f = 1750 / 60;
-  later(N, 12000); const a = await check(N, { sr, x: tone([[ampOf(0.012, f), f]], sr) }); assert.equal(a.word, 'GOOD', a.num);
-  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
-  later(N, 12000); const b = await check(N, { sr, x: tone([[ampOf(0.026, f), f]], sr) }); assert.equal(b.word, 'GOOD', b.num);
-  assert.match(N.$('rTop').textContent, /it has gone up/); assert.doesNotMatch(N.$('rTop').textContent, /Same as/);
-  N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check');
-  later(N, 12000); const c = await check(N, { sr, x: tone([[ampOf(0.027, f), f]], sr) }); assert.equal(c.word, 'GOOD', c.num);
-  assert.match(N.$('rTop').textContent, /Same as (last time|earlier today)/, 'a steady reading still says so');
-}, { timeout: 60000 });
+  const sr = 16000, f = 1750 / 60, again = async () => { N.$('againBtn').click(); await waitFor(() => !N.$('check').hidden, 3000, 'check'); };
+  later(N, 12000); const a = await check(N, { sr, x: tone([[ampOf(0.01, f), f]], sr) }); assert.equal(a.word, 'GOOD', a.num);
+  await again(); later(N, 12000); const a2 = await check(N, { sr, x: tone([[ampOf(0.01, f), f]], sr) }); assert.equal(a2.word, 'GOOD', a2.num);
+  await again(); later(N, 12000); const b = await check(N, { sr, x: tone([[ampOf(0.029, f), f]], sr) }); assert.equal(b.word, 'GOOD', b.num);
+  assert.match(N.$('rTop').textContent, /from this spot's usual/); assert.doesNotMatch(N.$('rTop').textContent, /Same as/);
+  await again(); later(N, 12000); const c = await check(N, { sr, x: tone([[ampOf(0.011, f), f]], sr) }); assert.equal(c.word, 'GOOD', c.num);
+  assert.match(N.$('rTop').textContent, /Same as (last time|earlier today)/, 'a reading back at its usual still says so');
+}, { timeout: 90000 });
 
 test('B8: a slow fan shaking 0.20 in/s at 7 Hz is not GOOD or OKAY: NO READING, kept, and it says why', async () => {
   await addMachine(N, 'Slow fan', 'belt_fan', 1750); setMode(N, 'sensor');

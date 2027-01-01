@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e2123">
+<title>3D site view · Ace Reliability</title>
+<style>
+/* The 3D view of the current site, opened from the Site map tab. Taken from Ace Site View (Dec 2026) and fed by the app's own
+   machines, pins and readings: machines stand where they are pinned and glow in their level colour. Buildings, tanks and pads
+   drawn here stay in this browser, per site. Without WebGL the same machines show as a list. */
+:root{--red:#C41230;--ink:#f1f1f1;--mut:#b3b8bb;--glass:rgba(24,27,29,.86);--line:rgba(255,255,255,.14);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1e2123;color:var(--ink);font:15px/1.45 Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+@view-transition{navigation:auto}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+header{position:fixed;top:0;left:0;right:0;z-index:5;pointer-events:none}
+.bar{display:flex;align-items:center;gap:8px;background:var(--red);color:#fff;padding:calc(2px + env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 2px max(6px,env(safe-area-inset-left));pointer-events:auto}
+.bar a{color:#fff;text-decoration:none;font-weight:bold;display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
+.bar h1{margin:0;font-size:17px}
+.bar .site{flex:1;text-align:center;font-size:14px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .menu{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:22px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:22px;line-height:1;font-weight:bold;letter-spacing:1px}
+.chips{display:flex;gap:6px;padding:2px 0 10px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:44px;min-height:44px;padding:0 12px;border-radius:22px;font-size:14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.tour{display:flex;align-items:center;gap:10px;margin:8px auto 0;width:max-content;max-width:calc(100% - 20px);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 14px;pointer-events:auto}
+.tour span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button,.btn{font:inherit;font-size:14px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,#gl:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.pri,.btn.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:bold}
+button[aria-pressed=true]{background:#ececec;color:#1d1d1d;border-color:#ececec}
+.danger{border-color:#C41230;color:#ff8a9b}
+#labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;background:var(--glass);border:1px solid var(--line);border-left:4px solid;border-radius:6px;padding:3px 8px 4px;font-size:13px;line-height:1.25;white-space:nowrap;will-change:transform}
+.lbl small{display:block;font-size:11px;font-weight:bold}
+.lbl.on{background:#f1f1f1;color:#1d1d1d}.lbl.on small{color:#1d1d1d!important}
+.slbl{position:absolute;left:0;top:0;font-size:12px;color:#d5d8da;text-shadow:0 1px 3px #000,0 0 8px #000;white-space:nowrap;will-change:transform}
+.nav{position:fixed;z-index:4;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px max(10px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overflow-x:auto;scrollbar-width:none}
+.nav button{flex:1 1 0;max-width:140px}
+/* The machine in view: one small card at the bottom, an arrow each side. */
+.hud{position:fixed;z-index:4;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:6px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));pointer-events:none}
+.hud>*{pointer-events:auto}
+.arw{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:22px;background:rgba(24,27,29,.9)}
+.arw svg{display:block}
+.hcard{flex:1 1 auto;max-width:440px;height:62px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 12px 0 11px;background:rgba(24,27,29,.92);border:1px solid var(--line);border-left:5px solid #8a8f93;border-radius:12px;color:var(--ink);text-decoration:none;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.hcard:active{background:rgba(44,48,51,.95)}
+.hcard:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.h1,.h2{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.h1 b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.h1 small{margin-left:auto;flex:none;color:var(--mut);font-size:12px}
+.h2{font-size:13px}
+.h2 .sh{flex:none;display:inline-flex}
+.h2 .w{flex:none;font-weight:bold;letter-spacing:.2px}
+.h2 .t{color:#d9dcde;overflow:hidden;text-overflow:ellipsis}
+.h2 .t.bear{color:#FBC02D;font-weight:bold}
+.sheet{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{width:min(560px,100%);max-height:82vh;overflow:auto;background:#1f2224;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheet .head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sheet .head b{font-size:17px}
+.sheet .head .x{margin-left:auto;width:44px;padding:0;font-size:22px}
+.sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet .grid .wide{grid-column:1/-1}
+.sheet .grid button,.sheet .grid .btn{justify-content:flex-start;text-align:left}
+.sheet .note{margin:10px 2px 0;font-size:12px;color:var(--mut)}
+@media(min-width:900px){.sheet{align-items:flex-start;justify-content:flex-end;padding:60px 16px 16px}.sheet .box{border:1px solid var(--line);border-radius:14px;width:420px}}
+#enav{justify-content:flex-start}#enav button{flex:none}
+.panel{position:fixed;z-index:6;left:0;right:0;bottom:0;max-height:56vh;overflow:auto;background:rgba(21,23,25,.97);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media(max-width:899px){.editing .panel{bottom:calc(64px + env(safe-area-inset-bottom));max-height:46vh;border-radius:16px;padding-bottom:16px}}
+@media(min-width:900px){.panel{left:auto;right:16px;top:64px;bottom:86px;width:380px;max-height:none;border:1px solid var(--line);border-radius:14px}}
+.panel .x{position:sticky;top:0;float:right;width:44px;padding:0;font-size:22px;margin:-4px -6px 0 8px;z-index:1}
+.st{display:flex;align-items:baseline;gap:10px;border-radius:10px;padding:10px 14px;font-size:26px;font-weight:bold}
+.st small{font-size:13px;font-weight:normal}
+.panel h2{font-size:20px;line-height:1.2;margin:12px 0 2px}
+.panel h3{font-size:14px;color:var(--mut);margin:16px 0 4px}
+.panel p{margin:4px 0}
+.mut{color:var(--mut)}.small{font-size:13px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:13px;margin:8px 6px 0 0}
+.tag.warn{border-color:#FBC02D;color:#FBC02D}
+ul.list{list-style:none;margin:6px 0;padding:0}
+.list button{width:100%;justify-content:flex-start;text-align:left;margin:0 0 6px;padding:8px 12px}
+.list small{display:block;color:var(--mut);font-size:13px}
+label{display:block;margin:10px 0;font-size:14px;color:var(--mut)}
+input,select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:#2a2e31;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px}
+input[type=range]{padding:0;background:none;border:0;accent-color:var(--red)}
+output{float:right;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row>*{flex:1 1 140px}
+.modal{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.modal .box{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#1f2224;border:1px solid var(--line);border-radius:14px;padding:18px}
+.modal h2{margin:0 0 6px;font-size:22px}.modal h3{margin:18px 0 4px;font-size:16px}
+.credit{position:fixed;z-index:3;left:max(10px,env(safe-area-inset-left));bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100% - 20px);font-size:10px;opacity:.85;color:#e4e6e7;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}
+.panel:not([hidden])~.credit{display:none}
+#vNorth i{display:inline-block;font-style:normal;font-weight:bold;line-height:1.05;text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(82px + env(safe-area-inset-bottom));z-index:9;display:flex;gap:10px;align-items:center;width:max-content;max-width:min(560px,calc(100% - 24px));background:#f1f1f1;color:#1d1d1d;border-radius:10px;padding:8px 8px 8px 14px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+.toast button{background:none;border:0;color:var(--red);font-weight:bold}
+/* Reading motion (app/sitemap/motion.js): the label sits in the header, over the 3D scene, whenever the pucks show. Not dismissible. */
+.mlab{margin:6px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));background:rgba(18,20,22,.9);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:10px;padding:6px 9px 7px;font-size:11.5px;line-height:1.32;color:#e6e8e9;pointer-events:auto;cursor:pointer;max-width:560px}
+@media(min-width:600px){.mlab{margin-left:auto;margin-right:auto}}
+.mlab b{display:block;font-size:11.5px;color:#fff;margin-bottom:1px}.mlab .mlm{font-weight:normal;color:#c9cdd0;text-decoration:underline;white-space:nowrap}.mlab:not(.open) #mL1,.mlab:not(.open) #mL2{display:none}.mlab.open .mlm{display:none}.mlab.open #mShort{display:none}
+.mlab p{margin:0}.mlab .ml2{margin-top:3px;color:#c9cdd0}
+.mlab .mln{margin-top:3px;color:#FBC02D}.mlab .mld{margin-top:3px;color:#fff;font-weight:bold}.mlab .mlr{margin-top:3px;color:#b3b8bb;font-style:italic}
+#mpk{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.mpk{position:absolute;left:0;top:0;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:22px;background:transparent;pointer-events:auto;will-change:transform;display:block}
+.mpk:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.mpk .ic{position:absolute;left:14px;top:14px;display:none}.mpk.still .ic{display:block}
+.mpk .nm{position:absolute;left:41px;top:9px;white-space:nowrap;text-align:left;font-size:11px;line-height:1.2;color:#f1f1f1;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}
+.mpk .nm small{display:block;font-size:10px;color:#c4c8cb}.mpk.stale .nm{opacity:.7}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="bar"><a href="../sitemap/" id="back">&#8249; Site map</a><h1 class="site" id="siteName"></h1><button class="menu" id="bMenu" aria-label="Views and tools" aria-haspopup="dialog" aria-expanded="false">&#8943;</button></div>
+  <div class="tour" id="tourCap" hidden><span id="tourTxt"></span><button id="tourStop">Stop</button></div>
+  <div class="mlab" id="mLab" hidden role="note" aria-live="polite"><b id="mShort">Exaggerated illustration from the readings. Not a motion amplification video. <span class="mlm">More</span></b><p id="mL1"></p><p class="ml2" id="mL2"></p><p class="mln" id="mNotes" hidden></p><p class="mld" id="mDetail" hidden></p><p class="mlr" id="mReplay" hidden>Shown still after 30 seconds. Tap to play again.</p></div>
+</header>
+<canvas id="gl" tabindex="0" aria-label="3D view of the site, one machine at a time. The arrows at the bottom move to the next machine. Views and tools has the list."></canvas>
+<div id="labels"></div>
+<div id="mpk"></div>
+<div class="hud" id="hud" hidden>
+  <button class="arw" id="hPrev" aria-label="Previous machine"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <a class="hcard" id="hCard" href="../machine/"><span class="h1"><b id="hName"></b><small id="hPos"></small></span><span class="h2"><span class="sh" id="hShape"></span><span class="w" id="hWord"></span><span class="t" id="hThing"></span></span></a>
+  <button class="arw" id="hNext" aria-label="Next machine"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<span id="hSay" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"></span>
+<nav class="nav" id="enav" hidden><button class="pri" id="eDone">Done</button><button id="eBld">+ Building</button><button id="eTank">+ Tank</button><button id="ePad">+ Pad</button><button id="eGround">Ground</button></nav>
+<aside class="panel" id="panel" hidden><button class="x" id="pClose" aria-label="Close">&times;</button><div id="pBody"></div></aside>
+<div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="box">
+  <div class="head"><b id="mTitle">Views and tools</b><button class="x" id="mClose" aria-label="Close">&times;</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="grid">
+    <a class="btn pri" id="mFlat" href="../sitemap/">Flat map</a>
+    <button id="bList">All machines</button>
+    <button id="bTour">Tour</button>
+    <button id="vHome">Whole site</button>
+    <button id="vTop">Top view</button>
+    <button id="vLabels" aria-pressed="false">All labels</button>
+    <button id="vOrbit" aria-pressed="true">Gentle drift</button>
+    <button id="vXray" aria-pressed="false">X-ray</button>
+    <button id="vNorth">Face north</button>
+    <button id="bEdit">Draw buildings</button>
+    <button id="vMotion" class="wide" aria-pressed="true">Reading motion</button>
+    <button id="bScan">Site scan</button>
+    <button id="vScan" aria-pressed="true" hidden>Show scan</button>
+    <button id="bData" class="wide">Site View file and photo</button>
+  </div>
+  <p class="note">Drag to look around the machine. Pinch to zoom. The arrows, or a quick swipe, go to the next machine. Tap the card to open it.</p>
+</div></div>
+<div class="credit" id="credit" hidden></div>
+<div class="modal" id="dataDlg" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle"><div class="box">
+  <h2 id="dTitle">3D view</h2>
+  <p class="mut">Machines, pins and readings come from the app. Place or move a machine on the Site map tab and it moves here too.</p>
+  <h3>Buildings and tanks</h3>
+  <p class="mut">Draw them with Buildings, or bring them in from an Ace Site View file. They stay in this browser for this site.</p>
+  <div class="row"><button class="pri" id="dImport">Bring in a Site View file</button><button id="dDown">Download 3D file</button></div>
+  <div class="row"><button class="danger" id="dReset">Clear buildings</button></div>
+  <h3>Aerial photo</h3>
+  <p class="mut small" id="dPhoto"></p>
+  <div class="row"><button id="dClose">Close</button></div>
+</div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<input type="file" id="fJson" accept=".json,application/json" hidden>
+<input type="file" id="fImg" accept="image/*" hidden>
+<script src="../shared/store.js"></script>
+<script src="../shared/bearings.js"></script>
+<script src="../shared/bearing.js"></script>
+<script src="core.js"></script>
+<script src="orbit.js"></script>
+<script src="../route/vib.js"></script>
+<script src="motion.js"></script>
+<script src="scan.js"></script>
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const A = window.AceStore, MC = window.AceMapCore, O = window.AceOrbit, OL = O.LIMITS;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const WORD = ['NOT CHECKED', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
+const HEX = ['#8a8f93', '#2E7D32', '#7CB342', '#FBC02D', '#EF6C00', '#C41230'];
+const TXT = ['#c4c8cb', '#74d178', '#a9d870', '#FBC02D', '#ff9a3c', '#ff7088'];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const RGB = HEX.map(rgb), WHITE = [1, 1, 1], BLD = rgb('#8f9497'), TANK = rgb('#b9bab5'), PAD = rgb('#5d6164'), BODYC = rgb('#7d8285'), FOG = rgb('#1e2123'), REDC = rgb('#C41230');
+const DAY = 864e5, STALE_DAYS = 45, KEY = 'ace-3d-v1';
+const TYPES = { motor:'Motor', cc_pump:'Pump', frame_pump:'Pump', vert_pump:'Pump', dd_fan:'Fan', belt_fan:'Blower', gear:'Gearbox', comp:'Compressor' };
+const BODY = { Motor:[1.4, .9, .9], Pump:[1.8, 1, .9], Fan:[1.8, 1.1, 1.8], Compressor:[2.4, 1.5, 1.3], Blower:[1.8, 1.3, 1.2], Gearbox:[1.2, 1, 1], Other:[1.4, 1, 1] };
+const PER = { 3:2.6, 4:1.8, 5:1.1 }, REACH = { 3:6, 4:8, 5:10 };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ROUND = { tank:1, dome:1 };
+// Aerial photos. Inside California: the state's 2022 photo (NAIP, 60 cm, from CDFW). Elsewhere, or if it fails: USGS.
+const NAIP = 'https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/NAIP_2022/ImageServer/exportImage';
+const USGS = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export';
+const CREDIT = { naip:'Aerial: NAIP 2022 (60 cm), California Department of Fish and Wildlife', usgs:'Aerial: USGS The National Map' };
+const inCA = g => g && g.lat > 32.5 && g.lat < 42.01 && g.lon > -124.45 && g.lon < -114.1;
+const uid = () => Math.random().toString(36).slice(2, 9);
+const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const num = (v, d = 0) => { v = +v; return isFinite(v) ? v : d; };
+const str = (v, n = 120) => String(v == null ? '' : v).slice(0, n);
+const snap = v => Math.round(v * 2) / 2;
+const hash = s => { let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 9973; };
+const ago = t => { if(!t) return 'not checked yet'; const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? d + ' days ago' : new Date(t).toLocaleDateString(); };
+
+// ---------- the site, from the app ----------
+let store = null; try{ store = window.localStorage; }catch(e){ store = null; }
+const site = A.currentSite();
+function extrasAll(){ try{ return JSON.parse(store.getItem(KEY)) || {}; }catch(e){ return {}; } }
+function extrasOf(){ const x = extrasAll()[site.id] || {}; return { structures:Array.isArray(x.structures) ? x.structures.map(fixS) : [], ground:x.ground || {} }; }
+function fixS(s){ return { id:str(s.id, 20) || uid(), kind:['building', 'tank', 'dome', 'vessel', 'pad'].includes(s.kind) ? s.kind : 'building', name:str(s.name, 80),
+  x:num(s.x), z:num(s.z), w:clamp(num(s.w, 10), .5, 500), d:clamp(num(s.d, 10), .5, 500), h:clamp(num(s.h, 5), .1, 200), rot:num(s.rot), lock:!!s.lock, note:str(s.note, 200) }; }
+const kind = site.map && site.map.kind === 'aerial' ? 'aerial' : site.map && site.map.kind ? 'picture' : '';
+const geo = kind === 'aerial' && MC.validGeo(site.map) ? { lat:+site.map.lat, lon:+site.map.lon } : null;
+const ex = extrasOf();
+const S = { name:A.siteLabel(site) || 'This site', geo, credit:'', structures:ex.structures, assets:[], ground:{ size:180, photo:null, pw:160, asp:1, pr:0, px:0, pz:0 } };
+let photoKind = '', picAsp = 1;
+function buildAssets(){
+  const j = MC.exportSiteMap(site, A); const ms = site.machines || [];
+  let reach = 40;
+  S.assets = j.assets.map((a, i) => { const m = ms.find(x => x.id === a.aceId) || {}, c = A.condition(m) || {}, type = TYPES[m.type] || 'Other';
+    let x = a.x, z = a.z, unplaced = a.unplaced;
+    if(kind === 'picture'){ unplaced = !a.pic; if(a.pic){ x = (a.pic.x - .5) * S.ground.pw; z = (a.pic.y - .5) * S.ground.pw * picAsp; } }
+    if(!unplaced) reach = Math.max(reach, Math.abs(x), Math.abs(z));
+    return { id:String(m.id || a.id), aceId:m.id, name:a.name, type, tag:m.tag || '', x, z, y:0, unplaced, lv:clamp(Math.round(num(c.n)), 0, 5), t:num(c.t) || null, said:c.label || '' }; });
+  S.ground.size = clamp(Math.ceil(Math.max(reach * 2 + 60, num(ex.ground.size, 0), 160)), 80, 1600);
+  // Machines not on the map yet wait in a row at the near edge, so they can be seen and tapped.
+  let k = 0; S.assets.forEach(a => { if(a.unplaced){ a.x = (k % 12 - 5.5) * 8; a.z = S.ground.size / 2 - 10 - Math.floor(k / 12) * 8; k++; } }); }
+function saveExtras(){ if(!store) return; const all = extrasAll(); all[site.id] = { structures:S.structures, ground:{ size:S.ground.size } };
+  try{ store.setItem(KEY, JSON.stringify(all)); }catch(e){ toast('This browser could not keep the buildings. Use More, then Download 3D file.'); } }
+let saveT = 0; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(saveExtras, 400); }, save = saveExtras;
+
+// The ground photo: one picture of the site, the right size, from the aerial service (or the site's own picture).
+function photoUrl(which, R){ const k = Math.cos(geo.lat * Math.PI / 180), mx = geo.lon * 20037508.34 / 180, my = Math.log(Math.tan((90 + geo.lat) * Math.PI / 360)) * 20037508.34 / Math.PI, h = R / k;
+  const q = `bbox=${(mx - h).toFixed(1)},${(my - h).toFixed(1)},${(mx + h).toFixed(1)},${(my + h).toFixed(1)}&bboxSR=3857&imageSR=3857&size=2048,2048&format=jpg&f=image`;
+  return (which === 'naip' ? NAIP : USGS) + '?' + q; }
+async function groundPhoto(){
+  if(geo){ const R = Math.round(S.ground.size * .6); const order = (site.map.photo === 'usgs' || !inCA(geo)) ? ['usgs'] : ['naip', 'usgs'];
+    S.ground.pw = 2 * R; S.ground.asp = 1; S.ground.px = S.ground.pz = 0; S.ground.pr = 0;
+    S.ground.photos = order.map(w => ({ w, url:photoUrl(w, R) })); S.ground.photo = 'aerial'; photoKind = order[0]; S.credit = CREDIT[order[0]]; return; }
+  if(kind === 'picture'){ try{ const b = await A.blobs.get(site.map.blob || 'map:' + site.id); const url = typeof b === 'string' ? b : b ? URL.createObjectURL(b) : site.map.src ? '../' + site.map.src : null;
+      if(url){ S.ground.photos = [{ w:'pic', url }]; S.ground.photo = 'aerial'; S.ground.pw = 200; S.ground.asp = picAsp; S.credit = 'Site picture (not to scale)'; } }catch(e){ /* grid only */ } } }
+
+let INF = new Map(), G = 180;
+function info(a){ return { lv:a.lv, t:a.t || 0, stale:!!a.t && Date.now() - a.t > STALE_DAYS * DAY }; }
+const byA = id => S.assets.find(a => a.id === id), byS = id => S.structures.find(s => s.id === id);
+function inside(s, x, z){ if(ROUND[s.kind]) return Math.hypot(x - s.x, z - s.z) <= s.w / 2;
+  const r = s.rot * Math.PI / 180, c = Math.cos(r), n = Math.sin(r), dx = x - s.x, dz = z - s.z;
+  return Math.abs(c * dx - n * dz) <= s.w / 2 && Math.abs(n * dx + c * dz) <= s.d / 2; }
+
+// ---------- 3D ----------
+const cv = $('gl');
+let gl = null; try{ gl = cv.getContext('webgl', { antialias:true, stencil:true, alpha:false }) || cv.getContext('experimental-webgl', { stencil:true, alpha:false }); }catch(e){ gl = null; }
+const nArr = $('nArr'), FOV = .8, cam = { tx:0, ty:0, tz:0, yaw:.75, pitch:.62, dist:170 }, lens = { x:0, y:0, tx:0, ty:0 };
+let VP = null, eye = [0, 0, 0], Fw = [0, 0, -1], Rt = [1, 0, 0], Upv = [0, 1, 0], W = 1, Hh = 1;
+let hdrH = 90, bk = 1, fly = null, orbitOn = !reduce, xrayOn = false, edit = false, sel = null, tour = null, lastTouch = 0, time = 0, panelMode = null;
+// The orbit: one machine at a time (mode 'orbit'), or the old free look over the whole site (mode 'free', from Whole site, Top view, Buildings).
+// ORD: the machines in arrow order; fi: the one in view. ob: the orbit around it: the heading it arrived with (yaw0), how far a finger turned
+// it (off, within OL.yaw either side), tilt, distance, and the slow drift (ph, ramp 0..1 so it eases in after a touch).
+let mode = 'orbit', ORD = [], fi = 0, labelsAll = false, rendered = 0, dprCap = 2;
+const ob = { yaw0:.75, off:0, pitch:OL.pitch, dist:OL.dist, ph:0, ramp:0 };
+const focusA = () => ORD[fi] || null;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function persp(f, a, n, fa){ const t = 1 / Math.tan(f / 2), q = 1 / (n - fa); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) * q, -1, 0, 0, 2 * fa * n * q, 0]); }
+function look(e, c){ const z = nrm(sub(e, c)), x = nrm(cross([0, 1, 0], z)), y = cross(z, x);
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]); }
+function mul(a, b){ const o = new Float32Array(16); for(let i = 0; i < 4; i++) for(let j = 0; j < 4; j++){ let s = 0; for(let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function model(x, y, z, r, sx, sy, sz){ const c = Math.cos(r), s = Math.sin(r); return new Float32Array([c * sx, 0, -s * sx, 0, 0, sy, 0, 0, s * sz, 0, c * sz, 0, x, y, z, 1]); }
+const Ld = nrm([.45, .8, .35]), SHY = .07;
+const SH = new Float32Array([Ld[1], 0, 0, 0, -Ld[0], 0, -Ld[2], 0, 0, 0, Ld[1], 0, SHY * Ld[0], SHY * Ld[1], SHY * Ld[2], Ld[1]]);
+
+let U = {}, AT = {}, CUBE, CYL, DOME, VES, OCTA, DISC, RING, QUAD, SPH = null, gridT, phT = null, phSrc = null, curMesh = null, hasStencil = false;
+function initGL(){
+  const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aT;uniform mat4 uVP;uniform mat4 uM;varying vec3 vN;varying vec3 vW;varying vec2 vT;
+void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz/w.w;vN=(uM*vec4(aN,0.0)).xyz;vT=aT;gl_Position=uVP*w;}`;
+  const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform vec4 uC;uniform float uMode;uniform vec3 uL;uniform vec3 uEye;uniform vec3 uFog;uniform float uFogD;uniform float uR;
+uniform sampler2D uGrid;uniform sampler2D uPhoto;uniform float uHasPhoto;uniform vec4 uPh;uniform float uPhR;
+varying vec3 vN;varying vec3 vW;varying vec2 vT;
+void main(){vec3 c=uC.rgb;float a=uC.a;
+ if(uMode<0.5){vec3 n=normalize(vN);c*=0.36+0.6*max(dot(n,uL),0.0)+0.12*n.y;c*=0.74+0.26*smoothstep(0.0,2.5,vW.y);}
+ else if(uMode<1.5){c=texture2D(uGrid,vW.xz/50.0).rgb;
+  if(uHasPhoto>0.5){vec2 p=vW.xz-uPh.xy;float cs=cos(uPhR),sn=sin(uPhR);p=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);vec2 uv=p/uPh.zw+0.5;
+   if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0)c=mix(texture2D(uPhoto,uv).rgb*1.08,c,0.04);}
+  c=mix(c,uFog,smoothstep(uR*0.8,uR*1.8,length(vW.xz)));}
+ else if(uMode>2.5&&uMode<3.5){a*=(1.0-vT.x)*(1.0-vT.x);}
+ else if(uMode>3.5&&uMode<4.5){a*=sin(3.14159*vT.x);}
+ else if(uMode>4.5){vec3 n=normalize(vN);c*=0.7+0.3*max(dot(n,uL),0.0)+0.15*n.y;}
+ float f=1.0-exp(-pow(length(vW-uEye)*uFogD,2.0));
+ if(uMode>1.5&&uMode<4.5)a*=1.0-f;else if(uMode>4.5)c=mix(c,uFog,f*0.3);else c=mix(c,uFog,f);
+ gl_FragColor=vec4(c,a);}`;
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  gl.useProgram(p);
+  ['uVP', 'uM', 'uC', 'uMode', 'uL', 'uEye', 'uFog', 'uFogD', 'uR', 'uGrid', 'uPhoto', 'uHasPhoto', 'uPh', 'uPhR'].forEach(k => U[k] = gl.getUniformLocation(p, k));
+  ['aP', 'aN', 'aT'].forEach(k => { AT[k] = gl.getAttribLocation(p, k); if(AT[k] >= 0) gl.enableVertexAttribArray(AT[k]); });
+  gl.uniform3fv(U.uL, Ld); gl.uniform3fv(U.uFog, FOG); gl.uniform1i(U.uGrid, 0); gl.uniform1i(U.uPhoto, 1);
+  hasStencil = !!(gl.getContextAttributes() || {}).stencil;
+  const mk = (P, N, T, I) => { const b = (d, k) => { const x = gl.createBuffer(); gl.bindBuffer(k, x); gl.bufferData(k, d, gl.STATIC_DRAW); return x; };
+    return { p:b(new Float32Array(P), gl.ARRAY_BUFFER), n:b(new Float32Array(N), gl.ARRAY_BUFFER), t:b(new Float32Array(T), gl.ARRAY_BUFFER), i:b(new Uint16Array(I), gl.ELEMENT_ARRAY_BUFFER), c:I.length }; };
+  { const P = [], N = [], T = [], I = [];
+    [[1, 0, 0, 0, 0, -1, 0, 1, 0], [-1, 0, 0, 0, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 0, 0, 0, -1], [0, -1, 0, 1, 0, 0, 0, 0, 1], [0, 0, 1, 1, 0, 0, 0, 1, 0], [0, 0, -1, -1, 0, 0, 0, 1, 0]].forEach(f => {
+      const b = P.length / 3; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v]) => { P.push((f[0] + f[3] * u + f[6] * v) / 2, (f[1] + f[4] * u + f[7] * v) / 2 + .5, (f[2] + f[5] * u + f[8] * v) / 2); N.push(f[0], f[1], f[2]); T.push(0, 0); });
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    CUBE = mk(P, N, T, I); }
+  { const P = [], N = [], T = [], I = [], n = 32;
+    for(let i = 0; i <= n; i++){ const a = i / n * 2 * Math.PI, x = Math.sin(a), z = Math.cos(a); P.push(x / 2, 0, z / 2, x / 2, 1, z / 2); N.push(x, 0, z, x, 0, z); T.push(0, 0, 0, 0); }
+    for(let i = 0; i < n; i++){ const b = i * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    const c = P.length / 3; P.push(0, 1, 0); N.push(0, 1, 0); T.push(0, 0);
+    for(let i = 0; i <= n; i++){ const a = i / n * 2 * Math.PI; P.push(Math.sin(a) / 2, 1, Math.cos(a) / 2); N.push(0, 1, 0); T.push(0, 0); }
+    for(let i = 0; i < n; i++) I.push(c, c + 1 + i, c + 2 + i);
+    CYL = mk(P, N, T, I); }
+  { const P = [], N = [], T = [], I = [], n = 40, m = 12;
+    for(let j = 0; j <= m; j++) for(let i = 0; i <= n; i++){ const b = j / m * Math.PI / 2, a = i / n * 2 * Math.PI, c = Math.cos(b), x = Math.sin(a) * c, y = Math.sin(b), z = Math.cos(a) * c; P.push(x / 2, y, z / 2); N.push(x, y, z); T.push(0, 0); }
+    for(let j = 0; j < m; j++) for(let i = 0; i < n; i++){ const b = j * (n + 1) + i, t = b + n + 1; I.push(b, b + 1, t, t, b + 1, t + 1); }
+    DOME = mk(P, N, T, I); }
+  { const P = [], N = [], T = [], I = [], n = 20, pr = [[-.5, 0, 1], [-.49, .5, .9], [-.46, .82, .55], [-.42, 1, 0], [.42, 1, 0], [.46, .82, -.55], [.49, .5, -.9], [.5, 0, -1]];
+    pr.forEach(([x, q, e]) => { for(let i = 0; i <= n; i++){ const a = i / n * 2 * Math.PI, c = Math.cos(a), k = Math.sin(a), m = Math.sqrt(1 - e * e); P.push(x, q * c / 2 + .5, q * k / 2); N.push(-e, m * c, m * k); T.push(0, 0); } });
+    for(let j = 0; j < pr.length - 1; j++) for(let i = 0; i < n; i++){ const b = j * (n + 1) + i, t = b + n + 1; I.push(b, b + 1, t, t, b + 1, t + 1); }
+    VES = mk(P, N, T, I); }
+  { const P = [], N = [], T = [], I = [], E = [[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]];
+    for(let i = 0; i < 4; i++){ const a = E[i], b = E[(i + 1) % 4];
+      [[b, a, [0, 1.6, 0]], [a, b, [0, -1.6, 0]]].forEach(tri => { const n = nrm(cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]))), k = P.length / 3;
+        tri.forEach(q => { P.push(q[0] / 2, q[1] / 2, q[2] / 2); N.push(n[0], n[1], n[2]); T.push(0, 0); }); I.push(k, k + 1, k + 2); }); }
+    OCTA = mk(P, N, T, I); }
+  const flat = (r0, n) => { const P = [], N = [], T = [], I = [];
+    for(let i = 0; i <= n; i++){ const a = i / n * 2 * Math.PI, x = Math.sin(a), z = Math.cos(a); P.push(x * r0, 0, z * r0, x, 0, z); N.push(0, 1, 0, 0, 1, 0); T.push(0, 0, 1, 0); }
+    for(let i = 0; i < n; i++){ const b = i * 2; I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    return mk(P, N, T, I); };
+  DISC = flat(0, 48); RING = flat(.72, 64);
+  if(window.AceMotion){ const sp = window.AceMotion.sphere(12); SPH = mk(sp.P, sp.N, sp.T, sp.I); }
+  QUAD = mk([-.5, 0, -.5, .5, 0, -.5, .5, 0, .5, -.5, 0, .5], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0], [0, 2, 1, 0, 3, 2]);
+  const g = document.createElement('canvas'); g.width = g.height = 512; const x = g.getContext('2d');
+  x.fillStyle = '#272b2e'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#32373b'; for(let i = 1; i < 5; i++){ x.fillRect(i * 102.4 - 1, 0, 2, 512); x.fillRect(0, i * 102.4 - 1, 512, 2); }
+  x.fillStyle = '#3e454a'; x.fillRect(0, 0, 512, 2); x.fillRect(0, 510, 512, 2); x.fillRect(0, 0, 2, 512); x.fillRect(510, 0, 2, 512);
+  gridT = tex(g, true);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
+function tex(src, rep){ const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+  // WebGL 1 cannot mipmap a picture whose sides are not powers of two (a site's own picture often isn't): it would draw black.
+  const p2 = n => n > 0 && (n & (n - 1)) === 0, mip = p2(src.width) && p2(src.height); if(mip) gl.generateMipmap(gl.TEXTURE_2D);
+  const w = rep && mip ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  if(an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  return t; }
+// Tries each photo in turn (the 2022 California photo, then USGS); a photo the browser can't use leaves the grid and the machines.
+function syncPhoto(){ if(!gl || !S.ground.photos || phSrc) return; phSrc = 1; const list = S.ground.photos.slice();
+  const next = () => { const p = list.shift(); if(!p){ S.credit = ''; refreshCredit(); toast(navigator.onLine === false ? 'Offline: the aerial photo needs a signal. The machines still show.' : 'The aerial photo did not load. The machines still show.'); return; }
+    const im = new Image(); if(/^https?:/.test(p.url)) im.crossOrigin = 'anonymous';
+    im.onerror = next;
+    im.onload = () => { try{ const mx = gl.getParameter(gl.MAX_TEXTURE_SIZE), s = Math.min(2048, mx), c = document.createElement('canvas'); c.width = s; c.height = Math.round(s * (p.w === 'pic' ? S.ground.asp : 1));
+        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); gl.activeTexture(gl.TEXTURE1); phT = tex(c, false);
+        photoKind = p.w; if(CREDIT[p.w]) S.credit = CREDIT[p.w]; refreshCredit(); kick(); }catch(e){ next(); } };
+    im.src = p.url; };
+  next(); }
+function use(m){ if(curMesh === m) return; curMesh = m;
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.vertexAttribPointer(AT.aP, 3, gl.FLOAT, false, 0, 0);
+  if(AT.aN >= 0){ gl.bindBuffer(gl.ARRAY_BUFFER, m.n); gl.vertexAttribPointer(AT.aN, 3, gl.FLOAT, false, 0, 0); }
+  if(AT.aT >= 0){ gl.bindBuffer(gl.ARRAY_BUFFER, m.t); gl.vertexAttribPointer(AT.aT, 2, gl.FLOAT, false, 0, 0); }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); }
+function dr(m, M, c, a, mode){ use(m); gl.uniformMatrix4fv(U.uM, false, M); gl.uniform4f(U.uC, c[0], c[1], c[2], a); gl.uniform1f(U.uMode, mode); gl.drawElements(gl.TRIANGLES, m.c, gl.UNSIGNED_SHORT, 0); }
+const bodyOf = a => BODY[a.type] || BODY.Other;
+const beaconBase = a => (a.y || 0) + bodyOf(a)[1];
+const beaconTop = a => beaconBase(a) + (2.6 + INF.get(a.id).lv * .55) * bk;
+const structM = s => model(s.x, 0, s.z, s.rot * Math.PI / 180, s.w, s.h, ROUND[s.kind] ? s.w : s.d), meshOf = s => s.kind === 'tank' ? CYL : s.kind === 'dome' ? DOME : s.kind === 'vessel' ? VES : CUBE;
+const bodyM = a => { const b = bodyOf(a); return model(a.x, a.y || 0, a.z, 0, b[0], b[1], b[2]); };
+function xraySet(){ const set = new Set(); if(xrayOn || edit){ S.structures.forEach(s => (s.kind === 'building' || s.kind === 'dome') && set.add(s.id)); return set; }
+  const a = sel && sel.kind === 'asset' && byA(sel.id); if(a) S.structures.forEach(s => { if((s.kind === 'building' || s.kind === 'dome') && (a.y || 0) < s.h - .3 && inside(s, a.x, a.z)) set.add(s.id); }); return set; }
+function render(){
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(FOG[0], FOG[1], FOG[2], 1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+  gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniform3fv(U.uEye, eye); gl.uniform1f(U.uFogD, 1 / ((cam.dist * 1.2 + G * 1.2) * (S.geo ? 2.2 : 1))); gl.uniform1f(U.uR, G * .75);
+  const g = S.ground; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gridT); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, phT || gridT);
+  gl.uniform1f(U.uHasPhoto, phT ? 1 : 0); gl.uniform4f(U.uPh, g.px, g.pz, g.pw, g.pw * g.asp); gl.uniform1f(U.uPhR, g.pr * Math.PI / 180);
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  dr(QUAD, model(0, 0, 0, 0, G * 5, 1, G * 5), FOG, 1, 1);
+  if(SC && SC.draw(VP, eye, cv.height / (2 * Math.tan(FOV / 2)))) curMesh = null;   // the site scan (scan.js), under the machines
+  gl.enable(gl.CULL_FACE);
+  const xr = xraySet(), selS = sel && sel.kind === 'struct' ? sel.id : null, fa = focusA();
+  // In the orbit the machine in view stands out: the others keep their level colour, a little dimmer.
+  const dim = a => mode === 'orbit' && !edit && ORD.length > 1 && !!fa && a.id !== fa.id;
+  const sc = s => { const c = ROUND[s.kind] || s.kind === 'vessel' ? TANK : s.kind === 'pad' ? PAD : BLD; return s.id === selS ? mixc(c, REDC, .45) : c; };
+  S.structures.forEach(s => { if(!xr.has(s.id)) dr(meshOf(s), structM(s), sc(s), 1, 0); });
+  S.assets.forEach(a => { const f = INF.get(a.id), c0 = f.lv ? mixc(BODYC, RGB[f.lv], f.stale ? .25 : .55) : BODYC; dr(a.type === 'Fan' ? CYL : CUBE, bodyM(a), dim(a) ? mixc(c0, FOG, .4) : c0, 1, 0); });
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  if(hasStencil){ gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); }
+  gl.disable(gl.CULL_FACE);
+  S.structures.forEach(s => { if(s.kind !== 'pad') dr(meshOf(s), mul(SH, structM(s)), [0, 0, 0], xr.has(s.id) ? .2 : .36, 2); });
+  S.assets.forEach(a => dr(a.type === 'Fan' ? CYL : CUBE, mul(SH, bodyM(a)), [0, 0, 0], .3, 2));
+  if(hasStencil) gl.disable(gl.STENCIL_TEST);
+  gl.enable(gl.CULL_FACE);
+  S.structures.forEach(s => { if(xr.has(s.id)) dr(meshOf(s), structM(s), sc(s), edit && S.geo ? .1 : .22, 0); });
+  gl.disable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  S.assets.forEach(a => { const f = INF.get(a.id), y0 = (a.y || 0) + .09, c = f.stale ? mixc(RGB[f.lv], RGB[0], .6) : RGB[f.lv], r0 = 3 + f.lv * .5, k0 = dim(a) ? .5 : 1;
+    dr(DISC, model(a.x, y0, a.z, 0, r0, 1, r0), c, (f.lv ? .55 : .25) * k0, 3);
+    if(f.lv >= 3 && !f.stale && !reduce) for(let k = 0; k < 2; k++){ const ph = (time / PER[f.lv] + k * .5 + hash(a.id)) % 1, r = 1.5 + ph * REACH[f.lv]; dr(RING, model(a.x, y0 + .01, a.z, 0, r, 1, r), c, (1 - ph) * .9 * k0, 4); }
+    if(sel && sel.id === a.id){ const r = 2.6 + (reduce ? 0 : Math.sin(time * 2.2) * .15); dr(RING, model(a.x, y0 + .02, a.z, 0, r, 1, r), WHITE, .5, 4); } });
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);
+  const d2 = a => (a.x - eye[0]) ** 2 + (a.z - eye[2]) ** 2;
+  S.assets.slice().sort((p, q) => d2(q) - d2(p)).forEach(a => { const f = INF.get(a.id), on = sel && sel.id === a.id, dm = dim(a), c = f.stale ? mixc(RGB[f.lv], RGB[0], .6) : RGB[f.lv];
+    const b0 = beaconBase(a), top = beaconTop(a), bob = reduce ? 0 : Math.sin(time * 1.6 + hash(a.id) * 6) * .25, s = f.lv >= 4 ? 1.25 : f.lv ? 1 : .75;
+    dr(CYL, model(a.x, b0, a.z, 0, .14 * bk, top - b0, .14 * bk), c, on ? (mShownOn(a) ? .22 : .95) : dm ? .3 : .55, 2);
+    dr(OCTA, model(a.x, top + (.9 + bob) * bk, a.z, reduce ? 0 : time * .9 + hash(a.id) * 6, s * bk, s * bk, s * bk), on ? mixc(c, WHITE, .3) : dm ? mixc(c, FOG, .45) : c, 1, 5); });
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); }
+
+// ---------- camera ----------
+function bounds(){ let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; const add = (x, z, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); };
+  S.structures.forEach(s => add(s.x, s.z, Math.max(s.w, s.d) / 2)); S.assets.forEach(a => add(a.x, a.z, 4));
+  return x0 === Infinity ? { cx:0, cz:0, r:G / 3 } : { cx:(x0 + x1) / 2, cz:(z0 + z1) / 2, r:Math.max(x1 - x0, z1 - z0) / 2 + 4 }; }
+const homeDist = r => clamp(r / (Math.tan(FOV / 2) * Math.min(1, W / Hh)) * (S.geo && W < Hh ? 1.3 : .95), 25, G * 3.4);
+function home(ms){ const b = bounds(); flyTo({ tx:b.cx, ty:0, tz:b.cz, dist:homeDist(b.r), pitch:.62 }, ms); }
+function flyTo(to, ms = 1500, arc){ if(reduce) ms = 1; const T = Object.assign({}, cam, to);
+  const dy = ((T.yaw - cam.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; T.yaw = cam.yaw + dy;
+  fly = { from:Object.assign({}, cam), to:T, t0:performance.now(), ms, arc:reduce ? 0 : arc != null ? arc : Math.min(Math.hypot(T.tx - cam.tx, T.tz - cam.tz) * .45, 120) }; kick(); }
+// Arrived at a machine: the orbit starts from here, with no finger turn yet and the drift easing in.
+function arrive(){ Object.assign(ob, { yaw0:cam.yaw, off:0, pitch:cam.pitch, dist:cam.dist, ph:0, ramp:0 }); }
+// Fold the drift into the finger's turn, so a touch never makes the view jump.
+function holdDrift(){ ob.off = clamp(ob.off + O.drift(ob.ph, ob.ramp), -OL.yaw, OL.yaw); ob.ph = 0; ob.ramp = 0; }
+function stepCam(now, dt){
+  if(fly){ const t = Math.min(1, (now - fly.t0) / fly.ms), e = O.ease(t);
+    for(const k of ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist']) cam[k] = lerp(fly.from[k], fly.to[k], e);
+    cam.dist += fly.arc * Math.sin(Math.PI * e); if(t >= 1){ fly = null; if(mode === 'orbit') arrive(); } }
+  else if(mode === 'orbit'){
+    // the slow drift, about 25 degrees end to end, after a few seconds without a touch (never with reduced motion)
+    if(orbitOn && !reduce && !ptrs.size && now - lastTouch > OL.idle){ ob.ramp = Math.min(1, ob.ramp + dt / 2.5); ob.ph += dt * 2 * Math.PI / OL.driftPeriod; }
+    cam.yaw = ob.yaw0 + ob.off + O.drift(ob.ph, ob.ramp); cam.pitch = ob.pitch; cam.dist = ob.dist; }
+  else if(orbitOn && !reduce && !ptrs.size && cam.pitch < 1.3 && now - lastTouch > 6000) cam.yaw += dt * .05;
+  if(tour && !fly && now > tour.until) tourNext();
+  bk = clamp(cam.dist / 70, 1, 9); if(nArr) nArr.style.transform = `rotate(${cam.yaw.toFixed(3)}rad)`;
+  const lk = reduce ? 1 : Math.min(1, dt * 6); lens.x += (lens.tx - lens.x) * lk; lens.y += (lens.ty - lens.y) * lk;
+  const cp = Math.cos(cam.pitch), tg = [cam.tx, cam.ty, cam.tz];
+  eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
+  const P = persp(FOV, W / Hh, Math.max(.5, cam.dist * .02), cam.dist * 3 + G * 4); P[8] = -lens.x; P[9] = -lens.y;
+  VP = mul(P, look(eye, tg)); Fw = nrm(sub(tg, eye)); Rt = nrm(cross(Fw, [0, 1, 0])); Upv = cross(Rt, Fw); }
+function setLens(){ const H = innerHeight, Wd = innerWidth, hdr = hdrH = $('hdr').offsetHeight, p = $('panel'), open = !p.hidden;
+  const wide = Wd >= 900, hud = $('hud').hidden ? 0 : $('hud').offsetHeight + 8, nav = edit ? $('enav').offsetHeight : hud, bottom = open && !wide ? p.offsetHeight + (edit ? nav : 0) : nav;
+  lens.ty = (bottom - hdr) / H; lens.tx = open && wide ? -(p.offsetWidth + 16) / Wd : 0; kick(); }
+function proj(x, y, z){ const m = VP, cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], w = m[3] * x + m[7] * y + m[11] * z + m[15];
+  return w <= .1 ? null : { x:(cx / w * .5 + .5) * W, y:(.5 - cy / w * .5) * Hh }; }
+function groundHit(px, py, h = 0){ const t = Math.tan(FOV / 2), nx = (px / W * 2 - 1 - lens.x) * t * W / Hh, ny = (1 - py / Hh * 2 - lens.y) * t;
+  const d = nrm([Fw[0] + Rt[0] * nx + Upv[0] * ny, Fw[1] + Rt[1] * nx + Upv[1] * ny, Fw[2] + Rt[2] * nx + Upv[2] * ny]);
+  if(Math.abs(d[1]) < 1e-4) return null; const k = (h - eye[1]) / d[1]; return k < 0 ? null : [eye[0] + d[0] * k, h, eye[2] + d[2] * k]; }
+function pan(dx, dy){ const k = cam.dist * Math.tan(FOV / 2) * 2 / Hh, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), f = 1 / Math.max(.35, Math.sin(cam.pitch));
+  cam.tx = clamp(cam.tx - (c * dx + s * dy * f) * k, -G * 1.5, G * 1.5); cam.tz = clamp(cam.tz - (-s * dx + c * dy * f) * k, -G * 1.5, G * 1.5); }
+function pickAsset(px, py){ let best = null, bd = 30;
+  for(const a of S.assets) for(const y of [beaconTop(a) + .9 * bk, (a.y || 0) + .5]){ const p = proj(a.x, y, a.z); if(!p) continue; const d = Math.hypot(p.x - px, p.y - py); if(d < bd){ bd = d; best = a; } }
+  return best; }
+function pickStruct(px, py){ const xs = S.structures.slice().sort((a, b) => b.h - a.h);
+  for(const s of xs){ const h = groundHit(px, py, s.h); if(h && inside(s, h[0], h[2])) return s; }
+  for(const s of xs){ const h = groundHit(px, py, 0); if(h && inside(s, h[0], h[2])) return s; } return null; }
+
+// ---------- input ----------
+// In the orbit one finger turns the view around the machine (within OL.yaw either side, tilt within limits), two fingers zoom a little,
+// and a quick sideways swipe goes to the next machine. In the free look (Whole site, Top view, Buildings) the old controls apply.
+const ptrs = new Map(); let gest = null;
+const touch = () => { lastTouch = performance.now(); if(mode !== 'orbit') fly = null; if(tour) tourEnd(); kick(); };
+const zLo = () => (MO && MO.any && MOA === focusA() ? MO.dist : OL.dist) * OL.zoomMin;
+const zoomIn = k => { if(mode === 'orbit') ob.dist = clamp(ob.dist * k, zLo(), OL.dist * OL.zoomMax); else cam.dist = clamp(cam.dist * k, 6, G * 3.5); };
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { try{ cv.setPointerCapture(e.pointerId); }catch(er){} ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY }); lastTouch = performance.now(); kick();
+  if(ptrs.size === 1){ gest = { x0:e.clientX, y0:e.clientY, t0:e.timeStamp || performance.now(), moved:false, mode:mode === 'orbit' && !edit ? 'orb' : e.button === 2 || e.shiftKey || cam.pitch > 1.3 ? 'pan' : 'orbit' };
+    if(edit){ const s = pickStruct(e.clientX, e.clientY);
+      if(s && !s.lock){ const g = groundHit(e.clientX, e.clientY, 0); gest.mode = 'drag'; gest.o = s; gest.off = g ? [s.x - g[0], s.z - g[2]] : [0, 0]; select({ kind:'struct', id:s.id }, false); } } }
+  else if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; touch(); if(mode === 'orbit') holdDrift();
+    gest = { mode:'pinch', moved:true, d0:Math.hypot(a.x - b.x, a.y - b.y) || 1, dist0:mode === 'orbit' ? ob.dist : cam.dist, mx:(a.x + b.x) / 2, my:(a.y + b.y) / 2 }; } });
+cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if(!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if(!gest) return;
+  if(!gest.moved && Math.hypot(e.clientX - gest.x0, e.clientY - gest.y0) > 6){ gest.moved = true; touch(); if(gest.mode === 'orb'){ holdDrift(); gest.off0 = ob.off; gest.pitch0 = ob.pitch; } }
+  if(!gest.moved) return; lastTouch = performance.now(); kick();
+  if(gest.mode === 'pinch' && ptrs.size === 2){ const [a, b] = [...ptrs.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, k = gest.d0 / Math.max(Math.hypot(a.x - b.x, a.y - b.y), 10);
+    if(mode === 'orbit'){ if(!fly) ob.dist = clamp(gest.dist0 * k, zLo(), OL.dist * OL.zoomMax); }
+    else { cam.dist = clamp(gest.dist0 * k, 6, G * 3.5); pan(mx - gest.mx, my - gest.my); }
+    gest.mx = mx; gest.my = my; }
+  else if(gest.mode === 'orb'){ if(!fly){ ob.off = clamp(ob.off - dx * .006, -OL.yaw, OL.yaw); ob.pitch = clamp(ob.pitch + dy * .005, OL.pitchMin, OL.pitchMax); } }
+  else if(gest.mode === 'orbit'){ cam.yaw -= dx * .006; cam.pitch = clamp(cam.pitch + dy * .005, .12, 1.53); }
+  else if(gest.mode === 'pan') pan(dx, dy);
+  else if(gest.mode === 'drag'){ const g = groundHit(e.clientX, e.clientY, 0); if(g){ gest.o.x = snap(g[0] + gest.off[0]); gest.o.z = snap(g[2] + gest.off[1]); } } });
+function endPtr(e){ if(!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); kick();
+  if(gest && ptrs.size === 0){ const ms = (e.timeStamp || performance.now()) - gest.t0;   // event times: a busy phone still reads a quick flick as quick
+    if(!gest.moved && gest.mode !== 'pinch' && ms < 600) tap(e.clientX, e.clientY);
+    else if(gest.mode === 'orb' && gest.moved && gest.off0 != null){ const d = O.swipe({ dx:e.clientX - gest.x0, dy:e.clientY - gest.y0, ms });
+      if(d){ ob.off = gest.off0; ob.pitch = gest.pitch0; go(d); } }
+    if(gest.mode === 'drag' && gest.moved) save(); gest = null; }
+  else if(ptrs.size === 1){ const p = [...ptrs.values()][0]; gest = { x0:p.x, y0:p.y, t0:0, moved:true, mode:mode === 'orbit' && !edit ? 'orb' : 'orbit' }; } }
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { e.preventDefault(); touch(); if(mode === 'orbit') holdDrift(); zoomIn(Math.exp(e.deltaY * .0012)); }, { passive:false });
+function tap(x, y){ const a = pickAsset(x, y); if(a && !edit) return focusOn(a.id);
+  const s = pickStruct(x, y); if(s) return select({ kind:'struct', id:s.id }, false); closePanel(); }
+addEventListener('keydown', e => { if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) return;
+  if(e.key === 'Escape'){ if(!$('menu').hidden) closeMenu(); else if(!$('dataDlg').hidden) closeModal(); else if(tour) tourEnd(); else closePanel(); return; }
+  if(!gl || !$('menu').hidden || !$('dataDlg').hidden) return;
+  const orb = mode === 'orbit' && !edit;
+  if(orb && !e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); touch(); go(e.key === 'ArrowRight' ? 1 : -1); return; }
+  const turn = d => { if(orb){ holdDrift(); ob.off = clamp(ob.off + d, -OL.yaw, OL.yaw); } else cam.yaw += d; };
+  const tilt = d => { if(orb) ob.pitch = clamp(ob.pitch + d, OL.pitchMin, OL.pitchMax); else cam.pitch = clamp(cam.pitch + d, .12, 1.53); };
+  const k = { ArrowLeft:() => turn(.08), ArrowRight:() => turn(-.08), ArrowUp:() => tilt(.06), ArrowDown:() => tilt(-.06),
+    '+':() => zoomIn(.85), '=':() => zoomIn(.85), '-':() => zoomIn(1 / .85) }[e.key];
+  if(k){ e.preventDefault(); touch(); k(); } });
+
+// ---------- labels ----------
+const LB = new Map();
+function buildLabels(){ const box = $('labels'); box.textContent = ''; LB.clear(); if(!gl) return;
+  S.assets.forEach(a => { const f = INF.get(a.id), el = document.createElement('div'); el.className = 'lbl'; el.style.borderLeftColor = HEX[f.lv];
+    const note = [f.stale && 'out of date', a.unplaced && 'not on the map yet'].filter(Boolean).join(' · ');
+    el.innerHTML = `<small style="color:${TXT[f.lv]}">${WORD[f.lv]}${note ? ' · ' + note : ''}</small>${esc(a.name)}`;
+    el.onclick = () => { tourEnd(); focusOn(a.id); }; el.onpointerenter = () => { lastTouch = performance.now(); }; box.append(el); LB.set(a.id, el); });
+  S.structures.forEach(s => { if(!s.name) return; const el = document.createElement('div'); el.className = 'slbl'; el.textContent = s.name; box.append(el); LB.set('s:' + s.id, el); });
+  for(const el of LB.values()){ el._w = el.offsetWidth; el._h = el.offsetHeight; } }
+function updLabels(){ const placed = [], hit = r => placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+  const order = S.assets.slice().sort((a, b) => ((sel && b.id === sel.id) - (sel && a.id === sel.id)) || INF.get(b.id).lv - INF.get(a.id).lv);
+  for(const a of order){ const el = LB.get(a.id); if(!el) continue; const on = !!(sel && sel.id === a.id), p = proj(a.x, beaconTop(a) + 2.2 * bk, a.z);
+    if(on && p) p.y = Math.max(p.y, hdrH + el._h + 6);
+    // In the orbit only the machine in view has its label, unless All labels is on (Views and tools).
+    let show = !!p && p.x > -40 && p.x < W + 40 && p.y > 20 && p.y < Hh && (on || labelsAll || (mode !== 'orbit' && (INF.get(a.id).lv >= 3 || cam.dist < (S.geo ? G : 75))));
+    const r = p && [p.x - el._w / 2 - 3, p.y - el._h - 3, p.x + el._w / 2 + 3, p.y + 3];
+    if(show && !on && hit(r)) show = false; if(show) placed.push(r);
+    el.classList.toggle('on', on); el.style.display = show ? '' : 'none'; if(show) el.style.transform = `translate(${(p.x - el._w / 2).toFixed(1)}px,${(p.y - el._h).toFixed(1)}px)`; }
+  for(const s of S.structures){ const el = LB.get('s:' + s.id); if(!el) continue; const p = proj(s.x, s.h + .4, s.z);
+    let show = !!p && (edit || labelsAll || (mode !== 'orbit' && cam.dist < (S.geo ? G * 1.6 : 130) && cam.dist > 45)) && p.x > 0 && p.x < W && p.y > 0 && p.y < Hh; const r = p && [p.x - el._w / 2, p.y - el._h, p.x + el._w / 2, p.y];
+    if(show && hit(r)) show = false; if(show) placed.push(r);
+    el.style.display = show ? '' : 'none'; if(show) el.style.transform = `translate(${(p.x - el._w / 2).toFixed(1)}px,${(p.y - el._h).toFixed(1)}px)`; } }
+
+// ---------- panel ----------
+function openPanel(mode, html, bind){ panelMode = mode; $('pBody').innerHTML = html; $('panel').hidden = false; if(bind) bind(); $('panel').scrollTop = 0; setLens(); }
+function closePanel(){ sel = focusSel(); panelMode = null; $('panel').hidden = true; setLens(); }
+$('pClose').onclick = closePanel;
+// The machine in view counts as selected: its ring, its label, and buildings over it turn see-through.
+const focusSel = () => (gl && !edit && focusA() ? { kind:'asset', id:focusA().id } : null);
+function select(it){ if(it.kind === 'asset') return focusOn(it.id);
+  sel = it; const s = byS(it.id); if(!s) return closePanel();
+  if(edit) openPanel('edit', structForm(s), () => bindStructForm(s));
+  else { const xs = S.assets.filter(a => inside(s, a.x, a.z)); openPanel('struct', `<h2>${esc(s.name || 'Building')}</h2><p class="mut">${xs.length} ${xs.length === 1 ? 'machine' : 'machines'} · ${ROUND[s.kind] ? s.w + ' m across' : s.kind === 'vessel' ? s.w + ' m long, ' + s.d + ' m across' : s.w + ' by ' + s.d + ' m'}, ${s.h} m tall</p>${s.note ? `<p class="mut small">${esc(s.note)}</p>` : ''}` + listUL(xs), bindList); }
+  buildLabels(); }
+
+// ---------- the orbit: one machine at a time ----------
+const machineOf = a => (site.machines || []).find(m => m && m.id === a.aceId) || { id:a.aceId, name:a.name };
+const machineHref = a => '../machine/?id=' + encodeURIComponent(a.aceId);
+const FKEY = 'ace-3d-focus';
+function buildOrder(){ const o = O.order(site, A), ids = o.ids; ORD = ids.map(id => S.assets.find(a => String(a.aceId) === id)).filter(Boolean);
+  S.assets.forEach(a => { if(!ORD.includes(a)) ORD.push(a); });
+  return o; }
+// Level shapes, as on the rest of the app: 1 disc with a check, 2 ring with a check, 3 triangle, 4 diamond, 5 stop sign, 0 dashed ring.
+const SHP = ['<circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3.6 3.3"/>',
+  '<circle cx="12" cy="12" r="10.5" fill="currentColor"/><path d="m7.3 12.4 3.2 3.2 6.2-6.7" fill="none" stroke="#1d1d1d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m8 12.3 2.8 2.8 5.3-5.7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<path d="M12 2.6 22.3 20.4H1.7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5M12 17.2v.1" stroke="#1d1d1d" stroke-width="2.4" stroke-linecap="round"/>',
+  '<path d="M12 1.2 22.8 12 12 22.8 1.2 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 7v5.5M12 16.3v.1" stroke="#1d1d1d" stroke-width="2.4" stroke-linecap="round"/>',
+  '<path d="M7.7 1.5h8.6l6.2 6.2v8.6l-6.2 6.2H7.7l-6.2-6.2V7.7z" fill="currentColor"/><path d="M12 6.5v6.3M12 17v.1" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>'];
+const shapeSvg = n => `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="color:${TXT[n]}">${SHP[n]}</svg>`;
+function updHud(){ const a = focusA(), hud = $('hud');
+  if(!a || !gl || edit){ if(!hud.hidden){ hud.hidden = true; setLens(); } return; }
+  const h = O.hud(machineOf(a), A, window.AceBearing), n = h.n;
+  $('hName').textContent = h.name; $('hPos').textContent = ORD.length > 1 ? `${fi + 1} of ${ORD.length}` : '';
+  $('hShape').innerHTML = shapeSvg(n); $('hWord').textContent = h.word; $('hWord').style.color = TXT[n];
+  const t = $('hThing'); t.textContent = h.thing ? '· ' + h.thing : ''; t.classList.toggle('bear', /^Early bearing/.test(h.thing));
+  const c = $('hCard'); c.style.borderLeftColor = HEX[n]; c.href = machineHref(a); c.setAttribute('aria-label', `Open ${h.say}`);
+  $('hPrev').hidden = $('hNext').hidden = ORD.length < 2;
+  $('hSay').textContent = h.say + (ORD.length > 1 ? `, ${fi + 1} of ${ORD.length}` : '');
+  if(hud.hidden){ hud.hidden = false; setLens(); } }
+// Frame one machine: fly there (600 to 900 ms, eased, rising a little on the way), or cut straight there with reduced motion.
+// A machine whose readings show as Reading motion is framed closer, so its pucks can be seen (motion.js frameDist).
+function frameOn(a, intro){ const mf = MO && MO.any && MOA === a ? MO : null, ty = (a.y || 0) + (mf ? mf.ty : 2.2), d = Math.hypot(a.x - cam.tx, a.z - cam.tz), F = O.flight(d);
+  flyTo({ tx:a.x, ty, tz:a.z, dist:mf ? mf.dist : OL.dist, pitch:OL.pitch, yaw:intro ? cam.yaw + .5 : cam.yaw }, intro ? 1200 : F.ms, intro ? 0 : F.arc); }
+function focusOn(id, intro){ const i = ORD.findIndex(a => a.id === id); if(i < 0) return;
+  if(edit) setEdit(false);
+  fi = i; mode = 'orbit'; if(!$('panel').hidden) { panelMode = null; $('panel').hidden = true; }
+  sel = focusSel(); motionBuild(ORD[i]); frameOn(ORD[i], intro); updHud(); setLens(); buildLabels();
+  try{ sessionStorage.setItem(FKEY, JSON.stringify({ site:site.id, id:ORD[i].id })); }catch(e){} }
+function go(d){ if(!ORD.length) return; focusOn(ORD[O.step(fi, d, ORD.length)].id); }
+$('hPrev').onclick = () => { tourEnd(); go(-1); }; $('hNext').onclick = () => { tourEnd(); go(1); };
+$('hCard').onclick = () => { tourEnd(); };
+function listUL(xs){ xs = xs.slice().sort((a, b) => INF.get(b.id).lv - INF.get(a.id).lv || INF.get(b.id).t - INF.get(a.id).t);
+  return xs.length ? '<ul class="list">' + xs.map(a => { const f = INF.get(a.id);
+    return `<li><button data-id="${esc(a.id)}"><i class="dot" style="background:${HEX[f.lv]}"></i><span><b>${esc(a.name)}</b><small>${WORD[f.lv]}${f.stale ? ' · out of date' : ''} · ${esc(ago(f.t))}</small></span></button></li>`; }).join('') + '</ul>'
+    : '<p class="mut">No machines here yet.</p>'; }
+const bindList = () => $('pBody').querySelectorAll('.list button').forEach(b => b.onclick = () => { const a = byA(b.dataset.id); if(!gl && a && a.aceId) location.href = machineHref(a); else if(a) focusOn(a.id); });
+const GROUPS = [[5, 'Call Ace'], [4, 'Fix soon'], [3, 'Watch it'], [1, 'Good'], [0, 'Not checked']];
+const inGroup = (g, lv) => g === 1 ? lv === 1 || lv === 2 : lv === g;
+function openList(g){ closeMenu(false); sel = null; const xs = S.assets.filter(a => g == null || inGroup(g, INF.get(a.id).lv));
+  const title = g == null ? 'All machines' : GROUPS.find(x => x[0] === g)[1];
+  openPanel('list', `<h2>${esc(title)}</h2><p class="mut">${esc(S.name)} · ${S.assets.length} ${S.assets.length === 1 ? 'machine' : 'machines'}</p>` + (gl ? '' : `<p class="tag warn">${esc(fallbackWhy)}</p><div class="row"><a class="btn pri" href="../sitemap/">Flat map</a></div>`) + listUL(xs) + (g == null ? '' : '<div class="row"><button id="lAll">Show all</button></div>'),
+    () => { bindList(); if($('lAll')) $('lAll').onclick = () => openList(); }); buildLabels(); }
+function chips(){ const c = { 5:0, 4:0, 3:0, 1:0, 0:0 }; for(const f of INF.values()) c[f.lv === 2 ? 1 : f.lv]++;
+  $('chips').innerHTML = GROUPS.filter(([g]) => c[g]).map(([g, l]) => `<button class="chip" data-g="${g}"><i class="dot" style="background:${HEX[g]}"></i>${l}</button>`).join('') || '<a class="chip btn" href="../sitemap/">No machines yet: add them on the Site map tab</a>';
+  $('chips').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { tourEnd(); openList(+b.dataset.g); }); }
+
+// ---------- Reading motion (app/sitemap/motion.js) ----------
+// Only the machine in view: a small puck at each spot with a reading. It moves only along the sensor direction the reading stored,
+// slowed (1 shaft turn = 1 s) and enlarged; GOOD stays still; no direction pulses; speed unclear or most of it off running speed glows;
+// an early bearing check is a small white tick ring, never a shake; mic, cut-off, not running and ungraded readings are grey. The label
+// in the header says it is an illustration, whenever the pucks show. Still arrows with reduced motion, with Reading motion off, after
+// 30 s untouched (a tap plays it again), during a fly-over nothing, and when the phone can't keep frames under 45 ms.
+const AM = window.AceMotion, MKEY = 'ace-3d-motion';
+let MO = null, MOA = null, motionOn = true, motionT0 = 0, motionSlow = false, mSlow = 0, mN = 0, mKey = -1, mDet = 0;
+try{ motionOn = !store || store.getItem(MKEY) !== 'off'; }catch(e){ motionOn = true; }
+// One set of matrices per marker, made once: a frame only writes numbers into them.
+const RIM = [.95, .96, .97], MP = []; for(let i = 0; i < 8; i++) MP.push({ puck:new Float32Array(16), beam:new Float32Array(16), h1:new Float32Array(16), h2:new Float32Array(16), ringM:new Float32Array(16), tick:new Float32Array(16), col:RGB[0], el:null, px:-1e4, py:-1e4, wx:0, wy:0, wz:0 });
+const mShown = () => !!(MO && MO.any && gl && mode === 'orbit' && !edit && MOA && MOA === focusA());
+const mShownOn = a => a === MOA && mShown();
+const mIdle = now => now - Math.max(motionT0, lastTouch) > 30000;
+const mStill = now => reduce || !motionOn || motionSlow || mIdle(now);
+const mAnimating = now => mShown() && MO.moving && !fly && !mStill(now);
+function setM(M, x, y, z, sx, sy, sz){ M[0] = sx; M[1] = 0; M[2] = 0; M[3] = 0; M[4] = 0; M[5] = sy; M[6] = 0; M[7] = 0; M[8] = 0; M[9] = 0; M[10] = sz; M[11] = 0; M[12] = x; M[13] = y; M[14] = z; M[15] = 1; return M; }
+function motionBuild(a){ MOA = a || null; MO = null;
+  if(AM && a && gl){ try{ MO = AM.build(machineOf(a), { S:A, V:window.AceVib, B:window.AceBearing, site, body:bodyOf(a), aspect:W / Hh }); }catch(e){ MO = null; }
+    if(MO) MO.pucks.forEach((p, i) => { const c = p.kind === 'grey' ? RGB[0] : RGB[p.level]; MP[i].col = p.stale ? mixc(c, RGB[0], .5) : c; }); }
+  motionT0 = performance.now(); motionDom(); }
+function motionDom(){ const box = $('mpk'); box.textContent = ''; MP.forEach(q => { q.el = null; q.px = q.py = -1e4; });
+  if(MO && MO.any) MO.pucks.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mpk' + (p.stale ? ' stale' : '');
+    b.setAttribute('aria-label', `${p.name}: ${p.kind === 'grey' ? p.flag : WORD[p.level]}. Show the reading.`);
+    b.innerHTML = `<span class="ic">${shapeSvg(p.kind === 'grey' ? 0 : p.level)}</span><span class="nm">${esc(p.name)}<small>${esc(p.tag)}</small></span>`;
+    b.onclick = () => { motionT0 = performance.now(); $('mDetail').textContent = p.detail; $('mDetail').hidden = false; mDet++; mKey = -1; kick(); };
+    b.style.display = 'none'; box.append(b); MP[i].el = b; });
+  $('mDetail').hidden = true; $('mDetail').textContent = ''; mKey = -1; motionLabel(performance.now()); syncMotionBtn(); }
+// The label: written only when what it says changes (not every frame).
+function motionLabel(now){ const on = mShown(), st = on && (mStill(now) || !MO.moving), idle = on && MO.moving && !reduce && motionOn && !motionSlow && mIdle(now);
+  const k = on ? (fi * 64 + (st ? 1 : 0) + (idle ? 2 : 0) + (motionSlow ? 4 : 0) + (mDet % 2 ? 8 : 0) + (MOA ? 16 : 0)) : 0; if(k === mKey) return; mKey = k;
+  const L = $('mLab'); L.hidden = !on;
+  if(on){ $('mL1').textContent = st ? MO.label.still : MO.label.l1; $('mL2').textContent = MO.label.l2;
+    const notes = MO.notes.concat(motionSlow && !reduce && motionOn ? ['Shown still: this phone draws it too slowly'] : []);
+    $('mNotes').textContent = notes.join(' · '); $('mNotes').hidden = !notes.length; $('mReplay').hidden = !idle; }
+  MP.forEach(q => { if(q.el) q.el.classList.toggle('still', st); });
+  setLens(); }
+$('mLab').onclick = () => { $('mLab').classList.toggle('open'); motionT0 = performance.now(); lastTouch = performance.now(); mKey = -1; kick(); };
+function syncMotionBtn(){ const b = $('vMotion'), has = !!(MO && MO.any);
+  b.setAttribute('aria-pressed', String(motionOn && !reduce && has)); b.disabled = reduce || !has;
+  b.textContent = reduce ? 'Reading motion: shown still (reduced motion)' : has ? 'Reading motion' : 'Reading motion (no readings on this machine)'; }
+$('vMotion').onclick = () => { motionOn = !motionOn; motionSlow = false; mN = 0; mSlow = 0; motionT0 = performance.now(); try{ if(store) store.setItem(MKEY, motionOn ? 'on' : 'off'); }catch(e){}
+  syncMotionBtn(); mKey = -1; kick(); };
+// A still double-headed arrow along the sensor direction (or the faint guide behind a moving puck).
+function mArrow(q, p, x, y, z, half, c, al){ const ax = p.axis, th = p.r * .24, L = 2 * half;
+  const sx = ax[0] ? L : th, sy = ax[1] ? L : th, sz = ax[2] ? L : th; setM(q.beam, x, y - sy / 2, z, sx, sy, sz);   // the cube mesh stands on y = 0
+  dr(CUBE, q.beam, c, al * .8, 2);
+  const h = p.r * (al < 1 ? .6 : .95);
+  dr(OCTA, setM(q.h1, x + ax[0] * half, y + ax[1] * half, z + ax[2] * half, h, h, h), c, al, 5);
+  dr(OCTA, setM(q.h2, x - ax[0] * half, y - ax[1] * half, z - ax[2] * half, h, h, h), c, al, 5); }
+function drawMotion(now){ if(!mShown() || fly || !SPH) return;
+  const a = MOA, t = now / 1000, st = mStill(now), ps = MO.pucks, ay = a.y || 0;
+  gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  for(let i = 0; i < ps.length; i++){ const p = ps[i], q = MP[i], c = q.col, x0 = a.x + p.pos[0], y0 = ay + p.pos[1] + p.r * 1.1, z0 = a.z + p.pos[2], ax = p.axis, k = p.kind;
+    let x = x0, y = y0, z = z0, sc = 1;
+    if(st){
+      if(ax && (k === 'wave' || k === 'glow')) mArrow(q, p, x0, y0, z0, p.half, c, 1);
+      else if(k === 'pulse' || (k === 'glow' && !ax)) dr(RING, setM(q.ringM, x0, y0 - p.r * .9, z0, p.r * 2.1, 1, p.r * 2.1), c, .95, 4);
+    } else if(k === 'wave' && ax){ const d = AM.disp(p, t) * p.travel; x += ax[0] * d; y += ax[1] * d; z += ax[2] * d; mArrow(q, p, x0, y0, z0, Math.max(p.travel * 1.25, p.r * 2.2), c, .35); }
+    else if(k === 'pulse') sc = AM.pulse(p, t);
+    else if(k === 'glow'){ const g = AM.glow(p, t); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); dr(DISC, setM(q.ringM, x0, y0 - p.r * .9, z0, p.r * 2.8, 1, p.r * 2.8), c, .25 + .6 * g, 3); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    if(p.bearing){ const s2 = st ? 1 : AM.tick(p, t), rr = p.r * 2.5 * s2; dr(RING, setM(q.tick, x0, y0, z0, rr, 1, rr), WHITE, .95, 4); }
+    // a thin light rim first, so a puck stands out on a block of its own level colour
+    const d2 = p.r * 2 * sc; dr(SPH, setM(q.puck, x, y, z, d2 * 1.28, d2 * 1.28, d2 * 1.28), RIM, k === 'grey' ? .55 : .9, 2);
+    dr(SPH, setM(q.puck, x, y, z, d2, d2, d2), c, k === 'grey' ? .7 : 1, 5);
+    q.wx = x; q.wy = y; q.wz = z; }
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); }
+// Each puck's tap target and name tag sit over its resting place.
+function updMotionDom(){ const on = mShown() && !fly;
+  for(let i = 0; i < 8; i++){ const q = MP[i], el = q.el; if(!el) continue; const p = MO && MO.pucks[i];
+    const pr = on && p ? proj(MOA.x + p.pos[0], (MOA.y || 0) + p.pos[1] + p.r * 1.1, MOA.z + p.pos[2]) : null;
+    const vis = !!pr && pr.x > 0 && pr.x < W && pr.y > hdrH && pr.y < Hh - 70;
+    if(!vis){ if(el.style.display !== 'none') el.style.display = 'none'; q.px = -1e4; continue; }
+    if(el.style.display === 'none') el.style.display = '';
+    if(Math.abs(pr.x - q.px) + Math.abs(pr.y - q.py) > .5){ q.px = pr.x; q.py = pr.y; el.style.transform = `translate(${(pr.x - 22).toFixed(1)}px,${(pr.y - 22).toFixed(1)}px)`; } } }
+
+// ---------- buildings ----------
+const rng = (k, label, v, mn, mx, st) => `<label>${label} <output id="o_${k}">${v}</output><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"></label>`;
+function bindRanges(o, after){ $('pBody').querySelectorAll('input[type=range]').forEach(inp => inp.oninput = () => { o[inp.dataset.k] = +inp.value; $('o_' + inp.dataset.k).textContent = inp.value; if(after) after(inp.dataset.k); saveSoon(); }); }
+function structForm(s){ const t = !!ROUND[s.kind];
+  return `<h2>Edit ${esc(s.kind)}</h2><label>Name<input id="fName" maxlength="80" value="${esc(s.name)}"></label>
+  <label>Kind<select id="fKind">${['building', 'tank', 'dome', 'vessel', 'pad'].map(k => `<option value="${k}"${k === s.kind ? ' selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
+  ${rng('w', t ? 'Diameter (m)' : 'Width (m)', s.w, 1, 150, .5)}${t ? '' : rng('d', 'Depth (m)', s.d, 1, 150, .5)}${rng('h', 'Height (m)', s.h, .2, 40, .1)}${t ? '' : rng('rot', 'Turn (degrees)', s.rot, -180, 180, 1)}
+  <p class="mut small">${s.note ? esc(s.note) + ' ' : ''}${s.lock ? 'Locked in place so it can\'t be dragged by accident.' : 'Drag it on the map to move it.'}</p><div class="row"><button id="fLock">${s.lock ? 'Unlock to move' : 'Lock in place'}</button><button class="danger" id="fDel">Delete</button></div>`; }
+function bindStructForm(s){ $('fName').oninput = e => { s.name = str(e.target.value, 80); saveSoon(); buildLabels(); };
+  $('fKind').onchange = e => { s.kind = e.target.value; if(s.kind === 'pad') s.h = .3; save(); select({ kind:'struct', id:s.id }, false); };
+  $('fLock').onclick = () => { s.lock = !s.lock; save(); select({ kind:'struct', id:s.id }, false); };
+  bindRanges(s); $('fDel').onclick = () => { S.structures = S.structures.filter(x => x !== s); save(); closePanel(); buildLabels(); }; }
+function groundForm(){ openPanel('edit', `<h2>Ground</h2>${rng('size', 'Site size (m)', S.ground.size, 80, 1600, 10)}<p class="mut small">${esc(S.credit || 'No aerial photo on this site.')}</p>`,
+  () => bindRanges(S.ground, k => { if(k === 'size') G = S.ground.size; })); }
+function setEdit(on){ edit = on; document.body.classList.toggle('editing', on); tourEnd(); closeMenu(false); if(on) mode = 'free'; closePanel(); $('enav').hidden = !on; updHud(); buildLabels(); setLens();
+  if(on){ home(); toast('Add buildings, tanks and pads, and drag them into place. Machines are placed on the Site map tab.'); } else { save(); if(focusA()) focusOn(focusA().id); } }
+$('bEdit').onclick = () => setEdit(true); $('eDone').onclick = () => setEdit(false);
+const addS = (kind, w, d, h, name) => { const s = { id:uid(), kind, name:name + ' ' + (S.structures.filter(x => x.kind === kind).length + 1), x:snap(cam.tx), z:snap(cam.tz), w, d, h, rot:0 }; S.structures.push(s); save(); select({ kind:'struct', id:s.id }, false); };
+$('eBld').onclick = () => addS('building', 16, 12, 6, 'Building'); $('eTank').onclick = () => addS('tank', 10, 10, 8, 'Tank'); $('ePad').onclick = () => addS('pad', 12, 8, .3, 'Pad');
+$('eGround').onclick = () => { sel = null; groundForm(); };
+
+// ---------- tour ----------
+// The machines needing attention (WATCH IT and worse) in arrow order, about five seconds each; every machine with readings when none do.
+function tourStart(){ closeMenu(false); let xs = ORD.filter(a => INF.get(a.id).lv >= 3); const all = !xs.length; if(all) xs = ORD.filter(a => INF.get(a.id).lv);
+  if(!xs.length) return toast('No readings yet on this site.');
+  if(edit) setEdit(false); tour = { xs, i:-1, all }; $('tourCap').hidden = false; tourNext(); if(all) toast('Nothing needs attention right now, so the tour shows every machine with readings.'); }
+function tourNext(){ if(!tour) return; tour.i++; if(tour.i >= tour.xs.length){ tourEnd(); return; }
+  const a = tour.xs[tour.i], f = INF.get(a.id), t = tour; focusOn(a.id); tour = t; tour.until = performance.now() + (reduce ? 5000 : 5800);
+  $('tourTxt').textContent = `Tour ${tour.i + 1} of ${tour.xs.length}: ${a.name}, ${WORD[f.lv]}`; setLens(); }
+function tourEnd(){ if(!tour) return; tour = null; $('tourCap').hidden = true; setLens(); }
+$('bTour').onclick = tourStart; $('tourStop').onclick = () => { tourEnd(); };
+$('bList').onclick = () => openList();
+
+// ---------- Views and tools (the one small button at top right) ----------
+function openMenu(){ tourEnd(); $('menu').hidden = false; $('bMenu').setAttribute('aria-expanded', 'true'); $('mClose').focus(); }
+function closeMenu(refocus = true){ if($('menu').hidden) return; $('menu').hidden = true; $('bMenu').setAttribute('aria-expanded', 'false'); if(refocus) $('bMenu').focus(); }
+$('bMenu').onclick = openMenu; $('mClose').onclick = () => closeMenu();
+$('menu').onclick = e => { if(e.target === $('menu')) closeMenu(); };
+$('vHome').onclick = () => { closeMenu(false); touch(); mode = 'free'; closePanel(); home(); };
+$('vTop').onclick = () => { closeMenu(false); touch(); mode = 'free'; const b = bounds();
+  if(cam.pitch < 1.3) flyTo({ tx:b.cx, tz:b.cz, ty:0, pitch:1.53, yaw:0, dist:homeDist(b.r) * .9 }); else flyTo({ pitch:.62 }); };
+$('vNorth').onclick = () => { closeMenu(false); touch(); if(mode === 'orbit') holdDrift(); flyTo({ yaw:0 }, 700); };
+$('vOrbit').onclick = e => { orbitOn = !orbitOn; e.currentTarget.setAttribute('aria-pressed', orbitOn); lastTouch = 0; kick(); };
+$('vXray').onclick = e => { xrayOn = !xrayOn; e.currentTarget.setAttribute('aria-pressed', xrayOn); kick(); };
+$('vLabels').onclick = e => { labelsAll = !labelsAll; e.currentTarget.setAttribute('aria-pressed', labelsAll); kick(); };
+$('vOrbit').setAttribute('aria-pressed', orbitOn);
+if(reduce){ $('vOrbit').disabled = true; $('vOrbit').textContent = 'Drift off (reduced motion)'; }
+
+// ---------- More ----------
+function openModal(){ $('dPhoto').textContent = !geo ? (kind === 'picture' ? 'This site uses its own picture as the map, shown here not to scale.' : 'This site has no map yet. Add one on the Site map tab.')
+    : (phT ? (photoKind === 'naip' ? 'The 2022 California photo (60 cm). ' : 'The USGS photo. ') : 'The photo has not loaded. ') + 'Switch photos in Site map, Map settings.';
+  $('dataDlg').hidden = false; $('dImport').focus(); }
+function closeModal(){ $('dataDlg').hidden = true; }
+$('bData').onclick = () => { closeMenu(false); openModal(); }; $('dClose').onclick = closeModal;
+$('dataDlg').onclick = e => { if(e.target === $('dataDlg')) closeModal(); };
+$('dImport').onclick = () => $('fJson').click();
+// A Site View file brings its buildings, tanks and pads. When it has its own anchor point, they are moved onto this site's.
+$('fJson').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  f.text().then(t => { let j; try{ j = JSON.parse(t, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v); }catch(er){ return toast('That file isn\'t readable.'); }
+    if(!j || j.schema !== 'ace-site/1' || !Array.isArray(j.structures)) return toast('That isn\'t a Site View file.');
+    const g2 = MC.validGeo(j.geo); let dx = 0, dz = 0;
+    if(g2 && geo){ const p = MC.latLonToXZ(geo, g2); dx = p.x; dz = p.z; }
+    const add = j.structures.slice(0, 500).map(s => { const o = fixS(s); o.x += dx; o.z += dz; o.id = uid(); return o; });
+    const before = S.structures.slice(); S.structures = S.structures.concat(add); save(); closeModal(); buildLabels(); mode = 'free'; home();
+    toast(`Added ${add.length} ${add.length === 1 ? 'building or tank' : 'buildings and tanks'}${g2 && geo ? '' : '. Drag them into place if they sit wrong'}.`, 'Undo', () => { S.structures = before; save(); buildLabels(); }); }); };
+$('dDown').onclick = () => { const j = MC.exportSiteMap(site, A); j.structures = S.structures; j.exportedBy = 'Ace Reliability 3D view';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j)], { type:'application/json' })); a.download = '3d-' + String(S.name).replace(/[^\w-]+/g, '-').toLowerCase() + '.json';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Saved. It opens in Ace Site View too.'); };
+$('dReset').onclick = e => { const b = e.currentTarget; if(!b.dataset.arm){ b.dataset.arm = 1; b.textContent = 'Tap again to clear them'; setTimeout(() => { delete b.dataset.arm; b.textContent = 'Clear buildings'; }, 4000); return; }
+  delete b.dataset.arm; b.textContent = 'Clear buildings'; const before = S.structures; S.structures = []; save(); closeModal(); buildLabels(); toast('Cleared.', 'Undo', () => { S.structures = before; save(); buildLabels(); }); };
+
+// ---------- site scan (scan.js): a SiteScape point cloud under the machines; machines tied to it stand at their scan spots ----------
+let SC = null;
+$('bScan').onclick = () => { closeMenu(false); if(SC) SC.panel(); };
+$('vScan').onclick = () => { if(SC) SC.toggle(); };
+function startScan(){ if(!window.AceScan) return; SC = window.AceScan3D = AceScan.hook3D({ site, A, MC, gl:() => gl, assets:() => S.assets, open:openPanel, close:closePanel, toast, kick, showBtn:$('vScan'),
+  moved:() => { buildLabels(); if(gl && mode === 'orbit' && !edit && focusA()) frameOn(focusA()); } }); }
+
+// ---------- misc ----------
+let toastT = 0;
+function toast(msg, act, fn){ const el = $('toast'); el.innerHTML = `<span>${esc(msg)}</span>${act ? `<button id="tAct">${esc(act)}</button>` : ''}`; el.hidden = false;
+  if(act) $('tAct').onclick = () => { el.hidden = true; fn(); }; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, act ? 9000 : 5000); }
+function refreshCredit(){ $('credit').hidden = !S.credit; $('credit').textContent = S.credit; }
+function refresh(){ INF = new Map(S.assets.map(a => [a.id, info(a)])); G = S.ground.size; $('siteName').textContent = S.name; refreshCredit(); chips(); syncPhoto(); buildLabels();
+  if(panelMode === 'list') openList(); }
+function resize(){ const dpr = Math.min(devicePixelRatio || 1, dprCap); W = cv.clientWidth || innerWidth; Hh = cv.clientHeight || innerHeight;
+  const w = Math.round(W * dpr), h = Math.round(Hh * dpr); if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; setLens(); } kick(); }
+addEventListener('resize', () => { resize(); setLens(); });
+if(window.visualViewport) visualViewport.addEventListener('resize', () => { resize(); setLens(); });
+
+// ---------- drawing only when something moves ----------
+// The drift, a flight, a finger, the pulsing rings or a lens change keep frames coming; with reduced motion and nothing touched the page
+// draws nothing. A hidden page draws nothing at all.
+let ready = false, raf = 0, last = performance.now(), lastKick = 0, chained = false, slow = 1 / 60, nF = 0;
+function kick(){ lastKick = performance.now(); if(ready && !raf && gl && !document.hidden && !cv.hidden){ last = performance.now(); chained = false; raf = requestAnimationFrame(frame); } }
+const moving = now => !reduce || !!fly || ptrs.size > 0 || !!tour || now - lastKick < 400 || Math.abs(lens.tx - lens.x) + Math.abs(lens.ty - lens.y) > 1e-4 || mAnimating(now);
+function frame(now){ raf = 0; if(!gl) return; const gap = Math.max(0, now - last) / 1000, dt = Math.min(.05, gap); last = now; time = now / 1000;
+  // A phone that can't keep up draws fewer pixels: after a second of slow frames the sharpness steps down (2x, 1.75x, 1.5x, 1.25x).
+  if(chained && gap < .5){ slow = slow * .94 + gap * .06; if(++nF > 60 && slow > .04 && dprCap > 1.25 && (devicePixelRatio || 1) > 1.25){ dprCap -= .25; nF = 0; slow = 1 / 60; resize(); } }
+  // Reading motion: a phone whose frames stay over 45 ms (so Low Power Mode's 30 fps still moves) shows the still arrows instead (ACE_MOTION_KEEP, for the software-drawn test browser only).
+  // (the mean frame time over at least 30 frames and 1.5 s of playing)
+  if(chained && gap < .5 && mAnimating(now)){ mSlow += gap; if(++mN >= 30 && mSlow >= 1.5 && mSlow / mN > .045 && !window.ACE_MOTION_KEEP){ motionSlow = true; mKey = -1; } } else { mN = 0; mSlow = 0; }
+  try{ stepCam(now, dt); render(); drawMotion(now); updLabels(); updMotionDom(); motionLabel(now); rendered++; }catch(e){ return fallback('The 3D view stopped on this device, so here is the list.'); }
+  chained = moving(now) && !document.hidden; if(chained) raf = requestAnimationFrame(frame); }
+document.addEventListener('visibilitychange', () => { if(document.hidden){ if(raf) cancelAnimationFrame(raf); raf = 0; } else kick(); });
+document.addEventListener('click', kick, true); document.addEventListener('input', kick, true);
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback('The 3D view stopped on this device, so here is the list.'); });
+
+// No WebGL, or it failed: the same machines as a list, with the flat map one tap away.
+let fallbackWhy = 'The 3D view isn\'t available on this device, so here is the list.';
+function fallback(why){ if(why) fallbackWhy = why; gl = null; if(raf) cancelAnimationFrame(raf); raf = 0; tourEnd(); closeMenu(false);
+  ['labels', 'hud', 'enav', 'bMenu', 'mLab', 'mpk'].forEach(id => $(id).hidden = true); cv.hidden = true; openList(); }
+
+// For the page's own checks (tests/browser/orbit-3d.js): what is in view, and how many frames were drawn.
+window.Ace3D = { state:() => ({ dpr:Math.min(devicePixelRatio || 1, dprCap), mode, index:fi, count:ORD.length, focus:focusA() && focusA().name, names:ORD.map(a => a.name), flying:!!fly, rendered, gl:!!gl,
+  drift:{ on:orbitOn && !reduce, ramp:ob.ramp, off:ob.off }, cam:{ tx:cam.tx, tz:cam.tz, yaw:cam.yaw, pitch:cam.pitch, dist:cam.dist },
+  motion:{ shown:mShown(), machine:MOA && MOA.name, on:motionOn, still:mStill(performance.now()), animating:mAnimating(performance.now()), slow:motionSlow, label:!$('mLab').hidden,
+    pucks:MO ? MO.pucks.map((p, i) => ({ name:p.name, kind:p.kind, dir:p.dir, level:p.level, bearing:!!p.bearing, at:[MP[i].wx, MP[i].wy, MP[i].wz] })) : [] } }), go,
+  untouched:ms => { motionT0 -= ms; lastTouch -= ms; kick(); }, focusOn:name => { const a = ORD.find(x => x.name === name); if(a) focusOn(a.id); } };
+
+(async () => {
+  if(kind === 'picture' && site.map.w && site.map.h) picAsp = +site.map.h / +site.map.w || 1;
+  if(kind === 'picture') S.ground.pw = 200;
+  buildAssets(); await groundPhoto();
+  if(gl){ try{ initGL(); }catch(e){ gl = null; } }
+  refresh();
+  const o = buildOrder();
+  if(gl){ ready = true; resize();
+    // Opens framed on one machine: the one looked at last in this tab, else the route's next machine, else the worst one.
+    let back = null; try{ back = JSON.parse(sessionStorage.getItem(FKEY) || 'null'); }catch(e){}
+    const start = (back && back.site === site.id && ORD.find(a => a.id === back.id)) || ORD[o.start] || ORD[0];
+    if(start){ Object.assign(cam, { tx:start.x, ty:2, tz:start.z, dist:OL.dist * 3.2, pitch:1.05, yaw:.75 - .5 }); stepCam(performance.now(), 0); focusOn(start.id, true); }
+    else { const b = bounds(); mode = 'free'; Object.assign(cam, { tx:b.cx, tz:b.cz, dist:homeDist(b.r), pitch:.62, yaw:.75 }); }
+    buildLabels(); kick();
+    let seen = null; try{ seen = store && store.getItem(KEY + '-hint2'); store && store.setItem(KEY + '-hint2', '1'); }catch(e){}
+    if(!seen && ORD.length > 1) setTimeout(() => toast('Drag to look around. The arrows go to the next machine. Tap the card to open it.'), 1600); }
+  else fallback();
+  startScan();
+  // Early bearing check on readings no page has checked yet (as Home does: with a spot's bearing number its own fault rates, through
+  // AceBearings from ../shared/bearings.js), then the card and the pucks catch up.
+  setTimeout(() => { const B = window.AceBearing; if(!B || !A.blobs || !window.AceVib) return; let list = []; try{ list = B.todo(A.sites()); }catch(e){ return; }
+    if(list.length) B.enrich(A.sites(), k => A.blobs.get(k), null, () => A.save()).then(n => { if(n && MOA){ motionBuild(MOA); updHud(); kick(); } }).catch(() => {}); }, 900);
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e2123">
+<title>Site scan · Ace Reliability</title>
+<style>
+/* Site scan: bring in a SiteScape PLY point cloud, check it stands upright, line it up with two machines that have pins, then tie
+   the rest of the route to their spots. One step at a time, one card at the bottom. The scan stays on this phone (scan.js). */
+:root{--red:#C41230;--ink:#f1f1f1;--mut:#b3b8bb;--glass:rgba(24,27,29,.9);--line:rgba(255,255,255,.14);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1e2123;color:var(--ink);font:15px/1.45 Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+header{position:fixed;top:0;left:0;right:0;z-index:5}
+.bar{display:flex;align-items:center;gap:8px;background:var(--red);color:#fff;padding:calc(2px + env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 2px max(6px,env(safe-area-inset-left))}
+.bar a{color:#fff;text-decoration:none;font-weight:bold;display:inline-flex;align-items:center;min-height:40px;padding:0 6px;flex:none}
+.bar h1{margin:0;flex:1;text-align:center;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .menu{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:22px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:22px;line-height:1;font-weight:bold}
+.bar .sp{flex:none;width:44px}
+button,.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,.btn:focus-visible,#gl:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.pri,.btn.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:bold}
+button[disabled]{opacity:.45}
+button[aria-pressed=true]{background:#ececec;color:#1d1d1d;border-color:#ececec}
+.danger{border-color:#C41230;color:#ff8a9b}
+.mut{color:var(--mut)}.small{font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1 1 120px}
+/* the first screen and the progress: one card in the middle */
+.center{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-46%);width:min(440px,calc(100% - 28px));max-height:calc(100% - 120px);overflow:auto;background:#24282b;border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px}
+.center h2{margin:0 0 8px;font-size:21px;line-height:1.2}
+.center ol{margin:8px 0 14px;padding-left:22px}.center li{margin:6px 0}
+.center .btn,.center button{width:100%}
+.err{margin:12px 0 0;border:1px solid #FBC02D;color:#FBC02D;border-radius:8px;padding:8px 10px;font-size:14px}
+.prog{height:8px;border-radius:4px;background:#3a3f42;overflow:hidden;margin:12px 0 8px}.prog i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+/* the step card at the bottom */
+.dock{position:fixed;z-index:4;left:0;right:0;bottom:0;padding:0 max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));pointer-events:none}
+.dock .card{pointer-events:auto;max-width:520px;margin:0 auto;background:rgba(24,27,29,.94);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:14px;padding:11px 12px 12px}
+.dock .card.ok{border-left-color:#2E7D32}
+.step{margin:0;font-size:16px;font-weight:bold;line-height:1.3}
+.hint{margin:3px 0 0;font-size:13px;color:var(--mut)}
+.scale{margin:8px 0 0;font-size:13px;color:#FBC02D}
+.dock .row{margin-top:9px}.dock .row>*{flex:1 1 0}
+/* the machine names on the scan */
+#labels{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;background:var(--glass);border:1px solid var(--line);border-left:4px solid;border-radius:6px;padding:2px 7px 3px;font-size:12px;line-height:1.25;white-space:nowrap;will-change:transform}
+.lbl.new{border-left-color:var(--red)!important;background:#f1f1f1;color:#1d1d1d;font-weight:bold}
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{width:min(560px,100%);max-height:78vh;overflow:auto;background:#1f2224;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheet .head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sheet .head b{font-size:17px}
+.sheet .head .x{margin-left:auto;width:44px;padding:0;font-size:22px;flex:none}
+ul.list{list-style:none;margin:6px 0;padding:0}
+.list li{display:flex;gap:6px;margin:0 0 6px}
+.list li>button:first-child{flex:1;justify-content:flex-start;text-align:left;padding:7px 12px}
+.list li>button.un{flex:none}
+.list small{display:block;color:var(--mut);font-size:12px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid .wide{grid-column:1/-1}
+.grid button{justify-content:flex-start;text-align:left}
+.note{margin:10px 2px 0;font-size:12px;color:var(--mut)}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:0 8px}
+h3{margin:14px 0 6px;font-size:14px;color:var(--mut)}
+.modal{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.modal .box{width:min(440px,100%);background:#1f2224;border:1px solid var(--line);border-radius:14px;padding:18px}
+.modal h2{margin:0 0 8px;font-size:20px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));z-index:10;width:max-content;max-width:min(520px,calc(100% - 24px));background:#f1f1f1;color:#1d1d1d;border-radius:10px;padding:9px 14px;box-shadow:0 8px 28px rgba(0,0,0,.45);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar"><a href="3d.html" id="back">&#8249; 3D view</a><h1 id="title">Site scan</h1><button class="menu" id="bMenu" aria-label="Scan tools" aria-haspopup="dialog" hidden>&#8943;</button><span class="sp" id="bSp"></span></div></header>
+<canvas id="gl" tabindex="0" aria-label="The site scan. Drag to turn it, pinch to zoom, tap a machine to tie it."></canvas>
+<div id="labels"></div>
+
+<section class="center" id="intro" hidden aria-labelledby="iTitle">
+  <h2 id="iTitle">Bring in a site scan</h2>
+  <ol>
+    <li>Scan the area with SiteScape on an iPhone or iPad that has LiDAR.</li>
+    <li>Export the scan as PLY and save it to Files.</li>
+    <li>Choose the file here, then tap two machines to line it up with the map.</li>
+  </ol>
+  <button class="pri" id="iPick">Choose the PLY file</button>
+  <p class="err" id="iErr" role="alert" hidden></p>
+  <p class="note" id="iNote">Big scans are thinned to about 300,000 points so they run smoothly. E57 isn't read yet. The scan stays on this phone; send the PLY file itself to move it.</p>
+</section>
+
+<section class="center" id="busy" hidden aria-live="polite">
+  <h2 id="bTitle">Reading the scan</h2>
+  <div class="prog"><i id="bBar"></i></div>
+  <p class="mut small" id="bTxt">Starting...</p>
+</section>
+
+<div class="dock" id="dock" hidden><div class="card" id="dCard">
+  <p class="step" id="dStep" aria-live="polite"></p><p class="hint" id="dHint"></p><p class="scale" id="dScale" hidden></p>
+  <div class="row" id="dBtns"></div>
+</div></div>
+
+<div class="sheet" id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="pTitle"><div class="box">
+  <div class="head"><b id="pTitle">Which machine is this?</b><button class="x" id="pClose" aria-label="Cancel">&times;</button></div>
+  <p class="mut small" id="pHint"></p>
+  <ul class="list" id="pList"></ul>
+</div></div>
+
+<div class="sheet" id="ties" hidden role="dialog" aria-modal="true" aria-labelledby="tTitle"><div class="box">
+  <div class="head"><b id="tTitle">Tied machines</b><button class="x" id="tClose" aria-label="Close">&times;</button></div>
+  <ul class="list" id="tList"></ul>
+  <div class="row"><button class="danger" id="tReset">Start lining up again</button></div>
+</div></div>
+
+<div class="sheet" id="menu" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="box">
+  <div class="head"><b id="mTitle">Scan tools</b><button class="x" id="mClose" aria-label="Close">&times;</button></div>
+  <p class="small" id="mLine"></p>
+  <div class="grid">
+    <button id="mFlip">Flip up</button>
+    <button id="mAxis">Other axis up</button>
+    <button id="mTop">Top view</button>
+    <button id="mFit" aria-pressed="false">Size to the map</button>
+    <div class="wide"><h3>The file's units</h3><div class="seg" id="mUnits"></div></div>
+    <button class="wide" id="mNew">Bring in another scan</button>
+    <button class="wide danger" id="mRemove">Remove scan</button>
+  </div>
+  <p class="note">The scan stays on this phone; send the PLY file itself to move it. The site file and site link leave it out. Removing it leaves readings and recordings as they are.</p>
+</div></div>
+
+<div class="modal" id="ask" hidden role="dialog" aria-modal="true" aria-labelledby="aTitle"><div class="box">
+  <h2 id="aTitle"></h2><p class="mut" id="aTxt"></p>
+  <div class="row" id="aBtns"></div>
+</div></div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+<input type="file" id="fPly" hidden>
+<script src="../shared/store.js"></script>
+<script src="core.js"></script>
+<script src="scan.js"></script>
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const A = window.AceStore, MC = window.AceMapCore, K = window.AceScan, esc = K.esc;
+const HEX = ['#8a8f93', '#2E7D32', '#7CB342', '#FBC02D', '#EF6C00', '#C41230'];
+const rgbB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const FOG = [0x1e / 255, 0x21 / 255, 0x23 / 255], FOV = 0.9;
+const site = A.currentSite();
+const mp = K.mapPositions(site, A, MC), pinned = K.pinnedCount(mp);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+$('title').textContent = 'Site scan · ' + (A.siteLabel(site) || 'this site');
+
+// ---------- state ----------
+let meta = null, pts = null, loc = null, fit = null, step = '', pending = -1, spacing = 0.05, B = null;
+const machines = () => (site.machines || []).filter(m => m && m.id != null);
+const mById = id => machines().find(m => String(m.id) === String(id));
+const lvOf = m => { try { return clamp(Math.round(+(A.condition(m) || {}).n || 0), 0, 5); } catch (e) { return 0; } };
+const anchorsNeeded = () => pinned >= 2 && !fit;
+// Route order when the route page set one, else the order on the site.
+function routeOrder(){ const ms = machines().map((m, i) => ({ m, i })); ms.sort((a, b) => { const oa = a.m.route && a.m.route.order, ob = b.m.route && b.m.route.order; return (oa == null ? 1e9 + a.i : oa) - (ob == null ? 1e9 + b.i : ob); }); return ms.map(x => x.m); }
+
+// ---------- 3D ----------
+const cv = $('gl');
+let gl = null; try{ gl = cv.getContext('webgl', { antialias:false, alpha:false }) || cv.getContext('experimental-webgl', { alpha:false }); }catch(e){ gl = null; }
+let layer = null; if(gl){ try{ layer = K.pointLayer(gl); gl.enable(gl.DEPTH_TEST); }catch(e){ layer = null; gl = null; } }
+const cam = { tx:0, ty:0, tz:0, yaw:.6, pitch:.95, dist:30 };
+let VP = null, eye = [0, 0, 0], W = 1, H = 1, dpr = 1, raf = 0;
+function matrices(){ const cp = Math.cos(cam.pitch); eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
+  const r = B ? B.r : 30; VP = K.M4.mul(K.M4.persp(FOV, W / H, Math.max(0.05, cam.dist * 0.01), cam.dist * 4 + r * 4), K.M4.look(eye, [cam.tx, cam.ty, cam.tz])); }
+function resize(){ dpr = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); kick(); }
+function kick(){ if(!raf) raf = requestAnimationFrame(frame); }
+let frames = 0;
+function frame(){ raf = 0; matrices(); if(gl){ gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(FOG[0], FOG[1], FOG[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if(layer && loc){ const focal = cv.height / (2 * Math.tan(FOV / 2));
+      layer.draw(VP, { eye, k:1.7 * spacing * focal, min:1, max:6 * dpr, fogD:B ? 1 / (B.r * 7 + 40) : 0, fog:FOG });
+      const mk = marks(); if(mk.length) layer.marks(VP, { eye }, mk, 11 * dpr); }
+    frames++; }
+  labels(); }
+// Tied machines (in their level colour) and the spot just tapped (red).
+function marks(){ const out = [], t = K.liveTies(meta, site);
+  Object.keys(t).forEach(id => { const p = lp(t[id].p), c = rgbB(HEX[lvOf(mById(id))]); out.push([p[0], p[1], p[2], c[0], c[1], c[2]]); });
+  if(pending >= 0) out.push([loc[pending * 3], loc[pending * 3 + 1], loc[pending * 3 + 2], 196, 18, 48]);
+  return out; }
+const lp = p => K.localPoint(p[0], p[1], p[2], meta);
+// Names over the tied machines, and over the spot just tapped.
+function labels(){ const box = $('labels'); if(!meta || !VP){ box.textContent = ''; return; }
+  const t = K.liveTies(meta, site), want = Object.keys(t).map(id => ({ key:id, p:lp(t[id].p), name:(mById(id) || {}).name || 'Machine', c:HEX[lvOf(mById(id))] }));
+  if(pending >= 0) want.push({ key:'_new', p:[loc[pending * 3], loc[pending * 3 + 1], loc[pending * 3 + 2]], name:'This one?', c:'#C41230', isNew:true });
+  const have = new Map([...box.children].map(el => [el.dataset.k, el]));
+  want.forEach(w => { let el = have.get(w.key); have.delete(w.key);
+    if(!el){ el = document.createElement('div'); el.className = 'lbl'; el.dataset.k = w.key; box.append(el); }
+    el.classList.toggle('new', !!w.isNew); el.style.borderLeftColor = w.c; if(el.textContent !== w.name) el.textContent = w.name;
+    const q = K.project(VP, W, H, w.p[0], w.p[1], w.p[2]);
+    if(!q || q.x < -60 || q.x > W + 60 || q.y < 50 || q.y > H){ el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.transform = `translate(${(q.x - el.offsetWidth / 2).toFixed(1)}px,${(q.y - el.offsetHeight - 12).toFixed(1)}px)`; });
+  have.forEach(el => el.remove()); }
+function frameAll(top){ if(!B) return; const r = Math.max(B.r, 2), a = W / H;
+  Object.assign(cam, { tx:B.cx, ty:0, tz:B.cz, yaw:top ? 0 : .6, pitch:top ? 1.5 : .95, dist:r / Math.tan(FOV / 2) / Math.min(1, a) * (top ? 1.0 : 1.05) }); kick(); }
+
+// ---------- touch: drag turns, pinch zooms, two fingers move, a tap picks ----------
+const ptrs = new Map(); let gest = null;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { try{ cv.setPointerCapture(e.pointerId); }catch(er){} ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if(ptrs.size === 1) gest = { x0:e.clientX, y0:e.clientY, t0:e.timeStamp || performance.now(), moved:false, mode:e.button === 2 || e.shiftKey ? 'pan' : 'turn' };
+  else if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; gest = { mode:'pinch', moved:true, d0:Math.hypot(a.x - b.x, a.y - b.y) || 1, dist0:cam.dist, mx:(a.x + b.x) / 2, my:(a.y + b.y) / 2 }; } });
+cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if(!p || !gest) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if(!gest.moved && Math.hypot(e.clientX - gest.x0, e.clientY - gest.y0) > 7) gest.moved = true; if(!gest.moved) return;
+  if(gest.mode === 'pinch' && ptrs.size === 2){ const [a, b] = [...ptrs.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; cam.dist = clamp(gest.dist0 * gest.d0 / Math.max(Math.hypot(a.x - b.x, a.y - b.y), 10), 0.5, 4000); pan(mx - gest.mx, my - gest.my); gest.mx = mx; gest.my = my; }
+  else if(gest.mode === 'turn'){ cam.yaw -= dx * .006; cam.pitch = clamp(cam.pitch + dy * .005, .1, 1.55); }
+  else if(gest.mode === 'pan') pan(dx, dy);
+  kick(); });
+function pan(dx, dy){ const k = cam.dist * Math.tan(FOV / 2) * 2 / H, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), f = 1 / Math.max(.35, Math.sin(cam.pitch));
+  cam.tx -= (c * dx + s * dy * f) * k; cam.tz -= (-s * dx + c * dy * f) * k; }
+function endPtr(e){ if(!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if(gest && ptrs.size === 0){ const ms = (e.timeStamp || performance.now()) - gest.t0; if(!gest.moved && gest.mode !== 'pinch' && ms < 700) tap(e.clientX, e.clientY); gest = null; }
+  else if(ptrs.size === 1){ const p = [...ptrs.values()][0]; gest = { x0:p.x, y0:p.y, t0:0, moved:true, mode:'turn' }; } }
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+// A finger's tap also sends a click after it; the sheet that the tap opens would take it (a row under the finger). Stop it here.
+cv.addEventListener('touchend', e => { if(e.cancelable) e.preventDefault(); }, { passive:false });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .0012), 0.5, 4000); kick(); }, { passive:false });
+function tap(x, y){ if(step !== 'tie' || !loc) return; matrices(); const i = K.pick(loc, VP, W, H, x, y, 18);
+  if(i < 0) return toast('No scan there. Tap right on the machine.');
+  pending = i; kick(); openPick(); }
+
+// ---------- the step card ----------
+function btn(id, label, cls){ return `<button id="${id}"${cls ? ` class="${cls}"` : ''}>${esc(label)}</button>`; }
+function dock(){
+  const d = $('dock'); d.hidden = !meta || step === ''; if(d.hidden) return;
+  const t = K.liveTies(meta, site), nT = Object.keys(t).length, pairs = K.pairsOf(meta, mp), sc = $('dScale');
+  let s = '', h = '', b = '', ok = false; sc.hidden = true;
+  if(step === 'upright'){
+    s = 'Is the floor at the bottom?';
+    h = `Read as ${meta.axes.up.toUpperCase()} up, ${K.fmtN(meta.kept)} points${meta.total > meta.kept ? ' of ' + K.fmtN(meta.total) : ''}. Drag to turn it and check.`;
+    b = btn('dFlip', 'Flip up') + btn('dYes', 'Yes, go on', 'pri');
+  } else if(anchorsNeeded()){
+    const k = Math.min(pairs.length, 1), first = k ? (mById(pairs[0].id) || {}).name : '';
+    s = `Step ${k + 1} of 2: tap machine ${k ? 'B' : 'A'} in the scan`;
+    h = k ? `Pick another machine with a pin on the map, well away from ${first}. Pinch to zoom.` : 'Pick a machine that has a pin on the map. Drag to turn, pinch to zoom.';
+    b = btn('dTop', cam.pitch > 1.3 ? 'Tilted view' : 'Top view') + (nT ? btn('dTies', `Tied (${nT})`) : '');
+  } else {
+    ok = true;
+    s = fit.free ? 'The scan is the map' : fit.n === 2 && fit.fitScale ? 'Lined up with 2 machines' : `Lined up · ${K.offText(fit)}`;
+    h = (fit.free ? 'No pins on the map yet. ' : '') + `Tap a machine in the scan to tie it to your route${fit.n === 2 && fit.fitScale ? '; a third one with a pin checks the lining up' : ''}. ${nT} of ${machines().length} tied.`;
+    if(!fit.free && !meta.fitScale && Math.abs(fit.scale - 1) > 0.15){ sc.hidden = false;
+      const feet = Math.abs(fit.scale - 0.3048) < 0.03 && meta.unitKey === 'm';
+      sc.innerHTML = `The scan is ${fit.scale.toFixed(2)}&times; the map's size between these machines. ` + (feet ? `<button id="dFeet">It's in feet</button> ` : '') + `<button id="dSize">Size it to the map</button>`; }
+    b = btn('dTies', `Tied (${nT})`) + `<a class="btn pri" id="dDone" href="3d.html">Done</a>`;
+  }
+  $('dCard').classList.toggle('ok', ok); $('dStep').textContent = s; $('dHint').textContent = h; $('dBtns').innerHTML = b;
+  const on = (id, f) => { const e = $(id); if(e) e.onclick = f; };
+  on('dFlip', () => { K.flipUp(meta, pts.pos); relocal(); saveMeta(); toast('Flipped. The floor is found again.'); });
+  on('dYes', () => { step = 'tie'; dock(); saveMeta(); });
+  on('dTop', () => { frameAll(cam.pitch <= 1.3); dock(); });
+  on('dTies', openTies);
+  on('dSize', () => { meta.fitScale = true; refit(); saveMeta(); toast('Sized to the map.'); });
+  on('dFeet', () => setUnit('ft'));
+}
+
+// ---------- which machine ----------
+function openPick(){ const need = anchorsNeeded(), t = K.liveTies(meta, site);
+  $('pHint').textContent = need ? 'To line up the scan, pick a machine that has a pin on the map.' : 'Pick the machine you tapped. A machine tied before moves here.';
+  $('pList').innerHTML = routeOrder().map(m => { const id = String(m.id), pin = (mp.get(id) || {}).placed, dis = need && !pin, lv = lvOf(m);
+    const note = [t[id] && 'tied, moves here', !pin && 'no pin on the map', m.tag].filter(Boolean).join(' · ');
+    return `<li><button data-id="${esc(id)}"${dis ? ' disabled' : ''}><i class="dot" style="background:${HEX[lv]}"></i><span><b>${esc(m.name || 'Machine')}</b>${note ? `<small>${esc(note)}</small>` : ''}</span></button></li>`; }).join('') || '<li class="mut">No machines on this site yet. Add them on the Site map tab.</li>';
+  $('pList').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => choose(b.dataset.id));
+  $('pick').hidden = false; pickAt = performance.now(); }
+function closePick(){ $('pick').hidden = true; pending = -1; kick(); }
+// The click that follows the tap on the scan lands on the sheet's backdrop as it opens: it must not close it.
+let pickAt = 0;
+$('pClose').onclick = closePick; $('pick').onclick = e => { if(e.target === $('pick') && performance.now() - pickAt > 450) closePick(); };
+function choose(id){ if(pending < 0 || performance.now() - pickAt < 200) return; const i = pending, m = mById(id), was = !!K.liveTies(meta, site)[id];
+  K.tie(meta, id, [pts.pos[i * 3], pts.pos[i * 3 + 1], pts.pos[i * 3 + 2]]); $('pick').hidden = true; pending = -1;
+  const before = !!fit; refit(); saveMeta();
+  toast(!before && fit && !fit.free ? `Lined up with ${fit.n} machines.` : `${was ? 'Moved' : 'Tied'} ${m ? m.name : 'the machine'}.`); }
+function openTies(){ const t = K.liveTies(meta, site), ids = Object.keys(t);
+  $('tList').innerHTML = ids.length ? ids.map(id => { const m = mById(id) || {}, e = fit && fit.errs && fit.errs[id];
+    return `<li><button data-go="${esc(id)}"><i class="dot" style="background:${HEX[lvOf(m)]}"></i><span><b>${esc(m.name || 'Machine')}</b><small>${e != null ? 'lines up the scan · off by ' + esc(K.fmtM(e / (fit.s || 1))) : 'at its scan spot'}</small></span></button><button class="un" data-un="${esc(id)}">Untie</button></li>`; }).join('')
+    : '<li class="mut">None yet. Tap a machine in the scan.</li>';
+  $('tList').querySelectorAll('[data-un]').forEach(b => b.onclick = () => { K.untie(meta, b.dataset.un); refit(); saveMeta(); openTies(); });
+  $('tList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const p = lp(t[b.dataset.go].p); $('ties').hidden = true; Object.assign(cam, { tx:p[0], ty:p[1], tz:p[2], dist:Math.max(6, Math.min(cam.dist, 14)) }); kick(); });
+  $('ties').hidden = false; }
+$('tClose').onclick = () => { $('ties').hidden = true; }; $('ties').onclick = e => { if(e.target === $('ties')) $('ties').hidden = true; };
+$('tReset').onclick = e => arm(e.currentTarget, 'Tap again to untie them all', () => { K.resetTies(meta); refit(); saveMeta(); $('ties').hidden = true; toast('Untied. Tap machine A to start again.'); });
+function arm(b, txt, fn){ if(!b.dataset.arm){ b.dataset.arm = b.textContent; b.textContent = txt; setTimeout(() => { if(b.dataset.arm){ b.textContent = b.dataset.arm; delete b.dataset.arm; } }, 4000); return; }
+  b.textContent = b.dataset.arm; delete b.dataset.arm; fn(); }
+
+// ---------- scan tools ----------
+function openMenu(){ $('mLine').innerHTML = `<b>${esc(meta.name)}</b> · ${K.fmtN(meta.kept)} points${meta.total > meta.kept ? ' (of ' + K.fmtN(meta.total) + ')' : ''} · ${esc(K.fmtDate(meta.date))}<br><span class="mut">${esc(K.status(meta, fit, site, mp))}</span>`;
+  $('mUnits').innerHTML = ['m', 'ft', 'mm', 'cm'].map(k => `<button data-u="${k}" aria-pressed="${meta.unitKey === k}">${k === 'm' ? 'Metres' : k === 'ft' ? 'Feet' : k === 'mm' ? 'mm' : 'cm'}</button>`).join('');
+  $('mUnits').querySelectorAll('[data-u]').forEach(b => b.onclick = () => { setUnit(b.dataset.u); openMenu(); });
+  $('mFit').setAttribute('aria-pressed', String(!!meta.fitScale)); $('mFit').hidden = pinned < 2;
+  $('menu').hidden = false; }
+const closeMenu = () => { $('menu').hidden = true; };
+$('bMenu').onclick = openMenu; $('mClose').onclick = closeMenu; $('menu').onclick = e => { if(e.target === $('menu')) closeMenu(); };
+$('mFlip').onclick = () => { K.flipUp(meta, pts.pos); relocal(); saveMeta(); closeMenu(); toast('Flipped.'); };
+$('mAxis').onclick = () => { K.swapUp(meta, pts.pos); relocal(); saveMeta(); closeMenu(); toast(`Now ${meta.axes.up.toUpperCase()} up.`); };
+$('mTop').onclick = () => { closeMenu(); frameAll(true); };
+$('mFit').onclick = () => { meta.fitScale = !meta.fitScale; refit(); saveMeta(); openMenu(); };
+$('mNew').onclick = e => arm(e.currentTarget, 'Tap again: this replaces the scan and its ties', () => { closeMenu(); $('fPly').click(); });
+$('mRemove').onclick = e => arm(e.currentTarget, 'Tap again to remove the scan', async () => {
+  try{ await K.remove(A, site.id); }catch(er){ return toast('The scan could not be removed here. Try again.'); }
+  closeMenu(); meta = pts = loc = fit = null; step = ''; pending = -1; showIntro(); toast('Scan removed. Readings and recordings are untouched.'); });
+function setUnit(k){ meta.unitKey = k; meta.unit = K.UNITS[k]; meta.axes = K.detectUp(pts.pos, meta.unit); relocal(); saveMeta(); toast(`Units: ${K.UNIT_NAME[k]}.`); }
+
+// ---------- changes ----------
+function relocal(){ loc = K.toLocal(pts.pos, meta); B = K.localBounds(loc); spacing = K.spacing(meta, loc); if(layer) layer.upload(loc, pts.col); refit(); frameAll(); }
+function refit(){ fit = K.fitOf(meta, loc, mp); dock(); kick(); }
+let saving = Promise.resolve();
+function saveMeta(){ const m = meta; saving = saving.then(() => m && K.saveMeta(A, site.id, m)).catch(() => toast('This phone could not save the scan. Free some space and try again.')); return saving; }
+
+// ---------- screens ----------
+function showIntro(err){ $('intro').hidden = false; $('busy').hidden = true; $('dock').hidden = true; $('bMenu').hidden = true; $('bSp').hidden = false; cv.hidden = true; $('labels').textContent = '';
+  $('iErr').hidden = !err; $('iErr').textContent = err || '';
+  if(!gl){ $('iPick').disabled = true; $('iErr').hidden = false; $('iErr').textContent = 'This phone or browser can\'t draw the scan in 3D, so it can\'t be tied here.'; } }
+function showView(s){ $('intro').hidden = true; $('busy').hidden = true; cv.hidden = false; $('bMenu').hidden = false; $('bSp').hidden = true; step = s; resize(); relocal(); }
+$('iPick').onclick = () => $('fPly').click();
+$('fPly').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if(f) bring(f); };
+const ask = (title, txt, opts) => new Promise(res => { $('aTitle').textContent = title; $('aTxt').textContent = txt;
+  $('aBtns').innerHTML = opts.map((o, i) => `<button data-i="${i}"${i === opts.length - 1 ? ' class="pri"' : ''}>${esc(o[0])}</button>`).join('');
+  $('aBtns').querySelectorAll('button').forEach(b => b.onclick = () => { $('ask').hidden = true; res(opts[+b.dataset.i][1]); }); $('ask').hidden = false; $('aBtns').querySelector('button').focus(); });
+async function bring(f){
+  $('intro').hidden = true; $('dock').hidden = true; $('busy').hidden = false; $('bTitle').textContent = 'Reading ' + (f.name || 'the scan');
+  $('bBar').style.width = '0%'; $('bTxt').textContent = 'Starting...';
+  let res; try{ res = await K.read(f, { onProgress:p => { $('bBar').style.width = Math.round(100 * p.bytes / p.size) + '%'; $('bTxt').textContent = `${K.fmtN(p.points)} of ${K.fmtN(p.of)} points read, ${K.fmtN(p.kept)} kept`; } }); }
+  catch(er){ return meta ? (showView(step || 'tie'), toast(er.plain ? er.message : 'That file could not be read.')) : showIntro(er && er.plain ? er.message : 'That file could not be read. Export it again from SiteScape as PLY.'); }
+  $('bBar').style.width = '100%';
+  const u = K.unitCheck(res.pos); let unitKey = 'm';
+  if(u.ask === 'big') unitKey = await ask('Which units is this scan in?', `Read as metres it is ${K.fmtN(u.ext / 1000)} km across. SiteScape saves metres, but a file converted on a computer may be in millimetres.`, [['Metres', 'm'], ['Millimetres', 'mm']]);
+  else if(u.ask === 'small'){ const go = await ask('This scan is very small', `Read as metres it is only ${K.fmtM(u.ext)} across. Is this the right file?`, [['Choose another file', ''], ['Keep it', 'm']]); if(!go){ return meta ? showView(step || 'tie') : showIntro(); } }
+  const axes = K.detectUp(res.pos, K.UNITS[unitKey]), m = K.newMeta(res, f.name, unitKey, axes);
+  m.fitScale = !K.mapToScale(site) && pinned >= 2;
+  try{ await K.save(A, site.id, res, m); }catch(er){ return showIntro('This phone could not keep the scan. Free some space, or export a smaller area.'); }
+  meta = m; pts = { pos:res.pos, col:res.col }; pending = -1;
+  if(res.warnings.length) toast(res.warnings[0]);
+  showView('upright'); }
+
+let toastT = 0;
+function toast(msg){ const el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200); }
+
+// For the page's own checks (tests/browser/scan-import.js).
+window.AceScanPage = { state:() => ({ step, meta:meta && { name:meta.name, kept:meta.kept, total:meta.total, axes:meta.axes, unitKey:meta.unitKey, fitScale:meta.fitScale, ties:Object.keys(K.liveTies(meta, site)) },
+    fit:fit && { theta:fit.theta, s:fit.s, tx:fit.tx, tz:fit.tz, rms:fit.rms, n:fit.n, free:!!fit.free, scale:fit.scale }, pending, frames, gl:!!gl, pinned }),
+  project:(x, y, z) => { matrices(); return K.project(VP, W, H, x, y, z); }, cam, kick, mapPos:() => [...mp.entries()].map(([id, v]) => Object.assign({ id }, v)) };
+
+addEventListener('resize', resize);
+addEventListener('keydown', e => { if(e.key === 'Escape'){ if(!$('pick').hidden) closePick(); else if(!$('menu').hidden) closeMenu(); else if(!$('ties').hidden) $('ties').hidden = true; } });
+(async () => {
+  resize();
+  meta = await K.loadMeta(A, site.id); pts = meta ? await K.loadPoints(A, site.id) : null;
+  if(meta && pts && gl) showView('tie'); else { meta = null; pts = null; showIntro(); }
+})();
+}
+</script>
+</body>
+</html>

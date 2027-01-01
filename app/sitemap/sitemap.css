@@ -184,3 +184,23 @@
 .sm-sum .big { display: none; }
 .sm-find { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-weight: 700; font-size: .9rem; }
 .sm-list .item .chev { flex: none; color: var(--muted); font-size: 1.3rem; }
+
+/* 3D view button (opens 3d.html) */
+.sm-3d { text-decoration: none; font: 800 16px/1 system-ui, sans-serif; letter-spacing: .02em; }
+.sm-3d b { color: #fff; }
+
+/* ---------- Place pins (b34): one machine at a time, a clear handle on pins being moved, the credit kept off the buttons ---------- */
+.sm-chip.sm-go { background: var(--ace-red, #c8102e); color: #fff; }
+.sm-chip.sm-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sm-walkbar .msg b { font-weight: 850; overflow-wrap: anywhere; }
+.sm-walkbar .btn, .sm-bar .btn { min-height: 44px; }
+/* while a pin waits to be dropped, taps go to the map, not to the pins already there */
+.sm-walking .sm-canvas .sm-pin, .sm-walking .sm-canvas .leaflet-marker-icon { pointer-events: none; }
+.sm-walking .sm-canvas .sm-pin { opacity: .8; }
+/* editing: every pin wears a dashed ring, the handle to drag it by */
+.sm-editing .sm-pin > .k { outline: 3px dashed rgba(255,255,255,.95); outline-offset: 3px; }
+.sm-editing .sm-pin.sel > .k, .sm-pin.drag > .k { outline-style: solid; }
+.sm-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-weight: 600; }
+/* phones: the photo credit sits above the row of map buttons instead of under it */
+@media (max-width: 899px) { .sm-credit { bottom: calc(var(--sm-peek, 150px) + 72px); max-width: calc(100% - 16px); font-size: .6875rem; } }
+@media (min-width: 600px) and (max-width: 899px) and (max-height: 540px) and (orientation: landscape) { .ace-app.sm-page .sm-credit { bottom: 72px; } }

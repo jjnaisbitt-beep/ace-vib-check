@@ -157,6 +157,8 @@ console.log('accuracy/index.html');
   const t = doc.body.textContent.replace(/\s+/g, ' ');
   ['0.03', '0.07', '0.11', '0.18'].forEach(v => ok(t.includes(v), 'level split ' + v + ' in/s shown'));
   ok(/ISO 10816-1/.test(t), 'cites ISO 10816-1');
+  ok(/zone edges of ISO 10816-1 for small machines, as carried into ISO 20816-1/.test(t) && /ISO 20816-1:2026 \(published 2026-10-28\), has not been checked against these limits yet/.test(t) && !/Since revised/.test(t),
+    'edition wording: limits on the 10816-1 zone edges as carried into 20816-1; the 2026 edition not checked yet');
   ok(/2 Hz to 8,000 Hz/.test(t) && /per|maker/i.test(t), 'USB sensor range attributed to its maker');
   ok(/in\/s rms/.test(t), 'USB sensor gives in/s rms');
   ok(/can't/.test(t) && /Give a vibration number in in\/s/.test(t), 'mic gives no in/s number');
@@ -178,6 +180,39 @@ console.log('accuracy/index.html');
   checkLinks(doc, win, 'accuracy');
   noDashes(doc, 'accuracy');
   noToolNames(doc, 'accuracy');
+}
+
+// ---------------------------------------------------------------- plans is one tap away (Jan 1: the owner had to follow a long chain of taps to find it)
+// tests/browser/plans-one-tap.js checks the same thing on a 390 x 844 touch phone in a real browser.
+{
+  const fdoc = new JSDOM(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')).window.document;
+  const top = fdoc.querySelector('header.top');
+  const hp = top && [...top.querySelectorAll('a[href="plans/"]')].filter(a => !a.closest('nav'));
+  ok(hp && hp.length === 1 && /^Plans$/.test(hp[0].textContent.trim()), 'front page: the header has a Plans link outside the section menu (the menu is hidden on phones)');
+  const css = fs.readFileSync(path.join(ROOT, 'assets/landing/landing.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const cls = hp && hp[0] && hp[0].className.split(/\s+/)[0];
+  const base = cls && new RegExp('(^|\\n)\\.' + cls + '\\s*\\{([^}]*)\\}').exec(css);
+  ok(base && /display:\s*inline-flex/.test(base[2]) && /min-height:\s*var\(--tap\)/.test(base[2]), 'front page: the header Plans link shows by default, 48 px tall');
+  const hides = [...css.matchAll(new RegExp('@media\\s*\\(([^)]*)\\)\\s*\\{[^@]*\\.' + cls + '\\s*\\{\\s*display:\\s*none', 'g'))].map(m => m[1]);
+  ok(hides.length === 1 && /min-width:\s*900px/.test(hides[0]), 'front page: the header Plans link is hidden only where the full menu shows (900 px and wider)', hides.join(' | '));
+  ok(/@media\s*\(min-width:\s*900px\)\s*\{\s*\.top nav\s*\{\s*display:\s*flex/.test(css), 'front page: the full menu still shows from 900 px');
+
+  const ahtml = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8');
+  const adoc = new JSDOM(ahtml).window.document;
+  const al = [...adoc.querySelectorAll('main a[href^="../plans/"]')];
+  ok(al.length === 1 && al[0].closest('.foot') && !al[0].closest('.fo-only'), "app Home: one quiet Plans link in the footer, shown to new and returning users");
+  ok(al[0] && new URL(al[0].getAttribute('href'), 'https://example.github.io/ace-vib-check/app/').pathname === '/ace-vib-check/plans/' && !al[0].hasAttribute('target'), 'app Home: the link opens plans/ in the same tab');
+  ok(al[0] && /from=app/.test(al[0].getAttribute('href')), 'app Home: the link tells the plans page it came from the app');
+  const shell = fs.readFileSync(path.join(ROOT, 'app/shared/shell.js'), 'utf8');
+  ok(!/plans/i.test(shell), 'app: the bottom bar is untouched (no Plans tab)');
+
+  const pl = u => new JSDOM(fs.readFileSync(path.join(ROOT, 'plans/index.html'), 'utf8'), { url: u, runScripts: 'dangerously', virtualConsole: new VirtualConsole() }).window.document;
+  const fromApp = pl('https://example.github.io/ace-vib-check/plans/?from=app').getElementById('toolsBtn');
+  const direct = pl('https://example.github.io/ace-vib-check/plans/').getElementById('toolsBtn');
+  ok(fromApp && fromApp.textContent === 'Back to the tools' && fromApp.getAttribute('href') === '../app/' && fromApp.closest('header'), 'plans page opened from the app: header button reads Back to the tools and goes to the app');
+  ok(direct && direct.textContent === 'Open tools', 'plans page opened directly: header button still reads Open tools');
+  const ld = fdoc.querySelector('script[type="application/ld+json"]');
+  ok(ld && !/"price"\s*:\s*"?0"?/.test(ld.textContent), 'front page: search data does not list the tools at a price of 0');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

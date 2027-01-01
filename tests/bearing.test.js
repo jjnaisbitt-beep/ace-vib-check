@@ -44,8 +44,10 @@ test('belt drives: fan-side spots use the fan\'s own speed, not the motor namepl
   const m = { type: 'belt_fan', rpm: 1780, fanRpm: null };
   assert.equal(V.shaftOf(m, { name: 'Fan-side bearing' }), 'driven'); assert.equal(V.shaftOf(m, { name: 'Pulley-side bearing' }), 'driven');
   assert.equal(V.shaftOf(m, { name: 'Motor DE' }), 'motor'); assert.equal(V.shaftOf({ type: 'dd_fan' }, { name: 'Fan end' }), 'motor');
-  assert.equal(V.typedRpmOf(Object.assign({}, m, { fanRpm: 2290 }), { name: 'Fan-side bearing' }), 2290);
-  assert.equal(V.typedRpmOf(Object.assign({}, m, { runRpm: 1771 }), { name: 'Motor DE' }), 1771);
+  // Build 3.4: a typed speed carries the time it was typed and counts only for readings that same day (the audit's stale-speed
+  // fault), so these typed speeds get a time; an undated one is covered in tests/bearing-input.test.js.
+  assert.equal(V.typedRpmOf(Object.assign({}, m, { fanRpm: 2290, fanRpmT: Date.now() }), { name: 'Fan-side bearing' }), 2290);
+  assert.equal(V.typedRpmOf(Object.assign({}, m, { runRpm: 1771, runRpmT: Date.now() }), { name: 'Motor DE' }), 1771);
   const sr = 48000, n = sr * 10, x = new Float64Array(n); for (let i = 0; i < n; i++) { const t = i / sr; x[i] = (0.1 * 2 * Math.PI * 38.2 / 386.09 * Math.SQRT2 * Math.sin(2 * Math.PI * 38.2 * t) + 0.002 * Math.sin(i * 1.3)) / 58.1; }
   const r = V.analyzeAuto(x, sr, { rpm: 1780, fsG: 58.1, shaft: 'driven' });
   assert.equal(r.rpmSource, 'found'); assert.ok(Math.abs(r.oneXHz - 38.2) < 0.1, String(r.oneXHz));

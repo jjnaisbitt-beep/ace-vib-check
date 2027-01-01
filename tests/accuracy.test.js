@@ -404,7 +404,12 @@ test('[APP PROBLEM 9] page, blank RPM: a single clean line at an unknown speed i
 }, T);
 test('page: one main line below running speed is named with its frequency, never "spread out"; shaking with no main line is', async () => {
   const p = await page(); await addMachine(p, 'Sample motor 1780 peak', 1780);
-  const one = await check(p, both({ sec: 10.5, parts: [{ f: 12.5, v: 0.15 }], noiseG: 0.003 }));
+  // Build 3.4 (input audit A): the words use the speed the analysis used. A lone 12.5 Hz line on a 1780 nameplate is now found as the
+  // running speed (a drive, or a wrong nameplate), so it is no longer called "below running speed". The line below running speed is
+  // checked here with a small 1x line that agrees with the nameplate, so the analysis runs at 29.6 Hz as this test meant.
+  const lone = await check(p, both({ sec: 10.5, parts: [{ f: 12.5, v: 0.15 }], noiseG: 0.003 }));
+  assert.doesNotMatch(lone.hear, /below running speed|spread out/, 'the found speed is the running speed: ' + lone.hear);
+  const one = await check(p, both({ sec: 10.5, parts: [{ f: 12.5, v: 0.15 }, { f: 29.6, v: 0.02 }], noiseG: 0.003 }));
   assert.match(one.hear, /\d+% of the shaking is at 12\.5 Hz, below running speed \(0\.4x running speed\)\./, one.hear);
   assert.doesNotMatch(one.hear, /spread out|no one main/, one.hear);
   assert.match(one.log.text, /of the shaking is at 12\.5 Hz, below running speed/, 'the history line (read by the report) says the same: ' + one.log.text);

@@ -162,7 +162,7 @@ function svFile() {
     assets: [
       { id: 'a1', name: 'Cooling water pump P-1', type: 'Pump', x: 100, z: -50, y: 0, rot: 0, unplaced: false,
         reading: { id: 'v1', name: 'Cooling water pump P-1', level: 4, t: NOW - 2 * DAY, spots: [{ name: 'Motor, drive end', last: { t: NOW - 2 * DAY, level: 4, hear: 'Sharp impacts.' }, hist: [{ t: NOW - 30 * DAY, level: 2 }, { t: NOW - 2 * DAY, level: 4 }] }] },
-        pm: { tag: 'P-1', status: 'WATCH', date: '2026-12-01', notes: 'Bearing housing warm.' } },
+        pm: { tag: 'P-1', status: 'WATCH', date: new Date(NOW - 10 * DAY).toISOString().slice(0, 10), notes: 'Bearing housing warm.' } },   // between the two readings, whatever today is
       { id: 'a2', name: 'Exhaust fan EF-2', type: 'Fan', x: -20, z: 30, unplaced: false, reading: null, pm: null },
       { id: 'a3', name: 'Spare motor', type: 'Motor', x: 0, z: 0, unplaced: true },
       { id: 'a4', name: 'Boiler feed pump', type: 'Pump', x: 5, z: 5 }               // same name as an existing machine
@@ -253,6 +253,7 @@ function leafletStub(w) {
     L.maps.push(m); return m;
   };
   L.tileLayer = (url, options) => Object.assign(evts(), { url, options, addTo(m) { m.tile = this; return this; }, redraw() {} });
+  L.TileLayer = { extend(proto) { return function (url, options) { return Object.assign(L.tileLayer(url, options), { naip: true, getTileUrl: proto.getTileUrl }); }; } };
   L.divIcon = o => o;
   L.marker = (ll, o) => Object.assign(evts(), { ll, o, addTo(m) { m.layers.push(this); this.map = m; return this; }, getLatLng() { return { lat: this.ll[0], lng: this.ll[1] }; } });
   L.latLngBounds = pts => ({ pts, getCenter() { return { lat: pts[0][0], lng: pts[0][1] }; } });
@@ -273,9 +274,16 @@ test('page: loads clean with an aerial map, pins colored by condition', async ()
   page.assertClean('site map');
   assert.equal(page.$('.ace-nav a[aria-current="page"]').textContent.trim(), 'Site map');
   const L = page.window.L, map = lastMap(page);
-  assert.equal(map.tile.url, 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}');
-  assert.equal(map.tile.options.maxNativeZoom, 19);
-  assert.equal(page.$('#credit').textContent, 'Aerial: USGS The National Map');
+  // A California site gets the 2022 NAIP photo, each tile asked for by its own box.
+  assert.ok(map.tile.naip, 'California site uses the 2022 photo');
+  const tu = map.tile.getTileUrl({ x: 42205, y: 101147, z: 18 });
+  assert.match(tu, /^https:\/\/gis\.wildlife\.ca\.gov\/images\/rest\/services\/Base_Remote_Sensing\/NAIP_2022\/ImageServer\/exportImage\?bbox=-?\d+\.\d+,/);
+  assert.match(tu, /&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image$/);
+  const bb = tu.split('bbox=')[1].split('&')[0].split(',').map(Number);
+  assert.ok(Math.abs((bb[2] - bb[0]) - 152.874) < 0.01 && Math.abs((bb[3] - bb[1]) - 152.874) < 0.01, 'zoom 18 tile is 152.87 m square in web mercator');
+  assert.equal(map.tile.options.maxNativeZoom, 18);
+  assert.equal(page.$('#credit').textContent, 'Aerial: NAIP 2022 (60 cm), California Department of Fish and Wildlife');
+  assert.equal(page.$('#f3d').hidden, false, '3D button shows');
   assert.equal(markers(page).length, 5, 'five machines placed, Mixer drive not');
   const cls = id => markers(page).find(mk => mk.o.alt === id).o.icon.html;
   assert.match(cls('Cooling tower fan'), /sm-pin lv5/);
@@ -286,6 +294,22 @@ test('page: loads clean with an aerial map, pins colored by condition', async ()
 });
 // Site map = where is it? (build 3, one job per tab): no counts, level tiles, "need a look" headline or trend under the map. One slim
 // line (the site's name, no count; b4) and, pulled up, an A to Z list to find a machine: names and places only, no grade icons (b4).
+test('page: 2022 photo falls back to USGS when its tiles fail; USGS can be chosen; outside California is USGS', async () => {
+  page = await openMap('app/sitemap/', dataSet());
+  let map = lastMap(page);
+  for (let i = 0; i < 6; i++) map.tile.fire('tileerror', { coords: { z: 18 } });
+  assert.equal(map.tile.url, 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', 'fell back to USGS');
+  assert.equal(page.$('#credit').textContent, 'Aerial: USGS The National Map');
+  assert.ok(!JSON.parse(page.window.localStorage.getItem(KEY)).sites[0].map.maxNative, 'NAIP failures do not change the USGS detail setting');
+  const d = dataSet(); d.sites[0].map.photo = 'usgs';
+  page = await openMap('app/sitemap/', d); map = lastMap(page);
+  assert.ok(!map.tile.naip && /USGSImageryOnly/.test(map.tile.url) && map.tile.options.maxNativeZoom === 19, 'USGS when chosen');
+  const o = dataSet(); o.sites[0].map.lat = 45.52; o.sites[0].map.lon = -122.68;
+  page = await openMap('app/sitemap/', o); map = lastMap(page);
+  assert.ok(!map.tile.naip && /USGSImageryOnly/.test(map.tile.url), 'USGS outside California');
+  page.assertClean('photo choice');
+});
+
 test('page: under the map one line and an A to Z list; no counts, tiles or trend', async () => {
   assert.equal(page.$$('.sm-tile').length, 0, 'no count tiles'); assert.ok(!page.$('svg.sm-trend'), 'no trend chart');
   assert.doesNotMatch(page.$('#panelBody').textContent, /need a look/);
@@ -535,6 +559,38 @@ test('page: an empty site offers to add a machine, with no errors', async () => 
   assert.ok(page.$('.sm-setup'));
   page.assertClean('empty');
   session.close();
+});
+
+// The 3D page catches up the early bearing check on readings no page has checked yet, as Home does: with a spot's bearing number
+// (AceBearings, app/shared/bearings.js) its own fault rates are checked too. Made-up machine and a made-up recording.
+test('3D page: the background bearing catch-up uses the spot\'s bearing number, the same as Home (bearings.js loaded first)', async () => {
+  const fs = require('fs'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const tags = html => [...html.matchAll(/<script src="[^"]*\/(bearings?\.js)"><\/script>/g)].map(m => m[1]);
+  assert.deepEqual(tags(read('app/sitemap/3d.html')), ['bearings.js', 'bearing.js'], '3D page: the table, then the words and catch-up');
+  assert.deepEqual(tags(read('app/index.html')), ['bearings.js', 'bearing.js'], 'Home: the same order');
+  assert.ok(read('app/sw.js').includes('shared/bearings.js'), 'precached for offline');
+  // A pre-3.3 reading with its recording on a spot that has bearing 6309: inner race hits at 4.963 x 29.6 Hz.
+  const V = require('../app/route/vib.js'), T = require('../app/shared/bearings.js'), SR = 48000, hz = 29.6, fi = T.find('6309').f.bpfi * hz;
+  let seed = 21; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 - 0.5; };
+  const x = new Float64Array(SR * 10); let next = 0.01, ring = 0, ringT = -1;
+  for (let i = 0; i < x.length; i++) { const t = i / SR; let v = 0.04 * Math.SQRT2 * 2 * Math.PI * hz / 386.09 * Math.sin(2 * Math.PI * hz * t) + 0.01 * Math.SQRT2 * 4 * Math.PI * hz / 386.09 * Math.sin(4 * Math.PI * hz * t);
+    if (t >= next) { ringT = t; ring = 2 * (1 + 0.3 * r()) * (1 + 0.7 * Math.cos(2 * Math.PI * hz * t)); next += (1 / fi) * (1 + 0.004 * r()); }
+    v += ring * Math.exp(-(t - ringT) * 900) * Math.sin(2 * Math.PI * 3200 * (t - ringT)) + 0.8 * r() * 2; x[i] = v / 58.1; }
+  const wav = V.toWav(x, SR, { mode: 'sensor', fsG: 58.1 }), key = 'vibrec:m1:de:1';
+  const site = { id: 's1', name: 'Made-up plant', machines: [{ id: 'm1', name: 'SAMPLE pump', type: 'motor', hp: 50, rpm: 1785, spots: [{ id: 'de', name: 'Motor DE', bearing: '6309', bearingF: T.find('6309').f }],
+    log: [{ t: NOW - DAY, tool: 'vib', level: 1, data: { spot: 'de', spotName: 'Motor DE', value: 0.04, unit: 'in/s', mode: 'sensor', fsG: 58.1, wav: key } }] }] };
+  const s = new Session({ storage: { [KEY]: JSON.stringify({ v: 1, current: { site: 's1' }, settings: {}, sites: [site] }) }, settle: 100 });
+  try {
+    // the recording goes into the page's own file store first, from a page that runs no catch-up
+    const pre = await s.openHtml('app/sitemap/put.html', '<!doctype html><script src="../shared/store.js"></script>');
+    await pre.window.AceStore.blobs.put(key, new pre.window.Uint8Array(wav).buffer); pre.close();
+    const p = await s.open('app/sitemap/3d.html');
+    let d = null; for (let i = 0; i < 100 && !(d && d.bearing !== undefined); i++) { await new Promise(res => setTimeout(res, 200)); d = s.data().sites[0].machines[0].log[0].data; }
+    assert.ok(d.bearing && d.bearing.from === 'recording', 'checked from its recording: ' + JSON.stringify(d.bearing));
+    assert.equal(d.bearing.brg, '6309', 'the spot\'s bearing number was used'); assert.equal(d.bearing.rate, 'bpfi', JSON.stringify(d.bearing));
+    assert.equal(s.data().sites[0].machines[0].log[0].level, 1, 'grade unchanged');
+    p.assertClean('3D page bearing catch-up');
+  } finally { s.close(); }
 });
 
 run({ title: 'sitemap.test.js' });

@@ -36,7 +36,8 @@
   .br-cover-top { flex-direction: row; align-items: center; justify-content: space-between; text-align: right; }
   .br-cover-facts { gap: 8px 20px; }
   .br-cover-what .found, .br-cover-what .next { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-  .paper .br-cover h2 { margin: 20px 0 8px; } .br-cover-first li { padding: 10px 0; } .br-cover-counts li { padding: 9px 4px 8px; }
+  .paper .br-cover h2 { margin: 16px 0 7px; } .br-cover-first li { padding: 8px 0; } .br-cover-counts li { padding: 9px 4px 8px; }
+  .br-cover-wave { margin: 10px 0 12px; } .br-cover-note { margin-top: 10px !important; }   /* b34: a three-machine cover and its note fit one page (the note used to spill onto a page of its own) */
   .paper .br-cover.tight h2 { margin: 15px 0 7px; } .br-cover.tight li { padding-top: 8px; padding-bottom: 8px; } .br-cover.tight .found, .br-cover.tight .next { font-size: 9.5pt; margin-top: 2px; }
   .br-cover.tight .br-cover-wave { margin: 8px 0 10px; } .br-cover.tight .br-cover-site { font-size: 14pt; } .br-cover.tight .br-cover-note { margin-top: 6px !important; font-size: 8.5pt; } .br-cover.tight .br-cover-more { margin-top: 7px !important; }
   .br-cover-what h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

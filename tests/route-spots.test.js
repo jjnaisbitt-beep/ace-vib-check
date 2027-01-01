@@ -341,7 +341,7 @@ test('G6: a near-silent pair asks "Is the machine running?"; never GOOD, never "
 });
 
 // S16: in range is not always "nothing": sharp repeating hits, or a jump to twice the last reading, are said under the grade.
-test('S16: a calm grade with sharp repeating hits, or twice the last reading, never says "Nothing stands out"', async () => {
+test('S16: a calm grade with sharp repeating hits, or a rise from the spot usual, never says "Nothing stands out"', async () => {
   const P = await load('');
   P.start(); P.click('.rt-bar [data-act="next"]');
   const h = sig(0.3); [h.x, h.x2].forEach((x, c) => { for (let i = 0; i < x.length; i += 539) for (let j = 0; j < 6 && i + j < x.length; j++) x[i + j] += (c ? 0.0398 : 0.02) * (j % 2 ? -1 : 1); });
@@ -349,13 +349,16 @@ test('S16: a calm grade with sharp repeating hits, or twice the last reading, ne
   assert.ok(p.vib.level5 >= 1 && p.vib.level5 <= 2, 'calm: ' + p.vib.level5); assert.ok(p.vib.impact >= 6, 'knock ' + p.vib.impact);
   assert.match(P.q('.rt-vib').textContent, /sharp, repeating hits\. Send it to Ace/); assert.doesNotMatch(P.q('.rt-vib').textContent, /Nothing stands out/);
   P.w.close();
-  // last week's vibration check at the same spot read 0.013
-  const st = SEED(); st.sites[0].machines[1].log.push({ t: Date.now() - 7 * 864e5, tool: 'vib', level: 1, text: 'SAMPLE check', data: { spot: 'main', mode: 'sensor', overall: 0.013, unit: 'in/s' } });
+  // the last two vibration checks at the same spot read 0.013 (Build 3.4: the one trend rule needs at least 2 earlier readings)
+  const st = SEED(); st.sites[0].machines[1].log.push({ t: Date.now() - 14 * 864e5, tool: 'vib', level: 1, text: 'SAMPLE check', data: { spot: 'main', mode: 'sensor', overall: 0.013, unit: 'in/s' } },
+    { t: Date.now() - 7 * 864e5, tool: 'vib', level: 1, text: 'SAMPLE check', data: { spot: 'main', mode: 'sensor', overall: 0.013, unit: 'in/s' } });
   const Q = await load('', { store: st });
   Q.start(); Q.click('.rt-bar [data-act="next"]');
   const q = await Q.record(sig(0.4), 'm2', 'main');
   assert.ok(q.vib.level5 <= 2, 'still calm');
-  assert.match(Q.q('.rt-vib').textContent, /gone up to 2\.\d times the last reading\. Check it again soon/);
+  // The one trend rule's words, the same as the vibration check's (was "gone up to N times the last reading").
+  assert.match(Q.q('.rt-vib').textContent, /Still in range\. Up \d+% from this spot's usual \(about 0\.013 in\/s\)\. Check it again soon/);
+  assert.match(Q.q('.rt-vib [data-usual="up"]').textContent, /^Up \d+% from this spot's usual \(about 0\.013 in\/s\)\.$/, 'and in Details');
   Q.w.close();
 });
 
@@ -558,7 +561,7 @@ test('3.1.1: 20 spots walked with repeats keep every recording, every channel an
   const again = pts.filter(p => Array.isArray(p.earlier) && p.earlier.length);
   assert.deepEqual(again.map(p => p.spotId).sort(), ['p2', 'p20', 'p9'], 'the repeated spots keep their earlier reading');
   again.forEach(p => { assert.ok(p.earlier[0].wav && p.earlier[0].wav !== p.vib.wav && p.earlier[0].t < p.vib.t && p.earlier[0].overall > 0, 'earlier keeps its own time, numbers and recording'); assert.ok(p.vib.overall > p.earlier[0].overall, 'the route shows the newest'); });
-  pts.forEach(p => { assert.ok(p.vib.raw === p.vib.wav + ':all', 'all-channels file kept: ' + p.spotId); assert.ok(p.vib.env && /^Build 3\.(1\.\d|3)\b/.test(p.vib.env.app) && p.vib.env.input && p.vib.env.input.channelCount === 2, 'app, browser and input settings kept'); });
+  pts.forEach(p => { assert.ok(p.vib.raw === p.vib.wav + ':all', 'all-channels file kept: ' + p.spotId); assert.ok(p.vib.env && /^Build 3\.\d/.test(p.vib.env.app) && p.vib.env.input && p.vib.env.input.channelCount === 2, 'app, browser and input settings kept'); });
   const all = (await P.w.AceStore.blobs.keys()).filter(k => /^vib:/.test(k));
   assert.equal(all.length, 46, '23 recordings plus 23 all-channels files');
   // the all-channels file: two channels, 24-bit, as received
@@ -574,7 +577,7 @@ test('3.1.1: 20 spots walked with repeats keep every recording, every channel an
   assert.ok(dirs.every(d => f.has(d + 'recording.wav') && f.has(d + 'recording_all_channels.wav')), 'each folder has the graded channel and every channel');
   const js = dirs.map(d => JSON.parse(f.get(d + 'reading.json').toString()));
   assert.equal(js.filter(j => j.earlier_recording).length, 3, 'three earlier recordings marked');
-  assert.ok(js.every(j => j.made_with && /^Build 3\.(1\.\d|3)\b/.test(j.made_with.app) && j.made_with.input && j.made_with.ua != null), 'made_with in every reading.json');
+  assert.ok(js.every(j => j.made_with && /^Build 3\.\d/.test(j.made_with.app) && j.made_with.input && j.made_with.ua != null), 'made_with in every reading.json');
   assert.ok(js.every(j => /every channel the phone passed/.test(j.recording_all_channels)), 'reading.json says what the all-channels file is');
   assert.match(f.get('README.txt').toString(), /recording_all_channels\.wav/); assert.match(f.get('README.txt').toString(), /earlier_recording/);
   assert.equal(z.keys.length, 46, 'all 46 files noted as exported');

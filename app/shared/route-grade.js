@@ -123,7 +123,7 @@
       spoke = true;
       if (RANK[s] > RANK[worst]) worst = s;
     });
-    if (graded(it.vib)) { vibRead = true; if (it.vib.twoXoverOneX > 3 && RANK[worst] < RANK.WATCH) worst = 'WATCH'; }
+    if (graded(it.vib)) { vibRead = true; if (vibLevel(it.vib.overall, it.vib.twoXoverOneX, m) >= 3 && RANK[worst] < RANK.WATCH) worst = 'WATCH'; }   // the 2x rule counts once the level has left GOOD (level5)
     if (worst && worst !== 'OK') return worst;
     return spoke && (!vibCheck || vibRead) ? 'OK' : '';
   }

@@ -332,19 +332,21 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
   {
     // Last visit: the spot's earlier reading with an arrow; the route run's previous run for the same machine; the scale explained.
     const dd = data(), mc = dd.sites[0].machines.find(x => x.id === 'm-call');
-    mc.spots = [{ id: 'main', name: 'Motor', hist: [{ t: NOW - 31 * DAY, level: 3, mode: 'sensor', val: 0.141 }, { t: NOW - DAY, level: 5, mode: 'sensor', val: 0.32 }], last: { t: NOW - DAY, level: 5, mode: 'sensor', val: 0.32 } },
-      { id: 'b', name: 'Pump', hist: [{ t: NOW - 31 * DAY, level: 4, mode: 'sensor', val: 0.15 }, { t: NOW - DAY, level: 4, mode: 'sensor', val: 0.152 }], last: { t: NOW - DAY, level: 4, mode: 'sensor', val: 0.152 } },
+    // Build 3.4: two earlier readings per spot (and two earlier walks), so each has a usual for the one trend rule (app/shared/trend.js).
+    mc.spots = [{ id: 'main', name: 'Motor', hist: [{ t: NOW - 61 * DAY, level: 3, mode: 'sensor', val: 0.141 }, { t: NOW - 31 * DAY, level: 3, mode: 'sensor', val: 0.141 }, { t: NOW - DAY, level: 5, mode: 'sensor', val: 0.32 }], last: { t: NOW - DAY, level: 5, mode: 'sensor', val: 0.32 } },
+      { id: 'b', name: 'Pump', hist: [{ t: NOW - 61 * DAY, level: 4, mode: 'sensor', val: 0.15 }, { t: NOW - 31 * DAY, level: 4, mode: 'sensor', val: 0.15 }, { t: NOW - DAY, level: 4, mode: 'sensor', val: 0.152 }], last: { t: NOW - DAY, level: 4, mode: 'sensor', val: 0.152 } },
       { id: 'c', name: 'Fan end', hist: [{ t: NOW - DAY, level: 1, mode: 'sensor', val: 0.02 }], last: { t: NOW - DAY, level: 1, mode: 'sensor', val: 0.02 } }];
     mc.log[0].data = { spot: 'main', mode: 'sensor', value: 0.32, scale: 'none', input: { channels: 1, used: 'mono' } };
     dd.sites[0].routes[0].runs.unshift({ id: 'run0', name: 'Monthly walk', started: NOW - 31 * DAY, finished: NOW - 31 * DAY + 3e6, items: [{ machineId: 'm-call', status: 'WATCH', t: NOW - 31 * DAY, vib: { overall: 0.21 } }] });
+    dd.sites[0].routes[0].runs.unshift({ id: 'run00', name: 'Monthly walk', started: NOW - 61 * DAY, finished: NOW - 61 * DAY + 3e6, items: [{ machineId: 'm-call', status: 'WATCH', t: NOW - 61 * DAY, vib: { overall: 0.2 } }] });
     const { d, errors } = await open('?site=plant', { data: dd }), card = [...d.querySelectorAll('#detailSec .rp-m')].find(c => /Boiler Feed Pump 2/.test(txt(c.querySelector('h3'))));
     const row = n => txt([...card.querySelectorAll('.rp-spots tbody tr')].find(r => txt(r.cells[0]).startsWith(n)).cells[3]);
-    ok(new RegExp('^0\\.141 on ' + new Date(NOW - 31 * DAY).toLocaleDateString('en-US', { month: 'short' }) + '.*\u2191 up$').test(row('Motor')), 'Last visit: earlier value, date and an up arrow: ' + row('Motor'));
-    ok(/^0\.150 on .*\(about the same\)$/.test(row('Pump')) && row('Fan end') === 'No earlier reading', 'about the same, and no earlier reading: ' + row('Pump') + ' / ' + row('Fan end'));
-    ok(/^0\.210 on .*\u2191 up$/.test(row('PM route')), 'route row compares with the previous run: ' + row('PM route'));
+    ok(new RegExp('^0\\.141 on ' + new Date(NOW - 31 * DAY).toLocaleDateString('en-US', { month: 'short' }) + ".*\u2191 Up \\d+% from this spot's usual \\(about 0\\.141 in/s\\)$").test(row('Motor')), 'Last visit: earlier value, date and the trend against usual: ' + row('Motor'));
+    ok(/^0\.150 on .*\(About the same as usual\)$/.test(row('Pump')) && row('Fan end') === 'No earlier reading', 'about the same as usual, and no earlier reading: ' + row('Pump') + ' / ' + row('Fan end'));
+    ok(/^0\.210 on .*\u2191 Up \d+% from this spot's usual \(about 0\.205 in\/s\)$/.test(row('PM route')), 'route row: the previous run, and the trend against the earlier walks: ' + row('PM route'));
     ok(/Sensor scale not confirmed: the phone passed only one of the sensor's two channels/.test(txt(card)), 'unconfirmed scale explained in plain words in the card');
     const r = await open('?site=plant&run=run1', { data: dd }), rc = [...r.d.querySelectorAll('#detailSec .rp-m')].find(c => /Boiler Feed Pump 2/.test(txt(c.querySelector('h3'))));
-    ok(/Last visit\s*0\.210 on .*\u2191 up/.test(txt(rc)) && !/Limits for this machine|ISO/.test(txt(rc)) && /By when\s*Now/.test(txt(rc)), 'route run card: last visit from the previous run, by when, no limits');
+    ok(/Last visit\s*0\.210 on .*\u2191 Up \d+% from this spot's usual/.test(txt(rc)) && !/Limits for this machine|ISO/.test(txt(rc)) && /By when\s*Now/.test(txt(rc)), 'route run card: last visit from the previous run, by when, no limits');
     ok(/Vibration\s*0\.320 in\/s rms overall, largest peak about 59 Hz CALL ACE/.test(txt(rc)), 'route run card: the reading with its five-word vibration grade: ' + txt(rc));
     ok(r.d.querySelector('#dataSec #limTable tr[data-id="m-call"]'), 'route run report: limits in the appendix');
     ok(r.d.getElementById('actTable') && /screening readings/.test(txt(r.d.querySelector('.rp-caveat'))) && r.d.getElementById('levelKey'), 'route run report: action list, caveat and key on page 1');

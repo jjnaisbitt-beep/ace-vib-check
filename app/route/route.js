@@ -48,7 +48,7 @@
   const toast = (msg, ms) => U.toast(msg, ms);   // one message at a time: the shell replaces the last one
   window.__aceHandlesSite = true;
   const main = document.getElementById('routeMain');
-  const photoIn = document.getElementById('rtPhoto'), wavIn = document.getElementById('rtWav'), importIn = document.getElementById('rtImport');
+  const photoIn = document.getElementById('rtPhoto'), picIn = document.getElementById('rtPic'), wavIn = document.getElementById('rtWav'), importIn = document.getElementById('rtImport');
 
   // ---------- constants ----------
   const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
@@ -101,7 +101,9 @@
     incomplete: 'The sound dropped out during the recording. Saved, not graded. Close other apps, keep the screen on, and record again.',
     clip: 'The signal was too strong and got cut off at the top, so a low level can\'t be trusted. Saved, not graded. Check that the sensor sits flat and tight, and record again.',
     quiet: 'Almost no signal came in, so this is not graded. Saved. Check that the sensor sits on the machine and that the machine is running, then record again.',
-    slow: 'Strong slow movement below 10 Hz. This check covers 10 to 1000 Hz, so it is not graded. Saved. If it is a slow fan or a rocking base, send it to Ace.'
+    slow: 'Strong slow movement below 10 Hz. This check covers 10 to 1000 Hz, so it is not graded. Saved. If it is a slow fan or a rocking base, send it to Ace.',
+    // Under 600 RPM (Build 3.4): running speed is below the 10 Hz the grade starts at. Saved, not graded, and not asked whether it runs.
+    range: "Below this check's range (needs 2–1000 Hz); not graded. This machine turns under 600 RPM. Saved for Ace."
   });
   const EXPORTED = 'ace-vib-exported-v1';   // keys that went out in a saved data file (app/shared/vib-data.js keep rule)
   const hhmm = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
@@ -420,7 +422,7 @@
     checkStorage();
     const set = setup(s);
     const run = { id: S.uid(), name: (opts && opts.name) || 'PM route ' + fmtDate(Date.now()), started: Date.now(), finished: null,
-      by: (opts && opts.by != null) ? opts.by : (S.settings().who || ''), summary: '', checks: clone(set.checks), items: [], at: null };
+      by: (opts && opts.by != null) ? opts.by : (S.settings().who || ''), summary: '', checks: clone(set.checks), items: [], at: null, motor: set.motorChecks !== false };
     ensureRuns(s).push(run); save();
     return run;
   }
@@ -432,7 +434,7 @@
   async function deleteRun(run) {
     const s = site();
     s.machines.forEach(m => { m.log = m.log.filter(e => !(e.tool === 'route' && e.data && e.data.runId === run.id)); });
-    const recs = runRecKeys(run), keys = run.items.flatMap(i => i.photos || []).concat(recs);
+    const recs = runRecKeys(run), keys = run.items.flatMap(i => i.photos || []).concat(recs, runVoiceKeys(run), runPicKeys(run));
     s.routes = runs(s).filter(r => r !== run); save();
     for (const k of keys) { try { await S.blobs.del(k); } catch (e) { /* no file store: nothing to remove */ } }
     forgetExported(recs);
@@ -659,8 +661,10 @@
   function moreSheet(run, m, sp) {
     const w = wayOf(m, sp.id), chips = (k, list) => `<div class="rw-chips" role="group" aria-label="${k === 'dir' ? 'Sensor direction' : 'Mounting'}">${list.map(([v, t, u]) => `<button type="button" class="chip" data-act="way" data-k="${k}" data-v="${v}" aria-pressed="${w[k] === v}"><b>${t}</b>${u ? `<small>${u}</small>` : ''}</button>`).join('')}</div>`;
     let turned = false;
+    // The spot's optional bearing number (Build 3.4, app/shared/bearings.js): its own fault rates for the early bearing check.
+    const bs = window.AceBearings ? realSpot(S.machine(m.id) || m, sp.id) : null;
     const sh = U.sheet(sp.name === 'Machine' ? 'More' : sp.name, `<div class="label">Where the sensor sits</div>${chips('dir', [['H', 'H', 'side'], ['V', 'V', 'top'], ['A', 'A', 'end']])}
-      <div class="label" style="margin-top:14px">What holds it</div>${chips('mount', MOUNTS)}
+      <div class="label" style="margin-top:14px">What holds it</div>${chips('mount', MOUNTS)}${bs ? AceBearings.editorHtml('r', bs) : ''}
       <p class="hint">Remembered for this spot. Optional.</p>
       <div class="rw-more">
         <button class="btn btn-block" type="button" data-act="nc-ask">Machine not running${svg('chev')}</button>
@@ -669,6 +673,7 @@
         <button class="btn btn-block" type="button" data-act="edit-machine" data-id="${esc(m.id)}" data-walk="1">${m.hp ? 'Edit this machine' : 'Add HP and edit this machine'}${svg('chev')}</button></div>`,
     { onClose: () => { if (turned && st.view === 'walk') setTimeout(() => { if (!(st.rec && !st.rec.done)) render(); }, 0); } });
     sh.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'way') { turned = true; onClick(e); return; } U.close(); onClick({ target: b, detail: e.detail, isTrusted: false }); });
+    if (bs) AceBearings.wire(sh, 'r', bs, () => save());
   }
 
   // The walk order as a numbered list: name, place, and during a walk Done or To do (o.here: "You are here"). o.go makes each row
@@ -732,6 +737,8 @@
           <div class="chips">${PRESETS.filter(p => !checks.some(c => c.label === p.label)).map(p => `<button class="chip" data-act="add-preset" data-label="${esc(p.label)}">${esc(p.label)}</button>`).join('')}
             <button class="chip" data-act="add-custom">Custom</button></div>
           ${run ? '<p class="hint">Changes apply to the next route. The open route keeps its check points.</p>' : ''}</div></details>
+        <label class="rt-set rt-set-tog" for="rtMotor"><span class="grow"><b>Amps and grease at each machine</b><small>Clamp-on amps against nameplate FLA, and grease shots. Quick checks, no electrical tests.${run ? ' Changes apply to the next route.' : ''}</small></span>
+          <input type="checkbox" id="rtMotor" data-setup="motorChecks"${setup(s).motorChecks === false ? '' : ' checked'}></label>
         <label class="rt-set rt-set-tog" for="rtBright"><span class="grow"><b>Bright screen for outdoors</b><small>Light colours on the route, easier to read in sun</small></span>
           <input type="checkbox" id="rtBright" data-bright${bright() ? ' checked' : ''}></label>
       </div>
@@ -747,13 +754,331 @@
     }
   }
 
+  // ---------- the tech's own words ("Your take") and the quick motor checks (app/shared/route-take.js) ----------
+  // Your take: a short voice note or a typed line on how the machine seems today, with three optional tags. Asked on the machine's
+  // first step, before the app shows a grade for it, so the tech's opinion isn't steered by the grade; never required (Skip is one
+  // tap, and recording right away skips it too). Kept with the machine's route item (it.take) and its reading; the voice stays on
+  // this phone (AceStore.blobs 'take:<run>:<machine>:<t>'), nothing is uploaded and nothing turns it into text. It never changes a
+  // grade or a status: when it plainly disagrees with the readings, one line says so.
+  const TK = window.AceTake;
+  const takeOf = it => (it && it.take && typeof it.take === 'object' ? it.take : null);
+  // A grade for this machine is on screen once any spot has a reading on this walk, or one from the Vibration tab today counts.
+  const gradeShown = (it, m) => ptsOf(it, m).some(p => p && p.vib) || tabList(it, m).length > 0;
+  // The readings' own grade (1 GOOD ... 5 CALL ACE, 0 none): the worst graded sensor reading, a Vibration tab reading today, or a
+  // typed vibration number. The tech's tapped status is not a reading.
+  function readingsLevel(it, m) {
+    const g = itemGrade(it, m); if (g) return g;
+    const t = tabList(it, m).map(x => x.r.level || vibLevel(x.r.val, null, m) || 0); if (t.length) return Math.max(0, ...t);
+    return has((it.readings || {}).Vibration) ? vibLevel(it.readings.Vibration, null, m) || 0 : 0;
+  }
+  // Who uses this app (Settings, a preference on this device only): in Customer mode the walk leaves out "Your take" (its row, its
+  // sheet and its line against the readings). A take saved earlier stays in the data as it was.
+  const custMode = () => !!(S.appMode && S.appMode() === 'customer');
+  const disagreeOf = (it, m) => (TK && !custMode() ? TK.disagree(takeOf(it), readingsLevel(it, m)) : '');
+  const secs = n => { n = Math.max(0, Math.round(Number(n) || 0)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
+  // In short on the machine's first step (one line), in full on Status.
+  function takeShort(tk, full) {
+    const txt = String(tk.text || '').trim();
+    return [TK.TAG_WORD[tk.tag] || '', tk.voice ? 'voice ' + secs(tk.voiceSecs) : '', txt ? (full ? '“' + txt + '”' : 'typed note') : ''].filter(Boolean).join(' · ');
+  }
+  // The row: a mic, "Your take" and one line. where 'first': the machine's first step, with Skip beside it; 'status': on Status.
+  function takeRow(run, m, it, where) {
+    if (!TK || custMode()) return '';
+    const tk = takeOf(it), on = TK.given(tk), mic = AceIcons.svg('mic', { size: 22 });
+    if (on) return `<div class="rw-take on" data-take><button type="button" class="rw-take-b" data-act="take" aria-haspopup="dialog"><span class="rw-take-i">${mic}</span><span class="grow"><b>Your take</b><small>${esc(takeShort(tk, where !== 'first'))}</small></span><span class="chg">Change</span></button></div>`;
+    return `<div class="rw-take" data-take><button type="button" class="rw-take-b" data-act="take" aria-haspopup="dialog"><span class="rw-take-i">${mic}</span><span class="grow"><b>Your take</b><small>${where === 'first' ? 'How does it seem today?' : 'Optional: how it seemed to you.'}</small></span></button>${where === 'first' ? '<button type="button" class="rw-take-x" data-act="take-skip" aria-label="Skip your take">Skip</button>' : ''}</div>`;
+  }
+  // On the machine's first step: while no grade is on screen and the tech hasn't given or skipped it.
+  const takeFirst = (run, m, it) => !!TK && !custMode() && !takeOf(it) && !gradeShown(it, m);
+  // ---------- recording the voice note ----------
+  // The plugged-in sensor is an audio input too, so the voice note asks for the phone's own microphone by name
+  // (AceTake.pickVoiceMic, the Vibration tab's sensor check in reverse). Where the phone won't say (no names until listening is
+  // allowed) or won't choose (iPhone Safari often takes the plugged-in device), the sheet says so in one line, and after the
+  // recording a level check says when it didn't sound like a voice.
+  let voicePicked = false;   // a voice note asked for the phone's mic by id: the next vibration reading asks for the sensor by name
+  const canVoice = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  async function voiceDevices() { try { const l = await navigator.mediaDevices.enumerateDevices(); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  // A sensor reading on this walk in the last 20 minutes: the sensor is most likely still plugged in.
+  const sensorLately = run => (run.items || []).some(i => ptsOf(i, S.machine(i.machineId)).some(p => p && p.vib && p.vib.mode !== 'mic' && Date.now() - Number(p.vib.t) < 20 * 60000));
+  const VOICE_MAX = 60;
+  async function recordVoice(o) {
+    const md = navigator.mediaDevices, opts = id => ({ audio: Object.assign({ echoCancellation: true, noiseSuppression: true }, id ? { deviceId: { exact: id } } : {}) });
+    let pick = TK.pickVoiceMic(await voiceDevices());
+    let stream = await md.getUserMedia(opts(pick.deviceId));
+    let track = stream.getAudioTracks()[0], label = (track && track.label) || '';
+    // Names show once the page may listen: look again, and move to the phone's own mic if the sensor answered.
+    if (pick.how === 'unknown' || TK.trackKind(label) === 'sensor') {
+      const again = TK.pickVoiceMic(await voiceDevices());
+      if (again.deviceId && TK.trackKind(label) !== 'phone') {
+        try { const s2 = await md.getUserMedia(opts(again.deviceId)); stream.getTracks().forEach(t => t.stop()); stream = s2; track = stream.getAudioTracks()[0]; label = (track && track.label) || ''; } catch (e) { /* keep the first */ }
+      }
+      pick = again;
+    }
+    if (pick.deviceId) voicePicked = true;
+    const kind = TK.trackKind(label);
+    if (o.onWarn) o.onWarn(kind === 'sensor' ? TK.SENSOR_WARN : kind === 'phone' ? '' : pick.warn);
+    // Level frames for the speech check, about every 100 ms (where the browser offers an analyser).
+    const frames = []; let ac = null, an = null, ft = null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); if (ac.resume) await ac.resume();
+      const src = ac.createMediaStreamSource(stream); an = ac.createAnalyser(); an.fftSize = 2048; src.connect(an);
+      const fd = new Float32Array(an.frequencyBinCount), td = new Float32Array(an.fftSize);
+      ft = setInterval(() => { try { an.getFloatFrequencyData(fd); an.getFloatTimeDomainData(td); frames.push(TK.frameOf(fd, ac.sampleRate, td)); } catch (e) { /* no frame */ } }, 100);
+    } catch (e) { an = null; }
+    const type = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'].find(t => { try { return !!(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)); } catch (e) { return false; } }) || '';
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts = [], t0 = Date.now();
+    rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    const ended = new Promise((ok, no) => { rec.onstop = () => ok(); rec.onerror = e => no((e && e.error) || new Error('The voice note stopped.')); });
+    let cancelled = false, tick = null;
+    const ctl = { stop() { try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { /* already stopped */ } }, cancel() { cancelled = true; ctl.stop(); } };
+    const tidy = () => { clearInterval(tick); clearInterval(ft); stream.getTracks().forEach(t => t.stop()); try { if (ac) ac.close(); } catch (e) { /* closed */ } };
+    rec.start(250);
+    tick = setInterval(() => { const s = (Date.now() - t0) / 1000; if (o.onTick) o.onTick(s); if (s >= VOICE_MAX) ctl.stop(); }, 250);
+    ctl.result = ended.then(() => {
+      tidy(); if (cancelled) return null;
+      const blob = new Blob(parts, { type: rec.mimeType || type || 'audio/mp4' }), check = an ? TK.speechCheck(frames) : 'unknown';
+      return { blob, type: blob.type, secs: Math.round((Date.now() - t0) / 100) / 10, label, check, mic: kind || (check === 'not-speech' && pick.sensor !== false ? 'sensor' : pick.how === 'phone' ? 'phone' : 'unknown') };
+    }, e => { tidy(); throw e; });
+    return ctl;
+  }
+  // The sheet: three tags, the voice note, a typed line, Save and Skip. Nothing is stored until Save.
+  function takeSheet(runId, mId) {
+    const run0 = getRun(runId, site()), m0 = S.machine(mId); if (!run0 || !m0 || !TK) return;
+    const it0 = item(run0, m0.id) || blankItem(), tk0 = takeOf(it0), had = TK.given(tk0) ? tk0 : null, before = !gradeShown(it0, m0);
+    const d = { tag: had ? had.tag || '' : '', voice: null, drop: false, ctl: null, warn: '' };
+    const sh = U.sheet('Your take', `<p class="rw-tk-q">How does ${esc(mName(m0))} seem to you today? Anything you notice. Optional.</p>
+      <div class="rw-chips rw-tk-tags" role="group" aria-label="Quick tag">${TK.TAGS.map(([k, t]) => `<button type="button" class="chip" data-tk-tag="${k}" aria-pressed="${d.tag === k}"><b>${esc(t)}</b></button>`).join('')}</div>
+      <div class="rw-tk-voice" data-tk-voice></div>
+      <p class="notice warn rt-warn" data-tk-warn role="status" hidden></p>
+      <div class="field rw-tk-text"><label for="rtTakeText">Or type a line</label><input id="rtTakeText" type="text" autocomplete="off" maxlength="300" placeholder="Like: louder at the fan end than last time" value="${esc(had ? had.text || '' : '')}"></div>
+      <p class="hint">Kept on this phone with this machine's reading, for Ace. It never changes the grade.</p>
+      <button class="btn btn-primary btn-lg btn-block" type="button" data-tk-save>Save</button>
+      <button class="btn btn-block" style="margin-top:10px" type="button" data-tk-skip>${had ? 'Cancel' : 'Skip'}</button>`, { onClose: () => { if (d.ctl) d.ctl.cancel(); d.ctl = null; } });
+    const vbox = sh.querySelector('[data-tk-voice]'), wbox = sh.querySelector('[data-tk-warn]');
+    const warn = t => { d.warn = t || ''; wbox.textContent = d.warn; wbox.hidden = !d.warn; };
+    const oldVoice = () => !d.drop && had && had.voice ? had : null;
+    function paintVoice(recNow, s) {
+      const v = d.voice || oldVoice(), mic = AceIcons.svg('mic', { size: 22 });
+      if (recNow) { vbox.innerHTML = `<div class="rw-tk-rec" role="status"><span class="rw-tk-dot" aria-hidden="true"></span><b>Recording ${esc(secs(s))}</b><small>up to 1 minute</small></div><button class="btn btn-block rw-tk-stop" type="button" data-tk-stop>${AceIcons.svg('stop', { size: 20 })}Stop</button>`; return; }
+      if (v) { vbox.innerHTML = `<div class="rw-tk-have"><span class="grow"><b>Voice note ${esc(secs(v.secs != null ? v.secs : v.voiceSecs))}</b><small>${d.voice ? 'Saved when you tap Save' : 'Kept on this phone'}</small></span>
+        <button class="btn btn-sm" type="button" data-tk-play>${AceIcons.svg('play', { size: 18 })}Play</button><button class="btn btn-sm" type="button" data-tk-rec>Again</button><button class="btn btn-sm btn-ghost" type="button" data-tk-drop aria-label="Remove the voice note">${AceIcons.svg('trash', { size: 18 })}</button></div>`; return; }
+      vbox.innerHTML = canVoice() ? `<button class="btn btn-block rw-tk-go" type="button" data-tk-rec>${mic}Record a voice note</button>`
+        : `<p class="hint">This browser can't record a voice note here. Type a line instead.</p>`;
+    }
+    paintVoice(false);
+    // Said before recording when the phone shows the sensor and can't (or won't) pick its own mic by name.
+    if (canVoice()) voiceDevices().then(l => { if (!sh.isConnected || d.ctl) return; const p = TK.pickVoiceMic(l); warn(p.warn || (p.how === 'unknown' && sensorLately(run0) ? TK.SENSOR_WARN : '')); });
+    let url = null;
+    sh.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b || !sh.contains(b)) return;
+      if (b.dataset.tkTag != null) { d.tag = d.tag === b.dataset.tkTag ? '' : b.dataset.tkTag; sh.querySelectorAll('[data-tk-tag]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tkTag === d.tag))); return; }
+      if (b.hasAttribute('data-tk-rec')) {
+        if (d.ctl || d.opening) return;
+        try {
+          d.opening = true; d.stopSoon = false; paintVoice(true, 0);
+          const ctl = await recordVoice({ onTick: s => { const t = vbox.querySelector('.rw-tk-rec b'); if (t) t.textContent = 'Recording ' + secs(s); }, onWarn: warn });
+          d.opening = false;
+          if (!sh.isConnected) { ctl.cancel(); return; }
+          d.ctl = ctl; if (d.stopSoon) ctl.stop();   // Stop tapped while the microphone was opening
+          const r = await ctl.result; d.ctl = null;
+          if (!r || !sh.isConnected) return;
+          if (r.blob.size < 200) { warn('Nothing was recorded. Try again, or type instead.'); paintVoice(false); return; }
+          d.voice = r; warn(TK.checkSay(r.check) || (r.mic === 'sensor' ? TK.SENSOR_WARN : ''));
+          paintVoice(false);
+        } catch (er) { d.ctl = null; d.opening = false; if (sh.isConnected) { warn(er && (er.name === 'NotAllowedError' || er.name === 'SecurityError') ? "Microphone access is off for this page. Type a line instead, or turn it on in your browser's site settings." : "The voice note didn't start. Type a line instead."); paintVoice(false); } }
+        return;
+      }
+      if (b.hasAttribute('data-tk-stop')) { if (d.ctl) d.ctl.stop(); else d.stopSoon = true; return; }
+      if (b.hasAttribute('data-tk-drop')) { d.voice = null; d.drop = true; paintVoice(false); return; }
+      if (b.hasAttribute('data-tk-play')) {
+        try { const blob = d.voice ? d.voice.blob : await S.blobs.get(had.voice); if (!blob) { toast('That voice note is no longer on this phone.'); return; }
+          if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); const a = new Audio(url); await a.play(); } catch (er) { toast("This phone couldn't play it."); }
+        return;
+      }
+      if (b.hasAttribute('data-tk-skip')) { if (d.ctl) d.ctl.cancel(); U.close(); if (!had) skipTake(runId, mId); return; }
+      if (b.hasAttribute('data-tk-save')) {
+        if (d.ctl) { d.ctl.stop(); const r = await d.ctl.result.catch(() => null); d.ctl = null; if (r && r.blob.size >= 200) d.voice = r; }
+        await saveTake(runId, mId, { tag: d.tag, text: (sh.querySelector('#rtTakeText') || { value: '' }).value, voice: d.voice, drop: d.drop, before });
+        if (sh.isConnected) U.close();
+      }
+    });
+  }
+  async function saveTake(runId, mId, o) {
+    const run = getRun(runId, site()), m = S.machine(mId); if (!run || !m) return;
+    const it = item(run, m.id, true), old = takeOf(it), had = TK.given(old) ? old : null, text = String(o.text || '').trim().slice(0, 300);
+    let voice = had && had.voice && !o.drop ? { key: had.voice, type: had.voiceType, secs: had.voiceSecs, mic: had.voiceMic, check: had.voiceCheck } : null, gone = null;
+    if (o.voice) {
+      const key = `take:${run.id}:${safeId(m.id)}:${Date.now()}`;
+      try { await S.blobs.put(key, o.voice.blob); gone = voice && voice.key; voice = { key, type: o.voice.type, secs: o.voice.secs, mic: o.voice.mic, check: o.voice.check }; }
+      catch (e) { toast("This phone's storage is full, so the voice note wasn't kept. The rest is saved.", 5000); }
+    } else if (o.drop && had && had.voice) gone = had.voice;
+    const tag = TK.TAG_WORD[o.tag] ? o.tag : '';
+    it.take = tag || text || voice ? Object.assign({ tag, text, before: !!o.before, t: Date.now() }, voice ? { voice: voice.key, voiceType: voice.type || '', voiceSecs: voice.secs, voiceMic: voice.mic || 'unknown', voiceCheck: voice.check || 'unknown' } : {}) : { skipped: true, t: Date.now() };
+    save();
+    if (gone && gone !== (it.take && it.take.voice)) { try { await S.blobs.del(gone); } catch (e) { /* already gone */ } }
+    if (st.view === 'walk' && st.mId === m.id && st.runId === run.id) refresh();
+    toast(TK.given(it.take) ? 'Your take is saved with this machine.' : 'Skipped.');
+  }
+  function skipTake(runId, mId) {
+    const run = getRun(runId, site()), m = S.machine(mId); if (!run || !m) return;
+    const it = item(run, m.id, true); if (TK.given(takeOf(it))) return;
+    it.take = { skipped: true, t: Date.now() }; save();
+    if (st.view === 'walk' && st.mId === m.id && st.runId === run.id) refresh();
+  }
+  // Voice notes a run keeps (deleted with the run; carried in its protected file).
+  const runVoiceKeys = run => (run.items || []).map(i => takeOf(i)).filter(t => t && typeof t.voice === 'string' && /^take:/.test(t.voice)).map(t => t.voice);
+
+  // ---------- amps and grease: quick checks at the motor, never electrical tests ----------
+  // On every machine by default (every machine type here is motor driven); the route setup turns it off for new routes (run.motor).
+  // Amps are clamp-on readings in A per phase, set against the nameplate FLA (m.fla): percent of FLA and the imbalance between
+  // phases, with plain notes for Ace. They never grade the machine or change its status.
+  const motorOn = (run, m) => !!m && run.motor !== false && !(m.route && m.route.noAmps);
+  const AMPS_SAFE = "For qualified people only, working to your site's electrical safety rules. Clamp-on reading, no panel work beyond that.";
+  const r1 = v => String(Math.round(Number(v) * 10) / 10);
+  // run: the walk these amps are on; the highest phase is compared with the same machine's earlier walks (AceTrend, a note only).
+  const ampsPast = (run, m) => (window.AceTrend && run ? AceTrend.ampsAt(site(), m, { run }) : null);
+  // The route's plain Amps check is asked here (ampsOnStep), so its last reading shows here, as it did on Checks ("Last: 7.8 A").
+  function ampLast(m, a, run) {
+    const it = run && (item(run, m.id) || blankItem()), c = it && (run.checks || []).find(k => ampsOnStep(run, m, it, k)), p = c && prevOf(site(), run, m.id), pv = p ? (p.it.readings || {}).Amps : undefined;
+    if (!has(pv) || (p && TK.amps(p.it.amps).n)) return '';
+    const hi = window.AceTrend ? AceTrend.maxPhase(a) : null;
+    return `<p class="hint rt-alast" data-alast>${lastHtml(c, hi != null ? hi : undefined, pv, m)}</p>`;
+  }
+  function ampSay(m, a, run) {
+    return ampSay0(m, a, run) + ampLast(m, a || {}, run);
+  }
+  function ampSay0(m, a, run) {
+    const x = TK.amps(a, m.fla, ampsPast(run, m)), addFla = `<button class="btn btn-sm" type="button" data-act="edit-machine" data-id="${esc(m.id)}" data-walk="1">Add FLA</button>`;
+    if (!x.n) return `<p class="rt-amsay"><span class="grow">${x.fla ? 'Nameplate FLA ' + esc(r1(x.fla)) + ' A.' : 'No nameplate FLA set.'} One reading is fine; three is better.</span>${x.fla ? '' : addFla}</p>`;
+    return `<p class="rt-amsay"><span class="grow">${x.pct != null ? `<b>${esc(r1(x.pct))}%</b> of nameplate FLA (${esc(r1(x.fla))} A)` : 'No nameplate FLA set, so no percent.'}${x.imb != null ? ` · Imbalance <b>${esc(r1(x.imb))}%</b>` : x.n === 1 ? ' · Three phases show the imbalance.' : ''}</span>${x.pct != null ? '' : addFla}</p>`
+      + x.notes.map(n => `<p class="rt-anote" data-anote>${AceIcons.svg('info', { size: 18 })}<span>${esc(n)}. A note for Ace to look at, not a grade.</span></p>`).join('');
+  }
+  function panelAmps(s, run, m, it, steps) {
+    const a = it.amps || {}, g = it.grease || {}, first = steps && steps[0] && steps[0].k === 'amps' && takeFirst(run, m, it) ? takeRow(run, m, it, 'first') : '';
+    const box = (k, lab) => `<div class="field"><label for="rtA_${k}">${lab}</label><input id="rtA_${k}" data-amp="${k}" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" placeholder="A" value="${esc(has(a[k]) ? a[k] : '')}"></div>`;
+    return `<h3>Amps and grease</h3>${first}
+      <p class="rt-safe">${esc(AMPS_SAFE)}</p>
+      <div class="rt-amps" role="group" aria-label="Amps per phase">${box('l1', 'L1')}${box('l2', 'L2')}${box('l3', 'L3')}</div>
+      <div data-ampsay>${ampSay(m, a, run)}</div>${meterPicHtml(it)}
+      <div class="field rt-pfw rt-grease"><span class="flabel" id="rtGrH">Greased today?</span><div class="rt-pf" role="group" aria-labelledby="rtGrH">${['yes', 'no'].map(v =>
+        `<button type="button" class="pf-${v === 'yes' ? 'pass' : 'fail'}" data-act="grease" data-v="${v}" aria-pressed="${g.done === (v === 'yes')}">${v === 'yes' ? 'Yes' : 'No'}</button>`).join('')}</div>
+        <div class="rt-grmore" data-grmore${g.done === true ? '' : ' hidden'}><div class="field"><label for="rtGrShots">Shots</label><input id="rtGrShots" data-grease="shots" type="text" inputmode="numeric" autocomplete="off" value="${esc(has(g.shots) ? g.shots : '')}"></div>
+          <div class="field"><label for="rtGrNote">Note <small>optional</small></label><input id="rtGrNote" data-grease="note" type="text" autocomplete="off" placeholder="Like: purged old grease" value="${esc(g.note || '')}"></div></div></div>${thermalStepOf(run, m, it) === 'amps' ? thermalHtml(run, m, it) : ''}`;
+  }
+  // Where the temperature was taken: one tap, kept with the reading (it.tempWhere).
+  // one: the thermal picture is open under it too, so one set of chips says where for both (see oneWhere).
+  const tempWhereHtml = (run, m, it, one) => `<div class="rt-twhere"><span class="flabel" id="rtTwH">${one ? 'Where <small>temperature and hottest spot</small>' : 'Temperature taken at'}</span><div class="rt-wchips" role="group" aria-labelledby="rtTwH">${TK.WHERE.map(w =>
+    `<button type="button" class="chip" data-act="twhere" data-v="${esc(w)}"${one ? ' data-both="1"' : ''} aria-pressed="${(it.tempWhere || (one && (TK.thermalOf(it) || {}).where)) === w}">${esc(w)}</button>`).join('')}</div><div data-tsay>${tempSay(run, m, it)}</div></div>`;
+  // The Temperature check and an open thermal picture on the same Checks step: one "where" for both (the gun and the camera point
+  // at the same place), unless the two were already set apart, when both sets show as before and nothing is lost.
+  const thermalOpen = it => { const th = TK.thermalOf(it) || {}; return !!(TK.picOk(th.pic) || TK.tempNum(th.hot) != null || TK.whereOk(th.where)); };
+  const oneWhere = (run, m, it) => { if (!TK || thermalStepOf(run, m, it) !== 'checks' || !otherChecks(run, m, it).some(c => c.label === 'Temperature') || !thermalOpen(it)) return false;
+    const a = TK.whereOk(it.tempWhere), b = TK.whereOk((TK.thermalOf(it) || {}).where); return !a || !b || a === b; };
+  // The earlier temperatures at one place on this machine (AceTrend.tempsAt: a thermal hottest spot or the Temperature check there).
+  const tempPast = (run, m, where) => (window.AceTrend && run && where ? AceTrend.tempsAt(site(), m, where, { run }) : null);
+  // The Temperature check taken at a place, against its usual there (the one trend rule): 20 °F or more over gets a note, never a grade.
+  function tempSay(run, m, it) {
+    const w = TK.whereOk(it && it.tempWhere), c = (run && run.checks || []).find(x => x && x.label === 'Temperature'), inF = !c || !c.unit || /F/i.test(c.unit);
+    const v = w && inF ? TK.tempNum((it.readings || {}).Temperature) : null, u = v != null && window.AceTrend ? AceTrend.temp(v, tempPast(run, m, w) || [], w) : null;
+    return u && u.state === 'up' ? `<p class="rt-anote" data-tnote>${AceIcons.svg('info', { size: 18 })}<span>${esc(u.words)}. A note for Ace to look at, not a grade.</span></p>` : '';
+  }
+  const paintTempSay = (run, m) => { const el = main.querySelector('[data-tsay]'), it = item(run, m.id); if (el) el.innerHTML = it ? tempSay(run, m, it) : ''; };
+
+  // ---------- thermal picture and meter screenshot: quick checks, pictures from the tool's own app ----------
+  // A phone web app can't reach a thermal camera or a Bluetooth clamp meter, so the tech shares the picture from the tool's own
+  // app (FLIR ONE and the like) or takes one, and types the hottest spot. On the Checks step, under the Temperature, because it is
+  // a temperature; the Amps step keeps amps and grease (and the meter screenshot beside the amps). With no Checks step on the route
+  // it sits on the Amps step. Kept in AceStore.blobs like route photos (route-take.js has the data). A note, never a grade.
+  const PIC_ORIG_MAX = 2 * 1048576;   // the file as shared is kept too when it is 2 MB or less (a radiometric JPG keeps its data)
+  const thermalStepOf = (run, m, it) => (otherChecks(run, m, it).length ? 'checks' : motorOn(run, m) ? 'amps' : '');
+  // The last typed temperature at the same spot on an earlier walk of this machine: a thermal hottest spot, or the Temperature check
+  // taken at that spot (in °F). No spot picked: only an earlier hottest spot with no spot picked either.
+  function lastTempAt(s, run, m, where) {
+    const t0 = Number(run.started) || Date.now(); let best = null;
+    runs(s).forEach(r => {
+      if (!r || r === run || r.id === run.id || !Array.isArray(r.items)) return;
+      const t = Number(r.started) || Number(r.finished) || 0; if (!(t > 0 && t < t0)) return;
+      const it = r.items.find(i => i && i.machineId === m.id); if (!it) return;
+      const th = TK.thermalOf(it), c = (Array.isArray(r.checks) ? r.checks : []).find(x => x && x.label === 'Temperature'), inF = !c || !c.unit || /F/i.test(c.unit);
+      let v = th && TK.tempNum(th.hot) != null && TK.whereOk(th.where) === where ? TK.tempNum(th.hot) : null;
+      if (v == null && where && inF && TK.whereOk(it.tempWhere) === where) v = TK.tempNum((it.readings || {}).Temperature);
+      if (v != null && (!best || t > best.t)) best = { v, t };
+    });
+    return best;
+  }
+  // past: the earlier temperatures at the hottest spot's place (AceTrend.tempsAt); 2 or more use the one trend rule, else last time.
+  function thermalSay(th, past) {
+    const hot = TK.hotterLine(th, past), p = th && TK.tempNum(th.prev);
+    if (hot) return `<p class="rt-anote" data-thnote>${AceIcons.svg('info', { size: 18 })}<span>${esc(hot)}. A note for Ace to look at, not a grade.</span></p>`;
+    return th && TK.tempNum(th.hot) != null && p != null ? `<p class="hint" data-thlast>Last time here: ${esc(r1(p))} °F${th.prevT ? ' (' + esc(fmtDate(th.prevT)) + ')' : ''}.</p>` : '';
+  }
+  const picRow = (kind, pic, label, sub, addWord) => pic
+    ? `<div class="rt-pic on" data-pic="${kind}"><img alt="${esc(label)}" data-pkey="${esc(pic)}"><span class="grow"><b>${esc(label)}</b><small>Kept with this machine</small></span><button class="btn btn-sm" type="button" data-act="pic-del" data-kind="${kind}" aria-label="Remove ${esc(label.toLowerCase())}">Remove</button></div>`
+    : `<div class="rt-pic" data-pic="${kind}"><span class="rt-pic-i" aria-hidden="true">${AceIcons.svg('photo', { size: 22 })}</span><span class="grow"><b>${esc(label)}</b><small>${esc(sub)}</small></span><button class="btn btn-sm" type="button" data-act="pic-add" data-kind="${kind}">${esc(addWord)}</button></div>`;
+  function thermalHtml(run, m, it) {
+    const th = TK.thermalOf(it) || {}, hot = TK.tempNum(th.hot), open = thermalOpen(it), one = oneWhere(run, m, it);
+    const more = open ? `<div class="rt-thmore"><div class="field rt-thot"><label for="rtThHot">Hottest spot <small>°F</small></label><input id="rtThHot" data-thot type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="°F" value="${esc(hot != null ? th.hot : '')}"></div>
+        ${one ? '' : `<div class="rt-twhere"><span class="flabel" id="rtThwH">Hottest at</span><div class="rt-wchips" role="group" aria-labelledby="rtThwH">${TK.WHERE.map(w =>
+          `<button type="button" class="chip" data-act="thwhere" data-v="${esc(w)}" aria-pressed="${th.where === w}">${esc(w)}</button>`).join('')}</div></div>`}
+        <div data-thsay>${thermalSay(th, tempPast(run, m, TK.whereOk(th.where)))}</div></div>` : '';
+    return `<div class="rt-thermal" data-thermal>${picRow('thermal', TK.picOk(th.pic), 'Thermal picture', "From the camera's app", 'Add picture')}${more}</div>`;
+  }
+  const meterPicHtml = it => { const mp = TK.meterPicOf(it) || {}; return `<div class="rt-mpic" data-mpic>${picRow('meter', TK.picOk(mp.pic), 'Meter screenshot', "Optional: from the meter's app", 'Add')}</div>`; };
+  // Thermal check changes: the hottest spot, where, or the picture. The last temperature at that spot is looked up again each time.
+  function setThermal(run, m, patch) {
+    const it = item(run, m.id, true), one = !!TK && thermalStepOf(run, m, it) === 'checks' && otherChecks(run, m, it).some(c => c.label === 'Temperature'), th = Object.assign({}, TK.thermalOf(it) || {}, patch);
+    Object.keys(th).forEach(k => { if (th[k] == null || th[k] === '') delete th[k]; });
+    // One set of chips for both: a picture or hottest spot added after the place was tapped takes that place too.
+    if (one && !('where' in patch) && !TK.whereOk(th.where) && TK.whereOk(it.tempWhere) && (TK.picOk(th.pic) || TK.tempNum(th.hot) != null)) th.where = it.tempWhere;
+    const hot = TK.tempNum(th.hot), p = hot != null ? lastTempAt(site(), run, m, TK.whereOk(th.where)) : null;
+    if (p) { th.prev = p.v; th.prevT = p.t; } else { delete th.prev; delete th.prevT; }
+    if (!TK.picOk(th.pic) && hot == null && !TK.whereOk(th.where)) delete it.thermal; else { th.t = Date.now(); it.thermal = th; }
+    if (it.status) syncLog(run, m, it); else save();
+    const say = main.querySelector('[data-thsay]'); if (say) say.innerHTML = thermalSay(it.thermal, it.thermal ? tempPast(run, m, TK.whereOk(it.thermal.where)) : null);
+    return it;
+  }
+  // A picture from the picker: a copy of at most 1600 px (JPEG) to show, and the file as shared when it is 2 MB or less.
+  async function addPic(run, m, kind, file) {
+    const it = item(run, m.id, true), t = Date.now(), key = `photo:${run.id}:${safeId(m.id)}:${kind === 'meter' ? 'meter' : 'thermal'}-${t}`;
+    const small0 = file.size <= PIC_ORIG_MAX;
+    let pic = null; try { pic = await shrink(file); } catch (e) { pic = null; }
+    if (!pic) { if (!small0) { toast("Could not read that picture. Try a JPEG or PNG, or take one."); return false; } pic = file; }
+    askPersist();
+    const keys = [];
+    try {
+      await S.blobs.put(key, pic); keys.push(key);
+      if (pic !== file && small0 && /^image\//.test(file.type || '')) { await S.blobs.put(key + '-orig', file); keys.push(key + '-orig'); }
+    } catch (e) { for (const k of keys) { try { await S.blobs.del(k); } catch (er) { /* gone */ } } toast('Could not save the picture on this phone'); return false; }
+    const rec = { pic: key, type: String(file.type || '').slice(0, 40), t };
+    if (keys[1]) rec.orig = keys[1];
+    const was = kind === 'meter' ? TK.meterPicOf(it) : TK.thermalOf(it), old = was ? [was.pic, was.orig].map(TK.picOk).filter(Boolean) : [];
+    if (kind === 'meter') { it.meterPic = rec; if (it.status) syncLog(run, m, it); else save(); }
+    else { const th = Object.assign({}, TK.thermalOf(it) || {}); delete th.orig; delete th.type; setThermal(run, m, Object.assign(th, rec)); }
+    for (const k of old) { try { await S.blobs.del(k); } catch (e) { /* gone */ } }
+    toast(kind === 'meter' ? 'Meter screenshot added' : 'Thermal picture added');
+    return true;
+  }
+  async function removePic(run, m, kind) {
+    const it = item(run, m.id); if (!it) return;
+    const was = kind === 'meter' ? TK.meterPicOf(it) : TK.thermalOf(it); if (!was) return;
+    const keys = [was.pic, was.orig].map(TK.picOk).filter(Boolean);
+    if (kind === 'meter') { delete it.meterPic; if (it.status) syncLog(run, m, it); else save(); }
+    else { const th = Object.assign({}, was); delete th.pic; delete th.orig; delete th.type; it.thermal = th; setThermal(run, m, {}); }
+    for (const k of keys) { try { await S.blobs.del(k); } catch (e) { /* gone */ } }
+  }
+  async function drawPics() { for (const img of main.querySelectorAll('img[data-pkey]')) { const u = await photoUrl(img.dataset.pkey); if (u) img.src = u; } }
+  const runPicKeys = run => (run && Array.isArray(run.items) ? run.items : []).flatMap(i => TK.picKeys(i));
+
   // ---------- the walk: top bar, step rail, one step panel, one big next step ----------
   // st.step is page state only: 'spot' (record a spot), 'meter' (its result and the handheld meter), 'checks', 'status'.
   // null means "work it out" (defaultStep), which happens on every machine change and after a reading.
   const sensorRunOf = run => canListen() || run.items.some(i => hasVib(i, S.machine(i.machineId)));
   // The typed Vibration box is for a route walked without the sensor (as before): shown with the other checks then.
   const showTypedOf = (run, m, it) => !hasVib(it, m) && (!sensorRunOf(run) || has(it.readings.Vibration));
-  const otherChecks = (run, m, it) => (run.checks || []).filter(c => c.label !== 'Vibration' || showTypedOf(run, m, it));
+  // A plain "Amps" number check (no watch or call line) is asked on the Amps step instead, per phase, so it is not asked twice. A value
+  // already typed in it stays on Checks, so nothing typed disappears.
+  const ampsOnStep = (run, m, it, c) => c.label === 'Amps' && c.type === 'number' && motorOn(run, m) && !has(c.warn) && !has(c.alert) && !has((it.readings || {}).Amps);
+  const otherChecks = (run, m, it) => (run.checks || []).filter(c => (c.label !== 'Vibration' || showTypedOf(run, m, it)) && !ampsOnStep(run, m, it, c));
   const vibOnOf = (run, m, it) => hasVibCheck(run) || ptsOf(it, m).length > 0;
   // After the last spot: Checks while the machine has no status yet (nothing set it), else straight to Status, where the readings
   // already set it; Checks stays one tap away on the rail. A GOOD two-spot machine is then 5 taps: Record, Next, Record, Next,
@@ -778,6 +1103,7 @@
     const out = [];
     if (vibOnOf(run, m, it)) spotsFor(m, it).forEach(x => out.push({ k: 'spot', id: x.id, name: x.name }));
     if (otherChecks(run, m, it).length) out.push({ k: 'checks' });
+    if (motorOn(run, m)) out.push({ k: 'amps' });
     out.push({ k: 'status' });
     return out;
   }
@@ -797,12 +1123,13 @@
     st.spot = sp.id;
     let step = st.step || defaultStep(run, m, it);
     if (step === 'checks' && !otherChecks(run, m, it).length) step = 'status';
+    if (step === 'amps' && !motorOn(run, m)) step = 'status';
     if ((step === 'spot' || step === 'meter') && !vibOnOf(run, m, it)) step = afterSpots(run, m, it);
     st.step = step; st.pickSpot = false; if (step !== 'meter' || !keysOpen(m, sp)) st.keys = null;
     const steps = stepsOf(run, m, it), si = stepIndex(steps, step, sp.id), recNow = !!(st.rec && !st.rec.done);
     const done = list.filter(x => doneIt(item(run, x.id))).length;
     const panel = step === 'spot' ? panelSpot(s, run, m, it, sp, steps, recNow) : step === 'meter' ? panelMeter(s, run, m, it, sp, steps)
-      : step === 'checks' ? panelChecks(s, run, m, it, steps) : panelStatus(s, run, m, it, steps, idx, list);
+      : step === 'checks' ? panelChecks(s, run, m, it, steps) : step === 'amps' ? panelAmps(s, run, m, it, steps) : panelStatus(s, run, m, it, steps, idx, list);
     main.innerHTML = `<div class="rt-top"><div class="rt-trow">
         <button class="rt-ibtn" type="button" data-act="list" aria-label="All machines on this route">${svg('list')}</button>
         <div class="rt-where"><b><span class="nm">${esc(mName(m))}</span></b><small><span class="rw-mw">Machine </span>${idx + 1} of ${list.length} · <span data-done>${done}</span> done<span data-tag hidden>${stTag(it.status)}</span></small>${CRIT_SAY[critOf(m)] ? `<small class="rt-crit">${CRIT_SAY[critOf(m)]}</small>` : ''}</div>
@@ -820,6 +1147,7 @@
     main.after(bar);   // right after the walk, so the focus order runs page, then the bar
     paintStatus(run, m); paintBar(); if (step === 'meter') paintSave();
     if (step === 'status') drawThumbs(run, m);
+    if (main.querySelector('img[data-pkey]')) drawPics();
     if (st.animate) { const p = main.querySelector('.rt-step'); if (p) p.classList.add('rt-in'); st.animate = false; try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ } }
   }
 
@@ -840,6 +1168,10 @@
       if (x.k === 'checks') {
         const any = otherChecks(run, m, it).some(c => has(it.readings[c.label]));
         return `<button type="button" class="rt-pill w${any ? ' done' : ''}${on ? ' on' : ''}" data-act="step" data-step="checks"${cur}><b>Checks</b></button>`;
+      }
+      if (x.k === 'amps') {
+        const any = TK.amps(it.amps).n > 0 || !!(it.grease && (it.grease.done === true || it.grease.done === false));
+        return `<button type="button" class="rt-pill w${any ? ' done' : ''}${on ? ' on' : ''}" data-act="step" data-step="amps"${cur}><b>Amps</b></button>`;
       }
       const g = grade5(it, m);
       return `<button type="button" class="rt-pill w${g != null ? ' done' : ''}${on ? ' on' : ''}" data-act="step" data-step="status"${cur}><b>Status</b></button>`;
@@ -872,7 +1204,7 @@
     if (msg && msg.warn && window.AceArtifact && window.AceArtifact.mic === 'off' && /^Microphone access is off|^The mic isn't/.test(msg.text)) msg.warn = false;
     const say = msg ? `<div class="rw-msg${msg.warn ? ' warn' : ''}"><p class="${msg.warn ? 'notice warn rt-warn' : 'hint'}" data-recmsg role="status">${esc(msg.text)}</p>
         ${msg.anyway ? '<button class="btn btn-sm" type="button" data-act="rec-anyway">Record anyway</button>' : ''}${msg.warn ? '<button class="btn btn-sm" type="button" data-act="vib">Use a WAV file</button>' : ''}</div>` : '<p class="hint" data-recmsg role="status"></p>';
-    return `${head}
+    return `${head}${takeFirst(run, m, it) || (TK && TK.given(takeOf(it)) && !gradeShown(it, m)) ? takeRow(run, m, it, 'first') : ''}
       <div class="rt-vib rt-zone">${bad ? vibHtml(m, it, pt, multi ? sp : null, true) : msg && msg.warn ? '' : `<div class="rw-art">${spotArt(m, sp)}</div><p class="lead">${esc(spotSay(m, it, sp))}</p>`}</div>
       ${say}${under}${m.hp ? '' : `<button class="rw-last rw-hp" type="button" data-act="edit-machine" data-id="${esc(m.id)}" data-walk="1"><span>No HP set, so it may read high.</span> <b>Add HP</b></button>`}`;
   }
@@ -918,8 +1250,9 @@
     };
     const oc = otherChecks(run, m, it);
     const nums = oc.filter(c => c.type !== 'pass'), pfs = oc.filter(c => c.type === 'pass');
-    return `<h3>Checks</h3><p class="lead">Skip any you didn't take.</p>
-      <div class="rt-readings">${nums.map(c => reading(c, oc.indexOf(c))).join('')}</div>${pfs.map(c => reading(c, oc.indexOf(c))).join('')}`;
+    const first = steps[0] && steps[0].k === 'checks' && takeFirst(run, m, it) ? takeRow(run, m, it, 'first') : '';
+    return `<h3>Checks</h3>${first}<p class="lead">Skip any you didn't take.</p>
+      <div class="rt-readings">${nums.map(c => reading(c, oc.indexOf(c))).join('')}</div>${TK && oc.some(c => c.label === 'Temperature') ? tempWhereHtml(run, m, it, oneWhere(run, m, it)) : ''}${thermalStepOf(run, m, it) === 'checks' ? thermalHtml(run, m, it) : ''}${pfs.map(c => reading(c, oc.indexOf(c))).join('')}`;
   }
   // The answer as a band, the same family as the result screen: who says so, then the level as its shape and its word.
   function bandHtml(n, k, val, cls, sample) {
@@ -942,20 +1275,23 @@
     const l = spotsLeft(run, m);
     const tabs = tabList(it, m);
     return `<h3 id="rtStH">Machine status</h3>
-      ${sayHtml(run, m, it)}${tabs.length ? `<p class="rt-tabs" data-tabs><b>From the Vibration tab today:</b> ${tabs.map(x => `${esc(x.sp.name)} ${esc(WORD[x.r.level || vibLevel(x.r.val, null, m)] || '')} ${esc(Number(x.r.val).toFixed(3))}`).join(', ')} in/s</p>` : ''}
+      ${sayHtml(run, m, it)}${disagreeOf(it, m) ? `<p class="rt-disagree" data-disagree>${esc(disagreeOf(it, m))}</p>` : ''}${tabs.length ? `<p class="rt-tabs" data-tabs><b>From the Vibration tab today:</b> ${tabs.map(x => `${esc(x.sp.name)} ${esc(WORD[x.r.level || vibLevel(x.r.val, null, m)] || '')} ${esc(Number(x.r.val).toFixed(3))}`).join(', ')} in/s</p>` : ''}
       <div class="rt-hint" data-hint hidden></div>
       <p class="rt-stq" id="rtStQ">${quieter(it)}</p>
       <div class="rt-status" role="group" aria-labelledby="rtStH rtStQ">${STATUSES.map(k => `<button type="button" class="s-${k}" data-act="status" data-s="${k}" aria-pressed="${it.status === k}">${shape(ST_LV[k], 24)}<span>${LABEL[k]}</span></button>`).join('')}</div>
       <div class="field rt-nc" data-nc ${it.status === 'NC' ? '' : 'hidden'}><label for="rtNc">Why not checked</label><select id="rtNc" data-f="ncReason">${NC_REASONS.map(r => `<option${(it.ncReason || 'Not running') === r ? ' selected' : ''}>${r}</option>`).join('')}</select></div>
       ${l ? `<div class="rt-miss"><span class="grow">${esc(l.missing.map(x => x.name).join(', '))} not recorded<small>${l.done} of ${l.total} spots done</small></span><button class="btn btn-sm" type="button" data-act="record-it" data-spot="${esc(l.missing[0].id)}">Record it</button></div>` : ''}
+      ${motorOn(run, m) && it.status !== 'NC' && !TK.amps(it.amps).n && !(it.grease && typeof it.grease.done === 'boolean') ? `<div class="rt-miss rt-amiss"><span class="grow">Amps and grease<small>Quick checks, if you took them</small></span><button class="btn btn-sm" type="button" data-act="step" data-step="amps">Add</button></div>` : ''}
+      ${takeRow(run, m, it, 'status')}
       <div class="rt-extras">
-        <button class="btn" type="button" data-act="note" aria-expanded="${!!(it.notes || it.action || st.noteOpen)}" aria-controls="rtNoteBox">${AceIcons.svg('note', { size: 22 })}${it.notes || it.action ? 'Note' : 'Add note'}</button>
+        <button class="btn" type="button" data-act="note" aria-expanded="${!!(it.notes || it.action || it.custNote || st.noteOpen)}" aria-controls="rtNoteBox">${AceIcons.svg('note', { size: 22 })}${it.notes || it.action || it.custNote ? 'Note' : 'Add note'}</button>
         <button class="btn" type="button" data-act="photo">${AceIcons.svg('photo', { size: 22 })}Add photo</button></div>
-      <div class="rt-notebox" id="rtNoteBox"${it.notes || it.action || st.noteOpen ? '' : ' hidden'}>
+      <div class="rt-notebox" id="rtNoteBox"${it.notes || it.action || it.custNote || st.noteOpen ? '' : ' hidden'}>
         <div class="field"><label for="rtNotes">What you saw, heard or smelled</label><textarea id="rtNotes" data-f="notes" placeholder="Notes">${esc(it.notes || '')}</textarea></div>
-        <div class="field"><label for="rtAction">Recommended action</label><input id="rtAction" data-f="action" placeholder="Like: replace the coupling guard at the next outage" value="${esc(it.action || '')}"></div></div>
+        <div class="field"><label for="rtAction">Recommended action</label><input id="rtAction" data-f="action" placeholder="Like: replace the coupling guard at the next outage" value="${esc(it.action || '')}"></div>
+        <div class="field"><label for="rtCust">For the customer <small class="muted">(optional)</small></label><textarea id="rtCust" data-f="custNote" rows="2" placeholder="A note the customer should read">${esc(it.custNote || '')}</textarea><p class="hint">Prints in its own section, Notes for you.</p></div></div>
       <div class="thumbs" data-thumbs></div>
-      <p class="hint rt-photo-hint">Keep passwords, network details and login screens out of photos.</p>
+      ${idx === 0 || (Array.isArray(it.photos) && it.photos.length) ? '<p class="hint rt-photo-hint">Keep passwords, network details and login screens out of photos.</p>' : ''}
       ${aboutHtml(s, run, m)}`;
   }
   // The bar: Back (narrow) and one big primary that names the next thing. On a spot the primary is the round Record, in the same place
@@ -976,7 +1312,8 @@
       const next = 'Next: ' + (nsp ? nsp.name : afterSpots(run, m, it, true) === 'checks' ? 'checks' : 'status'), typed = mt && has(mt.val);
       return `<button class="btn" type="button" data-act="back">Back</button><button class="btn btn-primary two" type="button" data-act="meter-save" data-next="${esc(next)}">${!keysOpen(m, sp) ? `<span class="t">${esc(next)}</span>` : typed ? two('Save', next) : two(next, 'No meter reading')}</button>`;
     }
-    if (step === 'checks') return back + `<button class="btn btn-primary" type="button" data-act="step" data-step="status">Next: status</button>`;
+    if (step === 'checks') return back + (motorOn(run, m) ? `<button class="btn btn-primary" type="button" data-act="step" data-step="amps">Next: amps</button>` : `<button class="btn btn-primary" type="button" data-act="step" data-step="status">Next: status</button>`);
+    if (step === 'amps') return back + `<button class="btn btn-primary" type="button" data-act="step" data-step="status">Next: status</button>`;
     return back + (idx < list.length - 1 ? `<button class="btn btn-primary two" type="button" data-act="next">${two('Next machine', mName(list[idx + 1]))}</button>`
       : `<button class="btn btn-primary" type="button" data-act="review">Review and finish</button>`);
   }
@@ -997,6 +1334,14 @@
   }
   const hasVibCheck = run => (run.checks || []).some(c => c.label === 'Vibration');
   const warnBox = t => `<div class="notice warn rt-warn" role="note">${esc(t)}</div>`;
+  // A graded reading from a device whose sensor scale isn't confirmed (Dec 29: it keeps its grade, with this warning). Readings saved
+  // before Build 3.4 kept a line without "may read high": shown in today's words. A cut-off reading keeps its own line (it reads low).
+  const ONE_CH = 'Sensor scale not confirmed on this device, so this may read high. This phone passed only one sensor channel; the recording is kept, so Ace can check it later.';
+  function scaleWarnOf(v) {
+    const w = String(v.scaleWarn || '');
+    if (/cut off/.test(w) || !(graded(v) && v.mode !== 'mic' && v.scale === 'none')) return w;
+    return /may read high/.test(w) ? w : /only one sensor channel/.test(w) ? ONE_CH : (S.SCALE_SAY || ONE_CH);
+  }
   // Made-up readings (the claude.ai preview's sample sensor, vib.sample) are marked wherever they show or leave the phone.
   const isSample = v => !!(v && typeof v === 'object' && v.sample === true);
   const itemSample = (it, m) => !!it && (isSample(it.vib) || (m ? ptsOf(it, m) : (Array.isArray(it.points) ? it.points : [])).some(p => p && isSample(p.vib)));
@@ -1030,7 +1375,7 @@
     const v = pt && pt.vib && typeof pt.vib === 'object' ? pt.vib : null;
     if (!v) return '';
     const where = pointText(v), taken = hhmm(v.t || it.t);
-    const warns = (UNSAVED.has(v) ? `<div class="notice warn rt-warn rt-full" role="alert" data-notsaved data-toast-clear>${esc(NOT_SAVED)}</div>` : '') + (v.micWarn ? warnBox(v.micWarn) : '') + (v.scaleWarn ? warnBox(v.scaleWarn) : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
+    const warns = (UNSAVED.has(v) ? `<div class="notice warn rt-warn rt-full" role="alert" data-notsaved data-toast-clear>${esc(NOT_SAVED)}</div>` : '') + (v.micWarn ? warnBox(v.micWarn) : '') + (scaleWarnOf(v) ? `<div class="notice warn rt-warn" role="note" data-scalewarn>${esc(scaleWarnOf(v))}</div>` : '') + (v.steadyWarn ? warnBox(v.steadyWarn) : '') + (v.recWarn && !v.wav ? warnBox(v.recWarn) : '');
     const again = `<div class="rt-again">${inSpot ? '' : `<button class="btn btn-sm btn-ghost" type="button" data-act="rec-again" aria-label="Record again: 10 seconds of vibration on ${esc(mName(m) + (sp ? ', ' + sp.name : ''))}">Record again</button>`}<button class="btn btn-sm btn-ghost" type="button" data-act="vib-del">Remove</button></div>`;
     const num = isFinite(Number(v.overall)) ? Number(v.overall).toFixed(3) : '0.000';
     const side = `<div class="rt-side" data-side>${sideHtml(pt)}</div>`;
@@ -1048,19 +1393,27 @@
         <div class="notice warn rt-warn" role="note">${esc(why)}</div>
       ${v.scaleWarn ? warnBox(v.scaleWarn) : ''}${v.steadyWarn ? warnBox(v.steadyWarn) : ''}${v.recWarn && !v.wav ? warnBox(v.recWarn) : ''}${v.rawWarn ? warnBox(v.rawWarn) : ''}${again}`; }
     const n = vibLevel(v.overall, v.twoXoverOneX, m), calm = n <= 2, lim = AceVib.limitsFor(m);
-    // In range is not always "nothing": sharp repeating hits, or twice the last reading at this spot or more, are said in words (S16).
+    // Against this spot's usual level: the one trend rule (app/shared/trend.js), the same words as the vibration check and the report.
+    // Wording only: the grade above is never changed by it.
+    const usual = window.AceTrend ? (() => { try { return AceTrend.vibAt(m, sp ? sp.id : 'main', { val: Number(v.overall), t: Number(v.t) || Date.now(), dir: v.dir }); } catch (e) { return null; } })() : null;
+    // In range is not always "nothing": sharp repeating hits, or a rise from this spot's usual, are said in words (S16).
     let calmWhy = 'Nothing stands out.';
     if (calm) {
-      const prev = S.lastComparable ? (() => { try { return S.lastComparable(m, sp ? sp.id : 'main', 'sensor', Number(v.t) || Date.now()); } catch (e) { return null; } })() : null;
       if (Number(v.impact) >= 6) calmWhy = 'Level is fine, but there are sharp, repeating hits. Send it to Ace.';
-      else if (prev && prev.val > 0 && Number(v.overall) >= 2 * prev.val) calmWhy = 'Still in range, but it has gone up to ' + (Number(v.overall) / prev.val).toFixed(1) + ' times the last reading. Check it again soon.';
+      else if (usual && usual.state === 'up') calmWhy = 'Still in range. ' + usual.words + '. Check it again soon.';
     }
+    // The early bearing check (Build 3.3), in the same words as the check page, right under the grade: labelled early, never part of it.
+    const bear = window.AceBearing ? AceBearing.say(v.bearing, n) : '';
     // The vibration grade has five words (GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE); the machine status (its own step) is the tech's call.
     return `${bandHtml(n, sp ? sp.name : 'Sensor reading', num, '', isSample(v))}
+      ${bear ? `<div class="${v.bearing && v.bearing.skip ? 'hint' : 'notice warn rt-warn'} rt-bear" role="note" data-bear>${esc(bear)}</div>` : ''}
       <details class="rt-det"><summary><span class="why hint">${calm ? esc(calmWhy) : esc(AceVib.hint(v))}</span><span class="more">Details</span></summary>
         ${when}
+        ${usual && usual.words ? `<div class="hint" data-usual="${esc(usual.state)}">${esc(usual.words)}.</div>` : ''}
         ${calm ? '' : `<div class="hint">Largest peak ${esc(v.peakHz)} Hz${v.oneXHz ? ' · 1x ' + esc(v.oneXHz) + ' Hz' : ''}${v.twoXoverOneX != null ? ' · 2x is ' + esc(v.twoXoverOneX) + ' times the 1x' : ''}</div>`}
-        <div class="hint">${esc(isSample(v) ? 'Made-up reading' : v.live ? 'Live from the sensor' : v.file || 'Recording')} · ${esc(v.seconds)} s · ${v.rpmSource === 'none' ? 'running speed unknown, add the nameplate RPM' : esc(v.rpm) + ' RPM' + (v.rpmSource === 'reading' ? ' (found in the reading)' : m.rpm ? '' : ' (add the nameplate RPM)')} · ${esc(scaleText(v))}</div>
+        <div class="hint">${esc(isSample(v) ? 'Made-up reading' : v.live ? 'Live from the sensor' : v.file || 'Recording')} · ${esc(v.seconds)} s · ${v.rpmSource === 'none' ? 'running speed unknown, add the nameplate RPM' : v.rpmSource === 'unclear' ? 'running speed not clear from the recording' : esc(Math.round(Number(v.rpm)) || v.rpm) + ' RPM' + (v.rpmSource === 'reading' ? ' (found in the reading)' : v.rpmSource === 'found' ? (v.speed && v.speed.by === 'comb' ? ' (found from its harmonics)' : ' (found in the reading)') : v.rpmSource === 'typed' ? ' (tach or strobe)' : m.rpm ? '' : ' (add the nameplate RPM)')} · ${esc(scaleText(v))}</div>
+        ${AceVib.cantTell && AceVib.cantTell(v, m, sp) ? `<div class="hint" data-cant>${esc(AceVib.cantTell(v, m, sp))}</div>` : ''}
+        ${AceVib.typedOldSay && AceVib.typedOldSay(v) ? `<div class="hint" data-typedold>${esc(AceVib.typedOldSay(v))}</div>` : ''}
         ${calm ? '' : `<div class="hint">Graded on the limits for ${esc(lim.name)}.</div>`}
         <div class="hint rt-key">Vibration grade, low to high: GOOD, OKAY, WATCH IT, FIX SOON, CALL ACE. The machine status is set on its own step.</div>
         ${again}</details>${side}
@@ -1147,6 +1500,7 @@
       const lv = itemVibLevel(it), rd = readingText(run, it);
       L.push(`- ${m.name || 'Machine'}${m.tag ? ' (' + m.tag + ')' : ''}${m.location ? ', ' + m.location : ''}${itemSample(it, m) ? ' [SAMPLE reading, made up]' : ''}: ${LABEL[it.status]}${ov ? ' (marked by the tech). Readings: ' + RG.overWords(ov) : ''}.`
         + (rd ? ' ' + rd + '.' : lv ? ' Vibration ' + WORD[lv] + '.' : '')
+        + (TK && TK.thermalLine(TK.thermalOf(it)) ? ' Thermal: ' + TK.thermalLine(TK.thermalOf(it), thPast(run, m, it)) : '')
         + (it.notes ? ' Notes: ' + String(it.notes).replace(/\s+/g, ' ').slice(0, 300) + (/[.!?]$/.test(it.notes.trim()) ? '' : '.') : '')
         + (it.action ? ' Recommended action: ' + String(it.action).replace(/\s+/g, ' ').slice(0, 200) + (/[.!?]$/.test(it.action.trim()) ? '' : '.') : ''));
     });
@@ -1269,8 +1623,8 @@
       <div class="grid2">${f('mfHp', 'HP', m && m.hp, 'inputmode="decimal"')}${f('mfRpm', 'RPM', m && m.rpm, 'inputmode="numeric"')}</div>
       <div class="grid2"><div class="field"><label for="mfCrit">Criticality</label><select id="mfCrit">${opt('A', r.crit || 'C', 'A: line stops')}${opt('B', r.crit || 'C', 'B: slows output')}${opt('C', r.crit || 'C', 'C: standard')}</select></div>
         <div class="field"><label for="mfSpare">Spare on hand</label><select id="mfSpare">${opt('unknown', r.spare || 'unknown', 'Not sure')}${opt('yes', r.spare, 'Yes')}${opt('no', r.spare, 'No')}</select></div></div>
-      <details><summary>Nameplate details</summary>
-        <div class="grid2">${f('mfVolts', 'Volts', m && m.volts, 'inputmode="numeric"')}${f('mfMfr', 'Make', r.mfr)}${f('mfModel', 'Model', r.model)}${f('mfSerial', 'Serial', r.serial)}</div>
+      <details${st.view === 'walk' && st.step === 'amps' ? ' open' : ''}><summary>Nameplate details</summary>
+        <div class="grid2">${f('mfVolts', 'Volts', m && m.volts, 'inputmode="numeric"')}${f('mfFla', 'Full-load amps (FLA)', m && m.fla, 'inputmode="decimal"')}${f('mfMfr', 'Make', r.mfr)}${f('mfModel', 'Model', r.model)}${f('mfSerial', 'Serial', r.serial)}</div>
         <div class="field"><label for="mfInfo">Other info</label><textarea id="mfInfo" placeholder="Frame, bearings, coupling">${esc(r.info || '')}</textarea></div></details>
       ${m ? `<div class="field"><label class="row" style="font-weight:600"><input type="checkbox" id="mfSkip" style="width:24px;min-height:24px"${r.skip ? ' checked' : ''}> Leave off the route</label></div>` : ''}
       <button class="btn btn-primary btn-block btn-lg" type="submit">${m ? 'Save' : 'Add machine'}</button>
@@ -1283,7 +1637,7 @@
         if (!name) { toast('Give the machine a name'); return; }
         const tag = v('mfTag');
         if (tag && s.machines.some(x => x !== m && (x.tag || '').toLowerCase() === tag.toLowerCase())) { toast('That tag is already used at this site'); return; }
-        const fields = { name, tag, type: v('mfType'), location: v('mfLoc'), hp: num('mfHp'), rpm: num('mfRpm'), volts: num('mfVolts') };
+        const fields = { name, tag, type: v('mfType'), location: v('mfLoc'), hp: num('mfHp'), rpm: num('mfRpm'), volts: num('mfVolts'), fla: num('mfFla') };
         const rt = { crit: v('mfCrit'), spare: v('mfSpare'), mfr: v('mfMfr'), model: v('mfModel'), serial: v('mfSerial'), info: v('mfInfo') };
         let out;
         if (m) {
@@ -1381,11 +1735,15 @@
       if (!getRun(run.id, site()) || !S.machine(m.id)) return;
     }
     const live = canListen(), w0 = wayOf(m, sp.id);
+    // A speed measured today (tach or strobe) for this spot's shaft: shown again for today's next reading, never an older day's.
+    const realSp = realSpot(m, sp.id) || { name: sp.name }, drv = AceVib.shaftOf ? AceVib.shaftOf(m, realSp) === 'driven' : false, tach0 = AceVib.typedRpmOf ? AceVib.typedRpmOf(m, realSp) : null;
     const chips = (k, list, cur) => `<div class="chips rt-chips" role="group" aria-label="${k === 'dir' ? 'Direction' : 'Mounting'}">${list.map(([v, t]) => `<button type="button" class="chip" data-${k}="${esc(v)}" aria-pressed="${cur === v}">${esc(t)}</button>`).join('')}</div>`;
     let active = null;   // the recording under way, if any
     const sh = U.sheet('Vibration: ' + name, `<p class="muted" style="margin-top:0">Plug the USB vibration sensor in and put it on the bearing housing. The page works out the sensor's scale by itself. The reading and its 10 second recording stay with ${esc(name)}.</p>
-      <div class="field"><label for="vbRpm">Running speed (RPM)</label><input id="vbRpm" inputmode="numeric" value="${esc(m.rpm || '')}" placeholder="Nameplate RPM">
+      <div class="field"><label for="vbRpm">Nameplate RPM</label><input id="vbRpm" inputmode="numeric" value="${esc(m.rpm || '')}" placeholder="From the nameplate">
         <div class="hint">${m.rpm ? 'From the machine record.' : 'Leave blank if you don\'t know it: the page looks for running speed in the reading. The nameplate RPM gives a better read.'}</div></div>
+      <div class="field"><label for="vbTach">Tach or strobe today (RPM) <small>optional</small></label><input id="vbTach" inputmode="numeric" value="${esc(tach0 || '')}" placeholder="Measured speed">
+        <div class="hint">${drv ? 'The fan shaft\'s speed. ' : ''}Used for readings at this shaft taken today; another day the page reads the speed from the recording.</div></div>
       <div class="grid2"><div><div class="label">Direction <small>optional</small></div>${chips('dir', DIRS, w0.dir)}</div><div><div class="label">Mounting <small>optional</small></div>${chips('mount', MOUNTS, w0.mount)}</div></div>
       ${live ? '<button class="btn btn-lg btn-block" type="button" data-rec>Record 10 seconds</button>' : ''}
       <div data-live hidden></div>
@@ -1403,8 +1761,8 @@
     });
     // Read when the reading is saved, so an RPM typed while it records counts; a typed RPM is kept on the machine.
     const opts = () => {
-      const box = sh.querySelector('#vbRpm'), rpm = box ? parseFloat(box.value) : NaN, mm = S.machine(m.id) || m;
-      return { runId: run.id, mId: m.id, spotId: sp.id, rpm: rpm > 0 ? rpm : null, rpmTyped: rpm > 0 && rpm !== Number(mm.rpm) };
+      const box = sh.querySelector('#vbRpm'), rpm = box ? parseFloat(box.value) : NaN, mm = S.machine(m.id) || m, tb = sh.querySelector('#vbTach'), tach = tb ? parseFloat(tb.value) : NaN;
+      return { runId: run.id, mId: m.id, spotId: sp.id, rpm: rpm > 0 ? rpm : null, rpmTyped: rpm > 0 && rpm !== Number(mm.rpm), tach: tach > 0 ? tach : null };
     };
     sh.querySelector('[data-pick]').onclick = () => { pendingVib = opts(); U.close(); wavIn.click(); };
     const rec = sh.querySelector('[data-rec]'), msg = sh.querySelector('[data-recmsg]');
@@ -1427,7 +1785,7 @@
       const ready = () => { active = null; hide.forEach(el => { el.hidden = false; }); rec.disabled = false; pick.disabled = false; rec.textContent = 'Record 10 seconds'; };
       try {
         const r = await listen(10, f => { if (lv) lv.progress(f); }, (d, d2, sr) => { if (lv) { lv.setSr(sr); lv.push(d, d2); } }, ctl);
-        const q = opts(); p.rpm = q.rpm; p.rpmTyped = q.rpmTyped;   // the RPM box as it is now, not as it was at the start
+        const q = opts(); p.rpm = q.rpm; p.rpmTyped = q.rpmTyped; p.tach = q.tach;   // the RPM boxes as they are now, not as they were at the start
         ctl.done = true; await settleLive(lv); stopLive(); document.removeEventListener('visibilitychange', onVis);
         if (document.body.contains(sh)) U.close();
         active = null;
@@ -1497,17 +1855,29 @@
   // Same pick, scale and analysis as addSamples (which then uses this result as it is); null when it won't be graded.
   // Running speed options (Build 3.3): which shaft the spot is on, and a measured speed saved on the machine for that shaft (the
   // recording sheet's RPM box is the nameplate speed, kept on the machine as such, so it is checked against the recording).
+  // A speed typed in the recording sheet's tach box (p.tach) is today's and wins; one kept on the machine counts only on the day it
+  // was typed (Build 3.4), and an older one is noted beside the reading (typedOld).
   function speedOpt(p, m) {
     const sp = (m && Array.isArray(m.spots) ? m.spots : []).find(x => x && x.id === p.spotId) || { name: '' };
-    return AceVib.shaftOf ? { shaft: AceVib.shaftOf(m, sp), typedRpm: AceVib.typedRpmOf(m, sp) } : {};
+    if (!AceVib.shaftOf) return {};
+    if (p.tach > 0) return { shaft: AceVib.shaftOf(m, sp), typedRpm: p.tach };
+    const now = Date.now();
+    return { shaft: AceVib.shaftOf(m, sp), typedRpm: AceVib.typedRpmOf(m, sp, now), typedOld: AceVib.typedOldOf ? AceVib.typedOldOf(m, sp, now) : null };
+  }
+  // The running speed in RPM when it is under 600 (the sheet's tach, one typed today, else the nameplate of a motor-side spot), else 0.
+  function belowRange(p, m) {
+    const sp = realSpot(m, p.spotId) || { name: '' }, drv = AceVib.shaftOf ? AceVib.shaftOf(m, sp) === 'driven' : false;
+    const v = p.tach > 0 ? p.tach : (AceVib.typedRpmOf && AceVib.typedRpmOf(m, sp, Date.now())) || (drv ? 0 : Number(p.rpm) || Number(m && m.rpm) || 0);
+    return v > 0 && v < 600 ? v : 0;
   }
   function preGrade(p, r, m) {
+    if (belowRange(p, m)) return null;   // not graded: no level for the live view to land on
     const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = pickOf(chs);
     if (notSensor(pick, r.label) || pick.why === 'quiet') return null;
     const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG, ...speedOpt(p, m) });
     const stopped = AceVib.maybeStopped(pick.x, r.sr, out);
     if (unfit(pick.x, out, m, r.sr)) return null;
-    return { chs, pick, fsG, rpm: p.rpm, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
+    return { chs, pick, fsG, rpm: p.rpm, tach: p.tach || null, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // U.confirm, but its red button takes no tap for the first 600 ms: the question slides up under the thumb, so the second tap of a
@@ -1734,7 +2104,9 @@
     const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();   // made inside the tap, so the phone allows it
     let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, sampleSize: { ideal: 24 } } });
+      // After a voice note that asked for the phone's own mic by id, some phones keep that choice: ask for the sensor by name then.
+      const sensorId = voicePicked ? ((await voiceDevices()).find(d => d && d.kind === 'audioinput' && TK.trackKind(d.label) === 'sensor') || {}).deviceId : null;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 }, sampleSize: { ideal: 24 } }, sensorId ? { deviceId: { ideal: sensorId } } : {}) });
       if (ctx.resume) await ctx.resume();
     } catch (e) { try { ctx.close(); } catch (_) { /* already closed */ } throw e; }
     const track = stream.getAudioTracks()[0], label = (track && track.label) || '', settings = (track && track.getSettings && track.getSettings()) || {};
@@ -1938,7 +2310,7 @@
     if (!run || !m) return;
     if (!Array.isArray(chs)) chs = [chs];
     // src.pre: the same pick and analysis already worked out on the walk for the live view's grade (preGrade), used as it is.
-    const pre = src.pre && src.pre.chs === chs && src.pre.rpm === p.rpm ? src.pre : null;
+    const pre = src.pre && src.pre.chs === chs && src.pre.rpm === p.rpm && (src.pre.tach || null) === (p.tach || null) ? src.pre : null;
     const pick = pre ? pre.pick : pickOf(chs), one = !pick.scale && pick.why !== 'clipped';
     const fsG = pick.scale || pick.fsG ? pick.fsG : p.fsG > 0 ? p.fsG : monoFs();
     let out;
@@ -1948,6 +2320,7 @@
     let ungraded = null, micWarn = '';
     const wrong = notSensor(pick, src.live ? src.label : '');
     if (wrong) { ungraded = wrong === 'mismatch' ? 'mismatch' : 'mic'; micWarn = UNGRADED[wrong]; }
+    else if (belowRange(p, m)) { ungraded = 'range'; micWarn = UNGRADED.range; }
     else { const u = unfit(pick.x, out, m, sr); if (u) { ungraded = u; micWarn = UNGRADED[u]; } }
     // A stopped machine is not graded GOOD: ask. "It's stopped" marks it Not checked (Not running) and still keeps the recording
     // and its numbers, as a reading that isn't graded. Closing the question asks again.
@@ -1971,6 +2344,8 @@
     if (!(run.checks || []).some(c => c.label === 'Vibration')) (run.checks = run.checks || []).push(mkCheck(VIB));
     const set = setup(s); if (!set.checks.some(c => c.label === 'Vibration')) set.checks.push(mkCheck(VIB));
     if (p.rpmTyped && p.rpm > 0) m.rpm = p.rpm;   // typed in the recording sheet: kept on the machine
+    // A tach or strobe speed typed in the sheet: kept on the machine for that shaft, dated, so only today's readings use it.
+    if (p.tach > 0 && AceVib.shaftOf) { const k = AceVib.shaftOf(m, realSpot(m, p.spotId) || { name: '' }) === 'driven' ? 'fanRpm' : 'runRpm'; m[k] = p.tach; m[k + 'T'] = Date.now(); }
     const extra = src.live ? { live: true, file: 'Live, ' + out.seconds + ' s' } : { file: src.file || 'recording.wav' };
     if (src.sample) { extra.sample = true; extra.file = 'SAMPLE: made-up reading'; }
     if (micWarn) extra.micWarn = micWarn;
@@ -1985,7 +2360,7 @@
     const cutWarn = pick.why === 'clipped' ? 'Both sensor channels were cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.'
       : 'The signal was cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.';
     if (!ungraded && !notRunning && cutShare(pick.x) > CLIPPED) extra.scaleWarn = cutWarn;
-    else if (one && !ungraded && out.scale === 'none') extra.scaleWarn = "This phone passed only one sensor channel, so the page can't confirm the scale yet (scale not confirmed). The recording is kept, so Ace can check it later.";
+    else if (one && !ungraded && out.scale === 'none') extra.scaleWarn = ONE_CH;
     const t = Date.now(), r = rinfo(m), way = wayOf(m, sp.id);
     extra.t = t; extra.input = inputOf(chs, pick, sr, src); extra.env = S.envInfo ? S.envInfo(src.settings) : undefined;
     if (way.dir) extra.dir = way.dir;
@@ -1993,7 +2368,14 @@
     // Sharp, repeating hits (the knock score; a smooth machine is about 3), for the words under a calm grade (S16).
     if (!notRunning && !ungraded) { try { out.impact = Math.round(AceVib.knock(pick.x, sr).score * 10) / 10; } catch (e) { /* no score: no words */ } }
     // Early bearing check (Build 3.3), beside the grade and never part of it.
-    if (!notRunning && !ungraded && AceVib.bearingCheck && pick.why !== 'clipped' && cutShare(pick.x) <= CLIPPED) { try { const b = AceVib.bearingCheck(pick.x, sr, fsG, out.oneXHz); out.bearing = { v: 1, found: !!b.found, ...(b.f0 ? { f0: b.f0, top: b.top, n: (b.lines || []).length, prom: b.topP } : {}), ...(b.order ? { order: b.order } : {}), g: b.g }; } catch (e) { /* no check: nothing said */ } }
+    // Held by hand (Build 3.4): the check is skipped, and the card says why.
+    if (!notRunning && !ungraded && way.mount === 'hand-held') out.bearing = { v: 1, found: false, skip: 'hand' };
+    else if (!notRunning && !ungraded && AceVib.bearingCheck && pick.why !== 'clipped' && cutShare(pick.x) <= CLIPPED) { try {
+      // A bearing number on the spot (Build 3.4, app/shared/bearings.js): its own fault rates are checked too, at the speed this reading used.
+      const bs = realSpot(m, sp.id), bf = window.AceBearings && bs ? AceBearings.factorsOf(bs) : null;
+      const belt = AceVib.beltInfo ? AceVib.beltInfo(m, bs || sp) : null;   // a belt drive: a belt family is told from a bearing (Build 3.4)
+      const b = AceVib.bearingCheck(pick.x, sr, fsG, AceVib.bearingRef ? AceVib.bearingRef(out) : out.oneXHz, bf || belt ? Object.assign(bf ? { f: bf.f, q: bf.q, id: bf.id, r: out } : {}, belt ? { belt } : {}) : undefined);
+      out.bearing = AceVib.bearingKeep ? AceVib.bearingKeep(b) : { v: 1, found: !!b.found, ...(b.f0 ? { f0: b.f0, top: b.top, n: (b.lines || []).length, prom: b.topP } : {}), ...(b.order ? { order: b.order } : {}), g: b.g }; } catch (e) { /* no check: nothing said */ } }
     if (notRunning) { extra.notRunning = true; extra.ungraded = 'notRunning'; out.level = null; }
     else if (ungraded) { extra.ungraded = ungraded; out.level = null; }
     // Recorded on a machine already marked Not checked and it ran: graded like any reading (askRunNow below offers a status).
@@ -2107,7 +2489,11 @@
     const recordings = {};
     const wavs = new Set(); run.items.forEach(i => [i.vib].concat(Array.isArray(i.points) ? i.points.map(p => p && p.vib) : []).forEach(v => { if (v && typeof v.wav === 'string' && v.wav) wavs.add(v.wav); }));
     for (const k of wavs) { try { const b = await S.blobs.get(k); if (b) recordings[k] = await toDataURL(b); } catch (e) { /* missing recording: skip */ } }
-    return { schema: 'ace-route-run/1', recordings, exported: new Date().toISOString(),
+    const voices = {};   // the tech's voice notes (Your take), under their own keys
+    for (const k of runVoiceKeys(run)) { try { const b = await S.blobs.get(k); if (b) voices[k] = await toDataURL(b); } catch (e) { /* missing voice note: skip */ } }
+    const pics = {};   // thermal pictures and meter screenshots, under their own keys
+    for (const k of runPicKeys(run)) { try { const b = await S.blobs.get(k); if (b) pics[k] = await toDataURL(b); } catch (e) { /* missing picture: skip */ } }
+    return { schema: 'ace-route-run/1', recordings, voices, pics, exported: new Date().toISOString(),
       site: { id: s.id, name: s.name || '', customer: s.customer || '', address: s.address || '', ...(s.demo ? { demo: true } : {}) },
       machines: s.machines.filter(m => ids.has(m.id)).map(m => { const c = clone(m); delete c.log; delete c.spots; delete c.map; delete c.cost; return c; }),
       run: clone(run), photos };
@@ -2179,6 +2565,33 @@
         }
         if (it.vib && typeof it.vib === 'object') { const k = typeof it.vib.wav === 'string' ? it.vib.wav : null; if (k && newKey[k]) it.vib.wav = newKey[k]; else delete it.vib.wav; delete it.vib.prevWav; delete it.vib.raw; }
       } else if (it.vib && typeof it.vib === 'object') await putRec(it.vib, `vib:${run.id}:${it.machineId}`);
+      // The tech's voice note comes back under take:<run>:<machine>:<t>; a file's own key is never used as it is. The rest of
+      // Your take (tag, typed words) is plain text and stays; a take that isn't an object is dropped.
+      if (it.take != null && typeof it.take !== 'object') delete it.take;
+      if (it.take && it.take.voice != null) {
+        const vs = b.voices && typeof b.voices === 'object' ? b.voices : {}, k0 = it.take.voice, u0 = typeof k0 === 'string' && Object.prototype.hasOwnProperty.call(vs, k0) ? vs[k0] : null;
+        const u = typeof u0 === 'string' ? u0.replace(/^data:([\w/.+-]+)(;[\w.-]+=[\w.-]+)*;base64,/, 'data:$1;base64,') : null;
+        delete it.take.voice;
+        if (u && /^data:audio\/(mp4|x-m4a|aac|webm|ogg|wav|x-wav|wave|mpeg);base64,/.test(u)) {
+          const key = `take:${run.id}:${safeId(it.machineId)}:${Number(it.take.t) > 0 ? Math.round(Number(it.take.t)) : Date.now()}`;
+          try { await S.blobs.put(key, fromDataURL(u)); it.take.voice = key; written.push(key); } catch (e) { /* no file store */ }
+        }
+      }
+      // Thermal pictures and meter screenshots come back under photo:<run>:<machine>:thermal-<t> (or meter-<t>), the original as
+      // '<that>-orig'; a file's own key is never used as it is. The typed hottest spot and where stay; a picture not in the file goes.
+      const pics = b.pics && typeof b.pics === 'object' ? b.pics : {};
+      const picBack = async (o, kind) => {
+        const t = Number(o.t) > 0 ? Math.round(Number(o.t)) : Date.now(), key = `photo:${run.id}:${safeId(it.machineId)}:${kind}-${t}`, src = { pic: o.pic, orig: o.orig };
+        delete o.pic; delete o.orig;
+        for (const [f, k] of [['pic', key], ['orig', key + '-orig']]) {
+          const u0 = typeof src[f] === 'string' && Object.prototype.hasOwnProperty.call(pics, src[f]) ? pics[src[f]] : null;
+          if (typeof u0 !== 'string' || !/^data:image\/(jpeg|png|webp|gif|heic|heif);base64,/.test(u0) || (f === 'orig' && !o.pic)) continue;
+          try { await S.blobs.put(k, fromDataURL(u0)); o[f] = k; written.push(k); } catch (e) { /* no file store */ }
+        }
+      };
+      if (it.thermal != null && (typeof it.thermal !== 'object' || Array.isArray(it.thermal))) delete it.thermal;
+      if (it.thermal) await picBack(it.thermal, 'thermal');
+      if (it.meterPic != null) { if (typeof it.meterPic === 'object' && !Array.isArray(it.meterPic)) { await picBack(it.meterPic, 'meter'); if (!it.meterPic.pic) delete it.meterPic; } else delete it.meterPic; }
     }
     // Replacing a route on this phone: the old copy goes the way a deleted route does (its history lines, photos and recordings),
     // except the files the new copy now keeps under the same keys.
@@ -2188,7 +2601,7 @@
     // Graded on this phone's machines (their HP may differ from the phone the file came from).
     new Set(run.items.map(i => i.machineId)).forEach(id => { const m = s.machines.find(x => x.id === id); if (m) regrade(s, m); });
     save();
-    const keepKeys = new Set(written), oldKeys = was ? (was.items || []).flatMap(i => (i && Array.isArray(i.photos) ? i.photos : [])).concat(runRecKeys(was)).filter(k => typeof k === 'string' && !keepKeys.has(k)) : [];
+    const keepKeys = new Set(written), oldKeys = was ? (was.items || []).flatMap(i => (i && Array.isArray(i.photos) ? i.photos : [])).concat(runRecKeys(was), runVoiceKeys(was), runPicKeys(was)).filter(k => typeof k === 'string' && !keepKeys.has(k)) : [];
     for (const k of oldKeys) { try { await S.blobs.del(k); } catch (e) { /* already gone */ } }
     // Keep rule: a key written now holds the file's copy, not one that went out in a data download, and a removed one is gone.
     forgetExported(written.concat(oldKeys));
@@ -2229,6 +2642,26 @@
     if (d && d.schema === 'pm-route/1' && Array.isArray(d.assets)) return importLegacy(d);
     throw new Error('This is not an Ace route file.');
   }
+  // Your take in the spreadsheet: the tag, the typed words, the voice note's name (the audio stays on the phone) and the one line
+  // when the words and the readings disagree.
+  const TAKE_H = ["Tech's take (quick tag)", "Tech's take (typed)", 'Voice note (kept on the phone)', "Tech's take vs the readings",
+    'Temperature taken at', 'Amps L1 (A)', 'Amps L2 (A)', 'Amps L3 (A)', 'Nameplate FLA (A)', 'Percent of FLA (highest phase)', 'Amps imbalance (%)', 'Amps notes (not grades)', 'Greased today', 'Grease shots', 'Grease note',
+    'Thermal hottest spot (°F)', 'Thermal hottest at', 'Hotter than usual or last time (°F, a note)', 'Thermal picture', 'Meter screenshot', 'Note for the customer'];
+  // The voice note's name, the same as in the data ZIP (app/shared/vib-data.js): Tech_voice_note_<local date>_<time>.<ext>.
+  const voiceName = tk => { const d = new Date(Number(tk.t) || Date.now()), p = n => String(n).padStart(2, '0');
+    return 'Tech_voice_note_' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '.' + TK.voiceExt(tk.voiceType); };
+  // The thermal hottest spot's earlier temperatures at its place, for the one trend rule (a note).
+  const thPast = (run, m, it) => { const th = TK && TK.thermalOf(it); return th && run && m ? tempPast(run, m, TK.whereOk(th.where)) : null; };
+  function takeCols(it, m, run) {
+    if (!TK) return TAKE_H.map(() => '');
+    const th = TK.thermalOf(it), mp = TK.meterPicOf(it);
+    const tk = takeOf(it), on = TK.given(tk), a = it.amps || {}, x = TK.amps(a, undefined, run && m ? ampsPast(run, m) : null), g = it.grease && typeof it.grease.done === 'boolean' ? it.grease : null, r = v => (v == null ? '' : Math.round(v * 10) / 10);
+    return [on ? TK.TAG_WORD[tk.tag] || '' : '', on ? String(tk.text || '').trim() : '', on && tk.voice ? voiceName(tk) + (Number(tk.voiceSecs) >= 1 ? ' (' + Math.round(tk.voiceSecs) + ' s)' : '') : '', on ? disagreeOf(it, m) : '',
+      has((it.readings || {}).Temperature) ? TK.whereOk(it.tempWhere) : '', ...['l1', 'l2', 'l3'].map(k => TK.numOk(a[k]) == null ? '' : TK.numOk(a[k])), x.n ? (x.fla || '') : '', r(x.pct), r(x.imb), x.notes.join('; '),
+      g ? (g.done ? 'Yes' : 'No') : '', g && g.done && TK.numOk(g.shots) != null ? TK.numOk(g.shots) : '', g && g.done ? g.note || '' : '',
+      th && TK.tempNum(th.hot) != null ? TK.tempNum(th.hot) : '', th ? TK.whereOk(th.where) : '', TK.thermalRise(th, thPast(run, m, it)) || '', th && TK.picOk(th.pic) ? 'Yes (on the phone and in the route file)' : '',
+      mp && TK.picOk(mp.pic) ? 'Yes (on the phone and in the route file)' : '', String(it.custNote || '').trim()];
+  }
   function exportCsv(run) {
     // A cell a spreadsheet would run as a formula (starts with = + - @, tab or return) gets a leading ' so it stays text. Plain numbers stay numbers.
     const s = site(), q = v => { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v) && !/^[+-]?\d+(\.\d+)?$/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -2240,7 +2673,7 @@
     // Sensor and handheld meter side by side: the sensor's overall, then the meter's, each in its own columns.
     const anySample = pts.some(p => isSample(p.vib));
     const VIBH = ['Vibration grade', 'Sensor overall (in/s rms)', 'Sensor taken at (UTC)', 'Sensor direction', 'Sensor mounting', 'Sensor channel used', 'Vibration largest peak (Hz)', 'Vibration 1x (Hz)', 'Vibration 2x / 1x', 'Vibration recording', ...(anySample ? ['SAMPLE reading (made up)'] : [])];
-    const head = ['Machine', 'Tag', 'Type', 'Location', 'Criticality', 'Spare', 'Status', 'Not checked reason', ...checks.map(c => c.label + (c.unit ? ` (${c.unit})` : '')), 'Notes', 'Recommended action',
+    const head = ['Machine', 'Tag', 'Type', 'Location', 'Criticality', 'Spare', 'Status', 'Not checked reason', ...checks.map(c => c.label + (c.unit ? ` (${c.unit})` : '')), 'Notes', 'Recommended action', ...TAKE_H,
       ...(anySpot ? ['Spot'] : []), ...(anyVib ? VIBH : []), ...(anyMeter ? ['Meter reading (in/s)', 'Meter', 'Meter point'] : [])];
     const vibCols = (v, m) => [v.notRunning ? 'Not graded (not running)' : !graded(v) ? 'Not graded' : WORD[vibLevel(v.overall, v.twoXoverOneX, m)] || '', v.overall, v.t ? new Date(v.t).toISOString() : '', v.dir || '', v.mount || '',
       v.input ? v.input.used : (v.scale || ''), v.peakHz, v.oneXHz, v.twoXoverOneX, v.file, ...(anySample ? [isSample(v) ? 'SAMPLE, made up' : ''] : [])];
@@ -2250,7 +2683,7 @@
       return each.map(p => {
         const mt = p.meter || {}, v = p.vib && typeof p.vib === 'object' ? p.vib : null;
         return [m.name, m.tag, typeName(m.type), m.location, critOf(m), r.spare || 'unknown', LABEL[it.status] || 'Not done', it.status === 'NC' ? it.ncReason : '',
-          ...checks.map(c => c.label === 'Vibration' && multi ? (v && graded(v) ? Number(v.overall).toFixed(3) : '') : it.readings[c.label]), it.notes, it.action,
+          ...checks.map(c => c.label === 'Vibration' && multi ? (v && graded(v) ? Number(v.overall).toFixed(3) : '') : it.readings[c.label]), it.notes, it.action, ...takeCols(it, m, run),
           ...(anySpot ? [multi ? p.spot : ''] : []), ...(anyVib ? (v ? vibCols(v, m) : VIBH.map(() => '')) : []),
           ...(anyMeter ? [has(mt.val) ? mt.val : '', has(mt.val) ? mt.tool || '' : '', has(mt.val) ? mt.point || '' : ''] : [])];
       });
@@ -2263,7 +2696,7 @@
   const hpAsked = new Set();
   const wantsHp = (run, m) => !!(U.askHp && m && !(Number(m.hp) > 0) && !hpAsked.has(m.id) && !ptsOf(item(run, m.id), m).some(p => p && p.vib));
   // ---------- events ----------
-  let pendingVib = null, photoTarget = null;
+  let pendingVib = null, photoTarget = null, picTarget = null;
   // Next, Back and Review and finish share one spot on the bar: the second tap of a gloved double tap (the browser counts it in the
   // click's detail; a real tap within 0.6 s of the last move counts too) is not a second move.
   let navT = 0;
@@ -2373,6 +2806,39 @@
       case 'meter-open': if (run && m) openKeys(run, m); break;
       case 'record-it': if (run && m) { setAfter(run, null); st.spot = b.dataset.spot; st.step = 'spot'; st.animate = true; render(); window.scrollTo(0, 0); } break;
       case 'nc-ask': if (run && m) ncSheet(run, m); break;
+      case 'take': if (run && m && !custMode()) { finishTyping(); takeSheet(run.id, m.id); } break;
+      case 'take-skip': if (run && m) skipTake(run.id, m.id); break;
+      case 'grease': if (run && m) {
+        const it = item(run, m.id, true), yes = b.dataset.v === 'yes', g = it.grease && typeof it.grease === 'object' ? it.grease : {};
+        it.grease = yes ? Object.assign({}, g, { done: true, t: Date.now() }) : { done: false, t: Date.now() };
+        main.querySelectorAll('[data-act="grease"]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.v === 'yes') === yes)));
+        const more = main.querySelector('[data-grmore]'); if (more) more.hidden = !yes;
+        if (it.status) syncLog(run, m, it); else save();
+        const pill = main.querySelector('.rt-rail [data-step="amps"]'); if (pill) pill.classList.add('done');
+      } break;
+      case 'twhere': if (run && m) {
+        // Where the temperature was taken: one tap, tapped again to clear.
+        // With the thermal picture open (data-both) the same tap says where the hottest spot is too.
+        const it = item(run, m.id, true), v = TK.whereOk(b.dataset.v), both = !!b.dataset.both, on = (it.tempWhere || (both && (TK.thermalOf(it) || {}).where)) !== v;
+        if (on && v) it.tempWhere = v; else delete it.tempWhere;
+        main.querySelectorAll('[data-act="twhere"]').forEach(x => x.setAttribute('aria-pressed', String(on && x.dataset.v === v)));
+        paintTempSay(run, m);
+        if (both) setThermal(run, m, { where: on && v ? v : null });
+        if (it.status) syncLog(run, m, it); else save();
+      } break;
+      case 'thwhere': if (run && m) {
+        // Where the hottest spot is: one tap, tapped again to clear.
+        const th = TK.thermalOf(item(run, m.id, true)) || {}, v = TK.whereOk(b.dataset.v), on = th.where !== v;
+        setThermal(run, m, { where: on && v ? v : null });
+        main.querySelectorAll('[data-act="thwhere"]').forEach(x => x.setAttribute('aria-pressed', String(on && x.dataset.v === v)));
+      } break;
+      case 'pic-add': if (run && m && picIn) { finishTyping(); picTarget = { runId: run.id, mId: m.id, kind: b.dataset.kind === 'meter' ? 'meter' : 'thermal' }; picIn.click(); } break;
+      case 'pic-del': if (run && m) {
+        const kind = b.dataset.kind === 'meter' ? 'meter' : 'thermal';
+        if (await sure(kind === 'meter' ? 'Remove the meter screenshot?' : 'Remove the thermal picture?', kind === 'meter' ? '' : 'The hottest spot you typed stays.', 'Remove')) {
+          finishTyping(); await removePic(run, m, kind); if (st.view === 'walk' && st.mId === m.id) render();
+        }
+      } break;
       case 'more-order': st.allOrder = true; render(); break;
       case 'note': { const box = main.querySelector('#rtNoteBox'); if (!box) break; box.hidden = !box.hidden; st.noteOpen = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { const t = box.querySelector('textarea'); if (t) t.focus(); } break; }
       case 'rec-stop': if (st.rec && !st.rec.done) cancelRec(); break;
@@ -2472,6 +2938,7 @@
   function onField(e, final) {
     const el = e.target, s = site();
     if (el.dataset.bright != null) { try { localStorage.setItem(BRIGHT, el.checked ? '1' : '0'); } catch (er) { /* not kept */ } paintBright(); return; }
+    if (el.dataset.setup === 'motorChecks') { const set = setup(s); if (el.checked) delete set.motorChecks; else set.motorChecks = false; save(); return; }
     if (el.dataset.setup === 'everyDays') {
       const set = setup(s), n = Math.round(Number(el.value));
       if (n > 0 && n <= 730) set.everyDays = n; else delete set.everyDays;
@@ -2495,6 +2962,33 @@
     if (el.dataset.f === 'ncReason') { setNcReason(run, m, el.value, final); return; }
     if (el.dataset.f) { const it = item(run, m.id, true); it[el.dataset.f] = el.value; if (it.status) syncLog(run, m, it, !final); else final ? save() : saveSoon(); return; }
     if (el.dataset.rd != null) setReading(run, m, el.dataset.rd, el.value, final);
+    if (el.dataset.amp) {
+      // Amps per phase, numbers only; the machine's nameplate FLA goes with them as it was when they were typed.
+      const it = item(run, m.id, true), k = el.dataset.amp, raw = el.value.trim(), n = TK.numOk(raw), a = Object.assign({}, it.amps || {});
+      el.setAttribute('aria-invalid', String(!!raw && n == null));
+      if (n != null) a[k] = n; else if (!raw || final) delete a[k]; else return;
+      if (['l1', 'l2', 'l3'].some(x => a[x] != null)) { const f = TK.numOk(m.fla); if (f) a.fla = f; else delete a.fla; a.t = Date.now(); it.amps = a; } else delete it.amps;
+      const say = main.querySelector('[data-ampsay]'); if (say) say.innerHTML = ampSay(m, it.amps || {}, run);
+      const pill = main.querySelector('.rt-rail [data-step="amps"]'); if (pill) pill.classList.toggle('done', !!it.amps || !!(it.grease && typeof it.grease.done === 'boolean'));
+      if (it.status) syncLog(run, m, it, !final); else final ? save() : saveSoon();
+      return;
+    }
+    if (el.dataset.thot != null) {
+      // The hottest spot in °F, numbers only; a half-typed value ("-", "1.") waits until the box is left.
+      const raw = el.value.trim(), n = TK.tempNum(raw);
+      el.setAttribute('aria-invalid', String(!!raw && n == null && final));
+      if (n == null && raw && !final) return;
+      setThermal(run, m, { hot: n != null ? n : null });
+      return;
+    }
+    if (el.dataset.grease) {
+      const it = item(run, m.id, true), g = Object.assign({ done: true }, it.grease || {}), k = el.dataset.grease;
+      if (k === 'shots') { const n = TK.numOk(el.value); if (n != null) g.shots = n; else delete g.shots; }
+      else { const v = el.value.trim().slice(0, 200); if (v) g.note = v; else delete g.note; }
+      it.grease = g;
+      if (it.status) syncLog(run, m, it, !final); else final ? save() : saveSoon();
+      return;
+    }
     if (el.dataset.meter) {
       // The meter box belongs to the spot (and machine) it was drawn for, whatever is picked by the time it is saved, so a value is
       // never split across spots. A half-typed value ("0.", ".") waits until it is complete or the box is left.
@@ -2542,6 +3036,7 @@
     applyAuto(run, it);
     const last = [...main.querySelectorAll('[data-last]')].find(x => x.dataset.last === label), p = prevOf(s, run, m.id);
     if (last && c) last.innerHTML = bad ? '<b class="rt-numonly">Numbers only</b>' : lastHtml(c, it.readings[label], p ? (p.it.readings || {})[label] : undefined, m);
+    if (label === 'Temperature') paintTempSay(run, m);
     syncLog(run, m, it, !final);
     paintStatus(run, m);
   }
@@ -2554,6 +3049,13 @@
     const files = [...photoIn.files]; photoIn.value = ''; const t = photoTarget; photoTarget = null;
     if (!files.length || !t) return;
     const run = getRun(t.runId), m = S.machine(t.mId); if (run && m) { toast('Adding photo...'); await addPhotos(run, m, files); }
+  });
+  if (picIn) picIn.addEventListener('change', async () => {
+    const f = picIn.files[0]; picIn.value = ''; const t = picTarget; picTarget = null;
+    if (!f || !t) return;
+    const run = getRun(t.runId), m = S.machine(t.mId); if (!run || !m) return;
+    toast('Adding picture...');
+    if (await addPic(run, m, t.kind, f) && st.view === 'walk' && st.mId === m.id) render();
   });
   wavIn.addEventListener('change', async () => {
     const f = wavIn.files[0]; wavIn.value = ''; const p = pendingVib; pendingVib = null;

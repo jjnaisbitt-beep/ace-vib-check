@@ -114,7 +114,7 @@
     return Object.assign({ site: '', siteId: '', machine: '', machineId: '', spot: '', spotId: '', t: 0, mode: 'sensor', source: 'check',
       overall: null, levelNum: 0, level: '', rpm: null, rpmSource: '', fsG: null, sr: null, scale: '', wav: null, peakHz: null, twoX: null,
       micValue: null, micVs: '', route: '', runId: '', hp: null, cleared: null, input: null, dir: '', mount: '', meter: null, accel: null,
-      steady: null, blocks: null, used: null, ungraded: '', storedLevel: null, why: '', twoXInf: null, limitsKey: '', gradedHp: null, routeStatus: '', ncWhy: '', raw: null, rawWarn: '', env: null, earlier: false }, o);
+      steady: null, blocks: null, used: null, ungraded: '', storedLevel: null, why: '', twoXInf: null, limitsKey: '', gradedHp: null, routeStatus: '', ncWhy: '', raw: null, rawWarn: '', env: null, earlier: false, brg: null, bcheck: null }, o);
   }
   // How the sound came in (the capture page and the route save it): device label, channels received and which was used,
   // the browser's voice processing (echo cancellation, noise suppression, auto gain), the actual sample rate and the clipped fraction.
@@ -149,7 +149,8 @@
   // as the route keeps it now) keeps its grade. A handheld meter reading with no sensor recording has no level.
   const UNGRADED = { notRunning: 'not running', mic: "phone mic, not the sensor", mismatch: "the two channels did not match the sensor",
     notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading',
-    incomplete: 'the sound dropped out during the recording', clip: 'too strong, cut off at the top' };
+    incomplete: 'the sound dropped out during the recording', clip: 'too strong, cut off at the top',
+    range: "under 600 RPM, below this check's range (needs 2 to 1000 Hz)" };
   const ungradedOf = o => (!isObj(o) ? '' : o.notRunning ? 'notRunning' : UNGRADED[o.ungraded] && o.ungraded !== 'meter' && o.ungraded !== 'notChecked' ? o.ungraded : '');
   const ncReason = it => (/not running|stopped|shut ?down/i.test(String(it.ncReason || it.reason || '')) ? 'notRunning' : 'notChecked');
   // The machine status the tech set on the route for that walk (route rows only), and why it was not checked, so an analyst sees a
@@ -157,6 +158,63 @@
   const ROUTE_STATUS = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'Not checked' };
   const routeStatusOf = it => (isObj(it) && ROUTE_STATUS[it.status]) || '';
   const ncWhyOf = it => (isObj(it) && it.status === 'NC' ? str(it.ncReason || it.reason, 60) : '');
+  // The tech's own words on the route item (Your take, app/shared/route-take.js), kept beside every reading of that item. The voice
+  // note's audio goes in the ZIP once per item (Site/Machine/Tech_voice_note_<time>.<ext>); it never grades anything.
+  let TKn = null; try { if (typeof module === 'object' && module.exports) TKn = require('./route-take.js'); } catch (e) { TKn = null; }
+  const TK = () => TKn || (typeof self !== 'undefined' && self.AceTake) || null;
+  // The one trend rule (app/shared/trend.js): temperatures and amps against the same machine's earlier walks (notes, never grades).
+  let TRn = null; try { if (typeof module === 'object' && module.exports) TRn = require('./trend.js'); } catch (e) { TRn = null; }
+  const TR = () => TRn || (typeof self !== 'undefined' && self.AceTrend) || null;
+  const VOICE_KEY = /^take:[\w:.-]{1,200}$/, PIC_KEY = /^photo:[\w:.-]{1,200}$/;
+  // With them, the quick checks at the motor on the same item: amps per phase against the nameplate FLA (notes, not grades),
+  // grease, and where the temperature was taken (with the temperature as typed).
+  const WHERE = ['Motor DE', 'Motor NDE', 'Bearing', 'Housing', 'Other'];
+  function techOf(it, run, m, s) {
+    if (!isObj(it)) return null;
+    const tk0 = isObj(it.take) && !it.take.skipped ? it.take : null, tk = tk0 && (tk0.tag || str(tk0.text, 300) || tk0.voice) ? tk0 : null;
+    const a = isObj(it.amps) ? it.amps : null, g = isObj(it.grease) && typeof it.grease.done === 'boolean' ? it.grease : null;
+    const rd = isObj(it.readings) ? it.readings : {}, tc = (Array.isArray(run && run.checks) ? run.checks : []).find(c => isObj(c) && c.label === 'Temperature');
+    const temp = rd.Temperature != null && rd.Temperature !== '' ? str(rd.Temperature, 20) + (tc && tc.unit ? ' ' + str(tc.unit, 8) : '') : '', where = WHERE.includes(it.tempWhere) ? it.tempWhere : '';
+    const tr = TR() && s ? TR() : null;   // earlier walks on the same site, for "from usual" (a note)
+    const x = a && TK() ? TK().amps(a, a.fla != null ? a.fla : m && m.fla, tr ? tr.ampsAt(s, it.machineId, { run }) : undefined) : null;
+    // The thermal picture check (hottest spot typed from the camera's picture, where, and the note when it is over 25 °F hotter than
+    // the last typed temperature at that spot) and the clamp meter's screenshot. Their pictures go in the ZIP once per item.
+    const T = TK(), th0 = isObj(it.thermal) ? it.thermal : null, mp0 = isObj(it.meterPic) ? it.meterPic : null;
+    const pk = k => (typeof k === 'string' && PIC_KEY.test(k) ? k : null), hot = th0 && T ? T.tempNum(th0.hot) : null;
+    const thPast = th0 && tr && WHERE.includes(th0.where) ? tr.tempsAt(s, it.machineId, th0.where, { run }) : undefined;
+    const thermal = th0 && (pk(th0.pic) || hot != null) ? { hot, where: WHERE.includes(th0.where) ? th0.where : '', rise: T ? T.thermalRise(th0, thPast) : 0, prev: T ? T.tempNum(th0.prev) : null,
+      prevT: num(th0.prevT), pic: pk(th0.pic), orig: pk(th0.pic) ? pk(th0.orig) : null, type: str(th0.type, 40), t: num(th0.t), line: T ? T.thermalLine(th0, thPast) : '' } : null;
+    const meterPic = mp0 && pk(mp0.pic) ? { pic: pk(mp0.pic), orig: pk(mp0.orig), type: str(mp0.type, 40), t: num(mp0.t) } : null;
+    if (!tk && !(x && x.n) && !g && !where && !thermal && !meterPic) return null;
+    return { take: tk, tag: tk && ['normal', 'off', 'unsure'].includes(tk.tag) ? tk.tag : '', text: tk ? str(tk.text, 300) : '', voice: tk && typeof tk.voice === 'string' && VOICE_KEY.test(tk.voice) ? tk.voice : null,
+      voiceType: tk ? str(tk.voiceType, 60) : '', voiceSecs: tk ? num(tk.voiceSecs) : null, voiceMic: tk ? str(tk.voiceMic, 20) : '', voiceCheck: tk ? str(tk.voiceCheck, 20) : '', before: tk ? tk.before === true : null, t: tk ? num(tk.t) : null,
+      amps: x && x.n ? { l1: num(a.l1), l2: num(a.l2), l3: num(a.l3), fla: x.fla, pct: x.pct != null ? Math.round(x.pct * 10) / 10 : null, imb: x.imb != null ? Math.round(x.imb * 10) / 10 : null, notes: x.notes } : null,
+      grease: g ? { done: g.done, shots: g.done ? num(g.shots) : null, note: g.done ? str(g.note, 200) : '' } : null, temp, where, thermal, meterPic };
+  }
+  const TAG_SAY = { normal: 'Sounds normal', off: "Something's off", unsure: 'Not sure' };
+  // The spot's bearing number (Build 3.4, spot.bearing) and its fault rates per 1x (spot.bearingF, or the table row for the number:
+  // app/shared/bearings.js), as the spot holds them now. null for a spot with neither, so older rows and files stay as they were.
+  let BRn = null; try { if (typeof module === 'object' && module.exports) BRn = require('./bearings.js'); } catch (e) { BRn = null; }
+  const BR = () => BRn || (typeof self !== 'undefined' && self.AceBearings) || null;
+  const FKEYS = ['bpfo', 'bpfi', 'bsf', 'ftf'];
+  function bearingOf(spot) {
+    if (!isObj(spot)) return null;
+    const number = str(spot.bearing, 40), T = BR();
+    let fac = T ? T.factorsOf(spot) : null;
+    if (!T && isObj(spot.bearingF) && FKEYS.every(k => num(spot.bearingF[k]) > 0)) fac = { f: spot.bearingF, src: 'spot' };
+    if (!number && !fac) return null;
+    return { number, f: fac ? Object.fromEntries(FKEYS.map(k => [k, num(fac.f[k])])) : null, from: fac ? fac.src : '' };
+  }
+  // What the reading's early bearing check said about the bearing's own rates (Build 3.4, kept as data.bearing / vib.bearing): the
+  // rate it named ('bpfo' | 'bpfi' | 'bsf' | 'ftf') and its multiple, a find on none of them (offRate), or the speed it needed (need).
+  // null when the check kept none of these (older readings, no bearing number).
+  const RATE_SAY = { bpfo: 'outer race (BPFO)', bpfi: 'inner race (BPFI)', bsf: 'rolling element (BSF)', ftf: 'cage (FTF)' };
+  function checkOf(b) {
+    if (!isObj(b)) return null;
+    const rate = RATE_SAY[b.rate] ? b.rate : '', off = b.offRate === true, need = str(b.need, 20);
+    if (!rate && !off && !need) return null;
+    return { brg: str(b.brg, 40), rate, rateX: rate ? num(b.rateX) : null, offRate: off, need };
+  }
   // The limits a reading was graded on, as stored with it: the size class key (route.js keeps vib.limits = 'small' | 'mid' | 'big')
   // and, when kept, the HP at grading. Readings that kept neither are graded and printed on the machine's HP now.
   const LIMIT_KEYS = { small: 0, mid: 100, big: 1000 };
@@ -215,7 +273,7 @@
             t: Number(e.t) || 0, mode, overall: inS ? num(d.value) : null, levelNum: Number(e.level) || 0, rpm: num(d.rpm), rpmSource: d.rpmSource || '',
             fsG: num(d.fsG), sr: num(d.sr), scale: d.scale || '', wav: recKey(d.wav), cleared: clearedAt(d), peakHz: num(d.peakHz), twoX: num(d.twoX), raw: recKey(d.raw), rawWarn: str(d.rawWarn), env: envOf(d.env),
             micValue: mode === 'mic' ? num(d.value) : null, micVs: mode === 'mic' ? d.vs || '' : '', ungraded: ungradedOf(d), why: scaleWhy(d, d.input),
-            twoXInf: num(d.twoXInferred), limitsKey: limitsKeyOf(d), gradedHp: gradedHpOf(d) }, steadyOf(d))));
+            twoXInf: num(d.twoXInferred), limitsKey: limitsKeyOf(d), gradedHp: gradedHpOf(d), brg: bearingOf(spots.find(x => x.id === d.spot) || (spots.length === 1 ? spots[0] : null)), bcheck: checkOf(d.bearing) }, steadyOf(d))));
         });
         // Spot history points: the same readings seen from the spot. Add what the history lines don't have (the recording, or a reading the log let go).
         spots.forEach(x => (Array.isArray(x.hist) ? x.hist : x.last ? [x.last] : []).filter(isObj).forEach(h => {
@@ -224,12 +282,14 @@
           if (twin) {
             if (!twin.wav && wav) { twin.wav = wav; twin.cleared = null; } if (!twin.wav && !twin.cleared) twin.cleared = clearedAt(h); if (twin.overall == null && mode === 'sensor') twin.overall = num(h.val);
             if (!twin.raw) twin.raw = recKey(h.raw); if (!twin.env) twin.env = envOf(h.env); if (!twin.input) twin.input = inputOf(h.input); if (!twin.dir) twin.dir = str(h.dir || x.dir, 20); if (!twin.mount) twin.mount = str(h.mount || x.mount, 20);
+            if (!twin.bcheck) twin.bcheck = checkOf(h.bearing);
             return;
           }
           const fk = base.fake || h.sample === true;
           mine.push(reading(Object.assign({}, base, { site: nameFor(s, fk), fake: fk, spotId: x.id || '', spot: x.name || 'Spot', t, mode, overall: mode === 'sensor' ? num(h.val) : null, levelNum: Number(h.level) || 0, wav, cleared: clearedAt(h),
             limitsKey: limitsKeyOf(h), gradedHp: gradedHpOf(h), twoX: num(h.twoXoverOneX), scale: h.sc === 'A' || h.sc === 'B' ? h.sc : '',   // kept with the reading
-            input: inputOf(h.input), dir: str(h.dir || x.dir, 20), mount: str(h.mount || x.mount, 20), raw: recKey(h.raw), rawWarn: str(h.rawWarn), env: envOf(h.env) })));
+            input: inputOf(h.input), dir: str(h.dir || x.dir, 20), mount: str(h.mount || x.mount, 20), raw: recKey(h.raw), rawWarn: str(h.rawWarn), env: envOf(h.env),
+            brg: bearingOf(x), bcheck: checkOf(h.bearing) })));
         }));
         mine.forEach(r => { if (r.rpm == null && num(m.rpm) > 0) { r.rpm = num(m.rpm); r.rpmSource = r.rpmSource || 'record'; } });
         out.push(...mine);
@@ -242,7 +302,8 @@
         const m = byId.get(it.machineId) || {}, nc = it.status === 'NC', fake = made(s, m) || !!(p.vib && p.vib.sample === true);   // vib.sample: the preview's made-up sensor
         const common = { site: nameFor(s, fake), fake, siteId: s.id || '', machine: m.name || 'Machine not on this site', machineId: it.machineId || '', hp: num(m.hp),
           spot: p.spot, spotId: p.spotId, source: 'route', route: run.name || '', runId: run.id || '', meter: meterOf(p.meter),
-          routeStatus: routeStatusOf(it), ncWhy: ncWhyOf(it),
+          routeStatus: routeStatusOf(it), ncWhy: ncWhyOf(it), tech: techOf(it, run, m, s),
+          brg: bearingOf((Array.isArray(m.spots) ? m.spots : []).find(x => isObj(x) && x.id === p.spotId)),
           ord: [Number(run.started) || Number(run.finished) || 0, ri, ii, pi] };
         if (!p.vib) {   // a handheld meter reading alone: no overall, no level, the meter filled
           out.push(reading(Object.assign(common, { t: Number(it.t) || Number(run.started) || 0, mode: 'meter', ungraded: 'meter' })));
@@ -254,7 +315,7 @@
           wav: recKey(v.wav), cleared: clearedAt(v), peakHz: num(v.peakHz), twoX: num(v.twoXoverOneX), twoXInf: num(v.twoXInferred),
           input: inputOf(v.input), dir: str(v.dir, 20), mount: str(v.mount, 20), notRunning: !!v.notRunning,
           ungraded: ungradedOf(v) || (nc && !(num(v.level5) >= 1) ? ncReason(it) : ''), storedLevel: num(v.level5), why: scaleWhy(v, v.input),
-          limitsKey: limitsKeyOf(v), gradedHp: gradedHpOf(v), raw: recKey(v.raw), rawWarn: str(v.rawWarn), env: envOf(v.env), earlier: !!p.earlier }, steadyOf(v))));
+          limitsKey: limitsKeyOf(v), gradedHp: gradedHpOf(v), raw: recKey(v.raw), rawWarn: str(v.rawWarn), env: envOf(v.env), earlier: !!p.earlier, bcheck: checkOf(v.bearing) }, steadyOf(v))));
       })));
     });
     // A file of several sites that holds real readings leaves the made-up ones out.
@@ -269,6 +330,10 @@
       if (!r.levelNum && r.mode === 'sensor' && r.overall != null && AceVib) r.levelNum = AceVib.level5(r.overall, r.twoX, limitsUsed(r).l);
       r.level = WORD[r.levelNum] || '';
     });
+    // The tech's words against the readings of the same route item (its worst level): one line when they plainly disagree.
+    const worst = new Map();
+    kept.forEach(r => { if (r.tech) { const k = r.runId + '|' + r.machineId; worst.set(k, Math.max(worst.get(k) || 0, r.routeStatus === 'Not checked' ? 0 : r.levelNum || 0)); } });
+    kept.forEach(r => { if (r.tech) r.tech = Object.assign({}, r.tech, { vs: TK() ? TK().disagree(r.tech.take, worst.get(r.runId + '|' + r.machineId) || 0) : '' }); });
     // Per site: vibration check readings by machine, spot and time; then PM route readings run by run, in walk order.
     const ordCmp = (a, b) => { for (let i = 0; i < 4; i++) { const d = a.ord[i] - b.ord[i]; if (d) return d; } return 0; };
     return kept.sort((a, b) => a.site.localeCompare(b.site) || String(a.siteId).localeCompare(String(b.siteId)) || (a.ord ? 1 : 0) - (b.ord ? 1 : 0)
@@ -433,8 +498,13 @@
     'direction', 'mount', 'input_device', 'input_channels', 'input_channel_used', 'input_echo_cancellation', 'input_noise_suppression', 'input_auto_gain',
     'input_sample_rate_hz', 'input_clipped_fraction', 'input_channel_match', 'meter_value', 'meter_unit', 'meter_tool', 'meter_point',
     'steady', 'used_from_s', 'used_to_s', 'block_levels_in_s', 'overall_from_recording_in_s_rms', 'sensor_scale_note', 'not_graded',
-    'route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version'];
-  const LIMIT_RULE = 'GOOD under okay_from; OKAY from okay_from; WATCH IT from watch_it_from; FIX SOON from fix_soon_from up to call_ace_over; CALL ACE over call_ace_over. A 2x line over 3 times the 1x line makes it at least WATCH IT. No HP on the machine uses the small-machine limits (the strictest).';
+    'route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version',
+    'tech_take_tag', 'tech_take_note', 'tech_voice_note', 'tech_take_before_grade', 'tech_take_vs_readings',
+    'temperature_reading', 'temperature_where', 'amps_l1_a', 'amps_l2_a', 'amps_l3_a', 'amps_fla_a', 'amps_pct_of_fla', 'amps_imbalance_pct', 'amps_notes', 'greased_today', 'grease_shots', 'grease_note',
+    'thermal_hottest_f', 'thermal_where', 'thermal_hotter_than_last_f', 'thermal_last_f', 'thermal_picture', 'thermal_picture_original', 'meter_screenshot',
+    'bearing_number', 'bearing_bpfo_x', 'bearing_bpfi_x', 'bearing_bsf_x', 'bearing_ftf_x', 'bearing_factors_from',
+    'bearing_check_number', 'bearing_check_rate', 'bearing_check_rate_x', 'bearing_check_off_rate', 'bearing_check_needs'];
+  const LIMIT_RULE = 'GOOD under okay_from; OKAY from okay_from; WATCH IT from watch_it_from; FIX SOON from fix_soon_from up to call_ace_over; CALL ACE over call_ace_over. A 2x line over 3 times the 1x line makes it at least WATCH IT once the level is at or above okay_from. No HP on the machine uses the small-machine limits (the strictest).';
   const onOff = v => (v === true ? 'on' : v === false ? 'off' : '');
 
   function readingJson(r, extra) {
@@ -463,6 +533,18 @@
       not_graded: r.ungraded ? UNGRADED[r.ungraded] : undefined,
       route_status: r.source === 'route' ? r.routeStatus || null : undefined,
       not_checked_reason: r.source === 'route' && r.ncWhy ? r.ncWhy : undefined,
+      quick_checks: r.tech && (r.tech.amps || r.tech.grease || r.tech.where || r.tech.thermal || r.tech.meterPic) ? { temperature: r.tech.temp || undefined, temperature_where: r.tech.where || undefined,
+        thermal: r.tech.thermal ? { hottest_f: r.tech.thermal.hot, where: r.tech.thermal.where || null, last_f: r.tech.thermal.prev, last_time: r.tech.thermal.prevT ? iso(r.tech.thermal.prevT) : undefined,
+          hotter_than_last_f: r.tech.thermal.rise || undefined, picture: (extra.pics && extra.pics[r.tech.thermal.pic]) || (r.tech.thermal.pic ? 'kept on the phone, not found in this file' : null),
+          picture_original: r.tech.thermal.orig ? (extra.pics && extra.pics[r.tech.thermal.orig]) || 'kept on the phone, not found in this file' : undefined,
+          note: "The hottest spot the technician read off the thermal camera's picture, in °F. hotter_than_last_f: °F over the usual at the same spot (the median of up to the last 5 earlier walks there, from 20 °F up) when there are 2 or more earlier readings there, else over the last typed temperature there when more than 25 °F. A quick check: it never changes the level." } : undefined,
+        meter_screenshot: r.tech.meterPic ? (extra.pics && extra.pics[r.tech.meterPic.pic]) || 'kept on the phone, not found in this file' : undefined,
+        amps: r.tech.amps ? Object.assign({ note: 'Clamp-on quick check in A per phase. pct is the highest phase over the nameplate FLA; imb is the largest difference from the average over the average. The notes are for Ace to look at; they are not grades and never change the level.' }, r.tech.amps) : undefined,
+        grease: r.tech.grease || undefined } : undefined,
+      technician: r.tech && r.tech.take ? { quick_tag: TAG_SAY[r.tech.tag] || null, note: r.tech.text || null, voice_note: extra.voice || (r.tech.voice ? 'kept on the phone, not found in this file' : null),
+        voice_note_seconds: r.tech.voice ? r.tech.voiceSecs : undefined, voice_note_input: r.tech.voice ? r.tech.voiceMic || 'unknown' : undefined, voice_note_check: r.tech.voice ? r.tech.voiceCheck || 'unknown' : undefined,
+        given_before_grade: r.tech.before, vs_readings: r.tech.vs || undefined,
+        note_on_it: "The technician's own words on the PM route for this machine. They add context; they never change the level." } : undefined,
       earlier_recording: r.earlier ? 'An earlier reading at this spot on the same route run: the spot was recorded again later, and the route shows the newest. Kept as it was.' : undefined,
       recording_all_channels: (extra.files || []).includes('recording_all_channels.wav') ? 'recording_all_channels.wav: every channel the phone passed, exactly as received, 24-bit PCM, channels interleaved (channel 1 first). recording.wav is the channel the reading was graded from (see input.channel_used); fsG applies to that channel. Digiducer 333D06: channel A is the 0 to 1 scale, channel B reads about 1.99 times higher.'
         : r.raw ? 'The all-channels recording was not found on this device.' : r.rawWarn ? r.rawWarn : undefined,
@@ -475,6 +557,11 @@
       peaks_flat_top: extra.peaks ? Object.assign({ note: 'The biggest velocity lines, 10 to 1000 Hz, from a flat-top spectrum with lines about 0.2 Hz apart: each height is right within about 1% wherever the tone falls between lines, turned into velocity at the peak\'s own frequency. Peaks closer than about 1 Hz count as one. Use these for line heights; spectrum.csv lines can read up to 15% low.', window: 'flat top' }, extra.peaks) : undefined,
       accel_1_8khz_g_rms: extra.accel ? extra.accel.g_rms : undefined,
       accel_band_hz: extra.accel ? [extra.accel.lo, extra.accel.hi] : undefined,
+      bearing: r.brg ? { number: r.brg.number || null, factors_per_1x: r.brg.f || null, factors_from: r.brg.from ? FROM_SAY[r.brg.from] || r.brg.from : null,
+        note: "The bearing set on this spot, as the spot holds it now, and its fault rates as multiples of running speed (BPFO outer race, BPFI inner race, BSF ball spin, FTF cage). The early bearing check looks for envelope lines at these rates. It never changes the level." } : undefined,
+      bearing_check: r.bcheck ? { bearing_number: r.bcheck.brg || null, rate: r.bcheck.rate ? RATE_SAY[r.bcheck.rate] : null, rate_x: r.bcheck.rateX,
+        off_rate: r.bcheck.offRate || undefined, needs: r.bcheck.need ? NEED_SAY[r.bcheck.need] || r.bcheck.need : undefined,
+        note: "What the reading's early bearing check said about that bearing's own rates when it was taken: the rate its impact lines sat on (rate_x, times running speed), off_rate when it found a pattern on none of them, needs when it could not check them. An early check, never part of the level." } : undefined,
       bearing_note: extra.accel ? 'For bearing and gear checks only; the level does not use these. accel_1_8khz_g_rms is the rms acceleration from ' + extra.accel.lo + ' to ' + extra.accel.hi + ' Hz' + (extra.accel.hi < 8000 ? ' (the sample rate allows no higher)' : '') + '. envelope.csv is the envelope spectrum.' : undefined,
       meter: r.meter ? { value: r.meter.val, unit: r.meter.unit || null, meter: r.meter.tool || null, point: r.meter.point || null, note: 'A handheld meter reading taken side by side with this one; the sensor never changes it.' } : undefined,
       sound_db: sensor ? undefined : r.micValue, sound_db_vs: sensor ? undefined : r.micVs || undefined,
@@ -552,8 +639,8 @@ readings.csv
       fell during the reading can read differently. The level stays the stored one.
     sensor_scale_note: the scale in words, and why it is not confirmed when it is not.
     not_graded: why a reading has no level (not running, phone mic, two channels that
-      did not match the sensor, a route machine marked not checked, or a handheld meter
-      reading alone). Such a reading keeps its numbers.
+      did not match the sensor, a route machine marked not checked, a machine under 600 RPM,
+      or a handheld meter reading alone). Such a reading keeps its numbers.
     route_status (PM route rows): the machine status the tech set on that walk (GOOD,
       WATCH IT, CALL ACE or Not checked; blank if none was set). It is the tech's call and
       can differ from the level, which is the sensor's grade.
@@ -563,9 +650,53 @@ readings.csv
     earlier_recording (PM route rows, Build 3.1.1 on): yes for a reading kept when the
       same spot was recorded again on the same walk. The route shows the newest; every
       recording keeps its own row and folder.
+    tech_take_tag, tech_take_note (PM route rows): the technician's own take on the
+      machine that day: a quick tag (Sounds normal, Something's off, Not sure) and/or a
+      typed line, the same on every row of that machine on that walk.
+    tech_voice_note: the technician's voice note, as a file in the ZIP
+      (Site/Machine/Tech_voice_note_<date>_<time>.m4a or .webm), once per machine per
+      walk. Kept as recorded; nothing turns it into text.
+    tech_take_before_grade: yes when the take was given before the app showed a grade
+      for that machine.
+    tech_take_vs_readings: one line when the take plainly disagrees with the readings
+      (for example Sounds normal against FIX SOON). The level is the readings' own and
+      never changes for it.
+    temperature_reading, temperature_where (PM route rows): the Temperature check as
+      typed on that walk, and where it was taken (Motor DE, Motor NDE, Bearing, Housing,
+      Other).
+    amps_l1_a, amps_l2_a, amps_l3_a: clamp-on amps per phase (a quick check, not an
+      electrical test). amps_fla_a: the nameplate full-load amps. amps_pct_of_fla: the
+      highest phase over FLA, in %. amps_imbalance_pct: the largest difference from the
+      average over the average, in % (two or more phases). amps_notes: Running above
+      nameplate amps (over 100% of FLA), Phase currents uneven (imbalance over 10%).
+      Notes for Ace to look at, not grades; the level never changes for them.
+    greased_today, grease_shots, grease_note: the grease check on that walk.
+    thermal_hottest_f, thermal_where: the hottest spot the technician read off a thermal
+      camera's picture (in °F, typed; the app can't read the camera itself) and where it
+      was. thermal_hotter_than_last_f: °F over the usual at the same spot, the median of
+      up to the last 5 earlier walks there, filled from 20 °F up when there are 2 or more;
+      with only one earlier walk, filled when more than 25 °F over that last typed
+      temperature (thermal_last_f). A note for Ace to look at, never a grade; the level
+      never changes for it. amps_notes may say "Highest phase up N% from usual": the
+      highest phase 15% or more over the median of up to the last 5 earlier walks.
+    thermal_picture, thermal_picture_original, meter_screenshot: the pictures, as files
+      in the ZIP (Site/Machine/Thermal_picture_<date>_<time>.jpg, the camera's file as
+      shared when it was 2 MB or less in Thermal_picture_as_shared_..., and the clamp
+      meter app's screenshot in Meter_screenshot_...), once per machine per walk.
     all_channels_file: recording_all_channels.wav when the folder has every channel the
       phone passed (two channels came in), as received.
     app_version: the app version that took the reading (Build 3.1.1 on; blank before).
+    bearing_number (Build 3.4 on): the bearing number set on the spot, as the spot holds
+      it now. bearing_bpfo_x, bearing_bpfi_x, bearing_bsf_x, bearing_ftf_x: its fault rates
+      as multiples of running speed (outer race, inner race, ball spin, cage), and
+      bearing_factors_from where they came from (the NTN-SNR data sheet table, or typed
+      from the bearing maker). Blank for a spot with no bearing set.
+    bearing_check_number, bearing_check_rate, bearing_check_rate_x: the bearing the early
+      bearing check used when the reading was taken, and the rate its impact lines sat on
+      (outer race, inner race, rolling element or cage) with its multiple of running speed.
+      bearing_check_off_rate: yes when it found an impact pattern on none of that bearing's
+      rates. bearing_check_needs: what it needed to check them (running speed). An early
+      check; the level never changes for it. Blank when the check kept none of these.
   A PM route walked spot by spot has one row per spot (spot is the spot's name); an
   older route reading has one row per machine, with spot "Route". Rows go site by site:
   vibration check readings first (by machine, spot and time), then each PM route run in
@@ -595,7 +726,8 @@ Each folder: Site/Machine/Spot_YYYY-MM-DD_HHMM/ (local time of the device that e
                       and mount, input details, RPM and where it came from, overall,
                       level and its limits, the biggest lines read with a flat-top window
                       (peaks_flat_top), bearing data, the meter reading, and the units of
-                      every column. From Build 3.1.1 also made_with: the app version, the
+                      every column. From Build 3.4 also bearing (the spot's bearing number
+                      and its rates) and bearing_check (the rate the check named). From Build 3.1.1 also made_with: the app version, the
                       browser and the input settings the browser reported; and
                       earlier_recording when a route spot was recorded again (each
                       recording of a spot on a run gets its own folder; the route shows
@@ -689,6 +821,20 @@ LEVELS
     let b = Math.round(u[1] * sr); if (Math.abs(b - n) < sr * 0.1 || b > n) b = n;
     return b - a >= sr ? [a, b] : null;
   }
+  // The thermal check's cells in readings.csv: hottest spot, where, the note's rise, the last temperature it was set against, and
+  // the pictures' names in the ZIP (or 'kept on the phone, not found' when the file is gone).
+  function thermalCells(tech, pics) {
+    const th = tech && tech.thermal, mp = tech && tech.meterPic, nm = k => (k ? pics.get(k) || 'kept on the phone, not found' : '');
+    return [th && th.hot != null ? th.hot : '', th ? th.where : '', th && th.rise ? th.rise : '', th && th.prev != null ? th.prev : '', th ? nm(th.pic) : '', th ? nm(th.orig) : '', mp ? nm(mp.pic) : ''];
+  }
+  // The bearing columns: the spot's bearing number and rates per 1x, where they came from, and what the reading's check named.
+  const FROM_SAY = { table: 'NTN-SNR data sheet (table)', typed: 'typed from the bearing maker', spot: 'as saved on the spot' };
+  const NEED_SAY = { speed: 'running speed' };
+  function bearingCells(r) {
+    const g = r.brg, c = r.bcheck, f = g && g.f;
+    return [g ? g.number : '', ...FKEYS.map(k => (f && f[k] != null ? f[k] : '')), g && g.from ? FROM_SAY[g.from] || g.from : '',
+      c ? c.brg : '', c && c.rate ? RATE_SAY[c.rate] : '', c && c.rateX != null ? c.rateX : '', c && c.offRate ? 'yes' : '', c && c.need ? NEED_SAY[c.need] || c.need : ''];
+  }
   async function build(readings, getBlob, opts) {
     opts = opts || {};
     const step = typeof opts.onStep === 'function' ? opts.onStep : () => {}, wantWave = opts.waveformCsv === true;
@@ -696,9 +842,40 @@ LEVELS
     let recordings = 0, missing = 0, cleared = 0, i = 0;
     const keys = [];
     const now = new Date();
+    const voices = new Map();   // voice key -> the file's name in the ZIP ('' when not found)
+    const pics = new Map();     // picture key (thermal picture, meter screenshot) -> the file's name in the ZIP ('' when not found)
     for (const r0 of readings) {
       const r = Object.assign({}, r0);
       step(++i, readings.length);
+      if (r.tech && r.tech.voice && !voices.has(r.tech.voice)) {
+        let vb = null; try { vb = await toBytes(await getBlob(r.tech.voice)); } catch (e) { vb = null; }
+        let vname = '';
+        if (vb && vb.byteLength) {
+          const ext = TK() ? TK().voiceExt(r.tech.voiceType) : 'audio', vt = r.tech.t || r.t || Date.now();
+          let base = [clean(r.site) || 'Site', clean(r.machine) || 'Machine', 'Tech_voice_note_' + stamp(vt)].join('/'), nm = base, n = 2;
+          while (used.has(nm)) nm = base + '_' + n++;
+          used.add(nm); vname = nm + '.' + ext;
+          entries.push({ name: vname, chunks: [new Uint8Array(vb)], date: new Date(vt) });
+        }
+        voices.set(r.tech.voice, vname);
+      }
+      // The thermal picture (and the file as shared, when kept) and the meter screenshot: once per item, beside the voice note.
+      const tp = r.tech ? [[r.tech.thermal && r.tech.thermal.pic, 'Thermal_picture', r.tech.thermal && r.tech.thermal.t], [r.tech.thermal && r.tech.thermal.orig, 'Thermal_picture_as_shared', r.tech.thermal && r.tech.thermal.t, r.tech.thermal && r.tech.thermal.type],
+        [r.tech.meterPic && r.tech.meterPic.pic, 'Meter_screenshot', r.tech.meterPic && r.tech.meterPic.t]] : [];
+      for (const [k, what, t0, type] of tp) {
+        if (!k || pics.has(k)) continue;
+        let pb = null; try { pb = await toBytes(await getBlob(k)); } catch (e) { pb = null; }
+        let pname = '';
+        if (pb && pb.byteLength) {
+          const head = new Uint8Array(pb, 0, Math.min(12, pb.byteLength)), pt = t0 || r.t || Date.now();
+          const ext = head[0] === 0xFF && head[1] === 0xD8 ? 'jpg' : head[0] === 0x89 && head[1] === 0x50 ? 'png' : /webp/i.test(type || '') ? 'webp' : /hei[cf]/i.test(type || '') ? 'heic' : 'jpg';
+          let base = [clean(r.site) || 'Site', clean(r.machine) || 'Machine', what + '_' + stamp(pt)].join('/'), nm = base, n = 2;
+          while (used.has(nm)) nm = base + '_' + n++;
+          used.add(nm); pname = nm + '.' + ext;
+          entries.push({ name: pname, chunks: [new Uint8Array(pb)], date: new Date(pt) });
+        }
+        pics.set(k, pname);
+      }
       let buf = null;
       if (r.wav) { try { buf = await toBytes(await getBlob(r.wav)); } catch (e) { buf = null; } }
       const w = buf ? AceVib.parseWav(buf) : null;
@@ -762,7 +939,7 @@ LEVELS
         if (full) spectrum.full_band = { averages: full.segs, line_hz: r4(full.df), to_hz: Math.round(w.sr / 2), rated_to_hz: RATED_HZ };
         if (env) spectrum.envelope = { file: 'envelope.csv', band_hz: [env.lo, env.hi], method: 'band-pass, Hilbert envelope, Hann spectrum of the envelope', averages: env.segs, line_hz: r4(env.df), to_hz: 500 };
         entries.push({ name: folder + 'reading.json', chunks: [enc.encode(readingJson(r, { seconds: Math.round(w.x.length / w.sr * 100) / 100, overall: analyzed ? analyzed.overall : null, files, spectrum, meta, waveform: wantWave,
-          peaks, accel: bd ? bd.accel : null }))], date, deflate: true });
+          peaks, accel: bd ? bd.accel : null, voice: r.tech && r.tech.voice ? voices.get(r.tech.voice) || '' : '', pics: Object.fromEntries(pics) }))], date, deflate: true });
         recordings++; keys.push(r.wav);
       } else if (r.wav) missing++;
       else if (r.cleared) cleared++;
@@ -777,7 +954,11 @@ LEVELS
         blank(mt.val), mt.unit, mt.tool, mt.point,
         sensor && r.steady != null ? (r.steady ? 'yes' : 'no') : '', sensor && r.used ? r.used[0] : '', sensor && r.used ? r.used[1] : '', sensor && r.blocks ? r.blocks.join(' ') : '',
         sensor && r.overallRec != null ? Math.round(r.overallRec * 10000) / 10000 : '', scaleNote(r), r.ungraded ? UNGRADED[r.ungraded] : '',
-        r.source === 'route' ? r.routeStatus : '', r.source === 'route' ? r.ncWhy : '', r.earlier ? 'yes' : '', folder && (r.raw && !r.rawMissing) ? 'recording_all_channels.wav' : '', r.env && r.env.app ? r.env.app : ''].map(csvCell).join(','));
+        r.source === 'route' ? r.routeStatus : '', r.source === 'route' ? r.ncWhy : '', r.earlier ? 'yes' : '', folder && (r.raw && !r.rawMissing) ? 'recording_all_channels.wav' : '', r.env && r.env.app ? r.env.app : '',
+        r.tech ? TAG_SAY[r.tech.tag] || '' : '', r.tech ? r.tech.text : '', r.tech && r.tech.voice ? voices.get(r.tech.voice) || 'kept on the phone, not found' : '', r.tech && r.tech.take ? (r.tech.before ? 'yes' : 'no') : '', r.tech ? r.tech.vs || '' : '',
+        r.tech ? r.tech.temp : '', r.tech ? r.tech.where : '', ...['l1', 'l2', 'l3', 'fla', 'pct', 'imb'].map(k => (r.tech && r.tech.amps && r.tech.amps[k] != null ? r.tech.amps[k] : '')), r.tech && r.tech.amps ? r.tech.amps.notes.join('; ') : '',
+        r.tech && r.tech.grease ? (r.tech.grease.done ? 'yes' : 'no') : '', r.tech && r.tech.grease && r.tech.grease.shots != null ? r.tech.grease.shots : '', r.tech && r.tech.grease ? r.tech.grease.note : '',
+        ...thermalCells(r.tech, pics), ...bearingCells(r)].map(csvCell).join(','));
     }
     const head = HEAD.join(',');
     entries.unshift({ name: 'README.txt', chunks: [enc.encode(README.replace(/\n/g, '\r\n'))], date: now, deflate: true });

@@ -367,7 +367,8 @@
     return Object.assign({}, LEVELS[worst.level], { t: worst.t, tool: worst.tool, text: worst.text || '' }, over ? { over } : {});
   }
   // ---- one spot's readings, from every tool ----
-  // spotHistory(m, spotId, { mode, before, all, site }) -> [{ t, mode:'sensor'|'mic', val, level, source:'check'|'route', runId?, ungraded? }], oldest first.
+  // spotHistory(m, spotId, { mode, before, all, site }) -> [{ t, mode:'sensor'|'mic', val, level, source:'check'|'route', runId?, ungraded?, dir? }], oldest first.
+  // dir ('H' | 'V' | 'A') only when the reading kept the sensor direction it was taken in.
   // The vibration check's own points (spot.hist, or spot.last on older records), its history lines for the spot (m.log tool 'vib' with
   // data.spot; none means the first spot, 'main'), and the PM route's readings at the spot (site.routes[].items[].points[], or an older
   // whole-machine it.vib on a one-spot machine). Nothing is copied or stored: exports and condition() see each reading once, as before.
@@ -380,16 +381,19 @@
     opts = opts || {}; if (!m) return [];
     const sid = filled(spotId) ? String(spotId) : 'main', spots = Array.isArray(m.spots) ? m.spots.filter(isObj) : [], sp = spots.find(x => String(x.id) === sid) || null;
     const out = [], num = v => (filled(v) && isFinite(Number(v)) ? Number(v) : null), lvl = v => (typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0);
-    const add = p => { if (!(p.t > 0)) return; if (out.some(q => q.mode === p.mode && Math.abs(q.t - p.t) < 2000)) return; out.push(p); };
+    const add = p => { if (!(p.t > 0)) return; const q0 = out.find(q => q.mode === p.mode && Math.abs(q.t - p.t) < 2000); if (q0) { if (p.dir && !q0.dir) q0.dir = p.dir; if (p.unsure && !q0.unsure) q0.unsure = true; return; } out.push(p); };
+    const dirOf = d => (d === 'H' || d === 'V' || d === 'A' ? { dir: d } : {});   // the sensor direction, when the reading kept one (AceTrend compares like with like)
+    // unsure: a sensor reading whose scale this device couldn't confirm (one channel came in): graded as it came, it may read high.
+    const unsureOf = (x, mode) => (mode === 'sensor' && x && x.scale === 'none' ? { unsure: true } : {});
     if (sp) (Array.isArray(sp.hist) ? sp.hist : sp.last ? [sp.last] : []).filter(isObj).forEach(h => {
       const mode = h.mode === 'mic' ? 'mic' : 'sensor', ung = h.ungraded || (h.notRunning ? 'notRunning' : '');
-      add(Object.assign({ t: Number(h.t) || 0, mode, val: mode === 'sensor' && !ung ? num(h.val) : null, level: ung ? 0 : lvl(h.level), source: 'check' }, ung ? { ungraded: ung } : {}));
+      add(Object.assign({ t: Number(h.t) || 0, mode, val: mode === 'sensor' && !ung ? num(h.val) : null, level: ung ? 0 : lvl(h.level), source: 'check' }, ung ? { ungraded: ung } : {}, dirOf(h.dir)));
     });
     (Array.isArray(m.log) ? m.log : []).forEach(e => {
       if (!isObj(e) || e.tool !== 'vib' || !isObj(e.data) || e.data.summary) return; const d = e.data;
       if ((filled(d.spot) ? String(d.spot) : 'main') !== sid) return;
       const mode = d.mode === 'mic' ? 'mic' : 'sensor', ung = d.ungraded || '';
-      add(Object.assign({ t: Number(e.t) || 0, mode, val: mode === 'sensor' && !ung && (d.unit == null || d.unit === 'in/s') ? num(filled(d.overall) ? d.overall : d.value) : null, level: ung ? 0 : lvl(e.level), source: 'check' }, ung ? { ungraded: ung } : {}));
+      add(Object.assign({ t: Number(e.t) || 0, mode, val: mode === 'sensor' && !ung && (d.unit == null || d.unit === 'in/s') ? num(filled(d.overall) ? d.overall : d.value) : null, level: ung ? 0 : lvl(e.level), source: 'check' }, ung ? { ungraded: ung } : {}, dirOf(d.dir), unsureOf(d, mode)));
     });
     const site = opts.site || find(m.id).site, one = spots.length <= 1;
     (site && Array.isArray(site.routes) ? site.routes : []).filter(isObj).forEach(run => (Array.isArray(run.items) ? run.items : []).forEach(it => {
@@ -398,12 +402,26 @@
       pts.forEach(p => {
         const v = p.vib; if (!isObj(v) || String(filled(p.spotId) ? p.spotId : 'main') !== sid) return;
         const mode = v.mode === 'mic' || v.ungraded === 'mic' ? 'mic' : 'sensor', ung = v.ungraded || (v.notRunning ? 'notRunning' : '') || (gradedVib(v) ? '' : 'none');
-        add(Object.assign({ t: Number(v.t) || Number(it.t) || Number(run.started) || 0, mode, val: ung ? null : num(v.overall), level: ung ? 0 : lvl(Number(v.level5) || 0), source: 'route', runId: run.id || '' }, ung ? { ungraded: ung } : {}));
+        add(Object.assign({ t: Number(v.t) || Number(it.t) || Number(run.started) || 0, mode, val: ung ? null : num(v.overall), level: ung ? 0 : lvl(Number(v.level5) || 0), source: 'route', runId: run.id || '' }, ung ? { ungraded: ung } : {}, dirOf(v.dir), unsureOf(v, mode)));
       });
     }));
     return out.filter(p => (opts.all || !p.ungraded) && (!opts.mode || p.mode === opts.mode) && (opts.before == null || p.t < opts.before)).sort((a, b) => a.t - b.t);
   }
   const spotLast = (m, spotId, opts) => { const h = spotHistory(m, spotId, opts); return h.length ? h[h.length - 1] : null; };
+  // The unchecked-device warning (Dec 29: "Keep GOOD", with a warning): true when the newest graded sensor reading at any of the
+  // machine's spots came from a device whose sensor scale isn't confirmed (scale 'none'). Words only: it never changes a grade.
+  const SCALE_SAY = 'Sensor scale not confirmed on this device, so this may read high.';
+  function scaleUnsure(m, opts) {
+    if (!m) return false;
+    const ids = Array.isArray(m.spots) && m.spots.filter(isObj).length ? m.spots.filter(isObj).map(x => x.id) : ['main'];
+    return ids.some(id => { const h = spotHistory(m, id, Object.assign({}, opts || {}, { mode: 'sensor' })).filter(p => p.val != null && p.level > 0); const p = h[h.length - 1]; return !!(p && p.unsure); });
+  }
+
+  // ---- who uses this app: a preference on this device only (never in the records, a backup or an export) ----
+  // 'ace' (an Ace technician: everything, as before) or 'customer' (the route leaves out "Your take"; the report opens on the customer copy).
+  const MODE_KEY = 'ace-app-mode-v1';
+  const appMode = () => { try { return LS && LS.getItem(MODE_KEY) === 'customer' ? 'customer' : 'ace'; } catch (e) { return 'ace'; } };
+  function setAppMode(v) { try { if (LS) LS.setItem(MODE_KEY, v === 'customer' ? 'customer' : 'ace'); } catch (e) { /* private mode: stays as it was */ } return appMode(); }
   function lastComparable(m, spotId, mode, before) {
     const md = mode === 'mic' ? 'mic' : 'sensor', h = spotHistory(m, spotId, { mode: md, before: before == null ? Infinity : before }).filter(p => md === 'mic' || p.val != null);
     return h.length ? h[h.length - 1] : null;
@@ -429,6 +447,28 @@
   const settings = () => get().settings;
   function setSettings(patch) { Object.assign(get().settings, patch); save(); return get().settings; }
 
+  // ---- map pins from another device (backup merge, site file) ----
+  // A machine's pin (m.map: lat/lon on the aerial photo, x/y on a site picture, each with the time it was placed: at, pat).
+  // Fills a pin this device lacks; moves one only when the other device placed it later. Returns { map, added, moved }.
+  function mergePin(cur, inc) {
+    const c = isObj(cur) ? cur : {}, nx = Object.assign({}, c); let added = 0, moved = 0;
+    if (!isObj(inc)) return { map: cur, added, moved };
+    const n = v => typeof v === 'number' && Number.isFinite(v);
+    const ll = p => n(p.lat) && n(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+    const xy = p => n(p.x) && n(p.y) && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1;
+    if (ll(inc)) {
+      if (!ll(c)) { nx.lat = inc.lat; nx.lon = inc.lon; if (n(inc.at)) nx.at = inc.at; else delete nx.at; added = 1; }
+      else if ((inc.lat !== c.lat || inc.lon !== c.lon) && (n(inc.at) ? inc.at : 0) > (n(c.at) ? c.at : 0)) { nx.lat = inc.lat; nx.lon = inc.lon; nx.at = inc.at; moved = 1; }
+    }
+    if (xy(inc)) {
+      if (!xy(c)) { nx.x = inc.x; nx.y = inc.y; if (n(inc.pat)) nx.pat = inc.pat; else delete nx.pat; added = 1; }
+      else if ((inc.x !== c.x || inc.y !== c.y) && (n(inc.pat) ? inc.pat : 0) > (n(c.pat) ? c.pat : 0)) { nx.x = inc.x; nx.y = inc.y; nx.pat = inc.pat; moved = 1; }
+    }
+    Object.keys(inc).forEach(k => { if (!/^(lat|lon|x|y|at|pat)$/.test(k) && nx[k] == null && inc[k] != null) nx[k] = inc[k]; });
+    if (moved) added = 0;
+    return { map: nx, added, moved };
+  }
+
   // ---- backup ----
   function exportJSON() { return { schema: 'ace-reliability/1', exported: new Date().toISOString(), data: get() }; }
   function importJSON(obj, mode) {
@@ -450,6 +490,7 @@
         const m = s.machines.find(x => x.id === im.id);
         if (!m) { s.machines.push(im); return; }
         Object.keys(im).forEach(k => { if (k !== 'log' && m[k] == null) m[k] = im[k]; });
+        if (isObj(im.map)) m.map = mergePin(m.map, im.map).map;   // pins: a pin this phone lacks comes in, a later one moves it
         if (!Array.isArray(m.log)) m.log = [];
         const seen = new Set(m.log.map(e => e.t + '|' + e.tool));
         im.log.forEach(e => { if (!seen.has(e.t + '|' + e.tool)) m.log.push(e); });
@@ -483,7 +524,7 @@
   }
 
   // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
-  const APP_VERSION = 'Build 3.3, Dec 31, 2026';
+  const APP_VERSION = 'Build 3.4, Jan 1, 2027';
   function envInfo(settings) {
     const o = { app: APP_VERSION, t: Date.now() };
     try {
@@ -521,6 +562,6 @@
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote, startShowing, showing, shownSites, backSite, endShowing, routeState,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, spotHistory, spotLast, lastComparable, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
+    log, condition, lastChecked, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, importJSON, mergePin, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
   return api;
 });

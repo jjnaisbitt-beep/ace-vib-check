@@ -321,7 +321,9 @@ function makeWav() {
     ok(/1\s*CALL ACE/.test(txt) && /Flagged \(\d+\)/.test(txt) && /Cooling tower fan/.test(txt) && /Not running/.test(txt), 'sample plant: the latest run opens with counts, critical machines and the not checked reason');
     ok($(w10, '[data-report]').getAttribute('href') === '../report/?site=demo-valley-foods&run=demo-run-7', 'sample plant: report link for the latest run');
     click(w10, '[data-act="home"]'); startWalk(w10);
-    ok(/Last: 71 °F/.test($(w10, '.rt-machine').textContent) && /Last: 7\.8 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
+    // b34 walk: the plain Amps check is asked on the Amps step (per phase), not twice, so its last reading shows there
+    const onChecks = $(w10, '.rt-machine').textContent; click(w10, '.rt-rail [data-step="amps"]');
+    ok(/Last: 71 °F/.test(onChecks) && !/Amps \(A\)/.test(onChecks) && /Last: 7\.8 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
     w10.close();
   }
 

@@ -511,6 +511,43 @@ test('E2: the limit columns are the limits the reading was graded on (stored wit
   const rd = f.get('README.txt').data.toString();
   assert.match(rd, /limits_from/); assert.match(rd, /Vibration check readings and older\s+route readings did not keep one/);
 });
+test('Build 3.4 bearing: each spot\'s bearing number and rates, and the check\'s named rate, in readings.csv and reading.json; rows without them stay blank', async () => {
+  const T = require(path.join(__dirname, '..', 'app', 'shared', 'bearings.js'));
+  const x = new Float64Array(48000 * 2); for (let i = 0; i < x.length; i++) x[i] = 0.0005 * Math.sin(2 * Math.PI * 29.6 * i / 48000);
+  const wav = new Uint8Array(AceVib.toWav(x, 48000, { app: 'ace-reliability', v: 2, kind: 'check' }));
+  const items = [{ machineId: 'm5', status: 'OK', t: T5 + 60e3, readings: {}, points: [
+    { spotId: 'de', spot: 'Motor DE', vib: { overall: 0.05, level5: 1, t: T5 + 90e3, limits: 'small', bearing: { v: 1, found: false, g: 0.2, brg: '6309', need: 'speed' } } },
+    { spotId: 'nde', spot: 'Motor NDE', vib: { overall: 0.04, level5: 1, t: T5 + 95e3, limits: 'small', bearing: { v: 1, found: false, g: 0.1 } } }] }];
+  const s = site5(items), m = s[0].machines[0];
+  m.spots[0].bearing = '6309-2Z/C3'; m.spots[0].bearingF = Object.assign({}, T.find('6309').f);
+  m.spots[1].bearing = 'NU 210 ECP'; m.spots[1].bearingF = { bpfo: 6.2, bpfi: 8.8, bsf: 2.6, ftf: 0.41 };
+  m.log.push({ t: T5 - 864e5, tool: 'vib', level: 1, data: { spot: 'de', spotName: 'Motor DE', value: 0.02, unit: 'in/s', mode: 'sensor', fsG: 58.1, wav: 'vib:c:m5:de:1',
+    bearing: { v: 1, found: true, f0: 11.25, top: 11.25, n: 4, prom: 29.1, order: 0.38, g: 0.4, brg: '6309', rate: 'ftf', rateX: 0.38, rates: {} } } });
+  m.log.push({ t: T5 - 2 * 864e5, tool: 'vib', level: 1, data: { spot: 'nde', spotName: 'Motor NDE', value: 0.02, unit: 'in/s', mode: 'sensor', bearing: { v: 1, found: true, f0: 34.1, top: 136.4, brg: 'NU 210 ECP', offRate: true } } });
+  s[0].machines[1].log.push({ t: T5 - 864e5, tool: 'vib', level: 1, data: { spot: 'main', value: 0.02, unit: 'in/s', mode: 'sensor', bearing: { v: 1, found: false, g: 0.1 } } });
+  const before = JSON.stringify(s);
+  const z = await D.build(D.collect(s), async k => (k === 'vib:c:m5:de:1' ? wav : null)), f = readZip(bytes(z.parts)), r = csv(f.get('readings.csv').data), get = (row, n) => row[col(r, n)];
+  assert.equal(JSON.stringify(s), before, 'nothing written to the saved readings');
+  assert.deepEqual(r.head.slice(-11), ['bearing_number', 'bearing_bpfo_x', 'bearing_bpfi_x', 'bearing_bsf_x', 'bearing_ftf_x', 'bearing_factors_from',
+    'bearing_check_number', 'bearing_check_rate', 'bearing_check_rate_x', 'bearing_check_off_rate', 'bearing_check_needs'], 'at the end');
+  const chk = r.rows.find(y => get(y, 'source') === 'Vibration check' && y[2] === 'Motor DE'), off = r.rows.find(y => get(y, 'source') === 'Vibration check' && y[2] === 'Motor NDE');
+  const rde = r.rows.find(y => get(y, 'source') === 'PM route' && y[2] === 'Motor DE'), rnde = r.rows.find(y => get(y, 'source') === 'PM route' && y[2] === 'Motor NDE'), pump = r.rows.find(y => y[1] === 'SAMPLE pump');
+  assert.deepEqual(['bearing_number', 'bearing_bpfo_x', 'bearing_bpfi_x', 'bearing_bsf_x', 'bearing_ftf_x', 'bearing_factors_from', 'bearing_check_number', 'bearing_check_rate', 'bearing_check_rate_x', 'bearing_check_off_rate', 'bearing_check_needs'].map(n => get(chk, n)),
+    ['6309-2Z/C3', '3.037', '4.963', '1.9555', '0.38', 'NTN-SNR data sheet (table)', '6309', 'cage (FTF)', '0.38', '', '']);
+  assert.deepEqual(['bearing_number', 'bearing_bpfo_x', 'bearing_ftf_x', 'bearing_factors_from', 'bearing_check_number', 'bearing_check_rate', 'bearing_check_off_rate'].map(n => get(off, n)),
+    ['NU 210 ECP', '6.2', '0.41', 'typed from the bearing maker', 'NU 210 ECP', '', 'yes']);
+  assert.equal(get(rde, 'bearing_number'), '6309-2Z/C3'); assert.equal(get(rde, 'bearing_check_needs'), 'running speed'); assert.equal(get(rde, 'bearing_check_rate'), '');
+  assert.equal(get(rnde, 'bearing_number'), 'NU 210 ECP'); assert.equal(get(rnde, 'bearing_check_number'), '', 'a check with no bearing rates kept: blank');
+  assert.ok(r.head.slice(-11).every(n => get(pump, n) === ''), 'a spot with no bearing and a check without rates: every bearing cell blank');
+  const j = JSON.parse(f.get(chk[10] + 'reading.json').data);
+  assert.deepEqual(j.bearing.factors_per_1x, { bpfo: 3.037, bpfi: 4.963, bsf: 1.9555, ftf: 0.38 }); assert.equal(j.bearing.number, '6309-2Z/C3'); assert.equal(j.bearing.factors_from, 'NTN-SNR data sheet (table)');
+  assert.equal(j.bearing_check.rate, 'cage (FTF)'); assert.equal(j.bearing_check.rate_x, 0.38); assert.equal(j.bearing_check.bearing_number, '6309'); assert.match(j.bearing_check.note, /never part of the level/);
+  assert.match(f.get('README.txt').data.toString(), /bearing_check_rate/);
+  // An older file's reading with no bearing anywhere: no bearing keys in reading.json.
+  const old = site5([]); old[0].machines[0].log.push({ t: T5, tool: 'vib', level: 1, data: { spot: 'de', spotName: 'Motor DE', value: 0.02, unit: 'in/s', mode: 'sensor', fsG: 58.1, wav: 'vib:c:m5:de:1' } });
+  const z2 = await D.build(D.collect(old), async () => wav), f2 = readZip(bytes(z2.parts)), r2 = csv(f2.get('readings.csv').data), j2 = JSON.parse(f2.get(r2.rows[0][10] + 'reading.json').data);
+  assert.ok(!('bearing' in j2) && !('bearing_check' in j2), Object.keys(j2).join(',')); assert.ok(r2.head.slice(-11).every(n => r2.rows[0][col(r2, n)] === ''));
+});
 test('E3: an older route item marked Not checked (status NC) with no grade of its own is not graded; one graded while it ran keeps its grade', () => {
   const items = [{ machineId: 'm5', status: 'NC', ncReason: 'Not running', t: T5 + 50, readings: { Vibration: '0.050' }, vib: { overall: 0.05, peakHz: 29.6, t: T5 + 10, scale: 'B' } },
     { machineId: 'p5', status: 'NC', ncReason: 'No access', t: T5 + 60, points: [{ spotId: 'main', spot: 'Machine', vib: { overall: 0.3, t: T5 + 20 } }] },
@@ -562,8 +599,11 @@ test('R8: route rows carry the route status the tech set and the Not-checked rea
   assert.deepEqual(l.map(r => [r.spot, r.routeStatus, r.ncWhy, r.level]), [['Motor DE', '', '', 'GOOD'], ['Motor DE', 'Not checked', 'No access', 'CALL ACE'],
     ['Motor NDE', 'Not checked', 'No access', 'Not graded (not running)'], ['Machine', 'WATCH IT', '', 'GOOD']]);
   const z = await D.build(l, async () => null), f = readZip(bytes(z.parts)), r = csv(f.get('readings.csv').data), get = (row, n) => row[col(r, n)];
-  assert.deepEqual(r.head.slice(-5), ['route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version'], 'new columns at the end, older columns stay where they were');
-  assert.equal(col(r, 'not_graded'), r.head.length - 6);
+  // Later columns (the tech's take, Build 3.4) come after app_version; these keep their places.
+  const av = col(r, 'app_version');
+  assert.deepEqual(r.head.slice(av - 4, av + 1), ['route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version'], 'new columns at the end, older columns stay where they were');
+  assert.ok(r.head.slice(av + 1).every(h => /^(tech_|amps_|grease|temperature_|thermal_|meter_screenshot$|bearing_)/.test(h)), 'only the newer route and bearing columns after app_version');
+  assert.equal(col(r, 'not_graded'), av - 5);
   const de = r.rows.find(x => x[2] === 'Motor DE' && get(x, 'source') === 'PM route'), chk = r.rows.find(x => get(x, 'source') === 'Vibration check'), pump = r.rows.find(x => x[1] === 'SAMPLE pump');
   assert.equal(get(de, 'route_status'), 'Not checked'); assert.equal(get(de, 'not_checked_reason'), 'No access'); assert.equal(get(de, 'level'), 'CALL ACE');
   assert.equal(get(chk, 'route_status'), ''); assert.equal(get(chk, 'not_checked_reason'), '');

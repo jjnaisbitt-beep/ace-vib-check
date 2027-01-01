@@ -11,7 +11,7 @@
   .mhead .sub { margin: 4px 0 0; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; }
   .finding { margin-top: 14px; } .mh-ans { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; width: 100%; min-height: 48px; }
   .finding p { font-size: 1rem; } .finding p b { display: block; font-size: 1.125rem; line-height: 1.3; margin-bottom: 2px; }
-  .finding small { display: block; margin-top: 6px; } .finding .over { font-weight: 800; color: var(--alert-ink); }
+  .finding small { display: block; margin-top: 6px; } .finding .mh-bear { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: #fff2d6; border: 1px solid #f0c674; color: #5c3900; font-size: .9375rem; } .finding .mh-bear b { display: inline; font-size: inherit; margin: 0; } .finding .over { font-weight: 800; color: var(--alert-ink); } .finding .mh-scale { margin: 8px 0 0; font-size: .9375rem; color: var(--ink-2); }
   .acebox { margin-top: 16px; } .acebox .row { flex-wrap: wrap; gap: 10px; } .acebox svg, .stack svg { flex: none; width: 22px; height: 22px; }
   /* check it (red on a calm machine), then the small tools */
   .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(3.5rem, 18%), 1fr)); gap: 8px; margin-bottom: 24px; } .acts > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
@@ -92,6 +92,10 @@
 
   // Send to Ace: WATCH IT and worse, or a status that holds a FIX SOON or CALL ACE reading down (condition's over).
   const needsAce = c => c.n >= 3 || !!c.over;
+  // An early bearing check that found a pattern (Build 3.3): Home lists the machine as needing a look, so its own page says why, in the
+  // same words as Home, and offers Send to Ace. Its grade is unchanged.
+  const bearOn = m => !!(m && window.AceBearing && AceBearing.flags(m).length);
+  const bearNote = m => 'repeating impacts at ' + AceBearing.flags(m).map(f => f.spotName).join(' and ') + '. Have Ace check it.';
   const overSpots = ov => { const at = [...new Set((ov.spots || []).filter(x => x.n === ov.n && x.name && x.name !== 'Machine').map(x => x.name))]; return ov.label + (at.length ? ' at ' + at.join(', ') : ''); };
   const overLine = c => (c.over.status === 'NC' ? 'Not checked on the PM route' : 'Tech marked ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route') + '; readings say ' + overSpots(c.over) + '.';
   function render() {
@@ -102,7 +106,7 @@
       return;
     }
     document.title = m.name + ' | Ace Reliability';
-    const c = S.condition(m), fx = lastFixed(m), need = needsAce(c);
+    const c = S.condition(m), fx = lastFixed(m), bear = bearOn(m), need = needsAce(c) || bear;
     // A status the tech tapped (or Not checked) held a FIX SOON or CALL ACE reading down: say what the readings say, never "fine".
     const say = c.over && c.n < 3 ? overLine(c)
       : c.n ? c.text || 'The latest reading is ' + S.LEVELS[c.n].label + '.'
@@ -114,12 +118,12 @@
       <section class="card mhead c${c.n}" id="head">
         <div class="mh-top"><span class="art">${ic(m.type || 'motor', 44)}</span><div class="grow"><h1 id="mName">${esc(m.name)}</h1><p class="sub">${esc(subLine(m, site))}</p></div></div>
         <div class="finding"><div class="mh-ans">${c.n ? UI.level(c) : AceCards.badge(0)}${AceCards.trend(m, c.n)}</div>${c.over ? `<span class="over" id="overSay">Readings say ${esc(c.over.label)}</span>` : ''}
-          <p>${rest ? `<b>${esc(head)}</b>${esc(rest)}` : esc(head)}${c.t ? `<small>${esc([S.TOOL_NAMES[c.tool], AceCards.ago(c.t)].filter(Boolean).join(', '))}</small>` : fx ? `<small>${esc(AceCards.ago(fx.t))}</small>` : ''}</p></div>
+          <p>${rest ? `<b>${esc(head)}</b>${esc(rest)}` : esc(head)}${c.t ? `<small>${esc([S.TOOL_NAMES[c.tool], AceCards.ago(c.t)].filter(Boolean).join(', '))}</small>` : fx ? `<small>${esc(AceCards.ago(fx.t))}</small>` : ''}</p>${c.n && S.scaleUnsure && S.scaleUnsure(m) ? `<p class="mh-scale" id="scaleSay">${esc(S.SCALE_SAY)}</p>` : ''}${bear ? `<p class="mh-bear" id="bearSay"><b>Early bearing check:</b> ${esc(bearNote(m))}</p>` : ''}</div>
         ${aceBox}
       </section>
 
       <div class="acts" id="acts">
-        <div><a class="btn main${need ? '' : ' btn-primary'}" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}${need ? 'Check again' : 'Check this machine'}</a>${need ? `<button class="btn main" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button>` : ''}</div>
+        <div><a class="btn main${need ? '' : ' btn-primary'}" href="${UI.toolUrl('vib', m.id)}">${ic('vib')}${need ? 'Check again' : 'Check this machine'}</a>${needsAce(c) ? `<button class="btn main" type="button" id="fixedBtn">${ic('fixed')}Mark as fixed</button>` : ''}</div>
         <a class="btn" href="${UI.toolUrl('route', m.id)}">${ic('route')}Route</a>
         <a class="btn" href="${UI.toolUrl('cost', m.id)}">${ic('cost')}Cost</a>
         <a class="btn" href="${UI.toolUrl('map', m.id)}">${ic('map')}Map</a>
@@ -143,7 +147,7 @@
           ${fld('tag', 'Tag or asset number', m.tag)}${fld('location', 'Location', m.location)}
           ${fld('hp', 'HP', m.hp, '', 'decimal')}${fld('rpm', 'RPM', m.rpm, '', 'numeric')}
           ${fld('volts', 'Volts', m.volts, '', 'numeric')}${fld('hoursPerDay', 'Hours a day', m.hoursPerDay, '', 'decimal')}
-          ${fld('daysPerWeek', 'Days a week', m.daysPerWeek, '', 'decimal')}<div></div>
+          ${fld('daysPerWeek', 'Days a week', m.daysPerWeek, '', 'decimal')}${fld('fla', 'Full-load amps (FLA)', m.fla, '', 'decimal')}
           <div class="field full"><label for="f_notes">Notes</label><textarea id="f_notes" data-k="notes">${esc(m.notes || '')}</textarea></div>
         </form></section>
 
@@ -211,6 +215,9 @@
     const W = 320, H = 88, L = 5, R = 78, T = 9, B = 9;
     const lims = [['w', 'WATCH IT', num(o.warn)], ['a', 'CALL ACE', num(o.alert)]].filter(x => x[2] != null);
     let lo = Math.min(...vals, ...lims.map(x => x[2])), hi = Math.max(...vals, ...lims.map(x => x[2]));
+    // No watch or call line to scale against (amps, say): at least a 20% band around the middle, so 18.6 to 19.4 A reads as steady,
+    // not as a zigzag across the whole box.
+    if (!lims.length && hi > lo) { const mid = (hi + lo) / 2, span = Math.abs(mid) * 0.2; if (hi - lo < span) { hi = mid + span / 2; lo = mid - span / 2; } }
     if (o.zero !== false && lo > 0 && lo < hi * 0.6) lo = 0;
     if (hi === lo) { hi += 1; lo -= 1; }
     const pad = (hi - lo) * 0.08; hi += pad; lo = Math.max(lo === 0 ? 0 : -Infinity, lo - pad);
@@ -244,6 +251,9 @@
         if (c && c.type && c.type !== 'number') return;
         const v = num(rd[k]); if (v != null) add(c ? c.label : k, t, v, c);
       });
+      // Amps taken per phase on the route's Amps step: the highest phase, as the Amps line (a plain Amps check is asked there now).
+      const hi = it.amps && typeof it.amps === 'object' ? Math.max(...['l1', 'l2', 'l3'].map(k => num(it.amps[k])).filter(v => v != null && v > 0)) : null;
+      if (hi != null && isFinite(hi) && !Object.keys(rd).some(k => /^amps$/i.test(k) && num(rd[k]) != null)) add('Amps', t, hi, checks.find(x => /^amps$/i.test(x.label)) || { label: 'Amps', unit: 'A', type: 'number' });
       if (it.vib && num(it.vib.overall) != null && !Object.keys(rd).some(k => /^vibration$/i.test(k) && num(rd[k]) != null))
         add('Vibration', t, num(it.vib.overall), checks.find(x => /^vibration$/i.test(x.label)) || Object.assign({ label: 'Vibration', unit: 'in/s' }, vibLim(m)));
     });
@@ -305,6 +315,7 @@
       [m.hp ? m.hp + ' HP' : '', m.rpm ? m.rpm + ' RPM' : '', m.volts ? m.volts + ' V' : ''].filter(Boolean).join(', '),
       '', `Condition: ${c.label}${c.text ? '. ' + String(c.text).replace(/\s+/g, ' ') : ''}${c.t ? ' (' + (S.TOOL_NAMES[c.tool] || '') + ', ' + S.ago(c.t) + ')' : ''}`];
     if (c.over) L.push(overLine(c));
+    if (bearOn(m)) L.push('Early bearing check: ' + bearNote(m));
     if (recent.length) { L.push('', 'Recent history:'); recent.forEach(e => L.push(`- ${new Date(e.t).toLocaleDateString()} ${e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || ''}: ${S.LEVELS[e.level] ? S.LEVELS[e.level].label + '. ' : ROUTE_WORD[e.status] ? ROUTE_WORD[e.status] + '. ' : ''}${String(e.text).replace(/\s+/g, ' ').slice(0, 140)}${photoKey(e) ? ' (photo on the phone)' : ''}`)); }
     const photos = m.log.filter(e => photoKey(e) && !e.text).length;
     if (photos) L.push('', `${photos} more ${photos === 1 ? 'photo' : 'photos'} on the phone. Ask me and I'll send ${photos === 1 ? 'it' : 'them'}.`);

@@ -90,7 +90,7 @@
     const cap = dir && caption(tr);
     return `<${T} class="mc-row mc-l${n}${o.cls ? ' ' + esc(o.cls) : ''}"${attrs}>` +
       `<span class="mc-tile">${kindIcon(o.type, 38)}</span>` +
-      `<span class="mc-head"><b class="mc-name">${esc(o.name || 'Machine')}</b><span class="mc-line"><span class="mc-word">${shape(n, 20)}${esc(word)}</span>${o.lastText ? `<span class="mc-when">${esc(o.lastText)}</span>` : ''}</span></span>` +
+      `<span class="mc-head"><b class="mc-name">${esc(o.name || 'Machine')}</b><span class="mc-line"><span class="mc-word">${shape(n, 20)}${esc(word)}</span>${o.bearing ? '<span class="mc-bear">Bearing check</span>' : ''}${o.lastText ? `<span class="mc-when">${esc(o.lastText)}</span>` : ''}</span></span>` +
       (dir ? `<span class="mc-trend mc-t-${dir}"><span class="mc-s">${spark(tr, n, 56, 24, 3.6)}</span><span class="mc-m">${spark(tr, n, 150, 40, 4.5)}</span><span aria-hidden="true">${DIR[dir]}</span><span class="sr-only">Trend: ${SAY[dir]}.</span>${cap ? `<small class="mc-m">${esc(cap)}</small>` : ''}</span>` : '') +
       (o.note || sub ? `<span class="mc-more">${o.note ? `<span class="mc-note">${esc(o.note)}</span>` : ''}${sub ? `<span class="mc-sub">${sub}</span>` : ''}</span>` : '') + `</${T}>`;
   }
@@ -100,7 +100,9 @@
   const first = s => { const m = String(s || '').replace(/\s+/g, ' ').trim().match(/^.*?[.!?](?=\s+[A-Z]|$)/); return m ? m[0] : String(s || '').trim(); };
   function of(m, x) {
     x = x || {}; const c = !('level' in x) && W.AceStore ? W.AceStore.condition(m) : null, n = lvl(c ? c.n : x.level), t = x.t || (c && c.t);
-    return Object.assign({ id: m.id, name: m.name || m.tag || 'Machine', tag: m.name ? m.tag : '', type: m.type || 'motor', loc: m.location, level: n, lastText: n && t ? ago(t) : '', trend: trendOf(m) }, x);
+    // Build 3.3: an early bearing check that found a pattern shows beside the grade (the grade itself is unchanged).
+    const bear = !!(W.AceBearing && W.AceBearing.flags(m).length);
+    return Object.assign({ id: m.id, name: m.name || m.tag || 'Machine', tag: m.name ? m.tag : '', type: m.type || 'motor', loc: m.location, level: n, lastText: n && t ? ago(t) : '', trend: trendOf(m) }, bear ? { bearing: true } : {}, x);
   }
 
   // ---------- a list with quiet headings ----------

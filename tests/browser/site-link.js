@@ -7,7 +7,7 @@ const B = 'http://localhost:8771/'; const out = []; const ok = (c, m) => { out.p
   const A = await dev(), Bd = await dev();
   await A.goto(B + 'index.html', { waitUntil: 'networkidle' });
   const t0 = Date.now() - 864e5;
-  await A.evaluate((t0) => { const S = AceStore; const st = S.currentSite(); S.updateSite(st.id, { name: 'Halo test' });
+  await A.evaluate((t0) => { const S = AceStore; const st = S.currentSite(); S.updateSite(st.id, { name: 'SAMPLE site link test' });
     const s = S.currentSite(); s.map = { kind: 'aerial', lat: 37.95, lon: -121.29, zoom: 18 };
     const mk = (n, hp, lat, lon, loc) => { const m = S.addMachine(s.id, { name: n, type: 'motor', hp, rpm: 1780, tag: n.slice(0, 3).toUpperCase(), loc }); const r = S.machine(m.id); r.map = { lat, lon }; r.spots = [{ id: 'de', name: 'Motor DE', dir: 'H', mount: 'magnet', last: { t: t0, level: 2, mode: 'sensor', val: 0.04 }, hist: [{ t: t0, level: 2, mode: 'sensor', val: 0.04 }], base: null }, { id: 'ode', name: 'Motor ODE', last: null, base: null }]; S.log(m.id, { t: t0, tool: 'vib', level: 2, text: 'Motor DE: steady.', data: { spot: 'de', value: 0.04, unit: 'in/s', mode: 'sensor' } }); return m.id; };
     window._ids = [mk('Fan one', 25, 37.9501, -121.2901, 'North'), mk('Pump two', 10, 37.9502, -121.2902, 'South'), mk('Blower three', 50, 37.9503, -121.2903, 'East')];
@@ -22,7 +22,7 @@ const B = 'http://localhost:8771/'; const out = []; const ok = (c, m) => { out.p
   const hash = L1.slice(L1.indexOf('#'));
   await Bd.goto(B + 'vibration/' + hash, { waitUntil: 'networkidle' }); await Bd.waitForTimeout(800);
   let r = await Bd.evaluate((sid) => { const S = AceStore, s = S.site(sid); return s && { name: s.name, n: s.machines.length, map: s.map, pins: s.machines.map(m => m.map && m.map.lat), hp: s.machines.map(m => m.hp), spots: s.machines.map(m => (m.spots || []).length), logs: s.machines.reduce((a, m) => a + (m.log || []).length, 0), loc: s.machines.map(m => m.loc), dir: s.machines[0].spots[0].dir, shop: S.sites().find(x => x.name === 'My shop').machines.length, sites: S.sites().length }; }, siteIdA);
-  ok(r && r.name === 'Halo test' && r.n === 3, 'link: site and 3 machines arrive on a fresh device');
+  ok(r && r.name === 'SAMPLE site link test' && r.n === 3, 'link: site and 3 machines arrive on a fresh device');
   ok(r && r.map && r.map.kind === 'aerial' && Math.abs(r.map.lat - 37.95) < 1e-6 && r.map.zoom === 18, 'link: aerial map view arrives');
   ok(r && r.pins.every(Boolean), 'link: every pin arrives');
   ok(r && r.hp.join() === '25,10,50' && r.spots.every(n => n === 2) && r.dir === 'H' && r.loc.join() === 'North,South,East', 'link: HP, spots, direction and place arrive');
@@ -41,7 +41,7 @@ const B = 'http://localhost:8771/'; const out = []; const ok = (c, m) => { out.p
   ok(r.n === 4 && Math.abs(r.moved - 37.96) < 1e-6 && r.newPin, 'newer link: pin moved and new machine placed');
   ok(r.myLog === 1 && r.myLast === 0.09, "newer link: B's own reading kept");
   // Old link (v1 style, no map) and an older v2 link don't clear or move
-  const v1 = 'site=' + Buffer.from(JSON.stringify({ v: 1, id: siteIdA, name: 'Halo test', machines: [{ id: 'zz1', name: 'Old link machine', type: 'motor', spots: [] }] })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const v1 = 'site=' + Buffer.from(JSON.stringify({ v: 1, id: siteIdA, name: 'SAMPLE site link test', machines: [{ id: 'zz1', name: 'Old link machine', type: 'motor', spots: [] }] })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   await Bd.goto(B + 'vibration/#' + v1, { waitUntil: 'networkidle' }); await Bd.waitForTimeout(500);
   await Bd.goto(B + 'vibration/' + L1.slice(L1.indexOf('#')), { waitUntil: 'networkidle' }); await Bd.waitForTimeout(500);
   r = await Bd.evaluate((sid) => { const s = AceStore.site(sid); return { map: !!s.map, pins: s.machines.filter(m => m.map && m.map.lat).length, pump: s.machines.find(x => x.name === 'Pump two').map.lat, n: s.machines.length }; }, siteIdA);
@@ -64,14 +64,14 @@ const B = 'http://localhost:8771/'; const out = []; const ok = (c, m) => { out.p
   const add = await C.$('[data-yes]'); if (add) await add.click(); const got = await pr;
   ok(got === 5, 'file on a fresh device: confirm sheet, then 5 machines added');
   r = await C.evaluate(() => { const s = AceStore.currentSite(); return { name: s.name, logs: s.machines.reduce((a, m) => a + m.log.length, 0), map: !!s.map, sites: AceStore.sites().length }; });
-  ok(r.name === 'Halo test' && r.logs === 4 && r.map && r.sites === 1, 'file on a fresh device: readings and map, no empty extra site (' + JSON.stringify(r) + ')');
+  ok(r.name === 'SAMPLE site link test' && r.logs === 4 && r.map && r.sites === 1, 'file on a fresh device: readings and map, no empty extra site (' + JSON.stringify(r) + ')');
   // Settings page: card, paste box
   await C.goto(B + 'settings/', { waitUntil: 'networkidle' });
   ok(await C.isVisible('#sfSend') && await C.isVisible('#slPaste'), 'Settings shows Send site file and the paste box');
   const D = await dev(); await D.goto(B + 'settings/', { waitUntil: 'networkidle' });
   await D.fill('#slPaste', 'Here it is: ' + L2); await D.click('#slOpen'); await D.waitForLoadState('networkidle'); await D.waitForTimeout(700);
   r = await D.evaluate(() => AceStore.sites().map(s => s.name + ':' + s.machines.length));
-  ok(r.join() === 'Halo test:4', 'paste box: a pasted link sets up the site (' + r + ')');
+  ok(r.join() === 'SAMPLE site link test:4', 'paste box: a pasted link sets up the site (' + r + ')');
   // 40 machines link length
   const L40 = await D.evaluate(() => { const s = JSON.parse(JSON.stringify(AceStore.currentSite())); s.machines = Array.from({ length: 40 }, (_, i) => ({ id: 'mach' + i + 'xxxxxxx', name: 'Machine number ' + i, type: 'frame_pump', rpm: 1780, hp: 40, tag: 'P-' + i, loc: 'Building 2, line ' + i, map: { lat: 37.95 + i * 1e-4, lon: -121.29 - i * 1e-4 }, spots: [{ id: 'de', name: 'Motor DE', dir: 'H' }, { id: 'ode', name: 'Motor ODE' }, { id: 'p', name: 'Pump IB' }] })); return AceSiteFile.link(s, '').length; });
   out.push('  link length, 40 machines with 3 spots and pins each: ' + L40);

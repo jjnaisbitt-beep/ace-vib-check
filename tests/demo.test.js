@@ -92,7 +92,7 @@ function bare(seed) {
     const costed = s.machines.filter(m => m.cost);
     ok(costed.length >= 10, 'running cost on the motors (' + costed.length + ')');
     const shapeOk = costed.every(m => JSON.stringify(Object.keys(m.cost).sort()) === JSON.stringify(['annual', 'inputs', 'kw', 'kwh', 'monthly', 't'])
-      && JSON.stringify(Object.keys(m.cost.inputs).sort()) === JSON.stringify(['daysPerWeek', 'eff', 'effAuto', 'hoursPerDay', 'hp', 'load', 'rate', 'rpm']) && typeof m.cost.t === 'number');
+      && JSON.stringify(Object.keys(m.cost.inputs).sort()) === JSON.stringify(['daysPerWeek', 'eff', 'effAuto', 'hoursPerDay', 'hoursSet', 'hp', 'load', 'rate', 'rpm']) && typeof m.cost.t === 'number');
     ok(shapeOk, 'machine.cost is exactly the cost page shape {annual, monthly, kwh, kw, inputs, t}');
     const costOk = costed.every(m => { const c = m.cost, i = c.inputs, kw = m.hp * 0.746 * 0.75 / (i.eff / 100), kwh = kw * m.hoursPerDay * m.daysPerWeek * 365 / 7, yr = kwh * 0.2148;
       return i.load === 75 && i.rate === 0.2148 && i.effAuto === true && [3600, 1800, 1200].includes(i.rpm) && i.eff > 85 && i.eff < 97
@@ -258,6 +258,25 @@ function bare(seed) {
     ok(ann.includes(money(fan.cost.annual)), 'cost page works out the same yearly cost from the saved inputs (' + ann.trim() + ')');
     ok(!errs.length, 'cost page loads the sample cleanly' + (errs.length ? ': ' + errs.join(' | ') : ''));
     dom.window.close();
+  }
+
+  console.log('showing the sample plant on a phone that holds real sites');
+  {
+    const seed = { v: 1, current: { site: 'r1' }, settings: { mail: 'a@example.test', who: 'Tech', company: '', phone: '' },
+      sites: [{ id: 'r1', name: 'SAMPLE Glass plant', customer: 'SAMPLE Co', machines: [{ id: 'a', name: 'SAMPLE North collector', hp: 75, log: [{ t: 5, tool: 'vib', level: 2, text: 'x', data: { spot: 'main', value: 0.05, wav: 'vibrec:a:main:5' } }], spots: [{ id: 'main', name: 'Motor', hist: [{ t: 5, level: 2, mode: 'sensor', val: 0.05, wav: 'vibrec:a:main:5' }] }] }] },
+        { id: 'r2', name: 'SAMPLE Second plant', machines: [{ id: 'b', name: 'SAMPLE Pump', log: [] }] }] };
+    const { S, D, blobStore } = bare(seed);
+    S.load(); S.setCurrentSite('r2');
+    blobStore.set('vibrec:a:main:5', 'REAL RECORDING'); blobStore.set('spot:a:main', 'data:image/png;base64,AAAA');
+    const real = JSON.stringify(S.sites().filter(x => !x.demo));
+    await D.load(); S.startShowing('r2');
+    ok(S.showing() && S.currentSite().id === D.SITE_ID && S.shownSites().length === 1, 'the sample opens as a showing: only the sample plant is listed');
+    ok(JSON.stringify(S.sites().filter(x => !x.demo)) === real, 'loading the sample changes no real site');
+    S.endShowing();
+    ok(S.currentSite().id === 'r2' && !S.showing() && S.sites().length === 3, 'Back to my sites: the site the tech was on, the sample kept for next time');
+    await D.load(); S.startShowing('r2'); await D.remove();
+    ok(S.currentSite().id === 'r2' && !S.showing() && !S.site(D.SITE_ID), 'Remove sample while showing: back on the tech\'s site');
+    ok(JSON.stringify(S.sites().filter(x => !x.demo)) === real && blobStore.get('vibrec:a:main:5') === 'REAL RECORDING' && blobStore.get('spot:a:main'), 'removing the sample never touches real sites, their recordings or photos');
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

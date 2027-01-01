@@ -258,4 +258,142 @@ test('S14: the reading a new check is compared with is the trend\'s point before
   assert.deepEqual(S2.lastComparable(m2, 'main', 'sensor', now), { t: now - DAY, mode: 'sensor', val: 0.09, level: 3, source: 'check' });
 });
 
+
+// ---------- Build 3.1.3: Vibration tab readings follow the machine's HP (a real run, Dec 31: 300 HP readings were graded on the 20 HP limits) ----------
+test('3.1.3: adding HP grades Vibration tab readings again (spot, history, log line and the round summary); phone mic and not-graded readings stay', () => {
+  const S = fresh(), RG = routeGrade(S), now = Date.now(), s = S.currentSite();
+  const m = S.addMachine(s.id, { name: 'SAMPLE north collector', type: 'belt_fan', spots: [{ id: 'de', name: 'Motor DE' }, { id: 'ode', name: 'Motor ODE' }, { id: 'fan', name: 'Fan-side bearing' }] });
+  const mm = S.machine(m.id);
+  const put = (spot, val, lv, t, extra) => {
+    const sp = mm.spots.find(x => x.id === spot), pt = { t, level: lv, mode: 'sensor', val };
+    sp.hist = (sp.hist || []).concat(pt); sp.last = { t, level: lv, mode: 'sensor', val };
+    S.log(m.id, { t, tool: 'vib', level: lv, text: sp.name + ': Most of the shaking is at running speed.', data: Object.assign({ spot, spotName: sp.name, value: val, unit: 'in/s', mode: 'sensor' }, extra || {}) }, { save: false });
+  };
+  // graded on the small-machine limits (no HP): 0.068 OKAY, 0.121 FIX SOON, 0.088 WATCH IT
+  put('de', 0.068, 2, now - 3000); put('ode', 0.121, 4, now - 2000); put('fan', 0.088, 3, now - 1000);
+  S.log(m.id, { t: now - 500, tool: 'vib', level: 4, text: 'Motor ODE is the worst spot, FIX SOON at 0.121 in/s rms.', data: { summary: true, spots: 3, mode: 'sensor', value: 0.121, unit: 'in/s' } }, { save: false });
+  // a phone mic line stays as it is
+  S.log(m.id, { t: now - 400, tool: 'vib', level: 4, text: 'Motor DE: louder', data: { spot: 'de', spotName: 'Motor DE', value: 6.9, unit: 'dB', mode: 'mic' } }, { save: false });
+  S.save();
+  const before = JSON.stringify(S.machine(m.id).log.filter(e => e.data.mode === 'mic'));
+  assert.equal(S.condition(mm).label, 'FIX SOON');
+  S.updateMachine(m.id, { hp: 300 });   // the stored record changes size: store.js calls AceRouteGrade.machineChanged
+  RG.machineChanged(S.machine(m.id));
+  const x = S.machine(m.id), lv = id => x.spots.find(q => q.id === id).last.level, lg = id => x.log.find(e => e.data.spot === id && e.data.mode === 'sensor');
+  assert.deepEqual([lv('de'), lv('ode'), lv('fan')], [2, 3, 2], '300 HP limits: 0.068 OKAY, 0.121 WATCH IT, 0.088 OKAY');
+  assert.deepEqual([lg('de').level, lg('ode').level, lg('fan').level], [2, 3, 2], 'the log lines follow');
+  assert.ok(x.spots.every(q => q.hist.slice(-1)[0].level === q.last.level), 'history points follow');
+  assert.ok(lg('ode').data.limits === 'mid' && lg('ode').data.limitsHp === 300 && lg('ode').data.regraded.from === 4, 'the new limits are stamped, with what it was');
+  const sm = x.log.find(e => e.data.summary);
+  assert.equal(sm.level, 3); assert.equal(sm.text, 'Motor ODE is the worst spot, WATCH IT at 0.121 in/s rms.');
+  assert.equal(JSON.stringify(x.log.filter(e => e.data.mode === 'mic')), before, 'the phone mic line is unchanged');
+  // a second pass changes nothing
+  assert.equal(RG.regradeChecks(x), 0, 'graded once: nothing left to change');
+});
+test('3.1.3: a reading cut off at the top keeps WATCH IT and up only; lowered by new limits it becomes not graded (cut off)', () => {
+  const S = fresh(), RG = routeGrade(S), now = Date.now(), s = S.currentSite();
+  const m = S.addMachine(s.id, { name: 'SAMPLE fan', spots: [{ id: 'main', name: 'Motor' }] }), mm = S.machine(m.id);
+  mm.spots[0].hist = [{ t: now, level: 3, mode: 'sensor', val: 0.09 }]; mm.spots[0].last = { t: now, level: 3, mode: 'sensor', val: 0.09 };
+  S.log(m.id, { t: now, tool: 'vib', level: 3, text: 'cut', data: { spot: 'main', spotName: 'Motor', value: 0.09, unit: 'in/s', mode: 'sensor', input: { clip: 0.01 } } }, { save: false });
+  mm.hp = 300; RG.regradeChecks(mm);
+  const e = mm.log[0];
+  assert.ok(!e.level && e.data.ungraded === 'clip', 'not graded: cut off at the top');
+  assert.ok(mm.spots[0].last.level === 0 && mm.spots[0].last.ungraded === 'clip');
+});
+
+test('3.1.3: a spot point that becomes not graded keeps its number in its regraded record, and nothing reads it as a graded reading', () => {
+  const S = fresh(), RG = routeGrade(S), now = Date.now(), s = S.currentSite();
+  const m = S.addMachine(s.id, { name: 'SAMPLE cut fan', spots: [{ id: 'main', name: 'Motor' }] }), mm = S.machine(m.id);
+  mm.spots[0].hist = [{ t: now - DAY, level: 2, mode: 'sensor', val: 0.05 }, { t: now, level: 3, mode: 'sensor', val: 0.09 }];
+  mm.spots[0].last = { t: now, level: 3, mode: 'sensor', val: 0.09 };
+  S.log(m.id, { t: now - DAY, tool: 'vib', level: 2, text: 'ok', data: { spot: 'main', spotName: 'Motor', value: 0.05, unit: 'in/s', mode: 'sensor' } }, { save: false });
+  S.log(m.id, { t: now, tool: 'vib', level: 3, text: 'cut', data: { spot: 'main', spotName: 'Motor', value: 0.09, unit: 'in/s', mode: 'sensor', input: { clip: 0.01 } } }, { save: false });
+  mm.hp = 300; RG.regradeChecks(mm); S.save();
+  const x = S.machine(m.id), p = x.spots[0].hist[1], L = x.spots[0].last;
+  assert.equal(p.regraded.val, 0.09, 'the number is kept on the point, in its regraded record'); assert.equal(p.regraded.from, 3);
+  assert.equal(L.regraded.val, 0.09); assert.ok(p.val == null && L.val == null, 'not on p.val, which readers take as a graded reading');
+  assert.equal(x.log.find(e => e.t === now).data.value, 0.09, 'the log line keeps its value too');
+  assert.deepEqual(S.spotHistory(x, 'main', { mode: 'sensor' }).map(q => q.val), [0.05], 'the trend leaves it out');
+  const old = S.spotHistory(x, 'main', { all: true }).find(q => q.t === now);
+  assert.ok(old && old.level === 0 && old.val == null, 'all: true lists it as not graded');
+  const prev = S.lastComparable(x, 'main', 'sensor', now + 1000); assert.equal(prev.val, 0.05, 'a new reading is compared with the last graded one');
+  const rs = D.collect([S.currentSite()]).filter(r => r.machineId === m.id && r.t === now);
+  assert.ok(rs.length >= 1 && rs.every(r => r.levelNum === 0 && /Not graded/.test(r.level)), 'the data ZIP marks it not graded');
+  assert.ok(rs.some(r => r.overall === 0.09), 'and still carries its number');
+  assert.ok(S.condition(x).label !== 'WATCH IT', 'the machine is not graded on it');
+});
+test('3.1.3: after a regrade, a spot line\'s text keeps no old grade word or "good range" that no longer holds; the old text is kept', () => {
+  const S = fresh(), RG = routeGrade(S), now = Date.now(), s = S.currentSite();
+  const m = S.addMachine(s.id, { name: 'SAMPLE mixing fan', hp: 300, spots: [{ id: 'de', name: 'Motor DE' }, { id: 'ode', name: 'Motor ODE' }, { id: 'fan', name: 'Fan bearing' }] }), mm = S.machine(m.id);
+  const put = (spot, val, lv, t, text) => { const sp = mm.spots.find(q => q.id === spot); sp.hist = [{ t, level: lv, mode: 'sensor', val }]; sp.last = { t, level: lv, mode: 'sensor', val };
+    S.log(m.id, { t, tool: 'vib', level: lv, text, data: { spot, spotName: sp.name, value: val, unit: 'in/s', mode: 'sensor' } }, { save: false }); };
+  put('de', 0.09, 2, now - 3000, 'Motor DE: Smooth: 0.090 in/s is in the good range for a machine this size, and most of it is at running speed, which is normal.');
+  put('ode', 0.04, 1, now - 2000, 'Motor ODE: GOOD, steady.');
+  put('fan', 0.02, 1, now - 1000, 'Fan bearing: 70% of the shaking is at running speed.');
+  mm.hp = null; RG.regradeChecks(mm);   // HP taken off: the small-machine limits
+  const lg = id => mm.log.find(e => e.data.spot === id);
+  assert.equal(lg('de').level, 3); assert.equal(lg('de').text, 'Motor DE: 0.090 in/s rms is WATCH IT on the limits for a small machine.');
+  assert.ok(!/good range/.test(lg('de').text)); assert.ok(/good range/.test(lg('de').data.regraded.text), 'the text it had is kept in the record');
+  assert.equal(lg('ode').level, 2); assert.equal(lg('ode').text, 'Motor ODE: 0.040 in/s rms is OKAY on the limits for a small machine.', 'old word GOOD replaced');
+  assert.equal(lg('fan').level, 1); assert.equal(lg('fan').text, 'Fan bearing: 70% of the shaking is at running speed.', 'unchanged level, unchanged text');
+  assert.ok(!mm.log.some(e => !e.data.summary && e.data.regraded && new RegExp('\\b' + ['', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'][e.data.regraded.from] + '\\b').test(e.text)), 'no regraded line keeps its old word');
+  // the cut-off case says it is not graded
+  const m2 = S.addMachine(s.id, { name: 'SAMPLE cut', spots: [{ id: 'main', name: 'Motor' }] }), m2m = S.machine(m2.id);
+  m2m.spots[0].hist = [{ t: now, level: 3, mode: 'sensor', val: 0.09 }];
+  S.log(m2.id, { t: now, tool: 'vib', level: 3, text: "The signal was cut off at the top, so the pattern can't be read. WATCH IT.", data: { spot: 'main', spotName: 'Motor', value: 0.09, unit: 'in/s', mode: 'sensor', input: { clip: 0.01 } } }, { save: false });
+  m2m.hp = 300; RG.regradeChecks(m2m);
+  assert.ok(/isn't graded now/.test(m2m.log[0].text) && !/WATCH IT/.test(m2m.log[0].text));
+});
+
+// A made-up copy of a real 18-reading run (Dec 31): three machines were graded before their HP was entered, so on the
+// up-to-20 HP limits (one had its HP already). After HP is added, each level must match the limits for its HP. Names and site are made up.
+test('3.1.3 regression: an 18-reading run with HP entered after the readings comes out on the right limits for every reading', () => {
+  const S = fresh(), RG = routeGrade(S), now = Date.now(), s = S.currentSite();
+  const W = ['', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
+  // [machine, hp, spot, in/s, level shown on the day, 2x/1x, level expected after HP]
+  const RUN = [
+    ['SAMPLE Collector F', 250, 'Fan-side bearing', 0.078, 'OKAY', null, 'OKAY'], ['SAMPLE Collector F', 250, 'Motor DE', 0.06, 'OKAY', null, 'OKAY'],
+    ['SAMPLE Collector F', 250, 'Motor NDE', 0.069, 'OKAY', null, 'OKAY'], ['SAMPLE Collector F', 250, 'Pulley-side bearing', 0.039, 'GOOD', null, 'GOOD'],
+    ['SAMPLE Collector S', 250, 'Fan-side bearing', 0.208, 'CALL ACE', null, 'CALL ACE'], ['SAMPLE Collector S', 250, 'Motor DE', 0.104, 'WATCH IT', null, 'OKAY'],
+    ['SAMPLE Collector S', 250, 'Motor NDE', 0.136, 'FIX SOON', null, 'WATCH IT'], ['SAMPLE Collector S', 250, 'Pulley-side bearing', 0.156, 'FIX SOON', null, 'FIX SOON'],
+    ['SAMPLE Collector N', 300, 'Fan-side bearing', 0.076, 'WATCH IT', null, 'OKAY'], ['SAMPLE Collector N', 300, 'Motor DE', 0.068, 'OKAY', null, 'OKAY'],
+    ['SAMPLE Collector N', 300, 'Motor ODE', 0.121, 'FIX SOON', null, 'WATCH IT'], ['SAMPLE Collector N', 300, 'Pulley-side bearing', 0.088, 'WATCH IT', null, 'OKAY'],
+    ['SAMPLE Cooling fan', 14.75, 'Motor DE', 0.049, 'OKAY', 0.1, 'OKAY'], ['SAMPLE Cooling fan', 14.75, 'Motor ODE', 0.12, 'FIX SOON', 0, 'FIX SOON'],
+    ['SAMPLE Exhaust fan', null, 'Motor DE', 0.022, 'GOOD', null, 'GOOD'], ['SAMPLE Exhaust fan', null, 'Motor NDE', 0.018, 'GOOD', null, 'GOOD'],
+    ['SAMPLE Mixing fan', 100, 'Motor DE', 0.04, 'OKAY', null, 'GOOD'], ['SAMPLE Mixing fan', 100, 'Motor ODE', 0.038, 'OKAY', null, 'GOOD']];
+  const byName = {}; let k = 0;
+  RUN.forEach(([mn, hp, spn, v, shown, twoX]) => {
+    if (!byName[mn]) { const m = S.addMachine(s.id, { name: mn, type: 'belt_fan', spots: [] }); byName[mn] = { id: m.id, hp }; }
+    const mm = S.machine(byName[mn].id), id = 'sp' + (k++), t = now - 100000 + k * 1000, lv = W.indexOf(shown);
+    mm.spots.push({ id, name: spn, hist: [{ t, level: lv, mode: 'sensor', val: v }], last: { t, level: lv, mode: 'sensor', val: v } });
+    S.log(mm.id, { t, tool: 'vib', level: lv, text: spn + ': 80% of the shaking is at running speed.', data: Object.assign({ spot: id, spotName: spn, value: v, unit: 'in/s', mode: 'sensor', fsG: 58.1, scale: 'B' }, twoX != null ? { twoX } : {}) }, { save: false });
+  });
+  S.save();
+  Object.values(byName).forEach(({ id, hp }) => { if (hp) { S.updateMachine(id, { hp }); RG.machineChanged(S.machine(id)); } else RG.regradeChecks(S.machine(id)); });
+  RG.freshen();
+  const got = RUN.map(([mn, , spn]) => { const mm = S.machine(byName[mn].id), sp = mm.spots.find(q => q.name === spn), e = mm.log.find(x => x.data.spot === sp.id);
+    return [mn, spn, W[e.level], W[sp.last.level], W[sp.hist[0].level]]; });
+  const bad = got.filter((g, i) => g[2] !== RUN[i][6] || g[3] !== RUN[i][6] || g[4] !== RUN[i][6]);
+  assert.deepEqual(bad, [], 'every reading on the limits for its HP (log line, spot and history point)');
+  assert.equal(RUN.filter(r => r[4] !== r[6]).length, 7, 'seven levels change, as on the day: two at S, three at N, both at the mixing fan');
+  assert.equal(S.condition(S.machine(byName['SAMPLE Mixing fan'].id)).label, 'GOOD');
+  assert.equal(S.condition(S.machine(byName['SAMPLE Collector N'].id)).label, 'WATCH IT');
+  assert.equal(S.condition(S.machine(byName['SAMPLE Collector S'].id)).label, 'CALL ACE');
+  assert.equal(RG.freshen(), 0, 'a second pass changes nothing');
+});
+test('3.1.3: two channels are kept with how alike they are; two microphones at a 1.99 size ratio pass the size test but match poorly', () => {
+  const V = require(path.join(__dirname, '..', 'app', 'route', 'vib.js')), sr = 48000, n = sr * 2;
+  const a = new Float64Array(n), b = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const t = i / sr, v = 0.01 * Math.sin(2 * Math.PI * 29.7 * t) + 0.004 * Math.sin(2 * Math.PI * 1200 * t + 0.3) + 1e-6 * Math.sin(i * 1.7); a[i] = v; b[i] = v * (115.6 / 58.1); }
+  const sensor = V.pickChannel([a, b]);
+  assert.equal(sensor.scale, 'B'); assert.ok(sensor.match >= 0.999, 'the sensor\'s two channels: one signal, match ' + sensor.match);
+  // two microphones a few cm apart: the same room sound reaches them at different times and mixes with different echoes
+  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff - 0.5; };
+  const m1 = new Float64Array(n), m2 = new Float64Array(n), src = new Float64Array(n + 200); for (let i = 0; i < src.length; i++) src[i] = rnd();
+  for (let i = 0; i < n; i++) { m1[i] = src[i + 100] * 0.1 + 0.02 * rnd(); m2[i] = (src[i + 100 - 37] * 0.7 + src[i + 100 + 53] * 0.6) * 0.1 * (115.6 / 58.1) / 0.92 + 0.02 * rnd(); }
+  const mics = V.pickChannel([m1, m2]);
+  assert.equal(mics.scale, 'B', 'today\'s size test alone lets it through as the sensor');
+  assert.ok(mics.match < 0.5, 'but the match shows it is not one signal: ' + mics.match);
+});
+
 run();

@@ -94,16 +94,47 @@
   }
 
   function siteSheet() {
-    const cur = S.currentSite();
-    const body = `<ul class="list">${S.sites().map(s => `<li><button class="item" data-s="${esc(s.id)}">
-        <span class="dot ${s.id === cur.id ? 'lv1' : ''}"></span><span class="grow"><b>${esc(S.siteLabel(s))}</b><small>${s.machines.length} machine${s.machines.length === 1 ? '' : 's'}${s.customer ? ' · ' + esc(s.customer) : ''}</small></span></button></li>`).join('')}</ul>
-      <div class="row" style="margin-top:12px"><button class="btn btn-primary grow" data-new>Add a site</button><a class="btn" href="${APP}#sites">Manage</a></div>`;
-    const sh = AceUI.sheet('Switch site', body);
+    const cur = S.currentSite(), showing = !!(S.showing && S.showing()), list = S.shownSites ? S.shownSites() : S.sites();
+    // Showing the sample plant to someone: only the sample is listed (never the tech's own sites, by name or count), and the way back is first.
+    // Otherwise, with real sites on the phone, the sample plant is one tap away at the bottom.
+    const real = S.sites().some(s => !s.demo && s.machines.length);
+    const body = (showing ? `<button class="btn btn-primary btn-block" type="button" data-back style="margin-bottom:12px">Back to my sites</button>` : '') +
+      `<ul class="list">${list.map(s => `<li><button class="item" data-s="${esc(s.id)}">
+        <span class="dot ${s.id === cur.id ? 'lv1' : ''}"></span><span class="grow"><b>${esc(S.siteLabel(s))}</b><small>${s.machines.length} machine${s.machines.length === 1 ? '' : 's'}${s.customer ? ' · ' + esc(s.customer) : ''}</small></span></button></li>`).join('')}</ul>` +
+      (showing ? '' : `<div class="row" style="margin-top:12px"><button class="btn btn-primary grow" data-new>Add a site</button><a class="btn" href="${APP}#sites">Manage</a></div>` +
+        (real && S.startShowing ? `<button class="btn btn-block" type="button" data-sample style="margin-top:10px">Show the sample plant</button><p class="hint" style="margin:6px 0 0">Made-up plant for showing customers. Your sites are hidden until you come back.</p>` : ''));
+    const sh = AceUI.sheet(showing ? 'Sample plant' : 'Switch site', body);
     sh.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { AceUI.close(); pick(b.dataset.s); });
-    sh.querySelector('[data-new]').onclick = async () => {
+    const nw = sh.querySelector('[data-new]'); if (nw) nw.onclick = async () => {
       const name = await AceUI.prompt('New site', 'Site or customer name', '');
       if (name && name.trim()) { AceUI.close(); const s = S.addSite({ name: name.trim() }); pick(s.id, true); }
     };
+    const smp = sh.querySelector('[data-sample]'); if (smp) smp.onclick = () => { smp.disabled = true; AceUI.showSample().catch(() => { smp.disabled = false; }); };
+    const bk = sh.querySelector('[data-back]'); if (bk) bk.onclick = () => { AceUI.close(); AceUI.endSample(); };
+  }
+  // The sample plant (app/demo/demo.js, loaded when first wanted) opens on Home, with the tech's own sites hidden until Back to my sites.
+  // Nothing in a real site changes: the store keeps only which site to come back to (AceStore.startShowing / endShowing).
+  function needDemo() {
+    if (window.AceDemo) return Promise.resolve(window.AceDemo);
+    return new Promise((ok, no) => { const x = document.createElement('script'); x.src = APP + 'demo/demo.js'; x.onload = () => window.AceDemo ? ok(window.AceDemo) : no(new Error('no sample')); x.onerror = () => no(new Error('The sample plant did not load.')); document.head.append(x); });
+  }
+  function showSample() {
+    const back = S.currentSite();
+    return needDemo().then(D => D.load()).then(s => {
+      S.startShowing(back && !back.demo ? back.id : null); AceUI.close();
+      const home = new URL(APP, location.href).href.replace(/#.*$/, ''), here = location.href.replace(/[?#].*$/, '');
+      if (here === home || here === home + 'index.html') { paintChip(); window.dispatchEvent(new CustomEvent('ace:site', { detail: s })); if (!window.__aceHandlesSite) location.reload(); window.scrollTo && window.scrollTo(0, 0); }
+      else location.href = APP;
+      AceUI.toast('Sample plant. The readings are made up.');
+      return s;
+    }, e => { AceUI.toast((e && e.message) || 'The sample plant did not open.'); throw e; });
+  }
+  function endSample() {
+    const s = S.endShowing(); paintChip();
+    const ev = new CustomEvent('ace:site', { detail: s, cancelable: true });
+    if (window.dispatchEvent(ev) && !ev.defaultPrevented && !window.__aceHandlesSite) location.reload();
+    AceUI.toast('Back to ' + S.siteLabel(s));
+    return s;
   }
   function pick(id, force) {
     if (!force && id === S.currentSite().id) return;
@@ -161,12 +192,32 @@
     t.classList.add('top'); if (hit() > low) t.classList.remove('top');
   }
   const AceUI = {
-    APP, ROOT, esc, backSync,
+    APP, ROOT, esc, backSync, showSample, endSample,
     // The sample plant's Send and Call buttons say what they do on a real reading. Nothing made up is ever sent.
     sampleNote(mail, call) {
       const sh = AceUI.sheet('This is a sample', `<p>${call ? 'On a real reading this calls Ace at (209) 464-6428.' : 'On a real reading this opens an email to Ace, filled in and ready to send.'}</p><p>These readings are made up. Nothing was sent.</p>
         <button class="btn btn-primary btn-block" type="button" data-close>OK</button>${mail ? `<a class="btn btn-block" style="margin-top:10px" data-look href="${esc(mail.replace(/([?&]subject=)(?!SAMPLE)/, '$1SAMPLE%3A%20'))}">Look at the email</a>` : ''}`);
       const a = sh.querySelector('[data-look]'); if (a) a.addEventListener('click', () => setTimeout(AceUI.close, 400));
+    },
+    // "Motor HP? It sets the limits." Asked before the first reading on a machine with no HP saved (Vibration tab and PM route), once a
+    // machine a visit (the pages keep count). Save keeps it with AceStore.updateMachine, which grades the machine's readings again.
+    // after(how) runs right inside the tap that answered ('saved' or 'skip'), so a recording it starts still counts as the person's tap.
+    // Skip changes nothing: the reading is graded on the strictest limits, with the usual no-HP note. Closing the sheet does nothing.
+    askHp(m, after) {
+      const sh = AceUI.sheet('Motor HP?', `<form novalidate><p style="margin-top:0">It sets the limits. ${m && m.name ? 'From the nameplate of ' + esc(m.name) + '.' : 'From the nameplate.'}</p>
+        <div class="field"><label for="aceHp">Size in HP</label><input id="aceHp" inputmode="decimal" placeholder="e.g. 50" autocomplete="off" enterkeyhint="done"></div>
+        <p class="hint" data-err role="alert" style="margin-top:0">Skip and it is graded on the strictest limits.</p>
+        <div class="row"><button class="btn grow" type="button" data-skip>Skip</button><button class="btn btn-primary grow" type="submit" data-save>Save</button></div></form>`);
+      const go = how => { AceUI.close(); if (after) after(how); };
+      sh.querySelector('[data-skip]').onclick = () => go('skip');
+      sh.querySelector('form').onsubmit = e => {
+        e.preventDefault(); const raw = sh.querySelector('#aceHp').value.trim(), n = Number(raw.replace(',', '.'));
+        if (!raw) return go('skip');
+        if (!(n > 0 && n < 100000)) { const er = sh.querySelector('[data-err]'); er.textContent = 'Type the HP as a number, like 50, or tap Skip.'; er.style.color = 'var(--alert-ink, #BF1E2E)'; return; }
+        if (S && m && S.machine(m.id)) S.updateMachine(m.id, { hp: Math.round(n * 100) / 100 });
+        go('saved');
+      };
+      return sh;
     },
     // opts.onClose runs once the sheet is gone, however it closed (Close, Back, a tap outside, Escape, or another sheet opening).
     sheet(heading, html, opts) {

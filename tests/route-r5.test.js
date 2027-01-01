@@ -91,6 +91,8 @@ async function load(query, opts) {
   // Record 10 s from the bar and wait until the reading on that spot is saved.
   async function record(sig, mId, spotId) {
     state.next = sig; click('.rt-bar [data-act="rec10"]'); await sleep(20);
+    // A machine with no HP is asked for it before its first reading (Motor HP?). These tests set HP later on purpose: Skip, as before.
+    if (q('.ace-sheet [data-skip]') && /Motor HP/.test(q('.ace-sheet h2').textContent)) { click('.ace-sheet [data-skip]'); await sleep(20); }
     if (q('.ace-sheet [data-yes]') && /Replace/.test(q('.ace-sheet h2').textContent)) click('.ace-sheet [data-yes]');
     const t0 = Date.now();
     await waitFor(() => { const it = itemOf(mId), p = it && (it.points || []).find(x => x.spotId === spotId); return p && p.vib && p.vib.t >= t0 - 50; }, 20000, 'reading on ' + spotId);

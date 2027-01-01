@@ -421,7 +421,7 @@ test('a corrupt recording and a missing one: report and export leave them out cl
   files.set(got.key, Buffer.from('RIFF....WAVEjunk'));          // broken (and not even a Blob)
   files.delete(got.routeKey);                                    // gone
   const q = await report(ph, '?m=m1');
-  assert.equal(figsOf(q).length, 0); assert.ok(!/Loading the recording/.test(q.text())); q.clean('report with broken recordings'); q.close();
+  assert.equal(figsOf(q).filter(f => !f.dataset.none).length, 0); assert.ok(figsOf(q).filter(f => f.dataset.none).every(f => /No chart: the recording for this reading (was not found|could not be read)/.test(f.textContent)), 'Build 3.1.3: a missing or broken recording says so'); assert.ok(!/Loading the recording/.test(q.text())); q.clean('report with broken recordings'); q.close();
   const { zip, say, p } = await exportZip(ph); const z = pyZip(zip, 'broken.zip');
   assert.equal(z.bad, null); assert.match(say, /2 readings, no recordings/); assert.match(say, /2 recordings were not found/);
   assert.equal(z.readings.length, 2); assert.ok(z.readings.every(r => r.folder === '')); p.clean(); p.close();

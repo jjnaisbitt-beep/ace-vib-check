@@ -70,3 +70,6 @@
 @container (max-width: 9rem) { .mc-wins { grid-template-columns: minmax(0, 1fr); } .mc-health .mc-win { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 6px 14px; min-height: 56px; white-space: normal; text-align: left; } .mc-over { flex-wrap: wrap; } .mc-over small { display: block; margin: 0; } }
 @container (min-width: 38rem) { .mc-wins { grid-template-columns: repeat(6, minmax(0, 1fr)); } .mc-health .mc-win { min-height: 72px; } .mc-say { font-size: 1.5rem; } }
 @media (prefers-reduced-motion: reduce) { .mc-health button { transition: none; } .mc-health button:active { transform: none; } }
+
+/* Build 3.3: early bearing check beside the grade */
+.mc-bear { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; color: #7a4a00; background: #fff2d6; border: 1px solid #f0c674; white-space: nowrap; }

@@ -129,14 +129,42 @@
   const sites = () => get().sites;
   const site = id => get().sites.find(s => s.id === id) || null;
   const currentSite = () => site(get().current.site) || get().sites[0];
-  function setCurrentSite(id) { if (site(id)) { get().current.site = id; save(); } return currentSite(); }
+  // Going to a real site ends a showing of the sample plant (below).
+  function setCurrentSite(id) { const s = site(id); if (s) { const c = get().current; c.site = id; if (!s.demo) { delete c.showing; delete c.back; } save(); } return currentSite(); }
+  // ---- showing the sample plant to someone ----
+  // While showing, the switcher and Home list only the sample plant, so a customer never sees the tech's own sites; backSite() is the
+  // site the tech was on. Nothing in any site changes: only current.showing and current.back are kept (older saves have neither).
+  function startShowing(backId) {
+    const c = get().current, b = site(backId);
+    if (!currentSite().demo) return false;
+    c.showing = true; if (b && !b.demo) c.back = b.id; save(); return true;
+  }
+  const showing = () => !!get().current.showing && !!currentSite().demo;
+  const shownSites = () => showing() ? get().sites.filter(s => s.demo) : get().sites;
+  // The tech's own site to go back to: the one they were on, else the first real site (null when there is none).
+  const backSite = () => { const b = site(get().current.back); return b && !b.demo ? b : get().sites.find(s => !s.demo) || null; };
+  function endShowing() {
+    const c = get().current, b = backSite(); delete c.showing; delete c.back;
+    if (b) c.site = b.id; save(); return currentSite();
+  }
+  // ---- the PM route at a site ----
+  // A site walked as a route: two or more machines on the route, at least one with spots. null otherwise.
+  // { run: the open run or null, walk: machines on it, done: those with a status in the open run } (Home's count, the route page's own).
+  function routeState(s) {
+    s = s || currentSite(); if (!s || !Array.isArray(s.machines)) return null;
+    const run = (Array.isArray(s.routes) ? s.routes : []).find(r => r && !r.finished && Array.isArray(r.items)) || null;
+    const walk = s.machines.filter(m => m && (!(m.route && m.route.skip) || (run && run.items.some(i => i && i.machineId === m.id))));
+    if (walk.length < 2 || !walk.some(m => Array.isArray(m.spots) && m.spots.length)) return null;
+    const done = run ? walk.filter(m => (run.items.find(i => i && i.machineId === m.id) || {}).status).length : 0;
+    return { run, walk: walk.length, done };
+  }
   function addSite(f) {
     const d = get();
     const s = Object.assign({ id: uid(), name: 'New site', machines: [] }, f || {});
     if (!Array.isArray(s.machines)) s.machines = [];
     const empty = d.sites.length === 1 && d.sites[0].id === 'main' && !d.sites[0].machines.length && !d.sites[0].name;
     if (empty) d.sites = [];
-    d.sites.push(s); d.current.site = s.id; save(); return s;
+    d.sites.push(s); d.current.site = s.id; if (!s.demo) { delete d.current.showing; delete d.current.back; } save(); return s;
   }
   function updateSite(id, patch) { const s = site(id); if (s) { Object.assign(s, patch); save(); } return s; }
   // The sample plant never takes a person's own machines with it: whatever has no demo:true moves to "My machines" first (made if
@@ -159,10 +187,14 @@
     return own.join(', ') + (own.length > 1 ? ' are' : ' is') + ' real. The rest is SAMPLE, made-up data. ';
   }
   function removeSite(id) {
-    const kept = keepOwn(site(id));
+    const kept = keepOwn(site(id)), was = site(id);
     const d = get(); d.sites = d.sites.filter(s => s.id !== id);
     if (!d.sites.length) d.sites.push({ id: 'main', name: '', machines: [] });
-    if (d.current.site === id) d.current.site = kept ? kept.id : d.sites[0].id; save();
+    // The sample plant removed while it was being shown: back to the tech's own site.
+    const back = d.current.showing && was && was.demo && d.current.site === id ? site(d.current.back) : null;
+    if (d.current.site === id) d.current.site = back ? back.id : kept ? kept.id : d.sites[0].id;
+    if (!currentSite().demo) { delete d.current.showing; delete d.current.back; }
+    save();
   }
   const siteLabel = s => (s && s.name) || 'My machines';
 
@@ -451,7 +483,7 @@
   }
 
   // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
-  const APP_VERSION = 'Build 3.1.2, Dec 31, 2026';
+  const APP_VERSION = 'Build 3.3, Dec 31, 2026';
   function envInfo(settings) {
     const o = { app: APP_VERSION, t: Date.now() };
     try {
@@ -487,7 +519,7 @@
   }
 
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
-    sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote,
+    sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote, startShowing, showing, shownSites, backSite, endShowing, routeState,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
     log, condition, lastChecked, spotHistory, spotLast, lastComparable, attention, settings, setSettings, exportJSON, importJSON, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
   return api;

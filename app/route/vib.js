@@ -259,7 +259,13 @@
       return Object.assign(out, { why: near(q, 1) ? 'copies' : 'mismatch' });
     }
     const useB = peak(chs[b]) < 0.98;
-    return { x: chs[useB ? b : a], fsG: useB ? FS.B : FS.A, scale: useB ? 'B' : 'A', chs: 2 };
+    // How alike the two channels are (correlation, 1 = the same signal). The Digiducer's two are one signal at two sizes (about
+    // 0.99 and up); two microphones a few cm apart hear different sound, so a size ratio near 1.99 alone can pass by chance.
+    // Kept with the reading for the analyst (Build 3.1.3); it does not change the grade yet.
+    const corr = (u, w) => { const n = Math.min(u.length, w.length); let mu = 0, mw = 0; for (let i = 0; i < n; i++) { mu += u[i]; mw += w[i]; } mu /= n || 1; mw /= n || 1;
+      let uw = 0, uu = 0, ww = 0; for (let i = 0; i < n; i++) { const du = u[i] - mu, dw = w[i] - mw; uw += du * dw; uu += du * du; ww += dw * dw; } return uu > 0 && ww > 0 ? uw / Math.sqrt(uu * ww) : null; };
+    const c = corr(chs[a], chs[b]);
+    return { x: chs[useB ? b : a], fsG: useB ? FS.B : FS.A, scale: useB ? 'B' : 'A', chs: 2, match: c == null ? null : Math.round(c * 1000) / 1000 };
   }
   // meta (optional): a JSON object kept in an 'acev' chunk after the samples; ordinary audio tools skip it.
   function toWav(x, sr, meta) {
@@ -339,8 +345,33 @@
     }
     return Math.round(f * 10) / 10;
   }
+  // Running speed (Build 3.3): a speed typed for this shaft (tach or strobe, o.typedRpm) wins. Otherwise the recording is read for
+  // its own running speed: a line at the nameplate speed agrees with it (graded as before); a clear line elsewhere (a drive, or a
+  // wrong nameplate) is used and called found; nothing clear is called unclear and no speed is guessed. A 2x over 1x is part of
+  // the grade only with a typed speed or one that agrees with the nameplate; otherwise it is kept as twoXInferred.
+  // o.shaft 'driven': the spot is on the driven side of a belt (fan bearings), so the motor's nameplate is not its speed.
   function autoCore(x, sr, o) {
-    if (Number(o.rpm) > 0) return Object.assign(analyze(x, sr, o), { rpmSource: 'record' });
+    if (Number(o.typedRpm) > 0) return Object.assign(analyze(x, sr, { fsG: o.fsG, rpm: Number(o.typedRpm), exact: true }), { rpmSource: 'typed', speed: { hz: Math.round(Number(o.typedRpm) / 60 * 100) / 100, how: 'typed' } });
+    const np = Number(o.rpm) > 0 && o.shaft !== 'driven' ? Number(o.rpm) : 0;
+    if (np && x.length >= sr) {
+      const s = findSpeed(x, sr, { nameplateHz: np / 60 });
+      if (s.how === 'agrees') return Object.assign(analyze(x, sr, o), { rpmSource: 'record', speed: s });
+      const F = fineSpec(x, sr);
+      if (s.how === 'found') {
+        const r = analyze(x, sr, { fsG: o.fsG, rpm: s.hz * 60, exact: true, fine: F, inferred: true });
+        return Object.assign(r, { twoXInferred: r.twoXoverOneX, twoXoverOneX: null, rpmSource: 'found', nameplateRpm: np, speed: s });
+      }
+      const r = analyze(x, sr, { fsG: o.fsG, rpm: 1750, fine: F, inferred: true });
+      return Object.assign(r, { rpm: null, oneXHz: null, twoXoverOneX: null, v1x: null, v2x: null, rpmSource: 'unclear', nameplateRpm: np, speed: s });
+    }
+    if (Number(o.rpm) > 0 && o.shaft !== 'driven') return Object.assign(analyze(x, sr, o), { rpmSource: 'record' });
+    if (o.shaft === 'driven' && x.length >= sr) {
+      const s = findSpeed(x, sr, {}), F = fineSpec(x, sr);
+      if (s.hz) { const r = analyze(x, sr, { fsG: o.fsG, rpm: s.hz * 60, exact: true, fine: F, inferred: true });
+        return Object.assign(r, { twoXInferred: r.twoXoverOneX, twoXoverOneX: null, rpmSource: 'found', speed: s }); }
+      const r = analyze(x, sr, { fsG: o.fsG, rpm: 1750, fine: F, inferred: true });
+      return Object.assign(r, { rpm: null, oneXHz: null, twoXoverOneX: null, v1x: null, v2x: null, rpmSource: 'unclear', speed: s });
+    }
     const F = x.length >= sr ? fineSpec(x, sr) : null, f = F ? speedFrom(x, sr, F) : 0;
     if (f) {
       // A 2x over 1x from a speed found in the reading is kept as twoXInferred, not twoXoverOneX, so it never raises a grade.
@@ -475,5 +506,114 @@
     return { v: Math.round(Math.sqrt(p / 1.5) * 1000) / 1000, f: Math.round(bf * 10) / 10 };
   }
 
-  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore, slowBand };
+  // One channel can't tell its scale. A full scale found for this phone in a side-by-side check is kept here; without one the reading is unconfirmed.
+  // ---------- Build 3.3: running speed from the recording, and an early bearing check ----------
+  // Velocity lines 5 to 125 Hz that stand clear of their neighbours (4 Hz either side): [f, velocity, prominence], strongest first.
+  function lowPeaks(x0, sr) {
+    let N = 1; while (N * 2 <= Math.min(x0.length, 1 << 18)) N *= 2;
+    const re = new Float64Array(N), im = new Float64Array(N); let mean = 0;
+    for (let i = 0; i < N; i++) mean += x0[i]; mean /= N;
+    for (let i = 0; i < N; i++) re[i] = (x0[i] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    fft(re, im);
+    const df = sr / N, k1 = Math.min(N >> 1, Math.floor(130 / df)), a = new Float64Array(k1 + 1);
+    for (let k = 1; k <= k1; k++) a[k] = Math.hypot(re[k], im[k]) / (k * df);
+    const w = Math.max(3, Math.round(4 / df)), near = Math.max(1, Math.round(0.6 / df));
+    const promAt = k => { const nb = []; for (let j = Math.max(1, k - w); j <= Math.min(k1, k + w); j++) if (Math.abs(j - k) > near) nb.push(a[j]); nb.sort((p, q) => p - q); return a[k] / (nb[nb.length >> 1] || 1e-30); };
+    const out = []; let tot = 0;
+    for (let k = Math.ceil(5 / df); k <= Math.min(k1 - w, Math.floor(125 / df)); k++) { tot += a[k] * a[k]; if (a[k] < a[k - 1] || a[k] < a[k + 1]) continue; const p = promAt(k); if (p >= 4) out.push([k * df, a[k], p]); }
+    out.sort((p, q) => q[1] - p[1]);
+    return { peaks: out, df, promNear: f => { const k = Math.round(f / df); let p = 0; for (let j = Math.max(1, k - 1); j <= Math.min(k1 - w, k + 1); j++) p = Math.max(p, promAt(j)); return p; } };
+  }
+  const isLine = f => Math.abs(f - 60) < 0.15 || Math.abs(f - 120) < 0.3;   // the 60 Hz supply and twice it (a 2-pole motor runs just under 60)
+  // Running speed from the recording itself. o.nameplateHz: the nameplate speed of the shaft this spot is on (null when unknown,
+  // as on the fan side of a belt drive). Returns { hz, how }: how 'agrees' (a line at the nameplate speed, within slip),
+  // 'found' (a clear line elsewhere: a drive or a wrong nameplate), or 'unclear' (hz null: no line stands out, so no guess).
+  function findSpeed(x, sr, o) {
+    o = o || {};
+    if (!(x && x.length >= sr)) return { hz: null, how: 'unclear', why: 'short' };
+    const L = lowPeaks(x, sr), P = L.peaks.filter(p => !isLine(p[0]) && p[2] >= 6);
+    if (!P.length) return { hz: null, how: 'unclear', why: 'no line' };
+    const F = fineSpec(x, sr), exact = f => { const t = refine(F, localPeak(F, f, 2 * L.df)); return t ? Math.round(t.f * 100) / 100 : Math.round(f * 100) / 100; };
+    const top = P[0], N = Number(o.nameplateHz) > 0 ? Number(o.nameplateHz) : null;
+    // A line at half or a third of the candidate that is clearly there means the candidate may be 2x or 3x: no guess.
+    const sub = f => [2, 3].some(d => { const g = L.peaks.find(p => Math.abs(p[0] - f / d) < 1.5 * L.df); return g && g[2] >= 6 && g[1] >= 0.3 * top[1] && f / d >= 5; });
+    if (N) {
+      const inNp = P.filter(p => p[0] >= 0.35 * N && p[0] <= 1.02 * N);
+      const agree = inNp.find(p => p[0] >= 0.93 * N);   // the nameplate confirms a clear line in its slip window, however small
+      if (agree && !sub(agree[0])) return { hz: exact(agree[0]), how: 'agrees', nameplateHz: N };
+      if (agree) return { hz: null, how: 'unclear', nameplateHz: N, why: 'a line at half of it: the nameplate may be wrong' };
+      const c = inNp[0];
+      if (c && c[2] >= 8 && c[1] >= 0.5 * top[1] && !sub(c[0])) return { hz: exact(c[0]), how: 'found', nameplateHz: N };
+      return { hz: null, how: 'unclear', nameplateHz: N, why: c ? 'weak' : 'none near nameplate' };
+    }
+    if (top[2] >= 10 && !sub(top[0]) && (P.length < 2 || top[1] >= 2 * P[1][1] || L.promNear(2 * top[0]) >= 4)) return { hz: exact(top[0]), how: 'found' };
+    return { hz: null, how: 'unclear', why: 'no clear line' };
+  }
+  // Envelope spectrum of the 2 to 8 kHz band (as the sample rate allows), 0 to 900 Hz, plus the band's rms acceleration (g).
+  function envelopeSpec(x, sr, fsG) {
+    const N = Math.min(x.length, MAX_N); let P = 1; while (P < N) P <<= 1;
+    const re = new Float64Array(P), im = new Float64Array(P); let mean = 0; for (let i = 0; i < N; i++) mean += x[i]; mean /= N;
+    for (let i = 0; i < N; i++) re[i] = x[i] - mean;
+    fft(re, im);
+    const df = sr / P, half = P >> 1, hi = Math.min(8000, sr * 0.45), lo = Math.min(2000, hi - 1000);
+    if (lo < 500) return null;
+    let pw = 0; for (let k = Math.ceil(1000 / df); k <= Math.min(half - 1, Math.floor(hi / df)); k++) pw += re[k] * re[k] + im[k] * im[k];
+    const g = Math.sqrt(2 * pw / (N * P)) * fsG, edge = 0.1 * (hi - lo);
+    for (let k = 0; k < P; k++) { const f = k * df; let m = 0; if (k <= half && f >= lo && f <= hi) m = f < lo + edge ? 0.5 - 0.5 * Math.cos(Math.PI * (f - lo) / edge) : f > hi - edge ? 0.5 - 0.5 * Math.cos(Math.PI * (hi - f) / edge) : 1;
+      const r0 = re[k], i0 = im[k]; re[k] = 2 * m * r0; im[k] = -2 * m * i0; }
+    fft(re, im);   // conjugated input: a forward transform gives the inverse (the analytic signal, conjugated)
+    const D = Math.max(1, Math.floor(sr / 2000)), M = Math.floor(N / D), e = new Float64Array(M);
+    for (let j = 0; j < M; j++) { let s = 0; for (let i = j * D; i < (j + 1) * D; i++) s += Math.hypot(re[i], im[i]); e[j] = s / D / P * fsG; }
+    let Q = 1; while (Q < M) Q <<= 1; const er = new Float64Array(Q), ei = new Float64Array(Q); let em = 0; for (let j = 0; j < M; j++) em += e[j]; em /= M;
+    let sw = 0; for (let j = 0; j < M; j++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * j / (M - 1)); sw += w; er[j] = (e[j] - em) * w; }
+    fft(er, ei); const edf = sr / D / Q, K = Math.floor(Math.min(900, 0.45 * sr / D) / edf), A = new Float64Array(K + 1);
+    for (let k = 1; k <= K; k++) A[k] = Math.hypot(er[k], ei[k]) * 2 / sw;
+    return { A, df: edf, g, lo, hi };
+  }
+  // Early bearing check (not part of the grade). A bearing with a damaged race or ball hits it at an even rate that is not a
+  // whole multiple of running speed: the envelope spectrum then shows a family of evenly spaced lines. oneXHz: running speed
+  // (found or typed; null when unknown, then the biggest low velocity line stands in for it, so a 1x family is never called a
+  // bearing). Returns { found, f0, lines, top, order, g, why }. found needs 4 or more members of one family standing out (all that fit
+  // below 900 Hz, at least 3, for a high one), one of them 20 or more times its neighbours: tuned on one site's recordings, so it is an early check.
+  function bearingCheck(x, sr, fsG, oneXHz) {
+    const S = sr >= 8000 && x && x.length >= 2 * sr ? envelopeSpec(x, sr, fsG) : null;
+    if (!S) return { found: false, why: 'short' };
+    const { A, df } = S, K = A.length - 1, w = Math.round(5 / df), near = Math.max(2, Math.round(0.6 / df));
+    const prom = k => { const nb = []; for (let j = Math.max(1, k - w); j <= Math.min(K, k + w); j++) if (Math.abs(j - k) > near) nb.push(A[j]); nb.sort((p, q) => p - q); return A[k] / (nb[nb.length >> 1] || 1e-30); };
+    const pkNear = (f, tol) => { let b = -1; for (let k = Math.max(2, Math.floor((f - tol) / df)); k <= Math.min(K - 1, Math.ceil((f + tol) / df)); k++) if (A[k] >= A[k - 1] && A[k] >= A[k + 1] && (b < 0 || A[k] > A[b])) b = k; return b; };
+    let ref = Number(oneXHz) > 0 ? Number(oneXHz) : null;
+    if (!ref) { const L = lowPeaks(x, sr), p = L.peaks.find(q => !isLine(q[0]) && q[2] >= 6); ref = p ? p[0] : null; }
+    const sync = f => ref && [f / ref, ref / f].some(r => r >= 0.97 && Math.abs(r - Math.round(r)) < 0.03 * Math.max(1, Math.round(r) / 2));
+    // Lines tied to the 60 Hz supply (120 Hz and its multiples or parts) are electrical, not a bearing.
+    const lineRel = f => isLine(f) || [120, 60].some(Lf => { const r = Lf / f, q = f / Lf; return (f >= 15 && Math.abs(r - Math.round(r)) < 0.01 && Math.round(r) <= 8) || (q >= 1 && Math.abs(q - Math.round(q)) < 0.006 * Math.round(q)); });
+    let best = null;
+    for (let k = Math.ceil(5 / df); k <= Math.floor(260 / df); k++) {
+      if (!(A[k] >= A[k - 1] && A[k] >= A[k + 1])) continue;
+      const p0 = prom(k); if (p0 < 8) continue;
+      const f0 = k * df; if (sync(f0) || lineRel(f0)) continue;
+      const lines = [];
+      for (let h = 1; h <= 10 && h * f0 < 0.98 * K * df; h++) { const j = pkNear(h * f0, Math.max(0.25, 0.004 * h * f0)); const p = j > 0 ? prom(j) : 0; if (p >= 4) lines.push({ h, f: Math.round(j * df * 100) / 100, p: Math.round(p * 10) / 10 }); }
+      const c = { f0: Math.round(f0 * 100) / 100, lines, top: lines.reduce((a, b) => (b.p > a.p ? b : a), lines[0]) };
+      if (!best || lines.length > best.lines.length || (lines.length === best.lines.length && c.top.p > best.top.p)) best = c;
+    }
+    const g = Math.round(S.g * 100) / 100;
+    if (!best) return { found: false, g, ref };
+    const can = Math.min(5, Math.floor(0.98 * K * df / best.f0));   // a family of high lines has room for fewer members below the top
+    const found = can >= 3 && best.lines.length >= (can >= 5 ? 4 : can) && best.top.p >= 20;
+    // The line to name: the lowest member nearly as clear as the clearest (a race's own rate, not one of its multiples).
+    const main = best.lines.filter(l => l.p >= 0.6 * best.top.p).sort((a, b) => a.f - b.f)[0] || best.top;
+    return { found, f0: best.f0, lines: best.lines, top: main.f, topP: best.top.p, order: ref ? Math.round(main.f / ref * 100) / 100 : null, refHz: ref, g };
+  }
+  // Which shaft a spot is on: 'driven' for the fan or pulley side of a belt-driven machine (its bearings turn at the fan's speed,
+  // not the motor's), otherwise 'motor'. A spot can say so itself (spot.shaft).
+  function shaftOf(m, spot) {
+    if (spot && (spot.shaft === 'driven' || spot.shaft === 'motor')) return spot.shaft;
+    const belt = /belt/i.test(String((m && m.type) || '')), nm = String((spot && spot.name) || '');
+    return belt && /fan|pulley|blower|driven|jack ?shaft/i.test(nm) && !/motor/i.test(nm) ? 'driven' : 'motor';
+  }
+  // The speed typed for that shaft (tach or strobe), if any: the motor's measured speed, or the fan's on a belt drive.
+  const typedRpmOf = (m, spot) => { const v = Number(m && (shaftOf(m, spot) === 'driven' ? m.fanRpm : m.runRpm)); return v > 0 ? v : null; };
+  function phoneScale() { try { const v = Number(localStorage.getItem('ace-vib-one-channel-fs')); return v > 0 ? v : null; } catch (e) { return null; } }
+
+  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore, slowBand, phoneScale, findSpeed, bearingCheck, envelopeSpec, shaftOf, typedRpmOf };
 });

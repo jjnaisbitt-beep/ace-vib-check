@@ -92,6 +92,11 @@ async function open(query, opts) {
     url: BASE + 'app/report/index.html' + (query || ''), runScripts: 'dangerously', resources: new Loader(), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       w.localStorage.setItem(KEY, JSON.stringify(opts.data || data()));
+      if (opts.cap != null) {   // a cap on the pixels of canvases still holding memory, as iPhone Safari has (a 0 x 0 canvas holds none)
+        const live = new Set(), real = w.HTMLCanvasElement.prototype.getContext; w.__peak = 0; w.__refused = 0;
+        w.HTMLCanvasElement.prototype.getContext = function (...a) { live.add(this); let px = 0; live.forEach(c => { px += c.width * c.height; });
+          if (px > opts.cap) { w.__refused++; return null; } w.__peak = Math.max(w.__peak, px); return real.apply(this, a); };
+      }
       w.URL.createObjectURL = () => 'blob:fake'; w.URL.revokeObjectURL = () => {};
       let real;
       Object.defineProperty(w, 'AceStore', { configurable: true, get: () => real, set: v => {
@@ -193,7 +198,7 @@ const card = (d, name) => [...d.querySelectorAll('#detailSec .rp-m')].find(c => 
     dd.sites[0].routes[0].runs[0].items.forEach(it => { if (it.vib) delete it.vib.wav; });
     const { d, errors } = await open('?site=plant', { data: dd });
     const ds0 = d.getElementById('dataSec');
-    ok(d.querySelectorAll('#report .rp-vc').length === 0 && !/Recorded data|Data for every reading/.test(txt(d.getElementById('report'))) && (!ds0 || (ds0.querySelector('#limTable') && !ds0.querySelector('figure'))), 'no charts and no chart key; the appendix keeps only the limits');
+    ok(d.querySelectorAll('#report .rp-vc').length === 0 && !/Recorded data/.test(txt(d.getElementById('report'))) && (!ds0 || (ds0.querySelector('#limTable') && !ds0.querySelector('figure'))) && (!ds0 || !ds0.querySelector('#noRec') || /No recording kept on this phone/.test(txt(ds0.querySelector('#noRec')))), 'no charts and no chart key; the appendix keeps the limits and names the readings with no recording (Build 3.1.3)');
     ok(d.querySelectorAll('#condTable tbody tr').length === 7, 'every machine still listed');
     ok(!errors.length, 'old records: no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
     const r = await open('?site=plant&run=run1', { data: dd });
@@ -340,6 +345,30 @@ const card = (d, name) => [...d.querySelectorAll('#detailSec .rp-m')].find(c => 
     const mr = mach.zip ? rows(mach.zip) : [];
     ok(mr.length === 3 && mr.every(x => x[1] === 'Fan motor') && mr.filter(x => x[x.length - 1]).length === 2, 'machine report ZIP holds that machine\'s readings only (spot history and route): ' + mr.length);
 
+    // One machine at a time (a whole site's ZIP can be too big to send from a phone): each machine with readings has its own row and size.
+    {
+      const r = await open('?site=plant');
+      const { w, d } = r, saved = [];
+      w.URL.createObjectURL = b => { saved.push({ blob: b }); return 'blob:fake'; };
+      w.HTMLAnchorElement.prototype.click = function () { if (this.download && saved.length) saved[saved.length - 1].name = this.download; };
+      d.getElementById('data').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await new Promise(x => setTimeout(x, 20));
+      const rowsOne = [...d.querySelectorAll('#dOneList [data-one]')], groups = {};
+      w.AceReportPage.dataScope().list.forEach(x => { groups[x.machine] = (groups[x.machine] || 0) + 1; });
+      ok(/Make one file for the whole site/.test(txt(d.getElementById('dMake'))) && /Or one machine at a time/.test(txt(d.getElementById('dOne'))) && rowsOne.length === Object.keys(groups).length && rowsOne.length >= 4,
+        'site report download: the whole site, or one machine at a time (' + rowsOne.length + ' machines)');
+      for (let i = 0; i < 100 && !/about [\d.]+ (KB|MB)/.test(txt(rowsOne[0])); i++) await new Promise(x => setTimeout(x, 20));
+      const fan = rowsOne.find(b => /Fan motor/.test(b.textContent));
+      ok(fan && /\d+ readings?, \d+ recordings?, about [\d.]+ (KB|MB)/.test(txt(fan)), 'each machine shows its readings, recordings and size: ' + (fan && txt(fan)));
+      fan.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+      for (let i = 0; i < 400 && !d.getElementById('dSave'); i++) await new Promise(x => setTimeout(x, 25));
+      d.getElementById('dSave').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await new Promise(x => setTimeout(x, 10));
+      const b = saved[0] && saved[0].blob, z = b ? readZip(Buffer.from(b.arrayBuffer ? await b.arrayBuffer() : require('jsdom/lib/jsdom/living/generated/utils').implForWrapper(b)._buffer)) : null, zr = z ? rows(z) : [];
+      ok(zr.length === groups['Fan motor'] && zr.every(x => x[1] === 'Fan motor') && /^Ace_vibration_data_Sample_Plant_Fan_motor_\d{4}-\d\d-\d\d\.zip$/.test(saved[0].name || ''), 'one machine\'s file holds only that machine\'s readings, named for it: ' + (saved[0] && saved[0].name) + ', ' + zr.length + ' rows');
+      ok(!r.errors.length, 'one machine at a time: no console errors ' + r.errors.join(' | '));
+      const mach1 = await open('?m=m-unb'); mach1.d.getElementById('data').dispatchEvent(new mach1.w.MouseEvent('click', { bubbles: true })); await new Promise(x => setTimeout(x, 20));
+      ok(!mach1.d.getElementById('dOne') && /Make the file/.test(txt(mach1.d.getElementById('dMake'))), 'a machine report keeps its single file');
+    }
+
     const refused = await download('?site=plant', { refuse: true });
     ok(!refused.saved.length && /would not save the file\. Open Ace Reliability in Safari or Chrome/.test(refused.after) && refused.d.getElementById('dSave'), 'a refused save says so plainly and leaves Save to try again');
     ok(![...refused.d.querySelectorAll('.ace-toast')].some(t => /Data (saved|sent)/.test(t.textContent)) && !refused.d.getElementById('kAsk'), 'no "saved" toast when the save was refused');
@@ -347,6 +376,21 @@ const card = (d, name) => [...d.querySelectorAll('#detailSec .rp-m')].find(c => 
     const gone = await open('?site=nowhere');
     ok(gone.d.getElementById('data').hidden, 'no Download the data on a "not found" page');
     ok(![site, run, mach, refused, gone].some(x => x.errors.length), 'download: no console errors' + [site, run, mach, refused, gone].map(x => x.errors.join(' | ')).join(''));
+  }
+
+  console.log('Canvas memory (Build 3.1.3: iPhone Safari drew 11 of 18 appendix charts)');
+  {
+    // A cap of about two appendix rows of pictures: every canvas is emptied once its picture is taken, so all charts still draw.
+    const q = await open('?site=plant', { cap: 2 * 3 * 600 * 300 });
+    const figs = [...q.d.querySelectorAll('#report figure[data-vrec]')], none = figs.filter(f => f.dataset.none);
+    ok(figs.length >= 5 && none.every(f => f.dataset.none !== 'draw') && q.w.__refused === 0, `under a canvas memory cap every chart draws (${figs.length - none.length} drawn, peak ${q.w.__peak} px, none refused)`);
+    ok(q.w.__peak <= 3 * 600 * 300, 'no more than one reading\'s canvases hold memory at a time');
+    // A phone that can't draw at all: the appendix says the phone could not draw it, not that the recording is missing.
+    const z = await open('?site=plant', { cap: 300 * 150 });   // room for the page's first check only
+    const zf = [...z.d.querySelectorAll('#dataSec figure[data-none]')];
+    ok(zf.length >= 3 && zf.filter(f => f.dataset.none === 'draw').every(f => /could not draw it/.test(f.textContent) && f.dataset.err) && zf.some(f => f.dataset.none === 'draw'), 'a chart the phone could not draw says so, after its retries: ' + zf.map(f => f.dataset.none).join(','));
+    ok(zf.some(f => f.dataset.none === 'missing' && /was not found/.test(f.textContent)) && zf.some(f => f.dataset.none === 'unreadable' && /could not be read/.test(f.textContent)), 'a missing recording and a broken one keep their own notes');
+    ok(![q, z].some(x => x.errors.length), 'canvas cap: no console errors ' + [q, z].map(x => x.errors.join(' | ')).join(''));
   }
 
   console.log(`\n${passes} passed, ${failures} failed`);

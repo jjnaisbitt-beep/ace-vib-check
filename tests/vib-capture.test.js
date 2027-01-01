@@ -166,12 +166,12 @@ test('the recording is saved as a WAV with its details, and the spot history and
   { const all = await A.w.AceStore.blobs.keys(), two = (A.w.AceStore.blobs && true);
     await waitFor(() => { const mm = machineNamed(A, 'Supply fan motor'), hh = mm.spots[0].hist.slice(-1)[0]; return hh.env && (hh.raw || hh.rawWarn || !all.includes(keys[0] + ':all')); }, 3000, 'env and raw noted');
     const mm = machineNamed(A, 'Supply fan motor'), hh = mm.spots[0].hist.slice(-1)[0], ee = mm.log.filter(x => x.tool === 'vib').pop();
-    assert.ok(hh.env && /^Build 3\.1\.\d/.test(hh.env.app) && ee.data.env && ee.data.env.app === hh.env.app, 'app version on the history point and the log line');
+    assert.ok(hh.env && /^Build 3\.(1\.\d|3)\b/.test(hh.env.app) && ee.data.env && ee.data.env.app === hh.env.app, 'app version on the history point and the log line');
     if ((await A.w.AceStore.blobs.keys()).includes(keys[0] + ':all')) assert.ok(hh.raw === keys[0] + ':all' && ee.data.raw === hh.raw, 'all-channels file referenced'); void two; }
   assert.equal(e2.data.sr, 16000); assert.equal(e2.data.fsG, 58.1); assert.equal(e2.data.scale, 'B'); assert.equal(e2.data.rpm, 1780); assert.equal(e2.data.rpmSource, 'record');
   const blob = await A.w.AceStore.blobs.get(keys[0]), ab = await readBlob(A.w, blob), meta = AceVib.readMeta(ab), wav = AceVib.parseWav(ab);
   assert.deepEqual(Object.keys(meta).sort(), ['app', 'env', 'fsG', 'input', 'kind', 'machine', 'machineId', 'mode', 'overall', 'rpm', 'rpmSource', 'scale', 'siteId', 'spot', 'spotId', 'sr', 't', 'units', 'v'].sort());
-  assert.ok(meta.env && /^Build 3\.1\.\d/.test(meta.env.app) && typeof meta.env.ua === 'string', 'app version and browser kept with the recording (Build 3.1.1)');
+  assert.ok(meta.env && /^Build 3\.(1\.\d|3)\b/.test(meta.env.app) && typeof meta.env.ua === 'string', 'app version and browser kept with the recording (Build 3.1.1)');
   assert.equal(meta.app, 'ace-reliability'); assert.equal(meta.v, 2); assert.equal(meta.kind, 'vib-check'); assert.equal(meta.machineId, m.id); assert.equal(meta.spotId, sp.id);
   assert.equal(meta.mode, 'sensor'); assert.equal(meta.fsG, 58.1); assert.equal(meta.scale, 'B'); assert.equal(meta.t, h.t); assert.equal(meta.overall, h.val); assert.equal(meta.siteId, A.w.AceStore.currentSite().id);
   assert.equal(wav.sr, 16000); assert.equal(wav.x.length, 160000, '10 seconds, the channel used');
@@ -467,7 +467,7 @@ test('every reading keeps its input details (label, channels, which used, voice 
   await reading(p, sensorSig());
   await waitFor(() => { const e = (machineNamed(p, 'Sample input motor').log || []).find(x => x.tool === 'vib'); return e && e.data.wav; }, 5000, 'recording saved');
   const e = machineNamed(p, 'Sample input motor').log.find(x => x.tool === 'vib');
-  assert.deepEqual(e.data.input, { label: 'Digiducer 333D06 USB', channels: 2, used: 'B', ec: false, ns: false, agc: false, sr: 16000, clip: 0 });
+  assert.deepEqual(e.data.input, { label: 'Digiducer 333D06 USB', channels: 2, used: 'B', ec: false, ns: false, agc: false, sr: 16000, clip: 0, match: e.data.input.match }); assert.ok(e.data.input.match > 0.99, 'Build 3.1.3: how alike the two channels are: ' + e.data.input.match);
   assert.equal(e.data.dir, 'V'); assert.equal(e.data.mount, 'hand');
   const meta = AceVib.readMeta(await readBlob(p.w, await p.w.AceStore.blobs.get(e.data.wav)));
   assert.deepEqual(meta.input, e.data.input); assert.equal(meta.dir, 'V'); assert.equal(meta.mount, 'hand');
@@ -577,11 +577,11 @@ test('WATCH IT and up: the safety line, then "What Ace will check" with nothing 
   assert.doesNotMatch(why, /Recommendation|tighten|clean |have it|listen at/i, why);
   assert.ok(!/Recommendation/.test(p.w.document.documentElement.outerHTML), 'no Recommendation lines left on the page');
 });
-test('one channel: the scale note is not on a GOOD or OKAY card (details only); from WATCH IT up it promises only what the app does', async () => {
+test('one channel: GOOD and OKAY keep their grade with the scale warning (JJ, Dec 29: "Keep GOOD"); from WATCH IT up it promises only what the app does', async () => {
   const p = await load('');
   await addMachine(p, 'Sample one-channel motor', 1780);
   const s = sensorSig(); await reading(p, { sr: s.sr, x: s.x.map(v => v * 0.3) });
-  assert.match(p.$('rWord').textContent, /GOOD|OKAY/); assert.ok(p.$('rMic').hidden || !/scale/.test(p.$('rMic').textContent), p.$('rMic').textContent);
+  assert.match(p.$('rWord').textContent, /GOOD|OKAY/); assert.ok(!p.$('rMic').hidden && /can't confirm the sensor's scale, so it may read high/.test(p.$('rMic').textContent), p.$('rMic').textContent);
   assert.match(p.$('rDetail').textContent, /scale not confirmed \(one channel\)/);
   p.$('againBtn').click(); await waitFor(() => !p.$('check').hidden, 3000, 'check');
   await reading(p, { sr: s.sr, x: s.x.map(v => v * 6) });

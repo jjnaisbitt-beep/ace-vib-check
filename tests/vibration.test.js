@@ -355,8 +355,9 @@ test('migration: a new check on a migrated machine is logged in AceStore and kee
   // the old last reading was carried into the log by the migration; the new check comes after it
   assert.equal(m.log.length, 2); assert.ok(m.log[0].data.migrated, 'first entry is the migrated reading');
   const e = m.log[1]; assert.equal(e.tool, 'vib'); assert.equal(e.data.spot, 'main'); assert.ok(!e.data.migrated);
-  // fsG 58.1 (channel B) halves the number compared with channel A
-  assert.ok(parseFloat(r.num) < 0.08, r.num);
+  // Build 3.1.3 (patch 4a, JJ's "Keep GOOD"): an old channel B choice no longer halves the number; one channel reads on the checked
+  // scale for this phone, else full scale (115.6 g), and says the scale isn't confirmed
+  assert.ok(parseFloat(r.num) > 0.1 && parseFloat(r.num) < 0.16, r.num);
   assert.match(M.$('rInfo').textContent, /2 readings since/);
 });
 
@@ -863,6 +864,59 @@ test('S3 (build 4): on a short phone in Phone mic mode, START gets smaller and t
   assert.match(html, /#check\.mic \.micline \.long\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)/, 'the full sentence is still read out');
   setMode(N, 'mic'); assert.ok(N.$('check').classList.contains('mic')); assert.match(N.$('micSay').querySelector('.long').textContent, /hears sound, not vibration/);
   setMode(N, 'sensor'); assert.ok(!N.$('check').classList.contains('mic'));
+});
+
+// ---------- walking the site: the route one tap away, and Motor HP before the first reading ----------
+test('route line: a site whose machines have spots offers Start the route (Resume while one is open); one machine alone gets none', async () => {
+  const sp = () => [{ id: 'main', name: 'Motor', last: null, base: null }];
+  const data = { v: 1, current: { site: 's1' }, settings: { mail: 'a@example.test', who: 'Tech', company: '', phone: '' }, sites: [
+    { id: 's1', name: 'SAMPLE Plant', machines: [{ id: 'a', name: 'SAMPLE North collector', type: 'belt_fan', hp: 75, log: [], spots: sp() }, { id: 'b', name: 'SAMPLE South collector', type: 'belt_fan', hp: 75, log: [], spots: sp() }] },
+    { id: 's2', name: 'SAMPLE Shop', machines: [{ id: 'c', name: 'SAMPLE Shop motor', type: 'motor', hp: 5, log: [], spots: sp() }] }] };
+  let P = await load(NEW_PAGE, NEW_URL, { storage: { 'ace-reliability-v1': data } });
+  assert.ok(!P.$('routeLine').hidden); assert.match(P.$('routeLine').textContent, /Walking the site\?\s*Start the route/); assert.equal(P.$('routeLine').getAttribute('href'), '../route/?go=1');
+  data.sites[0].routes = [{ id: 'r1', name: 'PM route', started: Date.now() - 6e5, finished: null, items: [{ machineId: 'a', status: 'OK' }] }];
+  P.dom.window.close(); P = await load(NEW_PAGE, NEW_URL, { storage: { 'ace-reliability-v1': data } });
+  assert.match(P.$('routeLine').textContent, /Route open, 1 of 2 done\.\s*Resume route/);
+  data.current.site = 's2'; P.dom.window.close(); P = await load(NEW_PAGE, NEW_URL, { storage: { 'ace-reliability-v1': data } });
+  assert.ok(P.$('routeLine').hidden, 'one machine: no route line');
+  assert.deepEqual(P.errors, []);
+  P.dom.window.close();
+});
+
+test('Motor HP: asked as a machine with none opens (Save keeps it through the store and grades its readings again), once a visit; Skip keeps the strictest limits; not for a machine just added', async () => {
+  const t0 = Date.now() - 2 * 864e5;
+  const old = (id, name, val, level) => ({ id, name, type: 'belt_fan', log: [{ t: t0, tool: 'vib', level, text: 'Vibration check.', data: { mode: 'sensor', spot: 'main', spotName: 'Motor', value: val, overall: val, unit: 'in/s' } }],
+    spots: [{ id: 'main', name: 'Motor', hist: [{ t: t0, level, mode: 'sensor', val }], last: { t: t0, level, mode: 'sensor', val }, base: null }] });
+  const data = { v: 1, current: { site: 's1' }, settings: { mail: 'a@example.test', who: 'Tech', company: '', phone: '' }, sites: [{ id: 's1', name: 'SAMPLE Plant',
+    machines: [old('a', 'SAMPLE North collector', 0.05, 2), old('c', 'SAMPLE Fines fan', 0.06, 2), Object.assign(old('b', 'SAMPLE South collector', 0.06, 2), { hp: 75 })] }] };
+  const P = await load(NEW_PAGE, NEW_URL, { storage: { 'ace-reliability-v1': data } });
+  const row = name => [...P.w.document.querySelectorAll('#list .m')].find(b => b.textContent.includes(name));
+  const sheetNow = () => [...P.w.document.querySelectorAll('.ace-sheet')].filter(x => !x.closest('.mo-ghost')).pop() || null;
+  const openRow = async name => { if (!P.$('home').hidden || P.$('check').hidden) { P.w.document.querySelectorAll('.ace-sheet').length && P.w.AceUI.close(); } row(name).click(); await waitFor(() => !P.$('check').hidden, 3000, 'check screen'); await sleep(30); };
+  const back = async () => { P.w.AceUI.close(); P.$('checkBack').click(); await waitFor(() => !P.$('home').hidden, 3000, 'list'); };
+  await openRow('SAMPLE North collector');
+  assert.ok(sheetNow(), 'a sheet opens'); assert.equal(sheetNow().querySelector('h2').textContent, 'Motor HP?'); assert.match(sheetNow().textContent, /It sets the limits/); assert.ok(sheetNow().querySelector('[data-skip]'));
+  sheetNow().querySelector('#aceHp').value = '75'; sheetNow().querySelector('form').dispatchEvent(new P.w.Event('submit', { bubbles: true, cancelable: true })); await sleep(20);
+  let m = store(P).sites[0].machines.find(x => x.id === 'a');
+  assert.equal(m.hp, 75); assert.ok(!sheetNow(), 'sheet closed');
+  assert.equal(m.log[0].level, 1, 'graded again: 0.05 in/s was OKAY on the strictest limits, GOOD on the 20 to 400 HP ones');
+  assert.equal(m.log[0].data.limits, 'mid'); assert.equal(m.log[0].data.value, 0.05, 'the reading itself is as it was'); assert.equal(m.log[0].t, t0);
+  await back(); await openRow('SAMPLE North collector');
+  assert.ok(!sheetNow(), 'HP saved: not asked again');
+  // Skip: nothing saved, graded as before; asked once a visit
+  await back(); await openRow('SAMPLE Fines fan');
+  assert.equal(sheetNow() && sheetNow().querySelector('h2').textContent, 'Motor HP?');
+  sheetNow().querySelector('[data-skip]').click(); await sleep(20);
+  m = store(P).sites[0].machines.find(x => x.id === 'c');
+  assert.ok(m.hp == null && m.log[0].level === 2, 'Skip changes nothing');
+  await back(); await openRow('SAMPLE Fines fan');
+  assert.ok(!sheetNow(), 'asked once a visit');
+  // HP saved already, and a machine just added with the form: no question
+  await back(); await openRow('SAMPLE South collector'); assert.ok(!sheetNow(), 'HP on file: no question');
+  await back(); await addMachine(P, 'SAMPLE Mixing fan', 'dd_fan', 1780); await sleep(30);
+  assert.ok(!sheetNow(), 'a machine just added with the form (its HP box was there) is not asked again');
+  assert.deepEqual(P.errors, []);
+  P.dom.window.close();
 });
 
 run({ title: 'vibration.test.js' });

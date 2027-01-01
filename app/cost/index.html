@@ -391,14 +391,16 @@
   // yearly figure cost or keep the inputs flat on m.cost; read those too so every page shows the same number.
   function savedAnnual(m) { var c = m && m.cost; if (!c || typeof c !== 'object') return 0; var v = c.annual != null ? c.annual : c.yearly != null ? c.yearly : c.cost; v = +v; return isFinite(v) && v > 0 ? v : 0; }
   function costInputs(m) { var c = m && m.cost; if (!c || typeof c !== 'object') return {}; return c.inputs && typeof c.inputs === 'object' ? c.inputs : c; }
-  // Fill the calculator from a machine. Fields the machine doesn't have keep what is on screen (the defaults on first load).
+  // Fill the calculator from a machine. Size and hours the machine doesn't have are cleared (days go back to 7), never kept from the
+  // machine shown before: a cost saved on another machine's hours would print in the report as this machine's. Speed keeps the screen's.
   function useMachine(m) {
+    var was = machineId;
     machineId = m.id;
     var ci = costInputs(m);
-    if (pos(m.hp)) hpEl.value = +m.hp; else if (pos(ci.hp)) hpEl.value = +ci.hp;
-    if (pos(m.hoursPerDay)) hEl.value = +m.hoursPerDay; else if (pos(ci.hoursPerDay)) hEl.value = +ci.hoursPerDay;
+    if (pos(m.hp)) hpEl.value = +m.hp; else if (pos(ci.hp)) hpEl.value = +ci.hp; else if (was) hpEl.value = '';
+    if (pos(m.hoursPerDay)) hEl.value = +m.hoursPerDay; else if (pos(ci.hoursPerDay)) hEl.value = +ci.hoursPerDay; else if (was) hEl.value = '';
     if (pos(m.rpm)) rpm = nearestRpm(+m.rpm); else if (pos(ci.rpm)) rpm = nearestRpm(+ci.rpm);
-    if (pos(m.daysPerWeek)) days = +m.daysPerWeek; else if (pos(ci.daysPerWeek)) days = +ci.daysPerWeek;
+    if (pos(m.daysPerWeek)) days = +m.daysPerWeek; else if (pos(ci.daysPerWeek)) days = +ci.daysPerWeek; else if (was) days = DAYS;
     // Assumptions saved with this machine's last cost, otherwise the defaults
     var adv = false;
     loadEl.value = LOAD; rateEl.value = RATE; effAuto = true; oeffAuto = true; cmpEl.checked = false;
@@ -467,7 +469,8 @@
   function saveTo(m) {
     if (!last) { UI.toast('Enter horsepower and hours first.'); return; }
     var p = last.p, r = last.r;
-    var inputs = { hp: p.hp, rpm: rpm, hoursPerDay: p.hoursPerDay, daysPerWeek: p.daysPerWeek, load: p.load, eff: p.eff, effAuto: effAuto, rate: p.rate };
+    // hoursSet: these hours were on screen for this machine when it was saved (the report trusts them; older saves it marks as assumed).
+    var inputs = { hp: p.hp, rpm: rpm, hoursPerDay: p.hoursPerDay, daysPerWeek: p.daysPerWeek, hoursSet: true, load: p.load, eff: p.eff, effAuto: effAuto, rate: p.rate };
     if (p.oldEff) { inputs.oldEff = p.oldEff; inputs.oldAuto = oeffAuto; }
     var annual = Math.round(r.cost);
     m.cost = { annual: annual, monthly: Math.round(r.cost / 12), kwh: Math.round(r.kwh), kw: round(r.kw, 2), inputs: inputs, t: Date.now() };

@@ -500,6 +500,66 @@ function makeWav() {
     wn.close();
   }
 
+  console.log('Walking the site: Start route in one tap, today\'s Vibration tab readings count on the walk (never copied), HP before the first reading');
+  {
+    const now = Date.now(), sd = seed(), ms = sd.sites[0].machines;
+    ms.forEach(m => { m.spots = [{ id: 'main', name: 'Motor outboard', last: null, base: null }, { id: 's1', name: 'Motor inboard', last: null, base: null }]; });
+    ms[2].hp = null;
+    // Readings as the Vibration tab saves them: the spot's own history point and a history line. m1: both spots today; m2: one spot yesterday.
+    const tab = (m, spot, t, val, level) => { const sp = m.spots.find(x => x.id === spot); sp.hist = [{ t, level, mode: 'sensor', val }]; sp.last = sp.hist[0];
+      m.log.push({ t, tool: 'vib', level, text: 'Vibration check.', data: { mode: 'sensor', spot, spotName: sp.name, value: val, overall: val, unit: 'in/s' } }); };
+    const d0 = new Date(now); d0.setHours(0, 0, 0, 0); const today = (ago, k) => Math.max(d0.getTime() + k * 1000, now - ago);   // today, even just after midnight
+    tab(ms[0], 'main', today(3 * 3600e3, 1), 0.021, 1); tab(ms[0], 's1', today(60e3, 3), 0.052, 2); tab(ms[1], 'main', now - 1.5 * 864e5, 0.03, 2);
+    const kept = d => JSON.stringify(d.sites[0].machines.map(m => ({ log: m.log, spots: m.spots })));
+    // What the readings said when saved (time, value, grade), and the stored records once the page has opened (opening stamps each
+    // reading with the limits it is graded on, as before): walking the route must leave both exactly as they are.
+    const said = d => JSON.stringify(d.sites[0].machines.map(m => m.log.map(e => [e.t, e.level, e.data && e.data.value]).concat(m.spots.map(x => (x.hist || []).map(h => [h.t, h.level, h.val])))));
+    const said0 = said(sd);
+    const wg = await open('?go=1', sd, new Map());
+    const before = kept(dataOf(wg));
+    const runsG = dataOf(wg).sites[0].routes || [];
+    ok(runsG.length === 1 && !runsG[0].finished && machineOnScreen(wg) === 'm1' && !/go=1/.test(wg.location.search), 'route/?go=1 starts the route in one tap (the name is on the phone) and opens the first machine');
+    const pills = () => [...wg.document.querySelectorAll('.rt-rail .rt-spot')];
+    ok(pills().length === 2 && pills().every(x => x.classList.contains('done')) && /Vibration tab/.test(pills()[1].textContent) && /0\.052 OKAY/.test(pills()[1].textContent),
+      'm1: both spots read today on the Vibration tab show done on the walk, each with that reading');
+    ok(['checks', 'status'].includes(wg.document.querySelector('.rt-machine').dataset.step), 'the walk goes straight past those spots, to ' + wg.document.querySelector('.rt-machine').dataset.step);
+    click(wg, pills()[1]);
+    const stepTxt = () => (wg.document.querySelector('.rt-step') || {}).textContent || '';
+    ok(/Vibration tab/.test(stepTxt()) && /0\.052 in\/s/.test(stepTxt()) && /counts on this route/.test(stepTxt()) && wg.document.querySelector('[data-act="tab-next"]') && /again|WAV file/.test(wg.document.querySelector('.rt-bar [data-act="rec10"]').textContent),
+      'the spot shows the Vibration tab reading, Keep it, and Record again to retake it on the walk');
+    click(wg, '[data-act="tab-next"]');
+    ok(['checks', 'status'].includes(wg.document.querySelector('.rt-machine').dataset.step), 'Keep it moves on past the spots');
+    click(wg, '.rt-rail [data-step="status"]');
+    ok(/From the Vibration tab today: Motor outboard GOOD 0\.021, Motor inboard OKAY 0\.052 in\/s/.test(stepTxt()) && /Pick a status/.test(stepTxt()), 'Status lists those readings and leaves the call to the tech');
+    const itG = (dataOf(wg).sites[0].routes[0].items || []).find(i => i.machineId === 'm1');
+    ok(!itG || (!(itG.points || []).length && !itG.vib), 'nothing is copied into the route: m1 has no route reading');
+    ok(kept(dataOf(wg)) === before && said(dataOf(wg)) === said0, 'the Vibration tab readings and spot histories are exactly as they were (times, values, grades)');
+    click(wg, '[data-act="status"][data-s="OK"]'); click(wg, '.rt-bar [data-act="next"]');
+    ok(machineOnScreen(wg) === 'm2' && pills().length === 2 && !pills().some(x => x.classList.contains('done')), 'm2: a reading from yesterday does not count; its spots still need one');
+    // HP first: m3 has none. Record asks once ("Motor HP? It sets the limits."), Save keeps it through the store, then the recording goes on.
+    click(wg, '.rt-bar [data-act="prev"]'); await sleep(10);
+    wg.AceRoute.st.mId = 'm3'; wg.AceRoute.st.step = null; wg.AceRoute.st.spot = null; wg.AceRoute.render();
+    click(wg, '.rt-bar [data-act="rec10"]'); await sleep(10);
+    const hpSh = () => [...wg.document.querySelectorAll('.ace-sheet')].filter(x => !x.closest('.mo-ghost')).pop();
+    ok(hpSh() && /Motor HP\?/.test(hpSh().querySelector('h2').textContent) && /It sets the limits/.test(hpSh().textContent) && hpSh().querySelector('[data-skip]'), 'm3 has no HP: Record asks for it first, with Skip');
+    hpSh().querySelector('#aceHp').value = '40'; hpSh().querySelector('form').dispatchEvent(new wg.Event('submit', { bubbles: true, cancelable: true })); await sleep(20);
+    ok(dataOf(wg).sites[0].machines.find(m => m.id === 'm3').hp === 40 && hpSh() && /Vibration/.test(hpSh().querySelector('h2').textContent), 'Save keeps 40 HP on the machine and goes straight on to the reading (here the WAV sheet: no mic in this test)');
+    wg.AceUI.close(); dataOf(wg);
+    const m3 = wg.AceStore.machine('m3'); delete m3.hp; wg.AceStore.save(); wg.AceRoute.render();
+    click(wg, '.rt-bar [data-act="rec10"]'); await sleep(10);
+    ok(!hpSh() || !/Motor HP/.test(hpSh().querySelector('h2').textContent), 'asked once a machine a visit: not again on the next Record');
+    wg.AceUI.close(); wg.close();
+    // no name on the phone yet: ?go=1 asks it once, as Start route does; an open route resumes and never starts a second one
+    const sd2 = seed(); sd2.settings.who = '';
+    const wn2 = await open('?go=1', sd2, new Map());
+    ok(/Who is walking\?/.test(((wn2.document.querySelector('.ace-sheet h2')) || {}).textContent || '') && !(dataOf(wn2).sites[0].routes || []).length, 'no name on the phone: ?go=1 asks who is walking first');
+    wn2.close();
+    const sd3 = seed(); sd3.sites[0].routes = [{ id: 'open1', name: 'PM route', started: now - 3600e3, finished: null, by: 'Demo Tech', summary: '', checks: [], items: [{ machineId: 'm1', status: 'OK', readings: {}, photos: [] }], at: 'm2' }];
+    const wr3 = await open('?go=1', sd3, new Map());
+    ok(dataOf(wr3).sites[0].routes.length === 1 && machineOnScreen(wr3) === 'm2', 'an open route: ?go=1 resumes it where the tech was, no second route');
+    wr3.close();
+  }
+
   w.close();
   await sleep(50);
   const real = errors;

@@ -46,13 +46,13 @@
     return t[t.length - 1][1];
   }
   const r2 = (v, n) => { const p = Math.pow(10, n); return Math.round(v * p) / p; };
-  // Exactly what app/cost saves: m.cost = { annual, monthly, kwh, kw, inputs:{ hp, rpm, hoursPerDay, daysPerWeek, load, eff, effAuto, rate }, t }.
+  // Exactly what app/cost saves: m.cost = { annual, monthly, kwh, kw, inputs:{ hp, rpm, hoursPerDay, daysPerWeek, hoursSet, load, eff, effAuto, rate }, t }.
   // Same math: input kW = hp x 0.746 x load / eff; hours a year = h/day x days/week x 365/7; cost = kWh x rate.
   function cost(m, t) {
     const rpm = syncSpeed(m.rpm), eff = premium(m.hp, m.rpm), hours = m.hoursPerDay * m.daysPerWeek * 365 / 7;
     const kw = m.hp * 0.746 * (LOAD / 100) / (eff / 100), kwh = kw * hours, yr = kwh * RATE;
     return { annual: Math.round(yr), monthly: Math.round(yr / 12), kwh: Math.round(kwh), kw: r2(kw, 2),
-      inputs: { hp: m.hp, rpm, hoursPerDay: m.hoursPerDay, daysPerWeek: m.daysPerWeek, load: LOAD, eff, effAuto: true, rate: RATE }, t };
+      inputs: { hp: m.hp, rpm, hoursPerDay: m.hoursPerDay, daysPerWeek: m.daysPerWeek, hoursSet: true, load: LOAD, eff, effAuto: true, rate: RATE }, t };
   }
   // Sensor limits by size, in/s rms, 10 to 1000 Hz: OKAY from, WATCH IT from, FIX SOON from, CALL ACE over. The same numbers AceVib.limitsFor gives.
   const LIMITS = { small: [0.03, 0.07, 0.11, 0.18], mid: [0.055, 0.11, 0.14, 0.177], big: [0.091, 0.177, 0.223, 0.28] };
@@ -298,10 +298,13 @@
       const SS = root.AceSampleSignal, V = root.AceVib, s = st.site(siteId);
       if (!a || !b || !SS || !V || typeof SS.forMachine !== 'function' || typeof V.toWav !== 'function' || !s || !s.demo) return 0;
       const jobs = [];
-      s.machines.filter(m => m && m.demo && (m.spots || []).some(x => x && x.last && x.last.mode === 'sensor' && x.last.level >= 3)).forEach(m => {
+      // Mixer drive 2 (Build 3.3) is in range but its gearbox has an outer race starting to knock: a full 10 s recording, so the early
+      // bearing check has a believable made-up signal to find, on the sample plant only.
+      const BEAR = { m09: { sr: 48000, seconds: 10, race: 'outer' } }, keyOf = m => String(m.key || m.id || '').replace(/^demo-/, '');
+      s.machines.filter(m => m && m.demo && (BEAR[keyOf(m)] || (m.spots || []).some(x => x && x.last && x.last.mode === 'sensor' && x.last.level >= 3))).forEach(m => {
         (m.spots || []).forEach(sp => {
           const h = sp && Array.isArray(sp.hist) && sp.hist[sp.hist.length - 1]; if (!h || h.mode !== 'sensor' || h.wav) return;
-          let sig = null; try { sig = SS.forMachine(m, sp, { site: s, mode: 'sensor', sr: REC_SR, seconds: REC_S }); } catch (e) { sig = null; }
+          const bo = BEAR[keyOf(m)]; let sig = null; try { sig = SS.forMachine(m, sp, Object.assign({ site: s, mode: 'sensor', sr: REC_SR, seconds: REC_S }, bo || {})); } catch (e) { sig = null; }
           if (!sig || !sig.chs || !sig.chs[1]) return;
           const key = recKey(m, sp, h.t), meta = { app: 'ace-reliability', v: 2, kind: 'vib-check', t: h.t, siteId: s.id, machineId: m.id, machine: m.name || '', spotId: sp.id, spot: sp.name || '',
             mode: 'sensor', sr: sig.sr, fsG: FS_B, scale: 'B', rpm: m.rpm, rpmSource: 'record', overall: h.val, units: 'sample x fsG = acceleration in g', sample: true };
@@ -309,7 +312,9 @@
           jobs.push(Promise.resolve().then(() => st.blobs.put(key, wav)).then(() => {
             const mm = st.machine(m.id), ss = mm && (mm.spots || []).find(x => x.id === sp.id); if (!ss) return null;
             const mark = o => { if (o && o.t === h.t) Object.assign(o, { wav: key, fsG: FS_B, scale: 'B', sr: sig.sr, rpm: m.rpm, sample: true }); };
-            (ss.hist || []).forEach(mark); mark(ss.last); return key;
+            (ss.hist || []).forEach(mark); mark(ss.last);
+            (mm.log || []).forEach(e => { if (e && e.tool === 'vib' && e.data && !e.data.summary && e.data.spot === sp.id && e.t === h.t && !e.data.wav) Object.assign(e.data, { wav: key, fsG: FS_B, scale: 'B', sr: sig.sr }); });
+            return key;
           }, () => null));
         });
       });

@@ -264,7 +264,8 @@
   // ---------- the sample plant ----------
   // By machine key, one kind per spot (07-sample-plant). Not listed: healthy, unless its own last reading says otherwise.
   // Conveyor drive 5 was never checked, so its first reading is a find: a good level, with a bearing starting to knock in the gearbox.
-  const STORY = { m01: ['unbalance'], m02: ['belt'], m03: ['misalign'], m10: ['healthy', 'bearing'] };
+  // Mixer drive 2's gearbox (Build 3.3): a level still in range, with an outer race starting to knock; the early bearing check finds it.
+  const STORY = { m01: ['unbalance'], m02: ['belt'], m03: ['misalign'], m09: ['healthy', 'bearing'], m10: ['healthy', 'bearing'] };
   const FRESH = { m08: [0.021, 0.026], m10: [0.024, 0.052] };
   // Which take reads exactly what the history says (0.224 here is 0.224 on Home), to three places. Found with tests/salt.cjs; run it again after changing a number.
   const SALT = { 'm01:main': 2 };
@@ -295,7 +296,7 @@
     const tag = { machineId: m.id, spotId: sp.id };
     if (mode === 'mic') return Object.assign(kept(Object.assign(base, { like: sp.base || null, level: o.level || (kind === 'healthy' ? 1 : kind === 'bearing' ? 3 : null) })), tag);
     const level = Number(o.level) > 0 ? o.level : val ? clear(val, cuts) : (FRESH[key] || [])[i] || 0.026;
-    return Object.assign(kept(Object.assign(base, { level, twoX: was.r2, knock: knocks ? was.knock : 0, race: knocks ? 'outer' : 'inner' })), tag);
+    return Object.assign(kept(Object.assign(base, { level, twoX: was.r2, knock: knocks ? was.knock : 0, race: o.race || (knocks || (tell && kind === 'bearing') ? 'outer' : 'inner') })), tag);
   }
 
   // ---------- playing it ----------

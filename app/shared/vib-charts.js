@@ -361,6 +361,7 @@
       g.setTransform(sc, 0, 0, sc, 0, 0);
       info[name] = fn(g, W, H, x, sr, fsG, { rpm: o.rpm, scale: sc, fmax: o.fmax, share: true });
       out[name] = c.toDataURL('image/png');
+      if (!o.mk) { try { c.width = 0; c.height = 0; } catch (e) { /* frees the canvas memory now, not whenever the browser gets to it */ } }
     });
     out.info = info;
     return out;

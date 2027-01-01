@@ -37,8 +37,12 @@
       <div class="fo-do"><a class="btn btn-primary btn-block fo-go" href="vibration/" data-fo="check">Check a machine</a>
         ${o.onSample ? '<a class="btn btn-block fo-alt" href="demo/" id="tryDemo" data-fo="sample">Look at a sample plant</a>' : ''}${NOTE}</div></div></div>`;
 
-  // machines are saved, none has a reading yet
-  const unread = o => `<div class="fo fo-body fo-unread"><div class="fo-say"><h2>Check one in 10 seconds</h2><p class="fo-sub">Hold the sensor on it. Get one answer:</p></div>
+  // machines are saved, none has a reading yet. o.route (a site walked as a route): the route leads, one machine is the second choice.
+  const unread = o => o.route ? `<div class="fo fo-body fo-unread"><div class="fo-say"><h2>Walk the route</h2><p class="fo-sub">Every machine, spot by spot, in order. Each gets one answer:</p></div>
+      <div class="fo-get">${scale()}</div>
+      <div class="fo-do"><a class="btn btn-primary btn-block fo-go" href="${esc(o.route.href)}" data-fo="route">${esc(o.route.label)}${o.route.sub ? `<small class="fo-rsub">${esc(o.route.sub)}</small>` : ''}</a>
+        <a class="btn btn-block fo-alt" href="vibration/" data-fo="check">Check one machine</a></div></div>`
+    : `<div class="fo fo-body fo-unread"><div class="fo-say"><h2>Check one in 10 seconds</h2><p class="fo-sub">Hold the sensor on it. Get one answer:</p></div>
       <div class="fo-get">${scale()}</div>
       <div class="fo-do"><a class="btn btn-primary btn-block fo-go" href="vibration/" data-fo="check">Check ${esc(o.topMachine && o.topMachine.name || 'a machine')}</a>${NOTE}</div></div>`;
 
@@ -68,7 +72,7 @@
       if (!f || e.ctrlKey || e.metaKey || e.shiftKey) return;            // no callback: the plain link still works
       e.preventDefault();
       if (b.getAttribute('aria-busy')) return;
-      const r = f(mode === 'unread' ? o.topMachine || null : null);
+      const r = f(mode === 'unread' && !o.route ? o.topMachine || null : null);
       if (r && r.then) { b.setAttribute('aria-busy', 'true'); const free = () => b.removeAttribute('aria-busy'); r.then(free, free); }
     };
     return mode;

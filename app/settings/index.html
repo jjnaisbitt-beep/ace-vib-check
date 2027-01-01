@@ -113,7 +113,8 @@
   <section class="card" aria-labelledby="demoH">
     <h2 id="demoH"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/></svg></span>Sample data</h2>
     <p class="meta" id="demoMeta">Load a made up plant with machines, readings and a route to see how everything fits together.</p>
-    <a class="btn btn-block" href="../demo/" id="demoLink">Load sample data</a>
+    <button class="btn btn-primary btn-block" type="button" id="demoShow">Show the sample plant</button>
+    <a class="btn btn-block" style="margin-top:10px" href="../demo/" id="demoLink">Load sample data</a>
   </section>
 
   <section class="card" aria-labelledby="instH">
@@ -133,7 +134,7 @@
       <a href="https://www.aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a>
       <a href="../../accuracy/">What a phone can and can't measure</a>
     </div>
-    <p class="meta" id="appVer">App version: Build 3.1.2, Dec 31, 2026 (map buttons visible)</p>
+    <p class="meta" id="appVer">App version: Build 3.3, Dec 31, 2026 (early bearing check; running speed from the recording; route first)</p>
   </section>
 
   <section class="card" aria-labelledby="erH">
@@ -161,13 +162,17 @@
   function fill() {
     const st = S.settings(); FIELDS.forEach(k => { $(k).value = st[k] || ''; });
     const n = S.allMachines().length, sites = S.sites().length, t = S.get().lastBackup;
-    const demo = S.site('demo-valley-foods');
-    $('demoLink').textContent = demo ? 'Open or remove the sample plant' : 'Load sample data';
-    $('demoMeta').textContent = demo ? 'The made up sample plant is on this phone, next to your own sites. Remove it any time.' : 'Load a made up plant with machines, readings and a route to see how everything fits together.';
+    const demo = S.site('demo-valley-foods'), showing = S.showing && S.showing(), real = S.sites().some(x => !x.demo && x.machines.length);
+    // Show the sample plant: one tap, on Home, with your own sites hidden (for showing customers); Back to my sites is just as close.
+    $('demoShow').hidden = !(real || showing) || !UI.showSample; $('demoShow').textContent = showing ? 'Back to my sites' : 'Show the sample plant';
+    $('demoLink').hidden = showing || ((real || showing) && !demo); $('demoLink').textContent = demo ? 'Start over or remove the sample plant' : 'Load sample data';
+    $('demoMeta').textContent = showing ? 'The sample plant is on screen. Your own sites are hidden until you go back.' : real ? 'A made-up plant to show customers. Your own sites stay as they are and are hidden while it shows.'
+      : demo ? 'The made up sample plant is on this phone, next to your own sites. Remove it any time.' : 'Load a made up plant with machines, readings and a route to see how everything fits together.';
     $('bkMeta').textContent = `${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}, kept on this phone only. Save a backup now and then, and before you switch phones (not the vibration recordings, those are above).` + (t ? ` Last backup ${S.ago(t)}.` : '');
     paintData();
   }
 
+  $('demoShow').onclick = e => { const b = e.currentTarget; if (S.showing && S.showing()) { S.endShowing(); location.href = '../'; return; } b.disabled = true; UI.showSample().catch(() => { b.disabled = false; }); };
   $('youForm').onsubmit = e => {
     e.preventDefault();
     const mail = $('mail').value.trim();

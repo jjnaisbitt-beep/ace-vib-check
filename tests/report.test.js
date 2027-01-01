@@ -399,6 +399,69 @@ const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     ok(!a.errors.length && !b.errors.length && !c.errors.length && !e.errors.length, 'sample labels: no console errors');
   }
 
+  console.log('Site run lessons (made-up plant): peak wording, assumed run hours, blank fields, name case, Not checked reasons');
+  {
+    const log = (lv, text, ago, extra) => Object.assign({ t: NOW - ago * DAY, tool: 'vib', level: lv, text }, extra || {});
+    const cost = (h, d, set) => costSaved(Object.assign({ hp: 15, rpm: 3600, hoursPerDay: h, daysPerWeek: d, load: 75, eff: 91, effAuto: true, rate: 0.2 }, set ? { hoursSet: true } : {}));
+    const lessons = who => ({
+      v: 1, current: { site: 'lp' }, settings: { who },
+      sites: [{ id: 'lp', name: 'SAMPLE Glass Plant', machines: [
+        { id: 'l1', name: 'SAMPLE Cooling fan', type: 'motor', hp: 15, rpm: 3550, cost: cost(24, 5, false),
+          log: [log(4, 'Motor ODE: 62% of the shaking is at 12.5 Hz, below running speed (0.2x running speed).', 1)] },
+        { id: 'l2', name: 'SAMPLE Exhaust fan', type: 'motor', hp: 15, rpm: 1780, cost: cost(16, 7, true),
+          log: [log(3, 'Motor DE: The shaking is spread out, with the biggest peak at 12.5 Hz (0.4x running speed).', 1)] },
+        { id: 'l3', name: 'SAMPLE Dryer fan', type: 'motor', hp: 10, rpm: 1780,
+          log: [log(3, 'Motor DE: The shaking is spread out, with no one main frequency; the biggest peak is at 41 Hz (1.4x running speed).', 1)] },
+        { id: 'l4', name: 'SAMPLE Crush collector', type: 'belt_fan', hp: 200, log: [] },
+        { id: 'l5', name: 'SAMPLE Mixing fan', type: 'dd_fan', log: [log(1, 'Smooth.', 20)] }
+      ], routes: [{ id: 'lr', name: 'Year end walk', runs: [{ id: 'lrun', name: 'Year end walk', started: NOW - DAY, finished: NOW - DAY + 3600000, by: 'jj naisbitt', items: [
+        { machineId: 'l4', status: 'NC', ncReason: 'Other', notes: 'Lift in use. Back next week.', t: NOW - DAY },
+        { machineId: 'l5', status: 'NC', ncReason: 'No access', t: NOW - DAY + 60000 }
+      ] }] }] }]
+    });
+    const { d, errors } = await open('?site=lp', { data: lessons('jj naisbitt') });
+    const rep = d.getElementById('report'), all = txt(rep), row = n => txt([...d.querySelectorAll('#condTable tbody tr')].find(r => r.textContent.includes(n)));
+    // 1. One main peak keeps its frequency; "no one main frequency" only where the reading said so.
+    ok(/Most of the shaking is at 12\.5 Hz, below running speed\./.test(row('SAMPLE Cooling fan')), 'one main peak below running speed keeps its frequency: ' + row('SAMPLE Cooling fan'));
+    ok(/The biggest peak is at 12\.5 Hz, below running speed\./.test(row('SAMPLE Exhaust fan')) && !/no one main frequency/.test(row('SAMPLE Exhaust fan')), 'an older "spread out" line keeps only its peak: ' + row('SAMPLE Exhaust fan'));
+    ok(/spread out, with no one main frequency; the biggest peak is at 41 Hz, above running speed\./.test(row('SAMPLE Dryer fan')), 'truly spread out still says so, with its peak');
+    ok(!/%|0\.2x|0\.4x|1\.4x/.test(txt(d.getElementById('condTable'))), 'no percentages or ratios in the customer table');
+    // 2. Running cost on hours nobody confirmed is an estimate; confirmed hours stay as they are.
+    const cs = d.querySelector('.rp-cost'), ct = txt(cs);
+    ok(/about \$/.test(ct) && /These are estimates/.test(ct) && /SAMPLE Cooling fan were not confirmed/.test(ct) && /assumes 120 hours a week/.test(ct), 'unconfirmed hours: labelled as an estimate with the hours used: ' + ct.slice(0, 260));
+    const cRows = [...cs.querySelectorAll('#costTable tbody tr')];
+    ok(cRows.length === 2 && cRows.some(r => r.hasAttribute('data-assumed') && /SAMPLE Cooling fan/.test(txt(r)) && txt(r.cells[2]) === '120*'), 'the assumed row is marked 120*');
+    ok(cRows.some(r => !r.hasAttribute('data-assumed') && /SAMPLE Exhaust fan/.test(txt(r)) && txt(r.cells[2]) === '112'), 'a cost on entered hours is shown as entered, no mark');
+    ok(/Total \(estimate\)/.test(txt(cs.querySelector('tfoot'))) && /\* Run hours not confirmed/.test(ct), 'total says estimate and the mark is explained');
+    ok(/Not counted here: SAMPLE Dryer fan, SAMPLE Crush collector \(no running cost saved yet\)/.test(ct) && /Add run hours on the Cost tab to see their running cost/.test(ct), 'a motor with no saved hours is left out and told to add run hours: ' + txt(cs.querySelector('#costLeft')));
+    // 3. Blank fields are left out, not printed as "Not recorded".
+    ok(!/Not recorded/.test(all) && !/Not recorded/.test(txt(d.querySelector('.br-cover'))), 'no "Not recorded" anywhere');
+    ok(![...d.querySelectorAll('.rp-info > div b')].some(b => /Address/.test(txt(b))) && [...d.querySelectorAll('.rp-info > div b')].some(b => /Report date/.test(txt(b))), 'empty address row hidden, report date kept');
+    // 4. Prepared by in proper case.
+    ok(/Prepared by\s*JJ Naisbitt/.test(all) && !/jj naisbitt/.test(all), 'prepared by in proper case: JJ Naisbitt');
+    ok(/JJ Naisbitt/.test(txt(d.querySelector('.br-cover'))), 'cover prepared by in proper case');
+    // 5. Not checked shows its reason.
+    ok(/Not checked: Lift in use\. Back next week\./.test(row('SAMPLE Crush collector')) && !/Other/.test(row('SAMPLE Crush collector')), '"Other" shows the tech\'s note as the reason: ' + row('SAMPLE Crush collector'));
+    ok(/Check these machines on the next round: .*SAMPLE Crush collector \(lift in use\)/.test(all) || /next round: SAMPLE Crush collector \(lift in use\)/.test(all), 'recommended action carries the reason');
+    ok(/Latest route: Not checked: No access\./.test(row('SAMPLE Mixing fan')), 'a graded machine skipped on the latest route shows why: ' + row('SAMPLE Mixing fan'));
+    ok(!errors.length, 'lessons site: no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    // Route report: the reason on the run table, in the actions, and Walked by in proper case.
+    const r = await open('?site=lp&run=lrun', { data: lessons('jj naisbitt') });
+    const rt = txt(r.d.getElementById('report'));
+    ok(/Not checked: Lift in use\./.test(txt(r.d.getElementById('runTable'))) && /Check on the next run: .*SAMPLE Crush collector \(lift in use\)/.test(rt) && /SAMPLE Mixing fan \(no access\)/.test(rt), 'route report: reasons in the table and the actions');
+    ok(/by JJ Naisbitt/.test(rt) && !/jj naisbitt/.test(rt), 'route report: walked by in proper case');
+    ok(!r.errors.length, 'lessons run: no console errors' + (r.errors.length ? ': ' + r.errors.join(' | ') : ''));
+    // Name case keeps what the user typed with capitals; two-letter initials are capitalised.
+    for (const [typed, want] of [['Jj', 'JJ'], ['Pat McKay', 'Pat McKay'], ["mary-ann o'neil", "Mary-Ann O'Neil"], ['DJ smith', 'DJ Smith'], ['tech2@example.com', 'tech2@example.com']]) {
+      const n = await open('?site=lp', { data: lessons(typed) });
+      const got = (txt(n.d.querySelector('.rp-sign p')).match(/Prepared by: (.*)$/) || [])[1];
+      ok(got === want, `name "${typed}" prints as "${want}" (got "${got}")`);
+    }
+    // A machine report on confirmed hours: no estimate wording.
+    const m2 = await open('?m=l2', { data: lessons('Pat Tech') });
+    ok(/from the run hours entered/.test(txt(m2.d.querySelector('.rp-cost'))) && !/estimate\)|These are estimates|\*/.test(txt(m2.d.querySelector('.rp-cost'))), 'confirmed hours: cost printed as entered, no estimate marks');
+  }
+
   console.log('Sample plant');
   {
     const { Session } = require('./lib/page');

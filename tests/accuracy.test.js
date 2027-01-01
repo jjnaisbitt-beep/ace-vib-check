@@ -402,6 +402,15 @@ test('[APP PROBLEM 9] page, blank RPM: a single clean line at an unknown speed i
   assert.doesNotMatch(r.hear, /spread out/, r.hear);
   assert.ok(!r.match.length || r.match[0].pct < 50, 'pattern match with running speed unknown: ' + JSON.stringify(r.match));
 }, T);
+test('page: one main line below running speed is named with its frequency, never "spread out"; shaking with no main line is', async () => {
+  const p = await page(); await addMachine(p, 'Sample motor 1780 peak', 1780);
+  const one = await check(p, both({ sec: 10.5, parts: [{ f: 12.5, v: 0.15 }], noiseG: 0.003 }));
+  assert.match(one.hear, /\d+% of the shaking is at 12\.5 Hz, below running speed \(0\.4x running speed\)\./, one.hear);
+  assert.doesNotMatch(one.hear, /spread out|no one main/, one.hear);
+  assert.match(one.log.text, /of the shaking is at 12\.5 Hz, below running speed/, 'the history line (read by the report) says the same: ' + one.log.text);
+  const many = await check(p, both({ sec: 10.5, parts: [13, 43, 77, 101, 163].map(f => ({ f, v: 0.07 })), noiseG: 0.003 }));
+  assert.match(many.hear, /The shaking is spread out, with no one main frequency; the biggest peak is at [\d.]+ Hz \([\d.]+x running speed\)\./, many.hear);
+}, T);
 test('[APP PROBLEM 1] page, blank RPM: 4-pole misalignment (2x > 1x) is reported as imbalance at "running speed (59.2 Hz)"', async () => {
   const p = await page(), r = await check(p, both({ sec: 10.5, parts: [{ f: 29.6, v: 0.06 }, { f: 59.2, v: 0.15 }], noiseG: 0.003 }));
   assert.doesNotMatch(r.hear + ' ' + r.why, /imbalance/i, r.hear);

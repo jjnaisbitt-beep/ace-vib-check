@@ -30,6 +30,7 @@ main:not([data-fo="first"]) .fo-only { display: none; }
 .fo-go, .fo-alt { text-align: center; }
 .fo-go { min-height: 64px; padding: 8px 18px; border-radius: 16px; font-size: 1.2rem; font-weight: 800; }
 .fo-alt { min-height: 52px; padding: 8px 18px; }
+.fo-go:has(.fo-rsub) { flex-direction: column; gap: 0; } .fo-rsub { display: block; font-size: .875rem; font-weight: 600; opacity: .9; }
 .fo-go, .fo-alt { transition: transform var(--m-fast, 120ms) var(--m-ease, cubic-bezier(.2,.8,.2,1)); }
 .fo-go:active, .fo-alt:active { transform: scale(.98); }
 .fo [aria-busy="true"] { opacity: .7; pointer-events: none; }

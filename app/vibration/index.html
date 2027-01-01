@@ -33,6 +33,9 @@ html.bright{color-scheme:light;--surface-3:#EEEEF0;--lv0-ink:#5F6166;--lv1-ink:#
 .homeacts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s2) 0}.homeacts .plain{margin:0;min-height:52px}
 .homeacts .plain:only-child,.homeacts .plain:first-child:nth-last-child(1){grid-column:1/-1}.homeacts:has(#ovrBtn[hidden]) #addBtn{grid-column:1/-1}
 @media (min-width:700px){#home .vh1{font-size:2rem}}
+/* A site walked as a route: one quiet line under the heading that leads to the route (Start or Resume) */
+.routeline{display:flex;align-items:center;gap:10px;min-height:52px;margin:0 0 var(--s2);padding:8px 14px;border:1.5px solid var(--control-line);border-radius:14px;color:var(--ink);text-decoration:none;font-weight:600;line-height:1.25}
+.routeline b{margin-left:auto;flex:none;color:var(--accent-ink,#BF1E2E);font-weight:800;white-space:nowrap}.routeline:active{background:var(--surface-2)}
 /* check screen: Back and "..." on top, machine, spot step and chips, input chip, then START as the hero in the space left */
 :root{--go-size:clamp(184px,min(62vw,31vh),260px)}
 .check{display:flex;flex-direction:column;min-height:calc(100dvh - var(--header-h) - var(--nav-h) - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
@@ -174,6 +177,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <main class="ace-main" id="vib">
   <section id="home" data-mo="off">
     <h1 class="vh1">Which machine?</h1>
+    <a class="routeline" id="routeLine" href="../route/?go=1" hidden></a>
     <div class="searchbar" id="findRow" hidden><input id="find" type="search" placeholder="Find a machine" aria-label="Find a machine" autocomplete="off" enterkeyhint="search"></div>
     <div id="list"></div>
     <p class="note" id="findNone" hidden>No machine matches that.</p>
@@ -277,6 +281,8 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
       <label>Tag or asset number (optional)<input id="eTag" autocomplete="off" enterkeyhint="next"></label>
       <label>Machine type<select id="eType"></select></label>
       <label>Speed in RPM, from the nameplate (optional)<input id="eRpm" type="number" inputmode="numeric" enterkeyhint="next"></label>
+      <label>Measured motor speed in RPM, from a tach or strobe (optional; used over the nameplate)<input id="eRun" type="number" inputmode="numeric" enterkeyhint="next"></label>
+      <label id="eFanL">Measured fan speed in RPM, belt drives (optional; for the fan-side bearings)<input id="eFan" type="number" inputmode="numeric" enterkeyhint="next"></label>
       <label>Size in HP, from the nameplate (optional)<input id="eHp" type="number" inputmode="decimal" min="0" step="any" enterkeyhint="done"></label>
       <h2 class="sub">Spots</h2>
       <p class="note">Checked in this order. A photo shows everyone where to put the sensor.</p>
@@ -337,7 +343,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 </main>
 <script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
-<script src="../shared/ace-cards.js"></script>
+<script src="../shared/bearing.js"></script><script src="../shared/ace-cards.js"></script>
 <script src="../shared/shell.js" data-page="vibration" data-title="Vibration check" data-short="Vibration"></script>
 <script src="../shared/st-states.js"></script>
 <script src="../shared/vib-live.js"></script>
@@ -609,7 +615,13 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
       return Object.assign(out, { why: near(q, 1) ? 'copies' : 'mismatch' });
     }
     const useB = peak(chs[b]) < 0.98;
-    return { x: chs[useB ? b : a], fsG: useB ? FS.B : FS.A, scale: useB ? 'B' : 'A', chs: 2 };
+    // How alike the two channels are (correlation, 1 = the same signal). The Digiducer's two are one signal at two sizes (about
+    // 0.99 and up); two microphones a few cm apart hear different sound, so a size ratio near 1.99 alone can pass by chance.
+    // Kept with the reading for the analyst (Build 3.1.3); it does not change the grade yet.
+    const corr = (u, w) => { const n = Math.min(u.length, w.length); let mu = 0, mw = 0; for (let i = 0; i < n; i++) { mu += u[i]; mw += w[i]; } mu /= n || 1; mw /= n || 1;
+      let uw = 0, uu = 0, ww = 0; for (let i = 0; i < n; i++) { const du = u[i] - mu, dw = w[i] - mw; uw += du * dw; uu += du * du; ww += dw * dw; } return uu > 0 && ww > 0 ? uw / Math.sqrt(uu * ww) : null; };
+    const c = corr(chs[a], chs[b]);
+    return { x: chs[useB ? b : a], fsG: useB ? FS.B : FS.A, scale: useB ? 'B' : 'A', chs: 2, match: c == null ? null : Math.round(c * 1000) / 1000 };
   }
   // meta (optional): a JSON object kept in an 'acev' chunk after the samples; ordinary audio tools skip it.
   function toWav(x, sr, meta) {
@@ -689,8 +701,33 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     }
     return Math.round(f * 10) / 10;
   }
+  // Running speed (Build 3.3): a speed typed for this shaft (tach or strobe, o.typedRpm) wins. Otherwise the recording is read for
+  // its own running speed: a line at the nameplate speed agrees with it (graded as before); a clear line elsewhere (a drive, or a
+  // wrong nameplate) is used and called found; nothing clear is called unclear and no speed is guessed. A 2x over 1x is part of
+  // the grade only with a typed speed or one that agrees with the nameplate; otherwise it is kept as twoXInferred.
+  // o.shaft 'driven': the spot is on the driven side of a belt (fan bearings), so the motor's nameplate is not its speed.
   function autoCore(x, sr, o) {
-    if (Number(o.rpm) > 0) return Object.assign(analyze(x, sr, o), { rpmSource: 'record' });
+    if (Number(o.typedRpm) > 0) return Object.assign(analyze(x, sr, { fsG: o.fsG, rpm: Number(o.typedRpm), exact: true }), { rpmSource: 'typed', speed: { hz: Math.round(Number(o.typedRpm) / 60 * 100) / 100, how: 'typed' } });
+    const np = Number(o.rpm) > 0 && o.shaft !== 'driven' ? Number(o.rpm) : 0;
+    if (np && x.length >= sr) {
+      const s = findSpeed(x, sr, { nameplateHz: np / 60 });
+      if (s.how === 'agrees') return Object.assign(analyze(x, sr, o), { rpmSource: 'record', speed: s });
+      const F = fineSpec(x, sr);
+      if (s.how === 'found') {
+        const r = analyze(x, sr, { fsG: o.fsG, rpm: s.hz * 60, exact: true, fine: F, inferred: true });
+        return Object.assign(r, { twoXInferred: r.twoXoverOneX, twoXoverOneX: null, rpmSource: 'found', nameplateRpm: np, speed: s });
+      }
+      const r = analyze(x, sr, { fsG: o.fsG, rpm: 1750, fine: F, inferred: true });
+      return Object.assign(r, { rpm: null, oneXHz: null, twoXoverOneX: null, v1x: null, v2x: null, rpmSource: 'unclear', nameplateRpm: np, speed: s });
+    }
+    if (Number(o.rpm) > 0 && o.shaft !== 'driven') return Object.assign(analyze(x, sr, o), { rpmSource: 'record' });
+    if (o.shaft === 'driven' && x.length >= sr) {
+      const s = findSpeed(x, sr, {}), F = fineSpec(x, sr);
+      if (s.hz) { const r = analyze(x, sr, { fsG: o.fsG, rpm: s.hz * 60, exact: true, fine: F, inferred: true });
+        return Object.assign(r, { twoXInferred: r.twoXoverOneX, twoXoverOneX: null, rpmSource: 'found', speed: s }); }
+      const r = analyze(x, sr, { fsG: o.fsG, rpm: 1750, fine: F, inferred: true });
+      return Object.assign(r, { rpm: null, oneXHz: null, twoXoverOneX: null, v1x: null, v2x: null, rpmSource: 'unclear', speed: s });
+    }
     const F = x.length >= sr ? fineSpec(x, sr) : null, f = F ? speedFrom(x, sr, F) : 0;
     if (f) {
       // A 2x over 1x from a speed found in the reading is kept as twoXInferred, not twoXoverOneX, so it never raises a grade.
@@ -825,7 +862,116 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
     return { v: Math.round(Math.sqrt(p / 1.5) * 1000) / 1000, f: Math.round(bf * 10) / 10 };
   }
 
-  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore, slowBand };
+  // One channel can't tell its scale. A full scale found for this phone in a side-by-side check is kept here; without one the reading is unconfirmed.
+  // ---------- Build 3.3: running speed from the recording, and an early bearing check ----------
+  // Velocity lines 5 to 125 Hz that stand clear of their neighbours (4 Hz either side): [f, velocity, prominence], strongest first.
+  function lowPeaks(x0, sr) {
+    let N = 1; while (N * 2 <= Math.min(x0.length, 1 << 18)) N *= 2;
+    const re = new Float64Array(N), im = new Float64Array(N); let mean = 0;
+    for (let i = 0; i < N; i++) mean += x0[i]; mean /= N;
+    for (let i = 0; i < N; i++) re[i] = (x0[i] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
+    fft(re, im);
+    const df = sr / N, k1 = Math.min(N >> 1, Math.floor(130 / df)), a = new Float64Array(k1 + 1);
+    for (let k = 1; k <= k1; k++) a[k] = Math.hypot(re[k], im[k]) / (k * df);
+    const w = Math.max(3, Math.round(4 / df)), near = Math.max(1, Math.round(0.6 / df));
+    const promAt = k => { const nb = []; for (let j = Math.max(1, k - w); j <= Math.min(k1, k + w); j++) if (Math.abs(j - k) > near) nb.push(a[j]); nb.sort((p, q) => p - q); return a[k] / (nb[nb.length >> 1] || 1e-30); };
+    const out = []; let tot = 0;
+    for (let k = Math.ceil(5 / df); k <= Math.min(k1 - w, Math.floor(125 / df)); k++) { tot += a[k] * a[k]; if (a[k] < a[k - 1] || a[k] < a[k + 1]) continue; const p = promAt(k); if (p >= 4) out.push([k * df, a[k], p]); }
+    out.sort((p, q) => q[1] - p[1]);
+    return { peaks: out, df, promNear: f => { const k = Math.round(f / df); let p = 0; for (let j = Math.max(1, k - 1); j <= Math.min(k1 - w, k + 1); j++) p = Math.max(p, promAt(j)); return p; } };
+  }
+  const isLine = f => Math.abs(f - 60) < 0.15 || Math.abs(f - 120) < 0.3;   // the 60 Hz supply and twice it (a 2-pole motor runs just under 60)
+  // Running speed from the recording itself. o.nameplateHz: the nameplate speed of the shaft this spot is on (null when unknown,
+  // as on the fan side of a belt drive). Returns { hz, how }: how 'agrees' (a line at the nameplate speed, within slip),
+  // 'found' (a clear line elsewhere: a drive or a wrong nameplate), or 'unclear' (hz null: no line stands out, so no guess).
+  function findSpeed(x, sr, o) {
+    o = o || {};
+    if (!(x && x.length >= sr)) return { hz: null, how: 'unclear', why: 'short' };
+    const L = lowPeaks(x, sr), P = L.peaks.filter(p => !isLine(p[0]) && p[2] >= 6);
+    if (!P.length) return { hz: null, how: 'unclear', why: 'no line' };
+    const F = fineSpec(x, sr), exact = f => { const t = refine(F, localPeak(F, f, 2 * L.df)); return t ? Math.round(t.f * 100) / 100 : Math.round(f * 100) / 100; };
+    const top = P[0], N = Number(o.nameplateHz) > 0 ? Number(o.nameplateHz) : null;
+    // A line at half or a third of the candidate that is clearly there means the candidate may be 2x or 3x: no guess.
+    const sub = f => [2, 3].some(d => { const g = L.peaks.find(p => Math.abs(p[0] - f / d) < 1.5 * L.df); return g && g[2] >= 6 && g[1] >= 0.3 * top[1] && f / d >= 5; });
+    if (N) {
+      const inNp = P.filter(p => p[0] >= 0.35 * N && p[0] <= 1.02 * N);
+      const agree = inNp.find(p => p[0] >= 0.93 * N);   // the nameplate confirms a clear line in its slip window, however small
+      if (agree && !sub(agree[0])) return { hz: exact(agree[0]), how: 'agrees', nameplateHz: N };
+      if (agree) return { hz: null, how: 'unclear', nameplateHz: N, why: 'a line at half of it: the nameplate may be wrong' };
+      const c = inNp[0];
+      if (c && c[2] >= 8 && c[1] >= 0.5 * top[1] && !sub(c[0])) return { hz: exact(c[0]), how: 'found', nameplateHz: N };
+      return { hz: null, how: 'unclear', nameplateHz: N, why: c ? 'weak' : 'none near nameplate' };
+    }
+    if (top[2] >= 10 && !sub(top[0]) && (P.length < 2 || top[1] >= 2 * P[1][1] || L.promNear(2 * top[0]) >= 4)) return { hz: exact(top[0]), how: 'found' };
+    return { hz: null, how: 'unclear', why: 'no clear line' };
+  }
+  // Envelope spectrum of the 2 to 8 kHz band (as the sample rate allows), 0 to 900 Hz, plus the band's rms acceleration (g).
+  function envelopeSpec(x, sr, fsG) {
+    const N = Math.min(x.length, MAX_N); let P = 1; while (P < N) P <<= 1;
+    const re = new Float64Array(P), im = new Float64Array(P); let mean = 0; for (let i = 0; i < N; i++) mean += x[i]; mean /= N;
+    for (let i = 0; i < N; i++) re[i] = x[i] - mean;
+    fft(re, im);
+    const df = sr / P, half = P >> 1, hi = Math.min(8000, sr * 0.45), lo = Math.min(2000, hi - 1000);
+    if (lo < 500) return null;
+    let pw = 0; for (let k = Math.ceil(1000 / df); k <= Math.min(half - 1, Math.floor(hi / df)); k++) pw += re[k] * re[k] + im[k] * im[k];
+    const g = Math.sqrt(2 * pw / (N * P)) * fsG, edge = 0.1 * (hi - lo);
+    for (let k = 0; k < P; k++) { const f = k * df; let m = 0; if (k <= half && f >= lo && f <= hi) m = f < lo + edge ? 0.5 - 0.5 * Math.cos(Math.PI * (f - lo) / edge) : f > hi - edge ? 0.5 - 0.5 * Math.cos(Math.PI * (hi - f) / edge) : 1;
+      const r0 = re[k], i0 = im[k]; re[k] = 2 * m * r0; im[k] = -2 * m * i0; }
+    fft(re, im);   // conjugated input: a forward transform gives the inverse (the analytic signal, conjugated)
+    const D = Math.max(1, Math.floor(sr / 2000)), M = Math.floor(N / D), e = new Float64Array(M);
+    for (let j = 0; j < M; j++) { let s = 0; for (let i = j * D; i < (j + 1) * D; i++) s += Math.hypot(re[i], im[i]); e[j] = s / D / P * fsG; }
+    let Q = 1; while (Q < M) Q <<= 1; const er = new Float64Array(Q), ei = new Float64Array(Q); let em = 0; for (let j = 0; j < M; j++) em += e[j]; em /= M;
+    let sw = 0; for (let j = 0; j < M; j++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * j / (M - 1)); sw += w; er[j] = (e[j] - em) * w; }
+    fft(er, ei); const edf = sr / D / Q, K = Math.floor(Math.min(900, 0.45 * sr / D) / edf), A = new Float64Array(K + 1);
+    for (let k = 1; k <= K; k++) A[k] = Math.hypot(er[k], ei[k]) * 2 / sw;
+    return { A, df: edf, g, lo, hi };
+  }
+  // Early bearing check (not part of the grade). A bearing with a damaged race or ball hits it at an even rate that is not a
+  // whole multiple of running speed: the envelope spectrum then shows a family of evenly spaced lines. oneXHz: running speed
+  // (found or typed; null when unknown, then the biggest low velocity line stands in for it, so a 1x family is never called a
+  // bearing). Returns { found, f0, lines, top, order, g, why }. found needs 4 or more members of one family standing out (all that fit
+  // below 900 Hz, at least 3, for a high one), one of them 20 or more times its neighbours: tuned on one site's recordings, so it is an early check.
+  function bearingCheck(x, sr, fsG, oneXHz) {
+    const S = sr >= 8000 && x && x.length >= 2 * sr ? envelopeSpec(x, sr, fsG) : null;
+    if (!S) return { found: false, why: 'short' };
+    const { A, df } = S, K = A.length - 1, w = Math.round(5 / df), near = Math.max(2, Math.round(0.6 / df));
+    const prom = k => { const nb = []; for (let j = Math.max(1, k - w); j <= Math.min(K, k + w); j++) if (Math.abs(j - k) > near) nb.push(A[j]); nb.sort((p, q) => p - q); return A[k] / (nb[nb.length >> 1] || 1e-30); };
+    const pkNear = (f, tol) => { let b = -1; for (let k = Math.max(2, Math.floor((f - tol) / df)); k <= Math.min(K - 1, Math.ceil((f + tol) / df)); k++) if (A[k] >= A[k - 1] && A[k] >= A[k + 1] && (b < 0 || A[k] > A[b])) b = k; return b; };
+    let ref = Number(oneXHz) > 0 ? Number(oneXHz) : null;
+    if (!ref) { const L = lowPeaks(x, sr), p = L.peaks.find(q => !isLine(q[0]) && q[2] >= 6); ref = p ? p[0] : null; }
+    const sync = f => ref && [f / ref, ref / f].some(r => r >= 0.97 && Math.abs(r - Math.round(r)) < 0.03 * Math.max(1, Math.round(r) / 2));
+    // Lines tied to the 60 Hz supply (120 Hz and its multiples or parts) are electrical, not a bearing.
+    const lineRel = f => isLine(f) || [120, 60].some(Lf => { const r = Lf / f, q = f / Lf; return (f >= 15 && Math.abs(r - Math.round(r)) < 0.01 && Math.round(r) <= 8) || (q >= 1 && Math.abs(q - Math.round(q)) < 0.006 * Math.round(q)); });
+    let best = null;
+    for (let k = Math.ceil(5 / df); k <= Math.floor(260 / df); k++) {
+      if (!(A[k] >= A[k - 1] && A[k] >= A[k + 1])) continue;
+      const p0 = prom(k); if (p0 < 8) continue;
+      const f0 = k * df; if (sync(f0) || lineRel(f0)) continue;
+      const lines = [];
+      for (let h = 1; h <= 10 && h * f0 < 0.98 * K * df; h++) { const j = pkNear(h * f0, Math.max(0.25, 0.004 * h * f0)); const p = j > 0 ? prom(j) : 0; if (p >= 4) lines.push({ h, f: Math.round(j * df * 100) / 100, p: Math.round(p * 10) / 10 }); }
+      const c = { f0: Math.round(f0 * 100) / 100, lines, top: lines.reduce((a, b) => (b.p > a.p ? b : a), lines[0]) };
+      if (!best || lines.length > best.lines.length || (lines.length === best.lines.length && c.top.p > best.top.p)) best = c;
+    }
+    const g = Math.round(S.g * 100) / 100;
+    if (!best) return { found: false, g, ref };
+    const can = Math.min(5, Math.floor(0.98 * K * df / best.f0));   // a family of high lines has room for fewer members below the top
+    const found = can >= 3 && best.lines.length >= (can >= 5 ? 4 : can) && best.top.p >= 20;
+    // The line to name: the lowest member nearly as clear as the clearest (a race's own rate, not one of its multiples).
+    const main = best.lines.filter(l => l.p >= 0.6 * best.top.p).sort((a, b) => a.f - b.f)[0] || best.top;
+    return { found, f0: best.f0, lines: best.lines, top: main.f, topP: best.top.p, order: ref ? Math.round(main.f / ref * 100) / 100 : null, refHz: ref, g };
+  }
+  // Which shaft a spot is on: 'driven' for the fan or pulley side of a belt-driven machine (its bearings turn at the fan's speed,
+  // not the motor's), otherwise 'motor'. A spot can say so itself (spot.shaft).
+  function shaftOf(m, spot) {
+    if (spot && (spot.shaft === 'driven' || spot.shaft === 'motor')) return spot.shaft;
+    const belt = /belt/i.test(String((m && m.type) || '')), nm = String((spot && spot.name) || '');
+    return belt && /fan|pulley|blower|driven|jack ?shaft/i.test(nm) && !/motor/i.test(nm) ? 'driven' : 'motor';
+  }
+  // The speed typed for that shaft (tach or strobe), if any: the motor's measured speed, or the fan's on a belt drive.
+  const typedRpmOf = (m, spot) => { const v = Number(m && (shaftOf(m, spot) === 'driven' ? m.fanRpm : m.runRpm)); return v > 0 ? v : null; };
+  function phoneScale() { try { const v = Number(localStorage.getItem('ace-vib-one-channel-fs')); return v > 0 ? v : null; } catch (e) { return null; } }
+
+  return { parseWav, analyze, hint, LIMITS, FS, limitsFor, level5, pickChannel, toWav, readMeta, analyzeAuto, maybeStopped, fft, dropouts, knock, impactScore, slowBand, phoneScale, findSpeed, bearingCheck, envelopeSpec, shaftOf, typedRpmOf };
 });
 </script>
 <script>
@@ -931,6 +1077,9 @@ function renderHome(){ direct = false;
   D.machines.forEach(ensureSpots);
   const n = D.machines.length; $('empty').hidden = n > 0; $('addBtn').className = n ? 'plain' : 'big';   // nothing here yet: adding one is the one thing to do
   $('ovrBtn').hidden = true;   // the site's counts and its worst-first list are on Home
+  // A site walked as a route: the route is one tap from here (Start, or Resume while one is open). Readings taken here today count on it.
+  const rs = S.routeState ? S.routeState() : null, rl = $('routeLine'); rl.hidden = !rs;
+  if(rs) rl.innerHTML = rs.run ? `<span>Route open, ${rs.done} of ${rs.walk} done.</span><b>Resume route</b>` : `<span>Walking the site?</span><b>Start the route</b>`;
   $('list').hidden = !n;
   $('findRow').hidden = n < 5;   // a search box once the list is longer than a screen's glance
   const all = D.machines.map((m, i) => ({ m, i })), byName = (x, y) => String(x.m.name || '').localeCompare(String(y.m.name || ''), 'en', { numeric:true, sensitivity:'base' });
@@ -961,7 +1110,7 @@ $('addForm').onsubmit = e => { e.preventDefault(); const name = $('aName').value
   document.activeElement && document.activeElement.blur();
   const type = $('aType').value || 'motor', names = (TYPES.find(t => t[0] === type) || TYPES[0])[2];
   const hp = hpOf($('aHp').value);
-  const m = S.addMachine(S.currentSite().id, { name, type, rpm:Number($('aRpm').value) || null, ...(hp ? { hp } : {}), ...(tag ? { tag } : {}), spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }); openCheck(m); };
+  const m = S.addMachine(S.currentSite().id, { name, type, rpm:Number($('aRpm').value) || null, ...(hp ? { hp } : {}), ...(tag ? { tag } : {}), spots:names.map((n, i) => ({ id:i ? 's' + i : 'main', name:n, last:null, base:null })) }); hpAsked.add(m.id); openCheck(m); };
 
 // ---------- check screen: spot + sensor or phone mic ----------
 const canListen = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!(window.AudioContext || window.webkitAudioContext);
@@ -974,9 +1123,18 @@ const HOW = {
   probe:['Unplug the sensor and clip the Ace probe on.', "Press the probe's tip flat on this spot, the same spot every time.", 'Tap <b>START</b> and hold still. Keep fingers off the probe.'] };
 let round = { mid:null, res:{} };   // this visit to a machine: the latest result at each spot
 // The second half of a double tap on Next spot or Check again must not start a reading (B5): the screen's time is stamped here too.
+// Motor HP, asked as the machine opens when none is saved (it sets the limits), before its first reading: once a machine while this page is
+// open, with Skip (strictest limits and the no-HP note, as before). Not for a machine just added with the form (its HP box was there), nor in
+// phone-mic mode (no limits). Saving uses AceStore.updateMachine, which grades its readings again.
+const hpAsked = new Set();
+const wantsHp = m => !!m && D.mode !== 'mic' && !hpOf(m.hp) && !hpAsked.has(m.id) && !!S.machine(m.id) && !!(window.AceUI && AceUI.askHp) && !(m.spots || []).some(x => x && x.last && x.last.t > Date.now() - 864e5 / 2);
+function askHpNow(m){ hpAsked.add(m.id);
+  setTimeout(() => { if(cur !== m || $('check').hidden || busy || (window.AceUI && AceUI.isOpen && AceUI.isOpen())) return;
+    AceUI.askHp(m, how => { if(how === 'saved' && cur === m){ nowLine(m); renderCheck(); } }); }, 0); }
 function openCheck(m, keepSpot){ held = null; ensureSpots(m); checkMsg = ''; if(screenId) shownAt = performance.now(); if(!keepSpot || round.mid !== m.id) round = { mid:m.id, res:{} }; cur = m; if(!keepSpot || !m.spots.includes(spot)) spot = m.spots[0]; $('cName').textContent = m.name || 'Machine';
   $('histLink').href = window.AceUI ? AceUI.machineUrl(m.id) : '../machine/?id=' + encodeURIComponent(m.id); nowLine(m); renderCheck(); show('check'); findInput();
   if(m.id !== 'review' && V().lastId !== m.id && S.machine(m.id)){ V().lastId = m.id; save(); }
+  if(wantsHp(m)) askHpNow(m);
   // "How to hold it" stays a button: the line under START says enough for a first reading.
 }
 // The machine's condition today and its trend, the same one every other screen shows: here, once it has been picked from the list.
@@ -1435,7 +1593,11 @@ function insight(r, sp, prev){
         ref:REF.lf, why:'That is electrical: unbalanced supply voltage, a stator problem or an uneven air gap. What Ace will check: the three phase voltages and currents, for balance.' };
     // Running speed unknown: one clean line can't be called spread out or resonance, so it only says where the peak is.
     if(!rpmHz) return { hear:`The biggest peak is at ${r.peakHz} Hz.` + trend, ref:'', why:'Running speed is unknown, so the pattern can\'t be read. Add the nameplate RPM to the machine and check again.' };
-    return { hear:`The shaking is spread out, with the biggest peak at ${r.peakHz} Hz (${Math.round(r.peakHz / rpmHz * 10) / 10}x running speed).` + trend,
+    // One line that carries much of the shaking is named as that (its share, and where it sits against running speed); only shaking
+    // with no such line is called spread out. Same 35% bar as the running speed line above.
+    const sPk = comp(r.peakHz), xRun = Math.round(r.peakHz / rpmHz * 10) / 10, side = r.peakHz < rpmHz ? 'below' : 'above';
+    return { hear:(sPk >= 0.35 ? `${pct(sPk)} of the shaking is at ${r.peakHz} Hz, ${side} running speed (${xRun}x running speed).`
+        : `The shaking is spread out, with no one main frequency; the biggest peak is at ${r.peakHz} Hz (${xRun}x running speed).`) + trend,
       ...(ty === 'belt_fan' && rpmHz && r.peakHz < rpmHz * 0.9 ? { ref:REF.belt, why:'A peak below motor speed on a belt drive often comes from the belts or the fan speed. What Ace will check: the belts for wear, cracking and tension, and the fan bearings.' }
         : ty === 'vert_pump' ? { ref:REF.vert, why:'A peak away from running speed on a vertical pump motor often means the motor stand is resonating. What Ace will check: resonance, with a bump test, and the hold-down bolts.' }
         : ty === 'gear' ? { ref:REF.res, why:'A peak away from motor speed on a gear drive can come from the gearbox. What Ace will check: the gearbox oil level and condition, and the gearbox for grinding.' }
@@ -1509,6 +1671,8 @@ const plain = s => String(s || '')
   .replace(/(\d+)% of the shaking is at running speed(?: \([\d.]+ Hz\))?\./g, (a, p) => `${most(p)} the vibration is at running speed.`)
   .replace(/The shaking shows up at many multiples of running speed \([^)]*\)\./g, 'The vibration shows up at many multiples of running speed.')
   .replace(/(\d+)% of the shaking is a 120 Hz buzz, twice line frequency\./g, (a, p) => `${most(p)} the vibration is a 120 Hz buzz, twice line frequency.`)
+  .replace(/(\d+)% of the shaking is at ([\d.]+) Hz, (below|above) running speed \([\d.]+x running speed\)\./g, (a, p, f, w) => `${most(p)} the vibration is at ${f} Hz, ${w} running speed.`)
+  .replace(/The shaking is spread out, with no one main frequency; the biggest peak is at ([\d.]+) Hz \([\d.]+x running speed\)\./g, 'The vibration is spread out, with no one main frequency; the biggest peak is at $1 Hz.')
   .replace(/It hears sharp, repeating impacts \([^)]*\)\./g, 'There are sharp, repeating hits.')
   .replace(/ That's (up|down) \d+% from /g, (a, d) => d === 'up' ? ' Up from ' : ' Down from ').replace(/ That's ([\d.]+) times higher than /g, ' The level is $1 times higher than the ').replace(/\bin\/s\b(?! rms)/g, 'in/s rms');
 // ---------- result ----------
@@ -1561,7 +1725,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
     if(tooLoud(q0)) ungraded = 'clip'; }
   let pre = null;   // the checks' analysis, used again for the grade when it is the same samples on the same scale (the slow part, done once)
   if(D.mode !== 'mic' && !rv){ let pk = null, r0 = null;
-    try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || w.fsG || D.fsG }); pre = { x:pk.x, fsG:pk.fsG || w.fsG || D.fsG, r:r0 }; }catch(e){ r0 = null; }
+    try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || w.fsG || AceVib.phoneScale() || 115.6, ...speedOpts() }); pre = { x:pk.x, fsG:pk.fsG || w.fsG || AceVib.phoneScale() || 115.6, r:r0 }; }catch(e){ r0 = null; }
     // No signal at all (sensor unplugged, a dead input sends silence): never graded, nothing saved.
     if(r0 && signalQuality(pk.x).peak < 1e-6){ stopMsg('sensor-unplugged'); return; }
     // Sensor mode, but the phone's own microphone answered (it hears sound, not vibration), or two channels came in that are not
@@ -1590,11 +1754,14 @@ function finish(w, micLabel, file, rv, rec, running, look){
       return; } }
   let r, sp; const baseUsed = spot.base;
   const sample = !!(rv && rv.sample);   // a made-up reading: shown like any other, saved nowhere
-  try{ if(D.mode !== 'mic' && (!rv || sample)){ const pk = AceVib.pickChannel(w.chs || [w.x]); w = { ...w, pick:pk }; if(pk.scale){ w.x = pk.x; w.fsG = pk.fsG; w.scale = pk.scale; } else if(pk.x !== w.x) w.x = pk.x; }
+  try{ if(D.mode !== 'mic' && (!rv || sample)){ const pk = AceVib.pickChannel(w.chs || [w.x]); w = { ...w, pick:pk }; if(pk.scale){ w.x = pk.x; w.fsG = pk.fsG; w.scale = pk.scale; if(pk.match != null) w.match = pk.match; } else if(pk.x !== w.x) w.x = pk.x; }
     sp = spectra(w);
-    const fsG = (rv && rv.fsG) || w.fsG || D.fsG;
-    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...(pre && pre.r && pre.x === w.x && pre.fsG === fsG ? pre.r : AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG })), scale:w.scale || (rv && !sample ? 'sent' : 'none') };
+    const known = w.fsG || (rv && !sample ? D.fsG : 0) || (D.mode === 'mic' ? D.fsG : 0) || AceVib.phoneScale(), fsG = (rv && rv.fsG) || known || 115.6;
+    r = D.mode === 'mic' ? micAnalyze(w, sp) : { mode:'sensor', ...(pre && pre.r && pre.x === w.x && pre.fsG === fsG ? pre.r : AceVib.analyzeAuto(w.x, w.sr, { rpm:cur.rpm, fsG, ...speedOpts() })), scale:w.scale || (rv && !sample ? 'sent' : known ? 'set' : 'none') };
     if(r.mode === 'sensor'){ r.status = sensorLevel(r, cur); r.impact = Math.round(impactScore(w.x, w.sr) * 10) / 10; }
+    // Early bearing check (Build 3.3): beside the grade, never part of it.
+    // Not on a cut-off signal: the cutting itself makes sharp, evenly spaced edges.
+    if(r.mode === 'sensor' && !ungraded && !w.strong && signalQuality(w.x).clip <= CLIPPED){ try{ r.bearing = bearingOf(AceVib.bearingCheck(w.x, w.sr, fsG, r.oneXHz)); }catch(e){ r.bearing = null; } }
     if(ungraded && r.mode === 'sensor'){ r.status = 0; r.ungraded = ungraded; if(ungraded === 'mic') r.fsG = null; }
     if(ungraded === 'clip'){ r.status = 0; r.ungraded = 'clip'; }   // phone mic cut off at the top: its loudness and its "knocks" are made by the cutting (C1)
     if(r.incomplete && !r.ungraded){ r.status = 0; r.ungraded = 'incomplete'; }   // the sound dropped out: not graded, not diagnosed
@@ -1609,7 +1776,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
   w.input = inputOf(w, micLabel, rec, r); w.env = S.envInfo ? S.envInfo(rec && rec.settings) : null;
   const t = rv ? rv.t : look && look.t || Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : rv || !S.lastComparable ? spot.last : S.lastComparable(cur, spot.id, r.mode, t);   // the same reading the trend ends on, the PM route's too
   const histBefore = sample ? rv.past || [] : (spot.hist || (spot.last ? [spot.last] : [])).slice(-59), pt = { t, level:r.status, mode:r.mode };
-  if(r.mode === 'sensor' && !r.ungraded) pt.val = r.overall;
+  if(r.mode === 'sensor' && !r.ungraded){ pt.val = r.overall; pt.limits = AceVib.limitsFor(cur).key; }
   if(r.ungraded) pt.ungraded = r.ungraded;
   // A phone mic that hears a normal sound where the sensor last said WATCH IT or worse doesn't clear it (C2): it says so, goes by the
   // sensor, and that sound never becomes the spot's normal.
@@ -1660,7 +1827,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
     $('rDetail').textContent = `${r.mode === 'mic' ? 'Phone mic' : 'Sensor'} · not graded (${UNG_SAY[r.ungraded] || UNG_SAY.mismatch}) · ${r.seconds} s`;
   } else if(r.mode === 'sensor'){
     $('rNum').textContent = r.overall.toFixed(3) + ' in/s'; $('rSay').textContent = sayOf(r);
-    $('rDetail').textContent = `Sensor · biggest peak ${r.peakHz} Hz` + (r.oneXHz ? ` · running speed ${r.oneXHz} Hz` + (r.rpmSource === 'reading' ? ' (found in the reading; add the nameplate RPM to be sure)' : '') : ' · running speed unknown: add the nameplate RPM to read the pattern') + (r.twoXoverOneX != null ? ` · 2x is ${r.twoXoverOneX} times 1x` : r.twoXInferred != null ? ` · 2x is ${r.twoXInferred} times 1x (from the speed found in the reading, not used for the level)` : '')
+    $('rDetail').textContent = `Sensor · biggest peak ${r.peakHz} Hz` + (r.oneXHz ? ` · running speed ${r.oneXHz} Hz` + (r.rpmSource === 'reading' ? ' (found in the reading; add the nameplate RPM to be sure)' : r.rpmSource === 'found' ? ` (found in the recording${r.nameplateRpm ? '; nameplate ' + Math.round(r.nameplateRpm) + ' RPM' : ''})` : r.rpmSource === 'typed' ? ' (as typed)' : '') : r.rpmSource === 'unclear' ? ' · running speed not clear from the recording, so it was not guessed' + (r.nameplateRpm ? ' (nameplate ' + Math.round(r.nameplateRpm) + ' RPM)' : '') : ' · running speed unknown: add the nameplate RPM to read the pattern') + (r.twoXoverOneX != null ? ` · 2x is ${r.twoXoverOneX} times 1x` : r.twoXInferred != null ? ` · 2x is ${r.twoXInferred} times 1x (from the speed found in the reading, not used for the level)` : '')
       + (r.scale === 'none' ? ' · scale not confirmed (one channel)' : '') + ` · ${r.seconds} s`;
   } else {
     $('rNum').textContent = 'Phone mic';
@@ -1675,7 +1842,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
     : r.ungraded === 'slow' ? 'Hold the sensor still and check again. If it is a slow fan or a rocking base, send it to Ace.' : r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : 'Check the sensor is plugged in all the way, then check again.');
   // One channel: the scale can't be told. At GOOD or OKAY it changes nothing to act on, so it is only noted in the details.
   else if(r.strong) warns.push('The shaking was so strong that every channel got cut off at the top, so the real level is even higher than this.');
-  else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 3) warns.push("This can't confirm the sensor's scale, so it may read high. Only one sensor channel came in. The recording is kept, so Ace can correct the scale later.");
+  else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 1) warns.push("This can't confirm the sensor's scale, so it may read high. Only one sensor channel came in. The recording is kept, so Ace can correct the scale later.");
   if(!sensorSeen && !r.ungraded) warns.push("The phone's own microphone may have been used. Check the sensor is plugged in and check again.");
   if(r.slow && !r.ungraded) warns.push(`There is also strong slow movement below 10 Hz (${r.slow.v.toFixed(3)} in/s at ${r.slow.f} Hz), which this check doesn't grade.`);
   if(r.ungraded === 'clip' || r.strong) { /* said above */ }
@@ -1762,6 +1929,10 @@ function resultTop(r, w, warns, prev, review, sample, h){
     value:r.mode === 'sensor' && !none ? r.overall.toFixed(3) : null, unit:'in/s rms', line:none ? none[0] : said ? said[0] : r.status === 5 ? 'Do not wait on this one.' : sayOf(r),
     todo:none ? [none[1], "This machine's level did not change."] : said ? said[1] : '',
     note, alarm:last.lost ? NOT_SAVED : '', prevLevel:same ? lvOf(prev.level) : 0, prevWhen:same ? prev.t : '', wave:w.x, sr:w.sr, ...h, ...o });
+  // Early bearing check (Build 3.3), next to the grade and above the buttons: a GOOD or OKAY never stands alone on a reading with a
+  // bearing pattern. The grade itself is unchanged.
+  { const bs = r.mode === 'sensor' && !r.ungraded && window.AceBearing ? AceBearing.say(r.bearing, r.status) : '', rt = $('rTop').querySelector('.rs-text');
+    if(bs && rt){ const d = document.createElement('div'); d.className = 'warn bear'; d.id = 'rBear'; d.setAttribute('role', 'note'); d.textContent = bs; rt.after(d); } }
   const mic = $('rMic'), all = mic.textContent;   // its first sentence is in the answer: only the rest shows here
   if(none || all === note) mic.hidden = true; else if(note){ const s = document.createElement('span'); s.hidden = true; s.textContent = note + ' '; mic.replaceChildren(s, all.slice(note.length).trim()); } }
 // Under the fold: what it found, the trend with its bands named, the data closed until asked for.
@@ -1784,6 +1955,8 @@ function logReading(r, hear, roundDone, w){
       { spot:spot.id, spotName:spot.name, value:r.ungraded ? null : r.mode === 'sensor' ? r.overall : (r.change != null ? r.change : r.level),
       unit:r.mode === 'sensor' ? 'in/s' : 'dB', vs:r.mode === 'sensor' ? 'rms 10-1000 Hz' : r.change != null ? 'normal' : 'relative', mode:r.ungraded === 'mic' ? 'mic' : r.mode, knock:r.impact,
       peakHz:r.peakHz != null ? r.peakHz : undefined, twoX:r.twoXoverOneX != null ? r.twoXoverOneX : undefined,
+      ...(r.bearing ? { bearing:r.bearing } : {}), ...(r.speed ? { speed:{ hz:r.speed.hz, how:r.speed.how } } : {}), ...(r.nameplateRpm ? { nameplateRpm:r.nameplateRpm } : {}), ...(r.twoXInferred != null ? { twoXInferred:r.twoXInferred } : {}),
+      ...(r.mode === 'sensor' && !r.ungraded ? { limits:AceVib.limitsFor(cur).key, limitsHp:Number(cur.hp) > 0 ? Number(cur.hp) : null } : {}), ...(r.slow ? { slow:r.slow } : {}), ...(r.strong ? { strong:true } : {}),
       ...(r.steady === false ? { steady:false, blocks:r.blocks, ...(r.used ? { used:r.used } : {}) } : {}) }, w ? recInfo(w, r) : {}) }, { save:false });
   if(roundDone){ const list = cur.spots.map(x => round.res[x.id]).filter(Boolean);
     if(list.length > 1){ const M = machineRead(list), sens = list.filter(x => x.r.mode === 'sensor');
@@ -1793,6 +1966,10 @@ function logReading(r, hear, roundDone, w){
 // ---------- the recording itself (the data): a 24-bit WAV in the phone's file store, key vibrec:<machine>:<spot>:<t> ----------
 // Samples are a fraction of full scale (acceleration in g = sample x fsG); the 'acev' chunk carries what the reading was.
 // The spot's history point (hist[i].wav) and the log entry (data.wav) point at it once it is safely written, never before.
+// Running speed options for this spot (Build 3.3): which shaft it is on, and a speed typed for that shaft.
+const speedOpts = () => ({ shaft:AceVib.shaftOf(cur, spot), typedRpm:AceVib.typedRpmOf(cur, spot) });
+// What is kept of the bearing check: whether a family was found, its spacing, its strongest line, that line over running speed, the 1 to 8 kHz g.
+const bearingOf = b => b ? { v:1, found:!!b.found, ...(b.f0 ? { f0:b.f0, top:b.top, n:(b.lines || []).length, prom:b.topP } : {}), ...(b.order ? { order:b.order } : {}), g:b.g } : null;
 function recInfo(w, r){ const mic = r.mode === 'mic' || r.ungraded === 'mic';
   return { sr:Math.round(w.sr), fsG:mic ? null : (r.fsG || D.fsG), scale:mic ? 'none' : (r.scale || 'none'),
     rpm:mic ? (cur.rpm || null) : (r.rpm || null), rpmSource:mic ? (cur.rpm ? 'record' : 'none') : (r.rpmSource || 'none'),
@@ -1802,7 +1979,7 @@ function recInfo(w, r){ const mic = r.mode === 'mic' || r.ungraded === 'mic';
 function inputOf(w, label, rec, r){ const st = (rec && rec.settings) || {}, b = v => typeof v === 'boolean' ? v : null;
   const ch = rec && rec.chIn ? rec.chIn : (w.chs ? w.chs.length : 1);
   return { label:label || null, channels:ch > 1 ? 2 : 1, used:r.mode !== 'mic' && (w.scale === 'A' || w.scale === 'B') ? w.scale : 'mono',
-    ec:b(st.echoCancellation), ns:b(st.noiseSuppression), agc:b(st.autoGainControl), sr:Math.round(w.sr), clip:Math.round(signalQuality(w.x).clip * 1e6) / 1e6 }; }
+    ec:b(st.echoCancellation), ns:b(st.noiseSuppression), agc:b(st.autoGainControl), sr:Math.round(w.sr), clip:Math.round(signalQuality(w.x).clip * 1e6) / 1e6, ...(w.match != null ? { match:w.match } : {}) }; }
 // The spot's sensor direction and mounting, when set.
 const spotWay = sp => ({ ...(sp && DIR_WORD[sp.dir] ? { dir:sp.dir } : {}), ...(sp && MOUNT_WORD[sp.mount] ? { mount:sp.mount } : {}) });
 const recKey = (mid, sid, t) => `vibrec:${mid}:${sid}:${t}`;
@@ -2155,14 +2332,15 @@ function renderESpots(){
     const more = notOut ? ` ${notOut === 1 ? '1 recording' : notOut + ' recordings'} from this spot ${notOut === 1 ? 'is' : 'are'} not downloaded yet and will be deleted too. To keep ${notOut === 1 ? 'it' : 'them'}, cancel and use Settings > Download the data first.` : '';
     if((x.last || x.hist || notOut) && !(await AceUI.confirm('Delete spot', `Delete the spot "${x.name}" and its readings?${more}`, 'Delete'))) return;
     eSpots.splice(eSpots.indexOf(x), 1); renderESpots(); }); }
-$('editBtn').onclick = () => { if(busy) return; $('eName').value = cur.name; $('eTag').value = cur.tag || ''; $('eType').value = typeOf(cur); $('eRpm').value = cur.rpm || ''; $('eHp').value = cur.hp || ''; eSpots = cur.spots.map(x => ({ ...x })); renderESpots(); show('edit'); };
+$('editBtn').onclick = () => { if(busy) return; $('eName').value = cur.name; $('eTag').value = cur.tag || ''; $('eType').value = typeOf(cur); $('eRpm').value = cur.rpm || ''; $('eRun').value = cur.runRpm || ''; $('eFan').value = cur.fanRpm || ''; $('eFanL').hidden = !/belt/i.test(typeOf(cur)); $('eHp').value = cur.hp || ''; eSpots = cur.spots.map(x => ({ ...x })); renderESpots(); show('edit'); };
+$('eType').addEventListener('change', () => { $('eFanL').hidden = !/belt/i.test($('eType').value); });
 $('eAdd').onclick = () => { eSpots.push({ id:uid(), name:'Spot ' + (eSpots.length + 1), last:null, base:null }); renderESpots(); const ins = $('eSpots').querySelectorAll('input'); ins[ins.length - 1].focus(); ins[ins.length - 1].select(); };
 $('editCancel').onclick = () => openCheck(cur, true);
 $('editForm').onsubmit = e => { e.preventDefault(); document.activeElement && document.activeElement.blur();
   const tag = $('eTag').value.trim(); if(tagTaken(tag, cur)){ AceUI.toast('That tag is already used at this site.'); return; }
   if(tag) cur.tag = tag; else delete cur.tag;
   const RG = window.AceRouteGrade, size0 = RG ? RG.sizeKey(cur) : '';
-  cur.name = $('eName').value.trim() || cur.name; cur.type = $('eType').value || 'motor'; cur.rpm = Number($('eRpm').value) || null;
+  cur.name = $('eName').value.trim() || cur.name; cur.type = $('eType').value || 'motor'; cur.rpm = Number($('eRpm').value) || null; cur.runRpm = Number($('eRun').value) > 0 ? Number($('eRun').value) : null; cur.fanRpm = Number($('eFan').value) > 0 ? Number($('eFan').value) : null;
   const hp = hpOf($('eHp').value); if(hp) cur.hp = hp; else delete cur.hp;
   if(RG && RG.sizeKey(cur) !== size0) RG.machineChanged(cur);   // a new size (HP) or type: its PM route readings are graded again (app/shared/route-grade.js)
   const keepIds = new Set(eSpots.map(x => x.id)); (cur.spots || []).filter(x => !keepIds.has(x.id)).forEach(x => dropRecordings(cur, x.id));   // deleted spots take their recordings along

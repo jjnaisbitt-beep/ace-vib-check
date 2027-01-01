@@ -23,8 +23,8 @@
   const graded = v => !!v && typeof v === 'object' && !v.notRunning && !v.ungraded && v.overall != null && v.overall !== '' && isFinite(Number(v.overall));
   // Marks a route log entry that holds a sensor reading, so a newer route reading can replace older spot checks (store.js condition).
   const routeSensorData = it => { const pts = Array.isArray(it.points) ? it.points.filter(p => p && p.vib && graded(p.vib)) : [];
-    if (pts.length) return { vib: true, points: pts.map(p => ({ spotId: p.spotId, spot: p.spot, overall: p.vib.overall, level5: p.vib.level5 || 0 })) };
-    return it.vib && graded(it.vib) ? { vib: true, overall: it.vib.overall } : {}; };
+    if (pts.length) return { vib: true, points: pts.map(p => Object.assign({ spotId: p.spotId, spot: p.spot, overall: p.vib.overall, level5: p.vib.level5 || 0 }, p.vib.bearing ? { bearing: p.vib.bearing } : {})) };
+    return it.vib && graded(it.vib) ? Object.assign({ vib: true, overall: it.vib.overall }, it.vib.bearing ? { bearing: it.vib.bearing } : {}) : {}; };
   const itemVibLevel = it => { const m = S().machine(it.machineId); if (it.vib) return graded(it.vib) ? vibLevel(it.vib.overall, it.vib.twoXoverOneX, m) : 0; return vibLevel((it.readings || {}).Vibration, null, m); };
   // The Vibration check left on its default limits follows the machine's size class: WATCH IT from zone C, CALL ACE past C/D.
   const isDefaultVib = c => c.label === 'Vibration' && Number(c.warn) === V().LIMITS.warn && Number(c.alert) === V().LIMITS.alert;
@@ -226,6 +226,84 @@
       if (it.status && !it.auto) writeLog(run, m, it, { keepT: true });
       n++;
     }));
+    return n + regradeChecks(m);
+  }
+  // Vibration tab readings (Build 3.1.3): the spot history points, spot.last and the 'vib' log lines keep the level they were given
+  // when taken. When the machine's HP (so its limits) changes, they are graded again on the new limits, like route readings.
+  // Phone mic readings and readings that weren't graded are left alone. A reading cut off at the top, or with strong slow movement,
+  // keeps WATCH IT and up only (as when it was taken): if the new limits put it lower, it becomes not graded, for the same reason.
+  // A line already graded on these limits (data.limits is the key) is left as it is. Returns how many readings changed.
+  const VWORD = ['', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
+  // The spot line's text after a regrade: an old grade word, or "in the good range for ..." that no longer holds, is not kept.
+  function retext(text, was, l, d, m) {
+    if (typeof text !== 'string') return text;
+    const pre = (text.match(/^[^:]{1,60}: (?=[A-Z0-9])/) || [''])[0].replace(/^(Smooth|Looks most like): $/, '');
+    const v = Number(d.value), num = isFinite(v) ? v.toFixed(3) + ' in/s rms' : 'This reading';
+    const size = Number(m.hp) > 20 ? 'a machine this size' : 'a small machine';
+    if (!l) return pre + num + " isn't graded now: the signal was cut off at the top or moved slowly, so the real level may be higher.";
+    const oldWord = VWORD[was] && new RegExp('\\b' + VWORD[was] + '\\b').test(text), good = /in the good range for (a machine this size|a small machine)/.test(text);
+    if (oldWord || (good && l >= 3)) return pre + num + ' is ' + VWORD[l] + ' on the limits for ' + size + '.';
+    if (good) return text.replace(/in the good range for (a machine this size|a small machine)/, 'in the good range for ' + size);
+    return text;
+  }
+  function regradeChecks(m) {
+    if (!m || typeof m !== 'object' || !V() || !Array.isArray(m.log)) return 0;
+    const lim = V().limitsFor(m), key = lim.key, hp = Number(m.hp) > 0 ? Number(m.hp) : null, CLIP = 0.0005;
+    const isNum = v => v != null && v !== '' && isFinite(Number(v)) && Number(v) >= 0;
+    const regradeOf = (val, twoX, old, d) => {
+      const l = V().level5(Number(val), twoX != null && isFinite(Number(twoX)) ? Number(twoX) : null, lim);
+      if (l <= 2 && old >= 3 && d && ((d.input && Number(d.input.clip) > CLIP) || d.slow || d.strong)) return { l: 0, why: d.slow ? 'slow' : 'clip' };
+      return { l };
+    };
+    let n = 0; const changed = [];
+    m.log.forEach(e => {
+      if (!e || e.tool !== 'vib' || !e.data || typeof e.data !== 'object' || e.data.summary) return;
+      const d = e.data;
+      if (d.mode === 'mic' || d.ungraded || (d.unit && d.unit !== 'in/s') || !isNum(d.value) || !(e.level >= 1)) return;
+      if (d.limits === key) return;
+      const r = regradeOf(d.value, d.twoX, e.level, d);
+      const was = e.level;
+      if (r.l === was) { if (d.limits) { d.limits = key; d.limitsHp = hp; n++; } return; }   // an old stamp from other limits: the level holds
+      if (r.l) e.level = r.l; else { delete e.level; d.ungraded = r.why; }
+      d.limits = key; d.limitsHp = hp; d.regraded = { from: was, t: Date.now() };
+      const tx = retext(e.text, was, r.l, d, m);
+      if (tx !== e.text) { d.regraded.text = e.text; e.text = tx; }
+      changed.push(e); n++;
+    });
+    // The spot's own points follow their log line (same spot, within 2 s).
+    (Array.isArray(m.spots) ? m.spots : []).filter(x => x && typeof x === 'object').forEach(sp => {
+      const pts = (Array.isArray(sp.hist) ? sp.hist : []).concat(sp.last && typeof sp.last === 'object' ? [sp.last] : []).filter(p => p && typeof p === 'object' && p.mode !== 'mic' && !p.ungraded && isNum(p.val) && p.level >= 1);
+      pts.forEach(p => {
+        const e = m.log.find(x => x && x.tool === 'vib' && x.data && !x.data.summary && (x.data.spot === sp.id || (!x.data.spot && m.spots.length === 1)) && Math.abs((x.t || 0) - (p.t || 0)) < 2000);
+        if (!e || e.data.mode === 'mic') return;   // a point with no log line (made-up or carried over from an old version) keeps its level
+        const l = e.level || 0, why = e.data.ungraded;
+        if (l === p.level && p.limits === key) return;
+        if (l !== p.level) { p.regraded = { from: p.level, t: Date.now() }; n++; }
+        // Not graded any more: the number stays in the record (p.regraded.val), off p.val, so nothing reads it as a graded reading.
+        if (l) p.level = l; else { if (p.val != null) (p.regraded || (p.regraded = { from: p.level, t: Date.now() })).val = p.val; p.level = 0; p.ungraded = why || 'clip'; delete p.val; }
+        p.limits = key; p.limitsHp = hp;
+      });
+    });
+    // A round's summary line (whole machine) follows its spots: the worst of the spot lines since the summary before it.
+    if (changed.length) {
+      let prevT = -Infinity;
+      m.log.filter(e => e && e.tool === 'vib' && e.data && e.data.summary).sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(sm => {
+        const T = sm.t || 0, latest = {};
+        m.log.forEach(e => { if (!e || e.tool !== 'vib' || !e.data || e.data.summary || !((e.t || 0) > prevT && (e.t || 0) <= T)) return; const id = e.data.spot || 'main'; if (!latest[id] || e.t >= latest[id].t) latest[id] = e; });
+        prevT = T;
+        const list = Object.values(latest); if (!list.length || !list.some(e => changed.includes(e))) return;
+        const lv = Math.max(0, ...list.map(e => e.level || 0));
+        if (lv === (sm.level || 0)) return;
+        const sens = list.filter(e => e.data.mode !== 'mic' && isNum(e.data.value)), worst = list.slice().sort((a, b) => (b.level || 0) - (a.level || 0) || (Number(b.data.value) || 0) - (Number(a.data.value) || 0))[0];
+        if (!/phone mic/i.test(sm.text || '')) {
+          sm.text = lv <= 2 ? `All ${list.length} spots are in good shape.`
+            : `${worst.data.spotName || 'One spot'} is the worst spot, ${VWORD[lv]} at ${worst.data.mode !== 'mic' && isNum(worst.data.value) ? Number(worst.data.value).toFixed(3) + ' in/s rms' : VWORD[lv]}.`;
+        }
+        if (lv) sm.level = lv; else delete sm.level;
+        sm.data.value = sens.length ? Math.max(...sens.map(e => Number(e.data.value))) : sm.data.value;
+        sm.data.regraded = { t: Date.now() }; n++;
+      });
+    }
     return n;
   }
   // Every machine of a site (onlyStale as above).
@@ -264,5 +342,5 @@
 
   root.AceRouteGrade = { STATUSES, LABEL, WORD, RANK, BAND_TOP, OLD_PT, graded, vibLevel, routeSensorData, itemVibLevel, isDefaultVib, checkLimits, entryLevel,
     spotsOf, ptsOf, spotsFor, hasVib, ensurePoints, pointFor, gradeVib, mirror, autoStatus, applyAuto, overOf, overWords,
-    readingText, logText, writeLog, regrade, regradeSite, fixStopped, freshen, machineChanged, sizeKey };
+    readingText, logText, writeLog, regrade, regradeChecks, regradeSite, fixStopped, freshen, machineChanged, sizeKey };
 })(typeof self !== 'undefined' ? self : this);

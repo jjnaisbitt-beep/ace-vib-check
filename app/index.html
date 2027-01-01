@@ -49,6 +49,8 @@
   .hm-do svg { flex: none; width: 24px; height: 24px; }
   .hm-do small { display: block; margin-top: 1px; font-size: .875rem; font-weight: 500; color: var(--ink-2); white-space: nowrap; } .hm-do .btn:has(> i) { padding-bottom: 14px; } .hm-do .late small { color: var(--lv4-ink); font-weight: 700; }
   .hm-do .btn > i { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; background: linear-gradient(var(--ink-2), var(--ink-2)) 0 0 / var(--done) 100% no-repeat var(--line-2); }   /* how far the open route is */
+  .hm-do.hm-route #routeDue { order: -1; }   /* a site walked as a route: the route comes first */
+  .hm-do.hm-route .btn > span { text-align: center; } .hm-do .btn-primary small, .hm-do .btn-primary.late small { color: inherit; opacity: .95; }
   @container (max-width: 25rem) { .hm-do svg { display: none; } .hm-do .btn { padding: 8px; } }   /* two short buttons side by side: the words need the room */
   @container (max-width: 21.5rem) { .hm-do .btn { font-size: 1rem; letter-spacing: -.01em; } }
   @container (max-width: 18.4rem) { .hm-do > div { grid-template-columns: minmax(0, 1fr); } .hm-do svg { display: block; } }
@@ -120,6 +122,7 @@
     <div class="sec-head"><h2 id="sitesH">Sites</h2><button class="btn btn-sm" type="button" id="addSite">Add a site</button></div>
     <ul class="list hm-sites" id="siteList"></ul>
     <button class="btn btn-block" style="margin-top:10px" type="button" id="moveMachine">Move a machine to another site</button>
+    <button class="btn btn-primary btn-block" style="margin-top:10px" type="button" id="backMine" hidden>Back to my sites</button>
   </section>
 
   <p class="quiet" id="quiet">Questions? Call Ace, <a href="tel:+12094646428" id="callAceQuiet">(209) 464-6428</a></p>
@@ -127,7 +130,7 @@
 </main>
 <script src="shared/ace-icons.js"></script>
 <script src="shared/store.js"></script>
-<script src="shared/ace-cards.js"></script>
+<script src="shared/bearing.js"></script><script src="shared/ace-cards.js"></script>
 <script src="shared/first-open.js"></script>
 <script src="shared/shell.js" data-page="home" data-title="Home"></script>
 <script src="shared/st-states.js"></script>
@@ -167,7 +170,10 @@
   const when = t => t ? esc(S.ago(t)) : 'never';
   const num = v => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
   // A status the tech tapped (GOOD, or Not checked) held a FIX SOON or CALL ACE reading down (AceStore.condition's over): it still needs a look.
-  const needs = c => c.n >= 3 || !!c.over;
+  // Build 3.3: a machine whose early bearing check found a pattern needs a look too, whatever its grade (its grade is unchanged).
+  const bearOn = m => !!(m && window.AceBearing && AceBearing.flags(m).length);
+  const bearNote = m => 'Early bearing check: repeating impacts at ' + AceBearing.flags(m).map(f => f.spotName).join(' and ') + '. Have Ace check it.';
+  const needs = (c, m) => c.n >= 3 || !!c.over || bearOn(m);
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE' };
   const overSay = c => 'Readings say ' + c.over.label;
   const overWhy = c => overSay(c) + '. ' + (c.over.status === 'NC' ? 'Marked not checked on the PM route.' : 'The tech marked it ' + (ROUTE_WORD[c.over.status] || 'GOOD') + ' on the PM route.');
@@ -192,6 +198,7 @@
     $('gear').innerHTML = ic('settings');
     const on = view !== 'first';
     ['summary', 'tools', 'attention', 'machines', 'sites'].forEach(id => { $(id).hidden = !on; }); if (!site.machines.length) $('summary').hidden = $('attention').hidden = true;
+    if (view === 'unread' && S.routeState(site)) $('tools').hidden = true;   // the first screen already leads with the route and offers one machine
     if (!on) return;
     renderSummary(site); renderDo(site); renderAttention(site); renderMachines(site); renderSites(); paintMail(site);
   }
@@ -199,8 +206,9 @@
   // First open: what a stranger sees until there is a reading (shared/first-open.js). Returns 'first', 'unread', 'sample' or ''.
   function renderFirstOpen(site) {
     const own = S.allMachines().filter(x => !x.site.demo), m = site.machines.find(x => !lastReading(x));
+    const rs = S.routeState(site);
     return AceFirstOpen.render($('welcome'), { isSample: !!site.demo, quietSample: true, hasMachines: own.length > 0, hasReading: own.length > 0 && !site.machines.length || own.some(x => S.condition(x.machine).n || lastReading(x.machine)),
-      topMachine: m ? { id: m.id, name: m.name } : null, onCheck: startCheck, onSample: openSample });
+      topMachine: m ? { id: m.id, name: m.name } : null, onCheck: startCheck, onSample: openSample, route: rs ? { href: 'route/?go=1', label: rs.run ? 'Resume route' : 'Start route', sub: rs.run ? rs.done + ' of ' + rs.walk + ' done' : rs.walk + ' machines, every spot in order' } : null });
   }
   // START in one tap. With no machine saved yet this makes "Machine 1" (a plain motor, the add form's own defaults); Edit machine renames it.
   function startCheck(top) {
@@ -221,7 +229,7 @@
     site.machines.forEach(m => { const n = S.condition(m).n; if (n) c[n]++; else c.nc++; if (isOverdue(m)) c.overdue++; });
     return c;
   }
-  const needList = site => S.attention(site.id).filter(x => needs(x.cond));
+  const needList = site => S.attention(site.id).filter(x => needs(x.cond, x.machine));
 
   function renderSummary(site) {
     $('stats').replaceChildren(AceCards.health(counts(site), { need: needList(site).length, heading: 'h2', bar: true, overdueText: 'no reading in ' + odays(site) + ' days',
@@ -229,42 +237,47 @@
   }
 
   // The two buttons. The route one says where the route stands: in progress, overdue or due.
+  // A site walked as a route (two or more machines on it, with spots) leads with the route: Start route, or Resume route while one is
+  // open, in red and first; Check one machine steps back. Elsewhere Check a machine leads, as before.
   function renderDo(site) {
-    const one = site.machines.length === 1 ? site.machines[0] : null, go = $('goCheck'), rt = $('routeDue');
-    go.href = one ? UI.toolUrl('vib', one.id) : 'vibration/'; go.innerHTML = ic('vibration') + '<span>Check a machine</span>';
+    const one = site.machines.length === 1 ? site.machines[0] : null, go = $('goCheck'), rt = $('routeDue'), rs = S.routeState(site);
+    go.href = one ? UI.toolUrl('vib', one.id) : 'vibration/'; go.innerHTML = ic('vibration') + `<span>${rs ? 'Check one machine' : 'Check a machine'}</span>`;
     go.onclick = site.machines.length ? null : e => { e.preventDefault(); startCheck(); };
+    go.classList.toggle('btn-primary', !rs); rt.classList.toggle('btn-primary', !!rs); $('tools').classList.toggle('hm-route', !!rs);
+    rt.href = rs ? 'route/?go=1' : 'route/';
     const run = (Array.isArray(site.routes) ? site.routes : []).find(r => r && !r.finished && Array.isArray(r.items)), ri = routeInfo(site);
-    let word = 'Walk the route', sub = '', pct = 0;
+    let word = rs ? 'Start route' : 'Walk the route', sub = '', pct = 0;
     if (run) {   // the same count the route page shows: machines on the walk, and those with a status
       const walk = site.machines.filter(m => !(m.route && m.route.skip) || run.items.some(i => i.machineId === m.id));
       const done = walk.filter(m => (run.items.find(i => i.machineId === m.id) || {}).status).length;
-      word = 'Route in progress'; sub = `${done} of ${walk.length}`; pct = walk.length ? done / walk.length * 100 : 0;
+      word = rs ? 'Resume route' : 'Route in progress'; sub = `${done} of ${walk.length}${rs ? ' done' : ''}`; pct = walk.length ? done / walk.length * 100 : 0;
     } else if (ri) sub = !ri.last ? 'Due now' : ri.late ? 'Was due ' + shortDate(ri.due) : 'Due ' + shortDate(ri.due);
+    else if (rs) sub = rs.walk + ' machines';
     rt.classList.toggle('late', !run && !!ri && (ri.late || !ri.last));
     rt.innerHTML = `${ic('route')}<span>${word}${sub ? `<span class="sr-only">, </span><small>${esc(sub)}</small>` : ''}</span>${run ? `<i style="--done:${pct}%"></i>` : ''}`;
   }
 
   // One machine as a row (shared/ace-cards.js draws it). The level is the machine's condition, worked out in the store.
-  const rowOf = (m, c, x) => AceCards.of(m, Object.assign({ level: c.n, t: c.t, need: needs(c), href: UI.machineUrl(m.id) }, x));
+  const rowOf = (m, c, x) => AceCards.of(m, Object.assign({ level: c.n, t: c.t, need: needs(c, m), href: UI.machineUrl(m.id) }, x));
   function renderAttention(site) {
     const need = needList(site), cut = !allAtt && need.length > 8;
     $('attHead').hidden = !need.length;
-    $('attList').innerHTML = !need.length ? '' : AceCards.list((cut ? need.slice(0, 6) : need).map(({ machine: m, cond: c }) => rowOf(m, c, { note: c.over && c.n < 3 ? overWhy(c) : AceCards.first(c.text) })), { group: false, id: 'attUl' }) +
+    $('attList').innerHTML = !need.length ? '' : AceCards.list((cut ? need.slice(0, 6) : need).map(({ machine: m, cond: c }) => rowOf(m, c, { note: c.over && c.n < 3 ? overWhy(c) : bearOn(m) && c.n < 3 ? bearNote(m) : AceCards.first(c.text) })), { group: false, id: 'attUl' }) +
       (cut ? `<button class="btn btn-block" style="margin-top:10px" type="button" id="attMore">Show all ${need.length}</button>` : '');
     if (cut) $('attMore').onclick = () => { allAtt = true; renderAttention(site); paintMail(site); };
     // Then what to do about them: send the list, or print the report. On the sample plant, the way to a real machine.
     const read = site.machines.some(m => S.condition(m).n);
     $('aceStrip').innerHTML = (need.length ? `<a class="btn" id="sendAce" href="mailto:">${ic('send', 22)}${need.length === 1 ? 'Send this to Ace' : 'Send these to Ace'}</a>` : '') +
-      (read && need.length ? `<a class="btn" href="report/">${ic('report', 22)}Report</a>` : '') + (site.demo ? '<button class="btn" type="button" id="goReal">Check a real machine</button>' : '');
+      (read && need.length ? `<a class="btn" href="report/">${ic('report', 22)}Report</a>` : '') + (site.demo && !S.showing() ? '<button class="btn" type="button" id="goReal">Check a real machine</button>' : '');
     $('repBtn').hidden = !read || !!need.length; $('repBtn').innerHTML = ic('report', 22) + 'Report';   // nothing to send: the report button sits under the machines
     $('attention').hidden = !$('aceStrip').innerHTML;
-    if (site.demo) $('goReal').onclick = () => startCheck();
+    if ($('goReal')) $('goReal').onclick = () => startCheck();
   }
 
   function setFilter(k) { filter = k; query = ''; $('q').value = ''; renderMachines(S.currentSite()); }
   function matches(m, c) {
     if (query) { const hay = [m.name, m.tag, m.location, typeLabel(m.type), m.notes].join(' ').toLowerCase(); return query.split(/\s+/).every(w => hay.includes(w)); }
-    return filter === 'rest' ? !needs(c) : filter === 'nc' ? !c.n : filter === 'overdue' ? isOverdue(m) : /^\d$/.test(filter) ? c.n === +filter : true;
+    return filter === 'rest' ? !needs(c, m) : filter === 'nc' ? !c.n : filter === 'overdue' ? isOverdue(m) : /^\d$/.test(filter) ? c.n === +filter : true;
   }
   function renderMachines(site) {
     const all = site.machines.length, need = needList(site).length, plain = !query && (filter === 'rest' || filter === 'all');
@@ -285,7 +298,9 @@
   }
 
   function renderSites() {
-    const cur = S.currentSite(), sites = S.sites();
+    // Showing the sample plant to someone: only the sample is listed, and Back to my sites takes the place of Add and Move.
+    const cur = S.currentSite(), sites = S.shownSites(), showing = S.showing();
+    $('addSite').hidden = showing; $('backMine').hidden = !showing;
     $('siteList').innerHTML = sites.map(s => {
       // The site you are on says its count once, in the summary at the top; the other sites say theirs here.
       const c = needList(s).length, n = s.machines.length;
@@ -300,7 +315,7 @@
       const id = b.closest('[data-site]').dataset.site, act = b.dataset.act;
       if (act === 'switch') switchSite(id); else if (act === 'edit') editSite(id); else deleteSite(id);
     });
-    $('moveMachine').hidden = sites.filter(s => !s.demo).length < 2 || !S.allMachines().some(x => !x.site.demo);
+    $('moveMachine').hidden = showing || sites.filter(s => !s.demo).length < 2 || !S.allMachines().some(x => !x.site.demo);
   }
 
   function switchSite(id) {
@@ -332,8 +347,10 @@
     const ok = await UI.confirm('Delete ' + S.siteLabel(s) + '?', n ? `This removes the site and its ${n} ${n === 1 ? 'machine' : 'machines'} with all their history from this phone. To keep a machine, move it to another site first.` : 'This removes the site from this phone.', 'Delete site');
     if (!ok) return;
     // pictures that belong to the site (map, route photos, photo notes, spot photos) are removed from the phone too
-    const keys = ['map:' + s.id, s.map && s.map.blob].concat((Array.isArray(s.routes) ? s.routes : []).flatMap(r => (r && Array.isArray(r.items) ? r.items : []).flatMap(it => (it && Array.isArray(it.photos) ? it.photos : []))))
-      .concat(s.machines.flatMap(m => (m.log || []).map(e => e && e.data && e.data.photo).concat((Array.isArray(m.spots) ? m.spots : []).map(x => x && x.photoKey))))
+    // The sample plant keeps a person's own machines (they move to My machines with their runs, store.js keepOwn): their pictures stay.
+    const gone = x => !s.demo || (x && x.demo), runsOf = (Array.isArray(s.routes) ? s.routes : []).filter(r => !s.demo || (r && r.demo));
+    const keys = ['map:' + s.id, s.map && s.map.blob].concat(runsOf.flatMap(r => (r && Array.isArray(r.items) ? r.items : []).filter(it => !s.demo || gone(s.machines.find(m => it && m.id === it.machineId) || { demo: true })).flatMap(it => (it && Array.isArray(it.photos) ? it.photos : []))))
+      .concat(s.machines.filter(gone).flatMap(m => (m.log || []).map(e => e && e.data && e.data.photo).concat((Array.isArray(m.spots) ? m.spots : []).map(x => x && x.photoKey))))
       .filter(k => typeof k === 'string' && /^(map|photo|note|spot):/.test(k));
     S.removeSite(id); filter = 'rest'; allAtt = false; render(); UI.toast('Site deleted');
     keys.forEach(k => { try { Promise.resolve(S.blobs.del(k)).catch(() => {}); } catch (er) {} });
@@ -395,12 +412,12 @@
     return cut.slice(0, cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : max).replace(/[,;:\s]+$/, '') + '...';
   }
   function mailBody(site) {
-    const st = S.settings(), c = counts(site), need = S.attention(site.id).filter(x => needs(x.cond));
+    const st = S.settings(), c = counts(site), need = S.attention(site.id).filter(x => needs(x.cond, x.machine));
     const L = [`Hi Ace team,`, '', `Here is where things stand at ${S.siteLabel(site)}${site.customer ? ' (' + site.customer + ')' : ''} as of ${new Date().toLocaleDateString()}.`, ''];
     const made = S.sampleNote(site, need.map(x => x.machine)).trim(); if (made) L.push(made, '');
     if (need.length) {
       L.push('Needs attention:');
-      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}${x.over ? ' (' + overSay(x).toLowerCase() + ')' : ''}. ${x.text ? clip(x.text, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
+      need.slice(0, 12).forEach(({ machine: m, cond: x }) => L.push(`- ${m.name}${m.tag ? ' (' + m.tag + ')' : ''}: ${x.label}${bearOn(m) ? ' (early bearing check: repeating impacts)' : ''}${x.over ? ' (' + overSay(x).toLowerCase() + ')' : ''}. ${x.text ? clip(x.text, 160) + ' ' : ''}${S.TOOL_NAMES[x.tool] ? S.TOOL_NAMES[x.tool] + ', ' : ''}${S.ago(x.t)}.${hasPhotoNote(m) ? ' Photo on the phone.' : ''}`));
       if (need.length > 12) L.push(`...and ${need.length - 12} more.`);
     } else L.push('Nothing needs attention right now.');
     L.push('', `${site.machines.length} machines: ${[5, 4, 3, 2, 1].filter(n => c[n]).map(n => c[n] + ' ' + S.LEVELS[n].label).join(', ') || 'none checked yet'}${c.nc ? ', ' + c.nc + ' not checked' : ''}${c.overdue ? ', ' + c.overdue + ' overdue' : ''}.`);
@@ -428,6 +445,7 @@
     UI.toast('Spreadsheet sent to your downloads');
   };
   $('moveMachine').onclick = () => moveSheet();
+  $('backMine').onclick = () => { UI.endSample(); window.scrollTo && window.scrollTo(0, 0); };
   $('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderMachines(S.currentSite()); });
   window.addEventListener('ace:site', () => { filter = 'rest'; allAtt = false; render(); });
   S.on((d, src) => { if (src === 'remote') render(); });
@@ -437,6 +455,15 @@
   // PM route readings graded on an older HP or type (changed where they couldn't be graded) are graded again before any condition shows.
   try { if (window.AceRouteGrade) window.AceRouteGrade.freshen(); } catch (e) { /* never stops the page */ }
   render();
+  // Readings saved before Build 3.3 get the early bearing check from their own recording (only read), so Home can say which machines
+  // need a look without waiting for a report to be opened. In the background, once; Home is drawn again if anything was found.
+  (function bearingCatchUp() {
+    const B = window.AceBearing; if (!B || !S.blobs) return;
+    let list = []; try { list = B.todo(S.sites()); } catch (e) { return; } if (!list.length) return;
+    const go = () => B.enrich(S.sites(), k => S.blobs.get(k), null, () => S.save()).then(n => { if (n) render(); }).catch(() => {});
+    if (window.AceVib) { setTimeout(go, 600); return; }
+    const sc = document.createElement('script'); sc.src = 'route/vib.js'; sc.onload = () => setTimeout(go, 300); document.head.append(sc);
+  })();
   const helloAgain = () => { if (!document.hidden) try { paintHello(); } catch (e) { /* never stops the page */ } };
   document.addEventListener('visibilitychange', helloAgain); window.addEventListener('pageshow', helloAgain); setInterval(helloAgain, 60000);
   if (location.hash === '#sites' && !$('sites').hidden) setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);

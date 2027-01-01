@@ -124,7 +124,7 @@
   const envOf = e => (isObj(e) ? JSON.parse(JSON.stringify(e, (k, v) => (typeof v === 'string' ? v.slice(0, 400) : v))) : null);
   function inputOf(x) {
     if (!isObj(x)) return null;
-    const o = { label: str(x.label), channels: num(x.channels), used: x.used == null || x.used === '' ? null : str(x.used, 20), ec: bool(x.ec), ns: bool(x.ns), agc: bool(x.agc), sr: num(x.sr), clip: num(x.clip) };
+    const o = { label: str(x.label), channels: num(x.channels), used: x.used == null || x.used === '' ? null : str(x.used, 20), ec: bool(x.ec), ns: bool(x.ns), agc: bool(x.agc), sr: num(x.sr), clip: num(x.clip), match: num(x.match) };
     return Object.keys(o).some(k => o[k] != null && o[k] !== '') ? o : null;
   }
   // A handheld meter's reading taken side by side with the sensor (route item it.meter): value, unit, which meter, where on the machine.
@@ -431,7 +431,7 @@
     'hp', 'limit_class', 'limit_okay_from_in_s', 'limit_watch_it_from_in_s', 'limit_fix_soon_from_in_s', 'limit_call_ace_over_in_s', 'limits_from',
     'rpm_source', 'peak_hz', 'two_x_over_one_x', 'two_x_inferred', 'fsG', 'sensor_scale', 'sample_rate_hz', 'accel_1_8khz_g_rms',
     'direction', 'mount', 'input_device', 'input_channels', 'input_channel_used', 'input_echo_cancellation', 'input_noise_suppression', 'input_auto_gain',
-    'input_sample_rate_hz', 'input_clipped_fraction', 'meter_value', 'meter_unit', 'meter_tool', 'meter_point',
+    'input_sample_rate_hz', 'input_clipped_fraction', 'input_channel_match', 'meter_value', 'meter_unit', 'meter_tool', 'meter_point',
     'steady', 'used_from_s', 'used_to_s', 'block_levels_in_s', 'overall_from_recording_in_s_rms', 'sensor_scale_note', 'not_graded',
     'route_status', 'not_checked_reason', 'earlier_recording', 'all_channels_file', 'app_version'];
   const LIMIT_RULE = 'GOOD under okay_from; OKAY from okay_from; WATCH IT from watch_it_from; FIX SOON from fix_soon_from up to call_ace_over; CALL ACE over call_ace_over. A 2x line over 3 times the 1x line makes it at least WATCH IT. No HP on the machine uses the small-machine limits (the strictest).';
@@ -450,7 +450,7 @@
       sensor_scale: sensor ? r.scale || 'none' : null, sensor_scale_note: sensor ? scaleNote(r) : null, scale_confirmed: sensor ? confirmed(r) : null,
       direction: r.dir || undefined, mount: r.mount || undefined,
       input: inp ? { device_label: inp.label || null, channels_received: inp.channels, channel_used: inp.used, echo_cancellation: inp.ec, noise_suppression: inp.ns,
-        auto_gain_control: inp.agc, sample_rate_hz: inp.sr, clipped_fraction: inp.clip } : undefined,
+        auto_gain_control: inp.agc, sample_rate_hz: inp.sr, clipped_fraction: inp.clip, channel_match: inp.match } : undefined,
       rpm: r.rpm, rpm_source: r.rpmSource || 'none',
       overall_in_s_rms: sensor ? r.overall : null, overall_band: sensor ? '10 to 1000 Hz, rms velocity' : null,
       overall_from_recording_in_s_rms: extra.overall != null ? Math.round(extra.overall * 10000) / 10000 : null,
@@ -773,7 +773,7 @@ LEVELS
         r.siteId, r.machineId, r.spotId, r.source === 'route' ? 'PM route' : 'Vibration check', r.route, r.runId, localIso(r.t), offset(r.t), r.levelNum || '',
         blank(r.hp), blank(lim.name), blank(lim.okay_from), blank(lim.watch_it_from), blank(lim.fix_soon_from), blank(lim.call_ace_over), lim.from ? (/^stored/.test(lim.from) ? 'reading' : 'hp now') : '',
         r.rpmSource, blank(r.peakHz), blank(r.twoX), blank(r.twoXInf), sensor ? blank(r.fsG) : '', sensor ? r.scale : '', blank(r.sr), blank(r.accel),
-        r.dir, r.mount, inp.label, blank(inp.channels), blank(inp.used), onOff(inp.ec), onOff(inp.ns), onOff(inp.agc), blank(inp.sr), blank(inp.clip),
+        r.dir, r.mount, inp.label, blank(inp.channels), blank(inp.used), onOff(inp.ec), onOff(inp.ns), onOff(inp.agc), blank(inp.sr), blank(inp.clip), blank(inp.match),
         blank(mt.val), mt.unit, mt.tool, mt.point,
         sensor && r.steady != null ? (r.steady ? 'yes' : 'no') : '', sensor && r.used ? r.used[0] : '', sensor && r.used ? r.used[1] : '', sensor && r.blocks ? r.blocks.join(' ') : '',
         sensor && r.overallRec != null ? Math.round(r.overallRec * 10000) / 10000 : '', scaleNote(r), r.ungraded ? UNGRADED[r.ungraded] : '',

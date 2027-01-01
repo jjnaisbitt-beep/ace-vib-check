@@ -55,7 +55,7 @@
 <body><main class="ace-main" id="main"><p class="muted">Loading machine...</p></main>
 <script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
-<script src="../shared/ace-cards.js"></script>
+<script src="../shared/bearing.js"></script><script src="../shared/ace-cards.js"></script>
 <script src="../route/vib.js"></script>
 <script src="../shared/route-grade.js"></script>
 <script src="../shared/shell.js" data-page="machine" data-title="Machine"></script>
@@ -148,7 +148,7 @@
         </form></section>
 
       <section class="card" aria-labelledby="mH"><div class="sec-head"><h2 id="mH">Manage</h2></div>
-        <div class="stack">${need ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Send to Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}>Move to another site</button>
+        <div class="stack">${need ? '' : `<a class="btn btn-block" id="mailOne" href="#">${ic('mail')}Send to Ace</a>`}<button class="btn btn-block" type="button" id="moveBtn"${S.sites().length < 2 ? ' disabled' : ''}${S.showing && S.showing() ? ' hidden' : ''}>Move to another site</button>
         <button class="btn btn-block btn-ghost danger" type="button" id="delBtn">Delete this machine</button></div></section>`;
     renderTimeline(m); renderSpots(m); renderRouteTrends(m, site); renderCost(m); paintMail(m, site, c); wire(m);
   }

@@ -114,7 +114,7 @@ test('?m= prefills from the machine and saving writes cost, log and empty fields
   let m = s.data().sites[0].machines[0];
   assert.equal(m.cost.annual, Math.round(want)); assert.equal(m.cost.monthly, Math.round(want / 12));
   assert.ok(m.cost.kwh > 0 && m.cost.kw > 0 && m.cost.t > 0);
-  assert.deepEqual(Object.keys(m.cost.inputs).sort(), ['daysPerWeek', 'eff', 'effAuto', 'hoursPerDay', 'hp', 'load', 'rate', 'rpm']);
+  assert.deepEqual(Object.keys(m.cost.inputs).sort(), ['daysPerWeek', 'eff', 'effAuto', 'hoursPerDay', 'hoursSet', 'hp', 'load', 'rate', 'rpm']);
   assert.equal(m.rpm, 1180, 'machine rpm kept as it was'); assert.equal(m.hoursPerDay, 16);
   const e = m.log[m.log.length - 1];
   assert.equal(e.tool, 'cost'); assert.equal(e.text, 'Runs about ' + money(want) + ' a year'); assert.deepEqual(e.data, { annual: Math.round(want) });
@@ -154,6 +154,26 @@ test('?m= prefills from the machine and saving writes cost, log and empty fields
   assert.equal(p.window.AceStore.currentSite().id, 's2'); assert.equal(p.$('#hp').value, '500');
   assert.match(p.$('#mname').textContent, /Other site motor/);
   p.assertClean('other site machine');
+  s.close();
+});
+
+test('picking another machine never carries the hours (or size, or days) of the machine shown before; saves say the hours were set', async () => {
+  const s = seeded();
+  let p = await s.open('app/cost/?m=mA');   // 50 HP, 16 h a day, 5 days a week
+  assert.equal(p.$('#hpd').value, '16');
+  await p.click('#pick'); await p.click('.ace-sheet [data-m="mC"]');   // 100 HP, no hours, no days
+  assert.equal(p.$('#hp').value, '100');
+  assert.equal(p.$('#hpd').value, '', 'hours from the machine before are cleared');
+  assert.ok(p.$('#dchips .chip[data-d="7"]').classList.contains('on'), 'days go back to 7, not the 5 from the machine before');
+  assert.equal(p.$('#annual'), null, 'no cost until this machine\'s hours are entered');
+  await p.click('#pick'); await p.click('.ace-sheet [data-m="mD"]');   // nothing set at all
+  assert.equal(p.$('#hp').value, '', 'size from the machine before is cleared');
+  await p.click('#pick'); await p.click('.ace-sheet [data-m="mC"]');
+  await p.click('#hchips .chip[data-h="8"]');
+  await p.click('#save');
+  const m = s.data().sites[0].machines.find(x => x.id === 'mC');
+  assert.equal(m.cost.inputs.hoursPerDay, 8); assert.equal(m.cost.inputs.daysPerWeek, 7); assert.equal(m.cost.inputs.hoursSet, true);
+  p.assertClean('pick without carrying hours');
   s.close();
 });
 

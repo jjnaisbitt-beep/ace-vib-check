@@ -59,6 +59,9 @@
   const ask = (title, text, own, yes) => UI() ? UI().confirm(title, text + kept(own) + lost(own), yes) : Promise.resolve(true);
   const done = (text, own) => { if (UI()) UI().toast(text + (own.machines.length ? ' ' + names(own.machines) + (own.machines.length > 1 ? ' are' : ' is') + ' in My machines.' : '')); };
 
+  // With the tech's own sites on the phone, the sample opens as a showing: those sites are hidden until Back to my sites (store.js).
+  const openSample = () => { const S = window.AceStore, back = S.currentSite(), real = S.sites().some(x => !x.demo && x.machines.length);
+    return AceDemo.load().then(() => { if (real && S.startShowing) S.startShowing(back && !back.demo ? back.id : null); location.href = HUB; }); };
   function render() {
     const box = $('actions');
     if (window.AceDemo.isLoaded()) {
@@ -66,7 +69,7 @@
         '<button class="btn btn-primary btn-lg btn-block" id="openBtn" type="button">Open it</button>' +
         '<button class="btn btn-block" id="resetBtn" type="button">Start it over</button>' +
         '<button class="btn btn-block" id="removeBtn" type="button">Remove sample</button>';
-      $('openBtn').onclick = async () => { await AceDemo.load(); location.href = HUB; };   // load() also makes an old copy fresh again
+      $('openBtn').onclick = () => openSample();   // load() also makes an old copy fresh again
       $('resetBtn').onclick = async e => {
         const b = e.currentTarget, own = AceDemo.mine();   // nothing real is lost, so no question, unless someone took readings on a sample machine
         if (own.readings && !(await ask('Start the sample plant over?', 'Every made-up reading goes back to how it was.', own, 'Start it over'))) return;
@@ -81,7 +84,7 @@
       box.innerHTML = '<button class="btn btn-primary btn-lg btn-block" id="loadBtn" type="button">Open the sample plant</button>';
       $('loadBtn').onclick = async e => {
         const b = e.currentTarget; b.disabled = true; say('Opening the sample plant...');
-        try { await AceDemo.load(); location.href = HUB; }
+        try { await openSample(); }
         catch (err) { b.disabled = false; say('The sample plant did not open: ' + err.message); }
       };
     }

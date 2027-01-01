@@ -283,7 +283,7 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
   {
     const data = dataSet(); data.sites.push({ id: 'demo-valley-foods', name: 'Valley Foods (sample plant)', machines: [] });
     const { d } = await open('app/settings/', { data });
-    ok(/Open or remove the sample plant/.test(d.getElementById('demoLink').textContent), 'settings: sample plant loaded shows open or remove');
+    ok(/Start over or remove the sample plant/.test(d.getElementById('demoLink').textContent) && !d.getElementById('demoShow').hidden && /Show the sample plant/.test(d.getElementById('demoShow').textContent), 'settings: with real sites, Show the sample plant is one tap; start over or remove stays');
   }
 
   // ---------- settings ----------
@@ -606,6 +606,62 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
     const r = await open('app/settings/', { data: dataSet(), before(w) { w.URL.createObjectURL = () => 'blob:test'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = function () { throw new Error('blocked'); }; } });
     r.d.getElementById('exportBtn').click(); await tick(20);
     ok(sheet(r.d) && /would not save the file/.test(sheet(r.d).textContent) && !r.w.AceStore.get().lastBackup, 'backup: a refused save says so and notes nothing');
+  }
+
+  // ---------- walking the site: the route leads where machines have spots; the sample plant for showings ----------
+  {
+    const spots = () => [{ id: 'main', name: 'Motor outboard' }, { id: 's1', name: 'Fan bearing' }];
+    const routeData = (run) => { const data = dataSet(); data.sites[0].machines.forEach(m => { m.spots = spots(); });
+      if (run) data.sites[0].routes = [{ id: 'run1', name: 'PM route', started: Date.now() - 3600e3, finished: null, items: [{ machineId: 'm1', status: 'OK' }, { machineId: 'm2', status: 'WATCH' }] }]; return data; };
+    let { d, errors } = await open('app/', { data: routeData() });
+    const go = d.getElementById('goCheck'), rt = d.getElementById('routeDue');
+    ok(rt.classList.contains('btn-primary') && !go.classList.contains('btn-primary') && /Start route/.test(rt.textContent) && /6 machines/.test(rt.textContent) && rt.getAttribute('href') === 'route/?go=1' && /Check one machine/.test(go.textContent) && d.getElementById('tools').classList.contains('hm-route'),
+      'home: machines with spots: Start route is the red first button (one tap starts it), Check one machine steps back');
+    ({ d } = await open('app/', { data: routeData(true) }));
+    ok(/Resume route/.test(d.getElementById('routeDue').textContent) && /2 of 6 done/.test(d.getElementById('routeDue').textContent) && d.getElementById('routeDue').classList.contains('btn-primary'), 'home: an open route says Resume route, 2 of 6 done');
+    ({ d } = await open('app/', { data: dataSet() }));
+    ok(d.getElementById('goCheck').classList.contains('btn-primary') && /Check a machine/.test(d.getElementById('goCheck').textContent) && !d.getElementById('routeDue').classList.contains('btn-primary'), 'home: machines without spots keep Check a machine first, as before');
+    // first screen (machines, no readings yet) on a route site: Start route leads, one machine is the second choice
+    const fresh2 = routeData(); fresh2.sites = [fresh2.sites[0]]; fresh2.sites[0].machines.forEach(m => { m.log = []; });
+    ({ d } = await open('app/', { data: fresh2 }));
+    const fo = d.querySelector('#welcome [data-fo="route"]');
+    ok(fo && /Start route/.test(fo.textContent) && fo.getAttribute('href') === 'route/?go=1' && d.querySelector('#welcome [data-fo="check"]') && /Check one machine/.test(d.querySelector('#welcome [data-fo="check"]').textContent) && d.getElementById('tools').hidden,
+      'home first screen on a route site: Start route leads, Check one machine second, no second pair of buttons');
+    ok(!errors.length, 'home route buttons: no console errors ' + errors.join(' | '));
+  }
+  {
+    // Showing the sample plant: one tap from the site switcher or Settings, real sites hidden, Back to my sites just as close
+    const data = dataSet(), demoSite = { id: 'demo-valley-foods', name: 'Valley Foods', demo: true, customer: 'Sample plant, made-up data', machines: [machine('demo-m01', 'Evaporator fan 4', [], { demo: true })] };
+    data.sites.push(demoSite);
+    let { w, d, errors } = await open('app/', { data });
+    const real = JSON.stringify(w.AceStore.sites().filter(x => !x.demo));
+    d.querySelector('.site-chip').click(); await tick(20);
+    ok(sheet(d) && sheet(d).querySelector('[data-sample]') && /Show the sample plant/.test(sheet(d).textContent), 'site switcher: Show the sample plant, one tap');
+    w.AceUI.close();
+    // what the tap does, without loading demo.js in this test: the sample is current, then the showing starts
+    w.AceStore.setCurrentSite('demo-valley-foods'); w.AceStore.startShowing('sA'); w.dispatchEvent(new w.CustomEvent('ace:site')); await tick(20);
+    const siteNames = [...d.querySelectorAll('#siteList [data-site]')].map(li => li.dataset.site);
+    ok(siteNames.join() === 'demo-valley-foods' && !d.getElementById('backMine').hidden && d.getElementById('addSite').hidden && d.getElementById('moveMachine').hidden && !/North Plant|South Warehouse/.test(d.getElementById('sites').textContent),
+      'home while showing: only the sample plant is listed, no real site name, Back to my sites in place of Add');
+    ok(!d.getElementById('goReal'), 'home while showing: no button that opens a real site');
+    d.querySelector('.site-chip').click(); await tick(20);
+    ok(sheet(d) && /Back to my sites/.test(sheet(d).querySelector('[data-back]').textContent) && !/North Plant|South Warehouse/.test(sheet(d).textContent) && !sheet(d).querySelector('[data-new]'), 'site switcher while showing: Back to my sites first, no real site listed');
+    sheet(d).querySelector('[data-back]').click(); await tick(20);
+    ok(w.AceStore.currentSite().id === 'sA' && !w.AceStore.showing() && /North Plant/.test(d.getElementById('helloSub').textContent) && JSON.stringify(w.AceStore.sites().filter(x => !x.demo)) === real, 'Back to my sites: on North Plant again, real sites exactly as they were');
+    ok(!errors.length, 'showing: no console errors ' + errors.join(' | '));
+    // Settings while showing
+    data.current = { site: 'demo-valley-foods', showing: true, back: 'sA' };
+    ({ d } = await open('app/settings/', { data }));
+    ok(/Back to my sites/.test(d.getElementById('demoShow').textContent) && d.getElementById('demoLink').hidden, 'settings while showing: Back to my sites');
+    // deleting the sample plant from Home keeps the pictures of a machine the person added there
+    const d2 = dataSet(); d2.sites.push(JSON.parse(JSON.stringify(demoSite))); d2.sites[2].machines.push(machine('own1', 'My own pump', [{ t: Date.now(), tool: 'hub', text: 'note', data: { photo: 'photo:own1:1' } }], { spots: [{ id: 'main', name: 'Pump', photoKey: 'spot:own1:main' }] }));
+    d2.sites[2].machines[0].spots = [{ id: 'main', name: 'Fan', photoKey: 'spot:demo-m01:main' }];
+    const gone = [];
+    const r2 = await open('app/', { data: d2 });
+    r2.w.AceStore.blobs.del = k => { gone.push(k); return Promise.resolve(); };
+    r2.w.AceUI.confirm = () => Promise.resolve(true);
+    r2.d.querySelector('#siteList [data-site="demo-valley-foods"] [data-act="delete"]').click(); await tick(30);
+    ok(gone.includes('spot:demo-m01:main') && !gone.includes('spot:own1:main') && !gone.includes('photo:own1:1') && r2.w.AceStore.machine('own1'), 'deleting the sample plant on Home removes its own pictures, never those of a machine the person added');
   }
 
   console.log(results.join('\n'));

@@ -172,15 +172,29 @@
     if (sp) { const val = k === 'mount' ? MOUNT_OUT[v] : v; if (val) sp[k] = val; else delete sp[k]; }
     else m.route = Object.assign(m.route || {}, { [k === 'dir' ? 'vibDir' : 'vibMount']: v || '' });
   }
+  // A sensor reading taken today on the Vibration tab at a spot this walk covers counts on the walk: the spot shows done, with that
+  // reading, and the walk moves past it. Nothing is copied or changed: the reading stays in the machine's own history (AceStore.spotHistory
+  // reads it there), and the walk's own point stays empty until the tech records the spot again here, which then stands for the walk.
+  // Only graded sensor readings count (a phone-mic, stopped or mismatched reading still needs one on the walk).
+  const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  function tabReading(it, m, spotId) {
+    if (!S.spotHistory || !m || !Array.isArray(m.spots) || !m.spots.some(x => x && String(x.id) === String(spotId))) return null;
+    const p = it ? pointFor(it, m, spotId, false) : null; if (p && p.vib) return null;   // anything recorded here on the walk stands
+    const t0 = dayStart(), h = S.spotHistory(m, spotId, { mode: 'sensor' }).filter(x => x.source === 'check' && x.t >= t0 && x.val != null);
+    return h.length ? h[h.length - 1] : null;
+  }
+  const tabList = (it, m) => spotsOf(m).map(x => ({ sp: x, r: tabReading(it, m, x.id) })).filter(x => x.r);
+  // A spot needs nothing more on this walk: recorded here, or read today on the Vibration tab.
+  const spotOk = (it, m, spotId) => { const p = it ? pointFor(it, m, spotId, false) : null; return !!(p && recorded(p.vib)) || !!tabReading(it, m, spotId); };
   // The spot that Record 10 s and the meter box apply to: the one picked, else the first with no sensor reading yet.
   function selSpot(it, m) {
     const sp = spotsFor(m, it), pick = st.mId === m.id && st.spot ? sp.find(x => x.id === st.spot) : null;
-    return pick || sp.find(x => { const p = pointFor(it, m, x.id, false); return !(p && recorded(p.vib)); }) || sp[0];
+    return pick || sp.find(x => !spotOk(it, m, x.id)) || sp[0];
   }
   // Moving on from a spot: the next spot along with no reading yet (none left: stay).
   function nextSpot(it, m, fromId) {
     const sp = spotsFor(m, it), i = sp.findIndex(x => x.id === fromId);
-    for (let k = 1; k < sp.length; k++) { const x = sp[(i + k) % sp.length], p = pointFor(it, m, x.id, false); if (!(p && recorded(p.vib))) return x.id; }
+    for (let k = 1; k < sp.length; k++) { const x = sp[(i + k) % sp.length]; if (!spotOk(it, m, x.id)) return x.id; }
     return fromId;
   }
   // The machine's own spots that still need a sensor reading, when it has several and the run records vibration (null when none
@@ -188,7 +202,7 @@
   function spotsLeft(run, m) {
     const it = item(run, m.id), own = spotsOf(m);
     if (!it || own.length < 2 || it.status === 'NC' || !hasVibCheck(run) || (!it.status && !ptsOf(it, m).length)) return null;
-    const missing = own.filter(x => { const p = pointFor(it, m, x.id, false); return !(p && recorded(p.vib)); });
+    const missing = own.filter(x => !spotOk(it, m, x.id));
     return missing.length ? { done: own.length - missing.length, total: own.length, missing } : null;
   }
   // A machine marked Not checked after it was recorded keeps its readings graded: they were taken while it ran, and a bad one is
@@ -755,7 +769,7 @@
     if (it.status === 'NC' && !st.pickSpot) return 'status';
     if (vibOnOf(run, m, it)) {
       if (st.pickSpot) return p && (recorded(p.vib) || p.vib || (p.meter && has(p.meter.val))) ? (p.vib && !recorded(p.vib) ? 'spot' : 'meter') : 'spot';
-      if ((canListen() || ptsOf(it, m).length) && !(p && recorded(p.vib))) return 'spot';
+      if ((canListen() || ptsOf(it, m).length) && !spotOk(it, m, sp.id)) return 'spot';
     }
     return afterSpots(run, m, it);
   }
@@ -812,16 +826,16 @@
   // The rail: a square per spot (its number, or the shape of its level once recorded), then Checks, then Status. It always fits the
   // width; many spots wrap onto a second line. A spot that needs another go (phone-mic reading, left out) shows a "!". Any is a jump.
   function railHtml(run, m, it, steps, si, step, sp) {
-    const own = spotsOf(m), nDone = own.filter(x => { const p = pointFor(it, m, x.id, false); return p && recorded(p.vib); }).length;
+    const own = spotsOf(m), nDone = own.filter(x => spotOk(it, m, x.id)).length;
     const missing = spotsLeft(run, m);
     const cells = steps.map((x, i) => {
       const on = i === si, cur = on ? ' aria-current="step"' : '';
       if (x.k === 'spot') {
         // left out: a spot with no reading that the walk has already gone past
-        const p = pointFor(it, m, x.id, false), v = p && p.vib, ok = recorded(v), bad = v && !ok, left = missing && i < si && missing.missing.some(y => y.id === x.id) && !bad;
-        const g = ok ? (graded(v) ? vibLevel(v.overall, v.twoXoverOneX, m) || 0 : 0) : null;
+        const p = pointFor(it, m, x.id, false), v = p && p.vib, tab = tabReading(it, m, x.id), ok = recorded(v) || !!tab, bad = v && !recorded(v), left = missing && i < si && missing.missing.some(y => y.id === x.id) && !bad;
+        const g = ok ? (tab ? tab.level || vibLevel(tab.val, null, m) || 0 : graded(v) ? vibLevel(v.overall, v.twoXoverOneX, m) || 0 : 0) : null;
         return `<button type="button" class="rt-pill rt-spot${ok ? ' done' : ''}${bad || left ? ' warn' : ''}${on ? ' on' : ''}" data-act="spot" data-spot="${esc(x.id)}" aria-pressed="${x.id === sp.id}"${cur}>
-          <span class="n" aria-hidden="true">${ok ? shape(g, 22) : bad || left ? '!' : i + 1}</span>${ok ? '<span class="sr">✓ </span>' : ''}<b class="sr">${esc(x.name)}</b><small class="sr"> ${chipLine(m, p)}</small></button>`;
+          <span class="n" aria-hidden="true">${ok ? shape(g, 22) : bad || left ? '!' : i + 1}</span>${ok ? '<span class="sr">✓ </span>' : ''}<b class="sr">${esc(x.name)}</b><small class="sr"> ${tab ? 'Vibration tab ' + esc(hhmm(tab.t)) + ', ' + Number(tab.val).toFixed(3) + ' ' + WORD[g || 0] : chipLine(m, p)}</small></button>`;
       }
       if (x.k === 'checks') {
         const any = otherChecks(run, m, it).some(c => has(it.readings[c.label]));
@@ -851,8 +865,9 @@
     if (recNow) return `${head}<p class="lead">Hold still. It saves by itself at 10 s.</p>
       <div class="rt-vib rt-zone"><div class="rt-slot live" data-live></div><p class="hint" data-recmsg role="status"></p></div>`;
     // One picture, one line, one button. Direction, mounting, not running, meter only and WAV file are under More.
-    const done = v && recorded(v), n = done && graded(v) ? vibLevel(v.overall, v.twoXoverOneX, m) : 0, bad = v && !done;
-    const under = done ? `<div class="rw-kept"><span><span class="w">Recorded${v.t ? ' ' + esc(hhmm(v.t)) : ''}</span> ${n ? lvMark(n) : '<b>not graded</b>'}</span><button class="btn btn-sm" type="button" data-act="keep">Keep it</button></div>` : bad || (msg && msg.warn) ? '' : lastLine(s, run, m, sp);
+    const done = v && recorded(v), n = done && graded(v) ? vibLevel(v.overall, v.twoXoverOneX, m) : 0, bad = v && !done, tab = !v && tabReading(it, m, sp.id);
+    const under = tab ? `<div class="rw-kept rw-tab"><span><span class="w">Vibration tab ${esc(hhmm(tab.t))}</span> ${lvMark(tab.level || vibLevel(tab.val, null, m))} <small>${esc(Number(tab.val).toFixed(3))} in/s</small></span><button class="btn btn-sm" type="button" data-act="tab-next">Keep it</button></div>
+      <p class="hint" data-tabsay>Taken today on the Vibration tab, so it counts on this route. Record to take it again here.</p>` : done ? `<div class="rw-kept"><span><span class="w">Recorded${v.t ? ' ' + esc(hhmm(v.t)) : ''}</span> ${n ? lvMark(n) : '<b>not graded</b>'}</span><button class="btn btn-sm" type="button" data-act="keep">Keep it</button></div>` : bad || (msg && msg.warn) ? '' : lastLine(s, run, m, sp);
     // In the claude.ai copy a refused mic only means "no mic here": the next tap plays a sample, so it is said calmly, not as a warning.
     if (msg && msg.warn && window.AceArtifact && window.AceArtifact.mic === 'off' && /^Microphone access is off|^The mic isn't/.test(msg.text)) msg.warn = false;
     const say = msg ? `<div class="rw-msg${msg.warn ? ' warn' : ''}"><p class="${msg.warn ? 'notice warn rt-warn' : 'hint'}" data-recmsg role="status">${esc(msg.text)}</p>
@@ -925,8 +940,9 @@
   const quieter = it => it.autoSet && !it.picked ? 'Set from the readings. Tap to change.' : 'Your call. Readings set it until you tap one.';
   function panelStatus(s, run, m, it, steps, idx, list) {
     const l = spotsLeft(run, m);
+    const tabs = tabList(it, m);
     return `<h3 id="rtStH">Machine status</h3>
-      ${sayHtml(run, m, it)}
+      ${sayHtml(run, m, it)}${tabs.length ? `<p class="rt-tabs" data-tabs><b>From the Vibration tab today:</b> ${tabs.map(x => `${esc(x.sp.name)} ${esc(WORD[x.r.level || vibLevel(x.r.val, null, m)] || '')} ${esc(Number(x.r.val).toFixed(3))}`).join(', ')} in/s</p>` : ''}
       <div class="rt-hint" data-hint hidden></div>
       <p class="rt-stq" id="rtStQ">${quieter(it)}</p>
       <div class="rt-status" role="group" aria-labelledby="rtStH rtStQ">${STATUSES.map(k => `<button type="button" class="s-${k}" data-act="status" data-s="${k}" aria-pressed="${it.status === k}">${shape(ST_LV[k], 24)}<span>${LABEL[k]}</span></button>`).join('')}</div>
@@ -949,7 +965,7 @@
       : `<button class="btn" type="button" data-act="prev">Back</button>`;
     const two = (t, sub) => `<span class="t">${esc(t)}</span><span class="sub">${esc(sub)}</span>`;
     if (step === 'spot') {
-      const pt = pointFor(it, m, sp.id, false), again = pt && pt.vib, live = canListen() || playsSample(m);
+      const pt = pointFor(it, m, sp.id, false), again = (pt && pt.vib) || tabReading(it, m, sp.id), live = canListen() || playsSample(m);
       const busy = st.busy && st.busy.mId === m.id && st.busy.spotId === sp.id;
       const go = `<div class="rw-goring"><button class="rw-go" data-mo="off" type="button" ${recNow ? 'tabindex="-1" aria-hidden="true"' : `data-act="rec10" aria-label="${esc(recLabel(run, m, it))}"`}${busy ? ' disabled' : ''}><span><b>${live ? 'Record' : 'Add'}</b> <small>${!live ? 'WAV file' : again ? 'again' : '10 seconds'}</small></span></button></div>`;
       return go + (recNow ? `<button class="btn rt-stop" type="button" data-act="rec-stop"><i aria-hidden="true"></i>Stop <span class="sub">saves nothing</span></button>`
@@ -1479,10 +1495,16 @@
   }
   // The grade the page will give, worked out once the 10 seconds are in, so the live view can land on it before the result screen.
   // Same pick, scale and analysis as addSamples (which then uses this result as it is); null when it won't be graded.
+  // Running speed options (Build 3.3): which shaft the spot is on, and a measured speed saved on the machine for that shaft (the
+  // recording sheet's RPM box is the nameplate speed, kept on the machine as such, so it is checked against the recording).
+  function speedOpt(p, m) {
+    const sp = (m && Array.isArray(m.spots) ? m.spots : []).find(x => x && x.id === p.spotId) || { name: '' };
+    return AceVib.shaftOf ? { shaft: AceVib.shaftOf(m, sp), typedRpm: AceVib.typedRpmOf(m, sp) } : {};
+  }
   function preGrade(p, r, m) {
     const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = pickOf(chs);
     if (notSensor(pick, r.label) || pick.why === 'quiet') return null;
-    const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG });
+    const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG, ...speedOpt(p, m) });
     const stopped = AceVib.maybeStopped(pick.x, r.sr, out);
     if (unfit(pick.x, out, m, r.sr)) return null;
     return { chs, pick, fsG, rpm: p.rpm, out, level: stopped ? 0 : vibLevel(out.overall, out.twoXoverOneX, m) };
@@ -1921,7 +1943,7 @@
     const fsG = pick.scale || pick.fsG ? pick.fsG : p.fsG > 0 ? p.fsG : monoFs();
     let out;
     if (pre && pre.fsG === fsG) out = pre.out;
-    else { try { out = AceVib.analyzeAuto(pick.x, sr, { rpm: p.rpm, fsG }); } catch (e) { e.analysis = true; throw e; } }
+    else { try { out = AceVib.analyzeAuto(pick.x, sr, { rpm: p.rpm, fsG, ...speedOpt(p, m) }); } catch (e) { e.analysis = true; throw e; } }
     // Not the sensor (notSensor): kept, not graded, and the machine status is left as it was.
     let ungraded = null, micWarn = '';
     const wrong = notSensor(pick, src.live ? src.label : '');
@@ -1970,6 +1992,8 @@
     if (way.mount) extra.mount = way.mount;
     // Sharp, repeating hits (the knock score; a smooth machine is about 3), for the words under a calm grade (S16).
     if (!notRunning && !ungraded) { try { out.impact = Math.round(AceVib.knock(pick.x, sr).score * 10) / 10; } catch (e) { /* no score: no words */ } }
+    // Early bearing check (Build 3.3), beside the grade and never part of it.
+    if (!notRunning && !ungraded && AceVib.bearingCheck && pick.why !== 'clipped' && cutShare(pick.x) <= CLIPPED) { try { const b = AceVib.bearingCheck(pick.x, sr, fsG, out.oneXHz); out.bearing = { v: 1, found: !!b.found, ...(b.f0 ? { f0: b.f0, top: b.top, n: (b.lines || []).length, prom: b.topP } : {}), ...(b.order ? { order: b.order } : {}), g: b.g }; } catch (e) { /* no check: nothing said */ } }
     if (notRunning) { extra.notRunning = true; extra.ungraded = 'notRunning'; out.level = null; }
     else if (ungraded) { extra.ungraded = ungraded; out.level = null; }
     // Recorded on a machine already marked Not checked and it ran: graded like any reading (askRunNow below offers a status).
@@ -2235,6 +2259,9 @@
     return saveFile(new Blob([csv], { type: 'text/csv' }), `${s.demo || anySample ? 'SAMPLE_' : ''}${slug(S.siteLabel(s))}_${dayStr(run.finished || run.started)}_readings.csv`);
   }
 
+  // Motor HP before the first reading on a machine with none saved (AceUI.askHp): once a machine while this page is open.
+  const hpAsked = new Set();
+  const wantsHp = (run, m) => !!(U.askHp && m && !(Number(m.hp) > 0) && !hpAsked.has(m.id) && !ptsOf(item(run, m.id), m).some(p => p && p.vib));
   // ---------- events ----------
   let pendingVib = null, photoTarget = null;
   // Next, Back and Review and finish share one spot on the bar: the second tap of a gloved double tap (the browser counts it in the
@@ -2320,6 +2347,10 @@
       case 'more': if (run && m) moreSheet(run, m, selSpot(item(run, m.id) || blankItem(), m)); break;
       case 'last': if (run && m) lastSheet(run, m, selSpot(item(run, m.id) || blankItem(), m)); break;
       case 'keep': if (run && m) { st.step = 'meter'; st.animate = true; render(); } break;
+      case 'tab-next': if (run && m) {   // a Vibration tab reading kept for this spot: on to the next spot that needs one, else past the spots
+        const it = item(run, m.id) || blankItem(), here = st.spot, nx = nextSpot(it, m, here);
+        st.spot = nx; st.pickSpot = false; st.step = nx === here || spotOk(it, m, nx) ? afterSpots(run, m, it) : null; st.animate = true; render(); window.scrollTo(0, 0);
+      } break;
       case 'rec-anyway': if (run && m) recordInline(run, m, selSpot(item(run, m.id) || blankItem(), m).id, true); break;
       case 'sorting': st.sorting = !st.sorting; render(); break;
       case 'step': if (run && m) { finishTyping(); st.step = b.dataset.step; st.animate = true; render(); window.scrollTo(0, 0); } break;
@@ -2376,6 +2407,9 @@
       }
       case 'vib': if (run && m) vibSheet(run, m); break;
       case 'rec10': if (run && m) {
+        // Motor HP first, on a machine with none saved, before its first reading on this walk (once a machine while the page is open).
+        // The answer's own tap goes on to record; Skip records on the strictest limits, as before.
+        if (wantsHp(run, m)) { hpAsked.add(m.id); const mid = m.id, rid = run.id; U.askHp(m, () => { const r2 = getRun(rid, site()), m2 = S.machine(mid); if (r2 && m2 && st.view === 'walk' && st.mId === mid) { render(); const b2 = document.querySelector('.rt-bar [data-act="rec10"]'); if (b2) b2.click(); } }); break; }
         // A box still being typed in is finished first (the meter value saved to its own spot), as leaving it would.
         finishTyping();
         // Right after a reading, Record 10 s moves on to the next spot and records there (the meter value was skipped).
@@ -2554,7 +2588,13 @@
         else { render(); startAtSheet(f.machine); return; }   // never start a route without asking
       } else toast('That machine is not on this phone');
     } else if (q.get('run') && getRun(q.get('run'))) { st.view = 'summary'; st.runId = q.get('run'); }
-    else {
+    else if (q.get('go') && !activeRun(site()) && walkList(site(), null).length) {
+      // Start route from Home or the Vibration tab: one tap, straight onto the first machine (the name is asked once, as Start does).
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* a reload starts nothing new: the open route resumes */ }
+      if (!String(S.settings().who || '').trim()) { render(); startSheet(); return; }
+      const r = startRun(); st.view = 'walk'; st.runId = r.id; render(); return;
+    } else {
+      if (q.get('go')) try { history.replaceState(null, '', location.pathname); } catch (e) { /* nothing to drop */ }
       // An open route opens straight on the machine you were at, after a reload or the phone sleeping and dropping the page.
       const run = activeRun(site()), list = run ? walkList(site(), run) : [];
       if (run && list.length) {

@@ -489,4 +489,72 @@ test('TOOL_NAMES covers every tool key in the contract', () => {
   assert.deepEqual(Object.keys(S.TOOL_NAMES).sort(), ['cost', 'hub', 'map', 'route', 'vib']);
 });
 
+// ---------- showing the sample plant, and the route at a site ----------
+const twoSites = () => ({ [KEY]: JSON.stringify({ v: 1, current: { site: 'r1' }, settings: { mail: 'a@example.test', who: '', company: '', phone: '' },
+  sites: [{ id: 'r1', name: 'SAMPLE Glass plant', machines: [{ id: 'a', name: 'SAMPLE North collector', log: [{ t: 1, tool: 'vib', level: 2, text: 'x', data: { spot: 'main', value: 0.05 } }], spots: [{ id: 'main', name: 'Motor' }] }, { id: 'b', name: 'SAMPLE South collector', log: [], spots: [] }] },
+    { id: 'r2', name: 'SAMPLE Second plant', machines: [{ id: 'c', name: 'SAMPLE Pump', log: [] }] },
+    { id: 'demo-valley-foods', name: 'Valley Foods', demo: true, machines: [{ id: 'demo-m01', name: 'Evaporator fan 4', demo: true, log: [] }] }] }) });
+
+test('old saves (no current.showing) load as before: not showing, every site listed', () => {
+  const { S } = fresh(twoSites());
+  assert.equal(S.showing(), false);
+  assert.equal(S.shownSites().length, 3);
+  assert.equal(S.currentSite().id, 'r1');
+});
+
+test('showing the sample plant hides the real sites, back goes to the site the tech was on, and no site record changes', () => {
+  const { S, stored } = fresh(twoSites());
+  S.setCurrentSite('r2');
+  const real = JSON.stringify(S.sites().filter(s => !s.demo));
+  S.setCurrentSite('demo-valley-foods');
+  assert.equal(S.startShowing('r2'), true);
+  assert.equal(S.showing(), true);
+  assert.deepEqual(S.shownSites().map(s => s.id), ['demo-valley-foods']);
+  assert.equal(stored().current.showing, true, 'kept across a reload');
+  const { S: S2 } = fresh({ [KEY]: JSON.stringify(stored()) });
+  assert.equal(S2.showing(), true); assert.equal(S2.backSite().id, 'r2');
+  const back = S.endShowing();
+  assert.equal(back.id, 'r2'); assert.equal(S.showing(), false); assert.equal(S.shownSites().length, 3);
+  assert.equal(stored().current.showing, undefined); assert.equal(stored().current.back, undefined);
+  assert.equal(JSON.stringify(S.sites().filter(s => !s.demo)), real, 'real sites untouched');
+});
+
+test('startShowing only works on the sample plant; going to a real site any other way ends the showing', () => {
+  const { S } = fresh(twoSites());
+  assert.equal(S.startShowing('r1'), false, 'current site is real: nothing to show');
+  S.setCurrentSite('demo-valley-foods'); S.startShowing('r1');
+  S.setCurrentSite('r2');
+  assert.equal(S.showing(), false); assert.equal(S.get().current.showing, undefined);
+  S.setCurrentSite('demo-valley-foods'); assert.equal(S.showing(), false, 'a later visit to the sample is not a showing unless asked');
+});
+
+test('removing the sample plant while it is shown goes back to the tech\'s site and leaves real sites alone', () => {
+  const { S } = fresh(twoSites());
+  const real = JSON.stringify(S.sites().filter(s => !s.demo));
+  S.setCurrentSite('r2'); S.setCurrentSite('demo-valley-foods'); S.startShowing('r2');
+  S.removeSite('demo-valley-foods');
+  assert.equal(S.currentSite().id, 'r2'); assert.equal(S.showing(), false);
+  assert.equal(JSON.stringify(S.sites().filter(s => !s.demo)), real);
+});
+
+test('endShowing with the back site gone lands on the first real site', () => {
+  const { S } = fresh(twoSites());
+  S.setCurrentSite('demo-valley-foods'); S.startShowing('r2'); S.get().current.back = 'nope';
+  assert.equal(S.endShowing().id, 'r1');
+});
+
+test('routeState: two or more machines on the route with spots; the open run counts machines with a status', () => {
+  const { S } = fresh(twoSites());
+  const r1 = S.site('r1'), r2 = S.site('r2');
+  assert.deepEqual(S.routeState(r1), { run: null, walk: 2, done: 0 });
+  assert.equal(S.routeState(r2), null, 'one machine: not a route');
+  r1.machines[1].route = { skip: true };
+  assert.equal(S.routeState(r1), null, 'one machine left on the route');
+  delete r1.machines[1].route;
+  r1.routes = [{ id: 'x', finished: null, items: [{ machineId: 'a', status: 'OK' }, { machineId: 'b', status: '' }] }];
+  const st = S.routeState(r1); assert.equal(st.run.id, 'x'); assert.equal(st.done, 1); assert.equal(st.walk, 2);
+  r1.machines.forEach(m => { m.spots = []; }); r1.routes = [];
+  assert.equal(S.routeState(r1), null, 'no machine with spots');
+});
+
 run({ title: 'store.test.js: app/shared/store.js' });

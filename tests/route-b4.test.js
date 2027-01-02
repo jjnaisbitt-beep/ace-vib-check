@@ -234,7 +234,12 @@ test('3 B10: storage full: the red NOT SAVED box shows with no toast over it, an
   assert.equal(P.w.document.querySelectorAll('.rt-segs i.did').length, 0, 'no done segment');
   // once a save goes through, the reading is kept and the machine counts
   Sp.setItem = real; P.w.AceStore.save(); P.w.AceRoute.render(); await sleep(40);
-  assert.equal(txt(P.q('[data-done]')), '1', 'counted once saved');
+  assert.equal(P.q('[data-notsaved]'), null, 'the box goes once it is saved');
+  // Build 3.7.1: with spots of its own still to record the machine is not counted done (the Review lists it under Still to do); with none left it is.
+  const S = P.w.AceStore, own = S.machine('m1').spots; assert.ok(own.length > 1, 'the test machine has more than one spot');
+  assert.equal(txt(P.q('[data-done]')), '0', 'a spot is still to record');
+  const rec = S.currentSite().routes[0].items[0].points.find(x => x && x.vib).id; S.updateMachine('m1', { spots: own.filter(x => x.id === rec) }); P.w.AceRoute.render(); await sleep(40);
+  assert.equal(txt(P.q('[data-done]')), '1', 'counted once saved with no spot left');
   P.w.close();
 });
 

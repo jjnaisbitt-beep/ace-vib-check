@@ -559,7 +559,7 @@
   }
 
   // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
-  const APP_VERSION = 'Build 3.4.1, Jan 1, 2027';
+  const APP_VERSION = 'Build 3.5, Jan 1, 2027';
   function envInfo(settings) {
     const o = { app: APP_VERSION, t: Date.now() };
     try {

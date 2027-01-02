@@ -40,7 +40,7 @@
   const st = {
     site: null, filter: null, edit: false, placing: null, sel: null, panel: 'peek',
     walk: null, undo: null, lastDrop: 0,   // Place pins: the machines still to place, one at a time; the last pin change, for Undo
-    kind: null, key: '', lmap: null, layer: null, markers: new Map(),
+    kind: null, gl: undefined, why: '', key: '', lmap: null, layer: null, markers: new Map(),
     pic: null, view: null, fit: null, deep: null, failed: false, gen: 0
   };
 
@@ -70,15 +70,16 @@
     renderMap(k);
     renderTop();
     renderPanel();
+    renderWhy();
   }
-  function refresh() { renderTop(); renderPanel(); refreshPins(); }
+  function refresh() { renderTop(); renderPanel(); refreshPins(); renderWhy(); }
 
   // ------------------------------------------------------------------ top bar (filters, edit bar)
   function renderTop() {
     const top = $('top'), ms = machines();
     $('fEdit').setAttribute('aria-pressed', String(st.edit));
     ['fEdit', 'fIn', 'fOut', 'fFit'].forEach(id => { $(id).hidden = !st.kind || st.failed; });
-    if ($('f3d')) $('f3d').hidden = !st.kind || st.edit || !!st.placing;
+    if ($('f3d')) { $('f3d').hidden = !st.kind || st.edit || !!st.placing || st.gl === false; $('f3d').onclick = () => prefSet('3d'); }
     $('canvas').classList.toggle('placing', !!st.placing);
     document.body.classList.toggle('sm-walking', !!st.placing);
     if (st.lmap && st.lmap.doubleClickZoom) { try { st.placing ? st.lmap.doubleClickZoom.disable() : st.lmap.doubleClickZoom.enable(); } catch (e) {} }   // a double tap must not drop two pins
@@ -259,6 +260,7 @@
     const div = document.createElement('div'); div.className = 'sm-setup';
     div.innerHTML = `<div class="card"><h2>Put ${esc(name)} on a map</h2>
       <p class="muted">See every machine where it stands, colored by its last check. Pick one to start. You can change it later.</p>
+      <p class="sm-why-in">${esc(C.VIEW_WHY.nomap)}</p>
       ${waiting() ? `<p class="sm-note">${esc(plural(waiting(), 'machine already has', 'machines already have'))} a pin. Pick Aerial photo and ${waiting() === 1 ? 'it shows' : 'they show'} where ${waiting() === 1 ? 'it was' : 'they were'} placed.</p>` : ''}
       <button class="sm-choice" type="button" data-aerial>${svgIcon('<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13M15 6.5v13"/>')}<span><b>Aerial photo</b><small>Paste a Google Maps link or the plant's coordinates. Free USGS imagery for US sites. Needs a signal.</small></span></button>
       <button class="sm-choice" type="button" data-picture>${svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h4v4H7zM13 9h4M13 13h4M7 17h10"/>')}<span><b>Plant drawing or photo</b><small>Upload a site plan, a photo of the floor plan, or a screenshot. Works with no signal.</small></span></button>
@@ -842,10 +844,57 @@
     window.addEventListener('resize', again); if (window.ResizeObserver) new ResizeObserver(again).observe($('stage'));
     window.addEventListener('online', () => { if (st.failed && st.kind === 'aerial') { st.key = ''; render(); } });
 
-    const q = new URLSearchParams(location.search).get('m');
+    const qs = new URLSearchParams(location.search), q = qs.get('m');
     if (q) { const f = S.find(q); if (f.site) { if (f.site.id !== S.currentSite().id) S.setCurrentSite(f.site.id); st.deep = q; } }
+    const v = chooseView(qs);
+    if (v.open3d) {
+      // Opens the 3D view in place of this page (replace, so Back from 3D goes where the person came from, never back here and round again).
+      const url = '3d.html' + (st.deep ? '?m=' + encodeURIComponent(st.deep) : '');
+      st.to3d = url; document.body.classList.add('sm-to3d');
+      try { (window.__smGo || (u => location.replace(u)))(url); } catch (e) { /* stays on the flat map below */ }
+      // If the browser stays here (it shouldn't), the flat map shows after a moment.
+      setTimeout(() => { if (!document.hidden && st.to3d) { st.to3d = null; document.body.classList.remove('sm-to3d'); render(); if (!st.kind && st.deep) afterMapReady(); } }, 2500);
+      return;
+    }
     render();
     if (!st.kind && st.deep) afterMapReady();
+  }
+
+  // ------------------------------------------------------------------ 3D or flat (core.js mapView)
+  function prefGet() { try { return localStorage.getItem(C.VIEW_KEY) || ''; } catch (e) { return ''; } }
+  function prefSet(v) { try { localStorage.setItem(C.VIEW_KEY, v); } catch (e) {} }
+  // Can this device draw 3D? A throwaway WebGL context, released at once. (Tests set window.__smWebGL.)
+  function webgl() {
+    if (st.gl != null) return st.gl;
+    if (typeof window.__smWebGL === 'boolean') return (st.gl = window.__smWebGL);
+    let ok = false;
+    try { const c = document.createElement('canvas'), g = c.getContext('webgl') || c.getContext('experimental-webgl'); ok = !!g;
+      if (g) { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { ok = false; }
+    return (st.gl = ok);
+  }
+  function arrivedBack() {
+    try { const n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; if (n && n.type === 'back_forward') return true; } catch (e) {}
+    try { return !!(performance.navigation && performance.navigation.type === 2); } catch (e) { return false; }
+  }
+  function from3d() { try { const r = document.referrer && new URL(document.referrer); return !!r && r.origin === location.origin && /\/sitemap\/3d\.html$/.test(r.pathname); } catch (e) { return false; } }
+  function chooseView(qs) {
+    const site = S.currentSite(), k = kindOf(site), ms = (site && site.machines) || [];
+    const placed = k ? ms.filter(m => C.placed(m, k)).length : 0;
+    const deepM = st.deep && S.machine(st.deep);
+    const o = { kind: k, placed, pref: prefGet(), flat: qs.has('flat'), back: arrivedBack(), from3d: from3d(), deepUnplaced: !!(deepM && k && !C.placed(deepM, k)) };
+    o.webgl = k && placed ? webgl() : false;
+    const v = C.mapView(o); st.why = v.why; return v;
+  }
+  // One short line on the flat map when 3D can't open here (no pins, or no 3D on this device); the setup card has its own.
+  function renderWhy() {
+    let el = $('smWhy'); const k = kindOf(st.site), placed = k ? machines().filter(m => C.placed(m, k)).length : 0;
+    if (k && placed && st.gl === undefined) webgl();
+    const why = !k ? '' : !placed ? 'nopins' : st.gl === false ? 'nogl' : '';
+    if (!why || st.whyClosed === why || st.edit || st.placing) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('p'); el.id = 'smWhy'; el.className = 'sm-why'; el.setAttribute('role', 'status'); $('stage').append(el); }
+    el.innerHTML = `<span>${esc(C.VIEW_WHY[why])}</span><button type="button" class="sm-why-x" aria-label="Hide this note">&times;</button>`;
+    el.querySelector('button').onclick = () => { st.whyClosed = why; el.hidden = true; };
+    el.hidden = false;
   }
 
   // Exposed for tests and for other pages that want to reuse the logic.

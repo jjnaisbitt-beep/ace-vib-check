@@ -303,6 +303,8 @@ async function loadPage() {
     beforeParse(w) {
       w.scrollTo = () => {}; w.scrollBy = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null;
       if (!w.TextEncoder) w.TextEncoder = require('util').TextEncoder; if (!w.TextDecoder) w.TextDecoder = require('util').TextDecoder;
+      // Build 3.5: this input passed the quick tap test before (tests/tap-test.test.js covers the test), so one channel is graded as before.
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ 'Digiducer 333D06 USB|1': 1 }));
       Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getAudioTracks: () => [{ label: 'Digiducer 333D06 USB', getSettings: () => ({}) }], getTracks: () => [{ stop() {} }] }) } });
       class FakeAC { constructor() { this.sig = state.next; this.sampleRate = this.sig.sr; this.destination = {}; }
         resume() { return Promise.resolve(); } close() { return Promise.resolve(); }

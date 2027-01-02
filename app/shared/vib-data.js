@@ -150,7 +150,7 @@
   const UNGRADED = { notRunning: 'not running', mic: "phone mic, not the sensor", mismatch: "the two channels did not match the sensor",
     notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading',
     incomplete: 'the sound dropped out during the recording', clip: 'too strong, cut off at the top',
-    range: "under 600 RPM, below this check's range (needs 2 to 1000 Hz)", noSignal: 'no signal came in, 0.000 in/s; record it again' };
+    range: "under 600 RPM, below this check's range (needs 2 to 1000 Hz)", noSignal: 'no signal came in, 0.000 in/s; record it again', tap: "one channel, the tap test didn't confirm the sensor" };
   const ungradedOf = o => (!isObj(o) ? '' : o.notRunning ? 'notRunning' : UNGRADED[o.ungraded] && o.ungraded !== 'meter' && o.ungraded !== 'notChecked' ? o.ungraded : '');
   const ncReason = it => (/not running|stopped|shut ?down/i.test(String(it.ncReason || it.reason || '')) ? 'notRunning' : 'notChecked');
   // The machine status the tech set on the route for that walk (route rows only), and why it was not checked, so an analyst sees a

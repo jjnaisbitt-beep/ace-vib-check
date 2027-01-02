@@ -1,0 +1,62 @@
+/* The steel panel (Build 3.5): one dark Ace panel at the top of Home, the machine page and the site status page, holding the headline,
+   the number and the one red button. Everything under it stays white cards on light gray. Taken from the maintenance look JJ asked for
+   ("I want the actual app to look more like this even", Jan 1 2027). Link it after ace-style.css, only on those three pages.
+   Tokens (--steel, --steel-2, --steel-3, --steel-muted, --steel-line) are in ace-style.css. Same in light and dark.
+   Contrast on the panel (WCAG AA 4.5:1 for text): white on --steel-2 14.2:1 and on the lightest corner (#524a4a) 7.9:1;
+   --steel-muted (sub lines only) 7.8:1 on --steel-2 and 4.7:1 on the lightest corner. Level words and shapes on the panel use the
+   light tones below: GOOD 6.2, OKAY 8.1, WATCH IT 7.8, FIX SOON 6.1, CALL ACE 5.7, not checked 6.6 (all on --steel-2; 4.8 or better on a counter tile). */
+:root { --on-steel-lv0: #B5B0B0; --on-steel-lv1: #5CC062; --on-steel-lv2: #A3D35F; --on-steel-lv3: #F2B632; --on-steel-lv4: #FF8A4C; --on-steel-lv5: #FF7A84; }
+
+.steel { position: relative; overflow: hidden; color: var(--steel-ink); border: 0; border-radius: 20px; padding: 18px;
+  background: radial-gradient(110% 70% at 10% -5%, #524a4a, transparent 62%), linear-gradient(165deg, var(--steel-2), var(--steel) 60%); }
+.steel :is(h1, h2, h3, b, strong) { color: var(--steel-ink); }
+.steel :is(.muted, small, .sub) { color: var(--steel-muted); }
+.steel a:where(:not(.btn)) { color: var(--steel-ink); }
+@media (prefers-color-scheme: dark) { .steel { box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 0 0 1px #332E2E; } }
+/* buttons on steel: the red one stays red; every other one is an outline in white */
+.ace-app .steel .btn:not(.btn-primary) { background: rgba(255,255,255,.06); border: 1px solid var(--steel-line); color: var(--steel-ink); }
+.ace-app .steel .btn:not(.btn-primary):active { background: rgba(255,255,255,.14); }
+.ace-app .steel .btn:not(.btn-primary) svg, .ace-app .steel .acts .btn:not(.btn-primary) svg { color: var(--steel-ink); }
+.ace-app .steel :focus-visible { outline-color: #fff; }
+/* level words and shapes, and the small trend line, on steel */
+.steel { --mc-shape1: var(--on-steel-lv1); --mc-shape2: var(--on-steel-lv2); --mc-shape3: var(--on-steel-lv3); --mc-shape4: var(--on-steel-lv4); --muted: var(--steel-muted); --ink: var(--steel-ink); --ink-2: var(--steel-muted); }
+.steel .mc-c0 { color: var(--on-steel-lv0); } .steel .mc-c5 { color: var(--on-steel-lv5); }
+.ace-app .steel .mc-l1 .mc-word { color: var(--on-steel-lv1); } .ace-app .steel .mc-l2 .mc-word { color: var(--on-steel-lv2); } .ace-app .steel .mc-l3 .mc-word { color: var(--on-steel-lv3); }
+.ace-app .steel .mc-l4 .mc-word { color: var(--on-steel-lv4); } .ace-app .steel .mc-l5 .mc-word { color: var(--on-steel-lv5); } .ace-app .steel .mc-l0 .mc-word { color: var(--on-steel-lv0); }
+.steel .mc-spark { stroke: var(--steel-muted); } .steel .mc-trend { color: var(--steel-muted); } .steel .mc-t-worse { color: var(--steel-ink); }
+
+/* ---------- the level counts as small counters (AceCards.health inside a steel panel) ---------- */
+.steel .mc-health button { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); color: var(--steel-ink); }
+.steel .mc-say { color: var(--steel-ink); } .steel .mc-say small { color: var(--steel-muted); }
+.steel .mc-health .mc-all { background: none; border-color: var(--steel-line); color: var(--steel-muted); } .steel .mc-all b { color: var(--steel-ink); }
+.steel .mc-health .mc-win { min-height: 56px; border-radius: 12px; } .steel .mc-lit .mc-n b { font-size: 1.375rem; }
+.steel .mc-health .mc-zero { background: none; border-color: rgba(255,255,255,.14); color: var(--steel-muted); }
+.steel .mc-health .mc-lit { border-color: transparent; }
+.steel .mc-health .mc-lit.mc-l5 { background: var(--lv5); color: #fff; } .steel .mc-health .mc-lit.mc-l4 { background: #C64500; color: #fff; } .steel .mc-health .mc-lit.mc-l3 { background: #E8A100; color: #2b1d00; }
+.steel .mc-lit.mc-l4 .mc-k { stroke: #C64500; } .steel .mc-lit.mc-l3 .mc-k { stroke: #E8A100; }
+.steel .mc-health .mc-over { background: none; border-color: var(--steel-line); } .steel .mc-over small { color: var(--steel-muted); }
+.steel .mc-bar { box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+.steel .mc-b0 { opacity: .8; }
+
+/* ---------- drawn machines on rows (AceCards uses AceArt.thumb when ace-art.js is on the page) ---------- */
+.ace-app .mc-tile.mc-art { background: none; border: 0; border-radius: 0; overflow: visible; }
+.mc-tile.mc-art svg { display: block; width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) { .steel * { animation: none !important; transition: none !important; } }
+@media print { .steel { background: none; color: #000; box-shadow: none; border: 1px solid #999; } .steel :is(h1, h2, h3, b, strong, small, .sub, .muted) { color: #000; } }
+
+/* ---------- the machine page: its drawing, name, level, the one finding and Send to Ace on steel (machine/index.html) ---------- */
+.ace-app .card.mhead.steel { color: var(--steel-ink); border: 0; border-radius: 20px; padding: 18px; box-shadow: 0 14px 34px -16px rgba(0,0,0,.5);
+  background: radial-gradient(110% 70% at 10% -5%, #524a4a, transparent 62%), linear-gradient(165deg, var(--steel-2), var(--steel) 60%); }
+.ace-app .card.mhead.steel.has-pic { padding-top: 0; }
+.ace-app .card.mhead.steel h1 { color: var(--steel-ink); font-size: min(1.75rem, 9.5vw); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.ace-app .card.mhead.steel :is(.sub, .finding small) { color: var(--steel-muted); }
+.ace-app .card.mhead.steel .finding p { color: var(--steel-ink); } .ace-app .card.mhead.steel .finding .mh-scale { color: var(--steel-muted); }
+.ace-app .card.mhead.steel .finding .over { color: var(--on-steel-lv5); }
+.ace-app .card.mhead.steel .finding .mh-bear b { color: #5c3900; }
+.ace-app .card.mhead.steel .btn:not(.btn-primary, #callAce), .ace-app .card.mhead.steel.c5 #callAce ~ *, .ace-app .card.mhead.steel.c5 #mailOne:has(~ #callAce) { background: rgba(255,255,255,.06); border-color: var(--steel-line); color: var(--steel-ink); }
+.ace-app .card.mhead.steel .btn:not(.btn-primary) svg { color: var(--steel-ink); }
+.mhead .mh-pic { margin: 0 -18px 2px; padding: 4px 10px 0; display: grid; place-items: center; min-height: 120px; }
+.mhead .mh-pic svg { display: block; width: 100%; max-width: 440px; height: auto; }
+@media (min-width: 600px) { .ace-app .card.mhead.steel h1 { font-size: 2.1rem; } .mhead .mh-pic svg { max-width: 400px; } }
+@media (max-width: 599px) { .ace-app .card.mhead.steel { padding: 16px; } .ace-app .card.mhead.steel.has-pic { padding-top: 0; } .mhead .mh-pic { margin: 0 -16px 2px; } .ace-app .card.mhead.steel .acebox .row .btn { padding: 0 8px; gap: 8px; } }

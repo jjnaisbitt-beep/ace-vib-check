@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#201D1D"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
-<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-cards.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><link rel="stylesheet" href="../shared/ace-result.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-cards.css"><link rel="stylesheet" href="../shared/lm-live-moment.css"><link rel="stylesheet" href="../shared/tap-test.css"><link rel="stylesheet" href="../shared/ace-result.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/st-states.css"><title>Vibration check | Ace Reliability</title>
 <style>
 /* Vibration check. One big answer, no reading required: pick a machine, tap START, get a level from GOOD to CALL ACE.
    Layout and colors come from ../shared/ace.css; this block only adds what this tool needs. */
@@ -355,6 +355,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/route-grade.js"></script>
 <script src="../shared/trend.js"></script>
 <script src="../shared/site-file.js"></script>
+<script src="../shared/tap-test.js"></script>
 <script>
 // Vibration reading from a Digiducer (or any USB accelerometer) WAV recording.
 // Runs in the phone's browser and in Node (for testing), so both give the same numbers.
@@ -1478,7 +1479,7 @@ const lvOf = v => typeof v === 'number' ? v : ({ OK:1, BASE:1, WATCH:3, ALERT:5 
 // Under 600 RPM (Build 3.4): running speed sits below the 10 Hz the grade starts at (ISO 20816-3 asks 2 to 1000 Hz for such machines),
 // so the reading is kept, not graded, and says so plainly instead of asking whether the machine is running. The band is not changed.
 const RANGE_SAY = "Below this check's range (needs 2–1000 Hz); not graded.";
-const UNG_SAY = { range:'below this check\'s range: under 600 RPM needs 2–1000 Hz', mic:"the phone's own microphone answered", mismatch:"the two channels don't match the sensor's scales", incomplete:'the sound dropped out during the recording', clip:'it was too strong and got cut off at the top', slow:'strong slow movement under 10 Hz, below the band it grades' };
+const UNG_SAY = { tap:"couldn't confirm the sensor: the tap didn't come through", range:'below this check\'s range: under 600 RPM needs 2–1000 Hz', mic:"the phone's own microphone answered", mismatch:"the two channels don't match the sensor's scales", incomplete:'the sound dropped out during the recording', clip:'it was too strong and got cut off at the top', slow:'strong slow movement under 10 Hz, below the band it grades' };
 const wordOf = r => r && r.sensorSaid ? 'NOT GRADED' : r && r.status ? WORD[r.status] : 'NO READING';
 // The level the answer shows. A phone mic that sounds normal where the sensor last said WATCH IT or worse is shown neutral, not
 // green (C2): it hears sound, not vibration, so it can't clear the sensor's grade. Its own level is still what is kept.
@@ -1757,9 +1758,9 @@ async function listen(seconds, tick, onChunk, ctl){
       node = new AudioWorkletNode(ctx, 'ace-cap', { numberOfInputs:1, numberOfOutputs:1, channelCount:two ? 2 : 1, channelCountMode:'explicit', channelInterpretation:'discrete' }); worklet = true; }catch(e){ node = null; } }
   if(!node) node = ctx.createScriptProcessor(4096, two ? 2 : 1, 1);
   const mute = ctx.createGain(); mute.gain.value = 0;   // keeps the graph running without playing anything
-  let guard = null, dog = null, chIn = 1, t0 = Date.now(), lastAt = 0;
+  let guard = null, dog = null, chIn = 1, t0 = Date.now(), lastAt = 0, tapping = null;
   let wait0 = () => {};
-  const stop = () => { clearTimeout(guard); clearInterval(dog); wait0(); if(track) track.onended = null;
+  const stop = () => { clearTimeout(guard); clearInterval(dog); wait0(); if(track) track.onended = null; if(tapping){ tapping.cancel(); tapping = null; }
     try{ if(worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); }catch(e){ /* already stopped */ }
     stream.getTracks().forEach(t => t.stop()); try{ ctx.close(); }catch(e){ /* already closed */ } };
   return new Promise((ok, no) => {
@@ -1778,10 +1779,21 @@ async function listen(seconds, tick, onChunk, ctl){
     const take = (d, d2) => { if(n >= need) return; lastAt = Date.now(); if(d2) chIn = 2;
       if(onChunk) try{ onChunk(d, d2, ctx.sampleRate); }catch(e){ /* the live view never stops a reading */ }
       if(n >= need) return;   // the check on that chunk stopped the reading (S5): it is already over, closed once
+      if(tapping){ tapping.feed(d); return; }   // the quick tap test listens; the reading itself starts after it
       for(let i = 0; i < d.length && n < need; i++, n++) if(n >= 0){ x[n] = d[i]; if(two) x2[n] = d2 ? d2[i] : d[i]; }
       tick(Math.max(0, n) / need);
+      // The quick tap test (Build 3.5, ../shared/tap-test.js), as on the PM route: about a second in, one channel in sensor mode from an
+      // input that isn't named like the phone's own mic and hasn't passed on this device pauses the capture for one step ("Tap the
+      // sensor twice"); the 10 seconds then start again from zero, so no tap is in the reading. finish() decides from rec.tap.
+      if(two && ctl && !ctl.tapChecked && n >= Math.round(ctx.sampleRate)){ ctl.tapChecked = true;
+        if(tapAsks(label, chIn)){
+          if(AceTapTest.known(label, 1)) ctl.tap = 'known';
+          else { const sr = ctx.sampleRate, t = AceTapTest.start({ sr, seed:x.slice(Math.max(0, n - Math.round(sr / 2)), n), label, chans:1 });
+            tapping = t; ctl.tapping = true;
+            t.done.then(res => { if(tapping !== t) return; tapping = null; ctl.tapping = false; if(res === 'cancel' || n >= need) return; ctl.tap = res; n = -skip; tick(0); });
+            return; } } }
       if(n >= need){ stop();
-        ok({ sr:ctx.sampleRate, x, chs:two && chIn > 1 ? [x, x2] : [x], label, settings, worklet, chIn }); } };
+        ok({ sr:ctx.sampleRate, x, chs:two && chIn > 1 ? [x, x2] : [x], label, settings, worklet, chIn, tap:ctl ? ctl.tap : undefined }); } };
     if(worklet) node.port.onmessage = e => Array.isArray(e.data) ? take(e.data[0], e.data[1]) : take(e.data);
     else node.onaudioprocess = e => { const ib = e.inputBuffer; take(ib.getChannelData(0), ib.numberOfChannels > 1 ? ib.getChannelData(1) : null); };
     src.connect(node); node.connect(mute); mute.connect(ctx.destination);
@@ -2241,13 +2253,18 @@ function slowBand(x, sr, fsG){ try{ let N = 1; while(N * 2 <= Math.min(x.length,
   return { v:Math.round(Math.sqrt(p / 1.5) * 1000) / 1000, f:Math.round(bf * 10) / 10 }; }catch(e){ return null; } }
 // The phone's own microphone named by the track label (an empty label says nothing).
 const phoneMic = label => !!label && !/digiducer|usb|333|sensor|accel/i.test(String(label));
+// The quick tap test (Build 3.5): one channel from an input named like the sensor, or with no name, can't be told from a USB headset
+// or sound card by the data, so it is graded only once the tech's finger tap on the sensor came through for that input on this device.
+const tapAsks = (label, chans) => chans === 1 && !phoneMic(label) && !!window.AceTapTest;
+const tapFailed = (w, pk, label, rec) => !!rec && !rec.sample && !(pk && pk.scale) && tapAsks(label, (w.chs || [w.x]).filter(c => c && c.length).length)
+  && rec.tap !== 'pass' && rec.tap !== 'known' && !AceTapTest.known(label, 1);
 function finish(w, micLabel, file, rv, rec, running, look){
   // rv: the reading's own details when Ace opens one that was sent. look: { t, who } when a WAV file was opened on this machine's
   // check screen: graded like a new reading on this spot, but saved nowhere until the person taps "Save as this spot's reading".
   const rvL = !!rv || !!look;   // shown, never saved
   const tRead = rv ? rv.t : look && look.t || Date.now();   // when the reading was taken: a typed speed counts only that same day
   // Checks before a new sensor reading is graded or saved:
-  let ungraded = rv && (rv.ungraded === 'mic' || rv.ungraded === 'mismatch' || rv.ungraded === 'clip' || rv.ungraded === 'slow' || rv.ungraded === 'range') ? rv.ungraded : '';   // 'mic' | 'mismatch' | 'clip': kept with its recording, not graded
+  let ungraded = rv && (rv.ungraded === 'mic' || rv.ungraded === 'mismatch' || rv.ungraded === 'clip' || rv.ungraded === 'slow' || rv.ungraded === 'range' || rv.ungraded === 'tap') ? rv.ungraded : '';   // 'mic' | 'mismatch' | 'clip': kept with its recording, not graded
   // Phone mic, checked in this order (level, then cut off): a mic that heard next to nothing (covered, or a dead input) is never graded
   // or saved; a recording cut off at the top (too loud) is kept with its recording, not graded.
   if(D.mode === 'mic' && !rv){ const q0 = signalQuality(w.x);
@@ -2270,6 +2287,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
     const chq = (w.chs || [w.x]).map(signalQuality), allCut = chq.length > 1 && chq.every(tooLoud);
     const still = !allCut && !!r0 && AceVib.maybeStopped(pk.x, w.sr, r0);
     if(pk && !pk.scale && phoneMic(micLabel)) ungraded = 'mic';
+    else if(!ungraded && tapFailed(w, pk, micLabel, rec)) ungraded = 'tap';   // one channel, the tap didn't come through: kept, not graded
     else if(!ungraded && !still && !allCut && pk && (pk.why === 'mismatch' || pk.why === 'copies')) ungraded = 'mismatch';
     if(!ungraded && belowRange(tRead)) ungraded = 'range';   // under 600 RPM: not graded, and not asked whether it runs
     if(allCut && !ungraded && w.chs && w.chs.length > 1 && !(pk && pk.scale)){   // the smaller channel is the coarse one (A)
@@ -2338,7 +2356,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
   last = { r, t, w, sp, who, meta, review:rvL, look:look || null, machine:cur.name, spot:spot.name, file:rvL ? null : wavFile(w, cur.name + '_' + spot.name, t, meta) };
   $('rBox').className = 'result L' + shownLv(r); $('rWord').textContent = wordOf(r);
   let ins = r.ungraded ? { hear:r.ungraded === 'range' ? RANGE_SAY : r.ungraded === 'incomplete' ? "The sound dropped out during the recording, so this isn't graded." : r.ungraded === 'clip' ? (r.mode === 'mic' ? "The sound was too loud for the mic and got cut off at the top, so this isn't graded." : r.strong ? "The shaking was too strong for the sensor: every channel got cut off at the top, so this isn't graded." : "The signal was too strong and got cut off at the top, so this isn't graded.")
-      : r.ungraded === 'slow' ? `Strong slow movement below 10 Hz${r.slow ? ` (${r.slow.v.toFixed(3)} in/s at ${r.slow.f} Hz)` : ''}. This check covers 10 to 1000 Hz, so it isn't graded.` : r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
+      : r.ungraded === 'slow' ? `Strong slow movement below 10 Hz${r.slow ? ` (${r.slow.v.toFixed(3)} in/s at ${r.slow.f} Hz)` : ''}. This check covers 10 to 1000 Hz, so it isn't graded.` : r.ungraded === 'mic' ? "This came from the phone's own microphone, not the sensor, so it isn't graded." : r.ungraded === 'tap' ? "Couldn't confirm the sensor (the tap didn't come through), so this reading isn't graded." : "Two channels came in that don't match the sensor's two scales, so this isn't graded.",
     why:"The machine's level stays as it was. The recording is kept for Ace.", ref:'' } : insight(r, sp, prev);
   // Cut off at the top and graded anyway (WATCH IT and up stand, the true level is higher): the cutting itself makes sharp "hits"
   // and lines that aren't the machine's, so no pattern, cause or knock number is read from it (C4).
@@ -2381,7 +2399,7 @@ function finish(w, micLabel, file, rv, rec, running, look){
   if(r.mode === 'sensor' && r.steady === false) warns.push(`The level changed during the reading (from ${Math.min(...r.blocks).toFixed(3)} to ${Math.max(...r.blocks).toFixed(3)} in/s): the machine may have started, stopped or changed load.`
     + (r.used ? ` Only the steady part (${Math.round((r.used[1] - r.used[0]) * 10) / 10} s) was used.` : '') + ' Check again when it runs steady.');
   if(r.ungraded) warns.push(r.ungraded === 'range' ? 'This machine turns under 600 RPM, too slow for this check. The recording is kept for Ace.' : r.ungraded === 'incomplete' ? 'The sound dropped out part of the time. Close other apps, keep the screen on, and check again.' : r.ungraded === 'clip' ? (r.mode === 'mic' ? 'Hold the phone a little farther back, then check again.' : r.strong ? 'Send it to Ace.' : 'Check that the sensor sits flat and tight, then check again.')
-    : r.ungraded === 'slow' ? 'Hold the sensor still and check again. If it is a slow fan or a rocking base, send it to Ace.' : r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : 'Check the sensor is plugged in all the way, then check again.');
+    : r.ungraded === 'slow' ? 'Hold the sensor still and check again. If it is a slow fan or a rocking base, send it to Ace.' : r.ungraded === 'mic' ? 'Plug the sensor in, then check again.' : r.ungraded === 'tap' ? 'Check the plug and try the tap again.' : 'Check the sensor is plugged in all the way, then check again.');
   // One channel: the scale can't be told. At GOOD or OKAY it changes nothing to act on, so it is only noted in the details.
   else if(r.strong) warns.push('The shaking was so strong that every channel got cut off at the top, so the real level is even higher than this.');
   else if(r.mode === 'sensor' && r.scale === 'none' && r.status >= 1) warns.push("This can't confirm the sensor's scale, so it may read high. Only one sensor channel came in. The recording is kept, so Ace can correct the scale later.");
@@ -2441,7 +2459,7 @@ function layoutActions(lv, o){ const send = $('sendBtn'), done = $('doneBtn'), a
   const shown = row.filter(b => !b.hidden && b !== call).length; $('actRow').hidden = !shown && (call.hidden || top.includes(call)); $('actRow').classList.toggle('odd', shown % 2 === 1);
   $('actQuiet').hidden = $('baseBtn').hidden; $('rAct').hidden = !act; }
 // The answer itself. It only shows what finish() worked out, and its buttons press the page's own.
-const NOREAD = { range:[RANGE_SAY, 'This machine turns under 600 RPM, too slow for this check. The recording is kept for Ace.'], mic:['That was the phone mic.', "The sensor didn't come through. Plug it in, then try again."],
+const NOREAD = { tap:["Couldn't confirm the sensor.", "The tap didn't come through, so this reading isn't graded. Check the plug and try the tap again."], range:[RANGE_SAY, 'This machine turns under 600 RPM, too slow for this check. The recording is kept for Ace.'], mic:['That was the phone mic.', "The sensor didn't come through. Plug it in, then try again."],
   mismatch:['The sensor signal looks wrong.', 'Unplug it, plug it back in, and try again.'],
   incomplete:['The signal dropped out partway.', 'Close other apps, keep the screen on, and try again.'],
   clip:['The signal was too strong and got cut off.', 'Check that the sensor sits flat and tight, then try again.'],

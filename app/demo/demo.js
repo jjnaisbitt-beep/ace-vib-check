@@ -20,13 +20,13 @@
  *
  * GRADES. Every sensor reading keeps what it was graded with, as the newer app's route readings do: limits ('small' | 'mid' | 'big', the
  * AceVib.limitsFor key), hp, and sc, the sensor scale ('B', what a two-channel sensor reads as). The cut points are in LIMITS below.
- * Every reading lands on its grade by those printed limits alone, without the 2x rule, and on the same grade in the live app, which uses the
- * small ones for every size. So over 20 HP keep an overall under 0.030, or 0.055 to 0.069, or 0.140 to 0.177, or over 0.180.
- * grade.test.js proves it with the app's own code; run it after changing any number.
+ * Every reading lands on its grade by those printed limits alone, without the 2x rule, a little clear of each line (sample-signal.js clear()).
+ * Boiler feed pump 2 (250 HP, Build 3.5) tells the marketing page's story on the 20 to 400 HP limits: 0.050 GOOD for three months, then
+ * 0.063 and 0.088 OKAY, 0.124 WATCH IT and 0.214 CALL ACE. demo.test.js checks every grade with the app's own AceVib.level5.
  */
 (function (root) {
   'use strict';
-  const SITE_ID = 'demo-valley-foods', REV = 4, FRESH_DAYS = 7;   // REV: raise it when the plant below changes, so older copies are replaced
+  const SITE_ID = 'demo-valley-foods', REV = 6, FRESH_DAYS = 7;   // REV: raise it when the plant below changes, so older copies are replaced
   const SVG = /*SVG*/"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1200 800\" width=\"1200\" height=\"800\" font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif\">\n  <title>Valley Foods sample plant, top-down layout (made-up demo, not to scale)</title>\n  <style>\n    .g{fill:#DFE5DA}.t{fill:#C6D2BD}.r{fill:#C3C6CB}.m{stroke:#F6F7F8;stroke-width:3;stroke-dasharray:18 16;fill:none}\n    .s{fill:#000;opacity:.13}.b{fill:#F7F7F5;stroke:#6F737A;stroke-width:3}.k{fill:#E6EFF5;stroke:#6A8799;stroke-width:3}.w{fill:#E4ECDF;stroke:#6F8767;stroke-width:3}\n    .i{stroke:#C5C8CC;stroke-width:2.5;fill:none}.e{fill:#E3E5E8;stroke:#A3A7AD;stroke-width:2.5}.l{fill:#C9DEEA;stroke:#6A8799;stroke-width:3}.p{fill:none;stroke:#98A094;stroke-width:2.5;stroke-dasharray:12 8}\n    text{fill:#24272B;font-weight:700;font-size:28px}.n{font-size:22px;font-weight:600;fill:#4A4E55}.h{fill:#B31B2A;font-weight:800;font-size:30px}.d{fill:#8B9098}.c{fill:#fff;stroke:#6F737A;stroke-width:2.5}\n    @media (prefers-color-scheme:dark){\n      .g{fill:#23292A}.t{fill:#2F3A35}.r{fill:#3A3F46}.m{stroke:#6B717A}.s{opacity:.35}\n      .b{fill:#4A4F57;stroke:#8E949D}.k{fill:#3C4E5B;stroke:#7F9FB3}.w{fill:#3E4B40;stroke:#7F9A7B}\n      .i{stroke:#666C75}.e{fill:#5B616A;stroke:#8E949D}.l{fill:#47667A;stroke:#8DB0C6}.p{stroke:#59625F}\n      text{fill:#F4F5F6}.n{fill:#D3D7DC}.h{fill:#F2F2F3}.d{fill:#A0A6AF}.c{fill:#2B2F35;stroke:#8E949D}\n    }\n  </style>\n  <rect class=\"g\" width=\"1200\" height=\"800\"/>\n  <rect class=\"p\" x=\"20\" y=\"20\" width=\"1160\" height=\"760\" rx=\"14\"/>\n  <!-- planting -->\n  <g class=\"t\"><circle cx=\"46\" cy=\"110\" r=\"13\"/><circle cx=\"46\" cy=\"230\" r=\"13\"/><circle cx=\"46\" cy=\"350\" r=\"13\"/><circle cx=\"46\" cy=\"560\" r=\"13\"/><circle cx=\"46\" cy=\"660\" r=\"13\"/><circle cx=\"1144\" cy=\"110\" r=\"13\"/><circle cx=\"1144\" cy=\"190\" r=\"13\"/><circle cx=\"1144\" cy=\"700\" r=\"13\"/><circle cx=\"910\" cy=\"700\" r=\"13\"/></g>\n  <!-- roads -->\n  <g class=\"r\"><rect x=\"40\" y=\"410\" width=\"1120\" height=\"44\" rx=\"6\"/><rect x=\"540\" y=\"40\" width=\"30\" height=\"724\" rx=\"6\"/><rect x=\"860\" y=\"40\" width=\"26\" height=\"724\" rx=\"6\"/><rect x=\"40\" y=\"736\" width=\"1120\" height=\"28\" rx=\"6\"/></g>\n  <path class=\"m\" d=\"M52 432H534M576 432H854M892 432H1148\"/>\n  <!-- processing building -->\n  <rect class=\"s\" x=\"78\" y=\"78\" width=\"450\" height=\"320\" rx=\"8\"/><rect class=\"b\" x=\"70\" y=\"70\" width=\"450\" height=\"320\" rx=\"8\"/>\n  <path class=\"i\" d=\"M72 230H518M322 72V230\"/>\n  <g class=\"e\"><circle cx=\"122\" cy=\"176\" r=\"22\"/><circle cx=\"220\" cy=\"160\" r=\"26\"/><rect x=\"350\" y=\"138\" width=\"60\" height=\"62\" rx=\"8\"/><rect x=\"426\" y=\"138\" width=\"60\" height=\"62\" rx=\"8\"/><rect x=\"96\" y=\"307\" width=\"400\" height=\"18\" rx=\"9\"/><rect x=\"404\" y=\"262\" width=\"56\" height=\"45\" rx=\"6\"/></g>\n  <text x=\"90\" y=\"112\">Mixing</text><text x=\"342\" y=\"112\">Cooking</text><text x=\"90\" y=\"272\">Packaging</text><text class=\"n\" x=\"90\" y=\"374\">Processing</text>\n  <!-- boiler house and fan pad -->\n  <rect class=\"s\" x=\"598\" y=\"78\" width=\"240\" height=\"180\" rx=\"8\"/><rect class=\"b\" x=\"590\" y=\"70\" width=\"240\" height=\"180\" rx=\"8\"/>\n  <rect class=\"e\" x=\"816\" y=\"86\" width=\"42\" height=\"36\" rx=\"6\"/>\n  <g class=\"e\"><rect x=\"608\" y=\"130\" width=\"64\" height=\"98\" rx=\"26\"/><rect x=\"684\" y=\"178\" width=\"38\" height=\"28\" rx=\"5\"/></g><circle class=\"d\" cx=\"800\" cy=\"222\" r=\"13\"/>\n  <text x=\"606\" y=\"108\" style=\"font-size:26px\">Boiler house</text>\n  <!-- engine room -->\n  <rect class=\"s\" x=\"598\" y=\"274\" width=\"250\" height=\"134\" rx=\"8\"/><rect class=\"b\" x=\"590\" y=\"266\" width=\"250\" height=\"134\" rx=\"8\"/>\n  <g class=\"e\"><rect x=\"612\" y=\"308\" width=\"72\" height=\"38\" rx=\"8\"/><rect x=\"774\" y=\"312\" width=\"48\" height=\"30\" rx=\"6\"/></g>\n  <text x=\"715\" y=\"393\" text-anchor=\"middle\" style=\"font-size:22px\">Engine room</text>\n  <!-- cooling tower -->\n  <rect class=\"s\" x=\"918\" y=\"88\" width=\"200\" height=\"140\" rx=\"8\"/><rect class=\"k\" x=\"910\" y=\"80\" width=\"200\" height=\"140\" rx=\"8\"/>\n  <g class=\"c\"><circle cx=\"960\" cy=\"152\" r=\"38\"/><circle cx=\"1060\" cy=\"152\" r=\"38\"/></g><path class=\"i\" d=\"M960 120V184M928 152H992M1060 120V184M1028 152H1092\"/>\n  <text x=\"1010\" y=\"254\" text-anchor=\"middle\">Cooling tower</text>\n  <!-- cold storage and docks -->\n  <rect class=\"s\" x=\"78\" y=\"483\" width=\"450\" height=\"245\" rx=\"8\"/><rect class=\"k\" x=\"70\" y=\"475\" width=\"450\" height=\"245\" rx=\"8\"/>\n  <g class=\"e\"><rect x=\"110\" y=\"518\" width=\"62\" height=\"28\" rx=\"6\"/><rect x=\"230\" y=\"518\" width=\"62\" height=\"28\" rx=\"6\"/><rect x=\"349\" y=\"518\" width=\"62\" height=\"28\" rx=\"6\"/></g>\n  <text x=\"90\" y=\"628\">Cold storage</text><text class=\"n\" x=\"90\" y=\"700\">Shipping docks</text>\n  <g class=\"d\"><rect x=\"290\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/><rect x=\"348\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/><rect x=\"406\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/><rect x=\"464\" y=\"712\" width=\"34\" height=\"10\" rx=\"2\"/></g>\n  <g class=\"c\"><rect x=\"350\" y=\"722\" width=\"30\" height=\"36\" rx=\"4\"/><rect x=\"408\" y=\"722\" width=\"30\" height=\"36\" rx=\"4\"/></g>\n  <!-- compressor room -->\n  <rect class=\"s\" x=\"608\" y=\"483\" width=\"200\" height=\"110\" rx=\"8\"/><rect class=\"b\" x=\"600\" y=\"475\" width=\"200\" height=\"110\" rx=\"8\"/>\n  <g class=\"e\"><rect x=\"664\" y=\"482\" width=\"72\" height=\"38\" rx=\"8\"/><circle cx=\"772\" cy=\"502\" r=\"15\"/></g>\n  <text x=\"700\" y=\"579\" text-anchor=\"middle\" style=\"font-size:22px\">Compressor room</text>\n  <!-- wastewater lift station -->\n  <rect class=\"w\" x=\"620\" y=\"622\" width=\"160\" height=\"102\" rx=\"8\"/><circle class=\"l\" cx=\"700\" cy=\"680\" r=\"28\"/>\n  <text x=\"700\" y=\"614\" text-anchor=\"middle\" style=\"font-size:22px\">Lift station</text>\n  <!-- tank farm -->\n  <rect class=\"p\" x=\"910\" y=\"475\" width=\"240\" height=\"180\" rx=\"10\"/>\n  <g class=\"s\"><circle cx=\"974\" cy=\"535\" r=\"40\"/><circle cx=\"1086\" cy=\"535\" r=\"40\"/><circle cx=\"958\" cy=\"620\" r=\"25\"/></g>\n  <g class=\"c\"><circle cx=\"968\" cy=\"529\" r=\"40\"/><circle cx=\"1080\" cy=\"529\" r=\"40\"/><circle cx=\"953\" cy=\"615\" r=\"25\"/></g>\n  <text x=\"1138\" y=\"634\" text-anchor=\"end\">Tank farm</text>\n  <!-- well -->\n  <circle class=\"l\" cx=\"1010\" cy=\"710\" r=\"17\"/><text x=\"1076\" y=\"686\">Well 1</text>\n  <!-- title block -->\n  <rect class=\"c\" x=\"904\" y=\"292\" width=\"256\" height=\"100\" rx=\"10\"/>\n  <text class=\"h\" x=\"922\" y=\"328\">Valley Foods</text><text class=\"n\" x=\"922\" y=\"355\" style=\"font-size:19px\">Made-up sample</text><text class=\"n\" x=\"922\" y=\"379\" style=\"font-size:19px\">Not to scale</text>\n  <g transform=\"translate(1134 326)\"><path d=\"M0-16 9 12 0 6-9 12Z\" class=\"d\"/><text class=\"n\" y=\"31\" text-anchor=\"middle\" style=\"font-size:17px\">N</text></g>\n</svg>\n"/*END SVG*/;
   const RATE = 0.2148, LOAD = 75;
 
@@ -57,8 +57,9 @@
   // Sensor limits by size, in/s rms, 10 to 1000 Hz: OKAY from, WATCH IT from, FIX SOON from, CALL ACE over. The same numbers AceVib.limitsFor gives.
   const LIMITS = { small: [0.03, 0.07, 0.11, 0.18], mid: [0.055, 0.11, 0.14, 0.177], big: [0.091, 0.177, 0.223, 0.28] };
   const sizeKey = hp => !(hp > 20) ? 'small' : hp <= 400 ? 'mid' : 'big';
-  // A strong 2x (over 3 times 1x) is at least WATCH IT, as in the app. No reading here needs that rule.
-  const sensorLevel = (v, x2, c) => Math.max(v < c[0] ? 1 : v < c[1] ? 2 : v < c[2] ? 3 : v <= c[3] ? 4 : 5, x2 > 3 ? 3 : 1);
+  // A strong 2x (over 3 times 1x) is at least WATCH IT once the level has left GOOD (at or above c[0]), as AceVib.level5 does.
+  // No reading here needs that rule: each one lands on its grade by the printed limits alone.
+  const sensorLevel = (v, x2, c) => Math.max(v < c[0] ? 1 : v < c[1] ? 2 : v < c[2] ? 3 : v <= c[3] ? 4 : 5, x2 > 3 && v >= c[0] ? 3 : 1);
   const money = v => '$' + Math.round(v).toLocaleString('en-US');
   const FT = 'Send readings to Ace if it gets worse.';
   // How texts are written: Home shows only the first sentence, so that one stands alone, stays under 75 characters and says how much worse
@@ -71,12 +72,26 @@
   //   route: status per run, map: position on the drawing (0 to 1).
   // The spot the story is about comes first: the check opens on it, so START gives the same answer Home shows.
   const PLANT = [
-    // Story 1, CALL ACE. Quiet for months, then ice on the blades overnight: all of it at 1x running speed.
+    // Boiler feed pump 2 comes first (Build 3.5), so the route, the 3D tour and the check's list open on the marketing page's pump.
+    // Story 1, CALL ACE (Build 3.5: the marketing page's pump). A 250 HP motor coupled to the pump drifts out of line: about 0.050 for
+    // three months at the motor bearing, coupling end, then up every month to 0.214, mostly at twice running speed (2x).
+    { key: 'm03', crit: 'A', spare: 'yes', name: 'Boiler feed pump 2', tag: 'P-202', type: 'frame_pump', hp: 250, rpm: 1785, h: 24, d: 7, loc: 'Boiler house', map: [0.585, 0.24],
+      spots: ['Motor, coupling end', 'Pump, coupling end', { name: 'Pump, along the shaft', dir: 'A' }],
+      vib: [[.050, .049, .051, .063, .088, .124, .214], [.040, .041, .040, .049, .066, .094, .158], [.021, .022, .021, .026, .038, .061, .118]],
+      x2: [[0.8, 0.9, 0.9, 1.6, 2.4, 3.2, 3.9], [0.7, 0.8, 0.8, 1.4, 2.1, 2.9, 3.4], [0.6, 0.7, 0.7, 1.2, 1.9, 2.6, 2.8]],
+      route: ['OK', 'OK', 'OK', 'OK', 'OK', 'WATCH', 'ALERT'], temp: [138, 139, 141, 143, 149, 157, 168], pf: 0.88, drift: 0.01,
+      notes: { 5: ['Motor bearing at the coupling end at 157 °F, 8 degrees warmer than last month.', 'Check it again next route. ' + FT],
+        6: ['Motor bearing at the coupling end at 168 °F, 30 degrees warmer than six months ago. Rubber dust on the floor under the coupling guard.', 'Switch to the other feed pump if it is ready, then stop this one, lock it out and call Ace to check the feet and coupling and laser align it'] },
+      said: { 3: 'The motor shakes a little harder than last month, at the coupling end. It went from 0.051 to 0.063 in/s, which is still in the normal range.',
+        4: 'The motor shakes almost twice as hard as three months ago. It is up to 0.088 in/s at the coupling end, still in the normal range, with 2x running speed growing.',
+        5: 'The motor shakes more than twice as hard as three months ago. It is up to 0.124 in/s at the coupling end, with strong 2x running speed. Have the feet and coupling checked at the next stop, with the power locked out.',
+        6: 'The motor shakes more than 4 times harder than six months ago. It went from 0.050 to 0.214 in/s at the coupling end, mostly at twice running speed (2x). That often points to misalignment or a loose or uneven motor foot. Switch to the other feed pump if it is ready, then stop this one, lock it out and call Ace.' } },
+    // Story 3, WATCH IT (Build 3.5, as on the marketing page). Quiet for months, then ice on the blades: all of it at 1x running speed.
     { key: 'm01', crit: 'A', spare: 'no', name: 'Evaporator fan 4', tag: 'EF-104', type: 'dd_fan', hp: 7.5, rpm: 1760, h: 24, d: 7, loc: 'Cold storage, north wall', map: [0.317, 0.665],
-      spots: ['Fan end', 'Motor'], vib: [[.028, .027, .026, .028, .027, .028, .224], [.019, .021, .020, .022, .021, .023, .118]], x2: [[0.3, 0.3, 0.4, 0.3, 0.3, 0.3, 0.1], 0.4],
-      route: ['OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'ALERT'], temp: [62, 61, 62, 63, 61, 62, 71], pf: 0.78, drift: 0.06,
-      notes: { 6: ['Fan shaking hard, with heavy ice on the blades. Frost on the coil too. Told the supervisor.', 'Stop it and lock it out before anyone clears the ice, check the blades, then find out why it did not defrost'] },
-      said: { 6: 'Shaking 8 times harder than last month. The fan end went from 0.028 to 0.224 in/s. Most of the shaking is at running speed (1x), which often points to ice or buildup on the blades. Stop it and lock it out before anyone clears the ice, then check it again.' } },
+      spots: ['Fan end', 'Motor'], vib: [[.028, .027, .026, .028, .027, .028, .084], [.019, .021, .020, .022, .021, .023, .046]], x2: [[0.3, 0.3, 0.4, 0.3, 0.3, 0.3, 0.1], 0.4],
+      route: ['OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'WATCH'], temp: [62, 61, 62, 63, 61, 62, 71], pf: 0.78, drift: 0.06,
+      notes: { 6: ['Fan shaking, with ice on the blades. Frost on the coil too. Told the supervisor.', 'Stop it and lock it out before anyone clears the ice, check the blades, then find out why it did not defrost'] },
+      said: { 6: 'Shaking 3 times harder than last month. The fan end went from 0.028 to 0.084 in/s. Most of the shaking is at running speed (1x), which often points to ice or buildup on the blades. Stop it and lock it out before anyone clears the ice, then check it again.' } },
     // Story 2, FIX SOON. The motor base works loose on a belt drive: 2x climbs on the motor, the belts go slack and squeal.
     { key: 'm02', crit: 'B', spare: 'no', name: 'Cooling tower fan', tag: 'CT-1', type: 'belt_fan', hp: 20, rpm: 1780, h: 16, d: 7, loc: 'Cooling tower, cell 1', map: [0.80, 0.19],
       spots: ['Motor', 'Fan bearing'], vib: [[.028, .027, .029, .058, .066, .098, .142], [.024, .025, .024, .027, .029, .058, .062]], x2: [[0.8, 0.9, 1.0, 1.8, 2.6, 3.1, 3.4], [0.7, 0.7, 0.8, 0.9, 1.1, 1.4, 1.6]],
@@ -89,15 +104,6 @@
         4: 'The motor shakes more than twice as hard as four months ago. It is at 0.066 in/s and still climbing, but still in the normal range.',
         5: 'The motor shakes more than 3 times harder than at the first check. It is up to 0.098 in/s, with strong 2x running speed. At the next stop, lock it out and check the base bolts.',
         6: 'The motor shakes 5 times harder than six months ago. It is now 0.142 in/s, with strong 2x running speed. That often points to a loose motor base. Stop it and lock it out, then check the base bolts first, and belt tension and sheave alignment after that.' } },
-    // Story 3, WATCH IT. A coupled pump drifts out of line: 2x takes over at the pump, and it shakes along the shaft too.
-    { key: 'm03', crit: 'A', spare: 'yes', name: 'Boiler feed pump 2', tag: 'P-202', type: 'frame_pump', hp: 20, rpm: 3530, h: 24, d: 7, loc: 'Boiler house', map: [0.585, 0.24],
-      spots: ['Pump', { name: 'Pump, along the shaft', dir: 'A' }, 'Motor'], vib: [[.028, .027, .028, .029, .058, .071, .084], [.014, .015, .015, .019, .027, .056, .074], [.024, .025, .024, .026, .028, .029, .058]],
-      x2: [[0.9, 0.9, 1.1, 1.5, 2.3, 3.1, 3.6], [0.7, 0.8, 0.9, 1.4, 2.4, 2.9, 3.3], [0.6, 0.6, 0.7, 1.0, 1.6, 2.1, 2.4]],
-      route: ['OK', 'OK', 'OK', 'OK', 'OK', 'WATCH', 'WATCH'], temp: [138, 139, 141, 143, 149, 157, 168], pf: 0.88, drift: 0.01,
-      notes: { 5: ['Pump bearing at 157 °F, 8 degrees warmer than last month.', 'Check it again next route. ' + FT], 6: ['Pump bearing at 168 °F, 30 degrees warmer than six months ago. Rubber dust on the floor under the coupling guard.', 'On the next down day, lock it out, then have a qualified mechanic check the hold-down bolts and coupling and laser align it'] },
-      said: { 4: 'The pump shakes twice as hard as last month. It went from 0.029 to 0.058 in/s, which is still in the normal range.',
-        5: 'The pump shakes more than twice as hard as at the first check. It is up to 0.071 in/s, with strong 2x running speed. Have the coupling checked at the next stop, with the power locked out.',
-        6: 'The pump shakes 3 times harder than six months ago. It went from 0.028 to 0.084 in/s in six months, with strong 2x running speed. That often points to misalignment. On the next down day, lock it out, then have a qualified mechanic check the hold-down bolts and coupling and laser align it.' } },
     { key: 'm04', crit: 'A', spare: 'no', name: 'Ammonia compressor 1', tag: 'NH3-1', type: 'nh3', hp: 300, rpm: 1785, h: 24, d: 7, loc: 'Engine room', map: [0.54, 0.41],
       spots: ['Motor', 'Compressor'], vib: [[.026, .028, .027, .026, .028, .027, .027], [.060, .063, .059, .062, .061, .063, .060]], x2: [0.8, 1.1],
       route: ['OK', 'OK', 'OK', 'OK', 'OK', 'OK', 'OK'], temp: [128, 131, 129, 130, 127, 129, 128], pf: 0.86 },
@@ -161,8 +167,8 @@
     { id: 'demo-ck-temp', label: 'Temperature', unit: '°F', type: 'number', warn: '160', alert: '190', dir: 'high' },
     { id: 'demo-ck-amps', label: 'Amps', unit: 'A', type: 'number', warn: '', alert: '', dir: 'high' },
     { id: 'demo-ck-look', label: 'Visual check', unit: '', type: 'pass', warn: '', alert: '', dir: 'high' }];
-  const LAST_SUMMARY = 'Evaporator fan 4 is shaking hard with ice on the blades. The cooling tower fan belts squeal and one motor foot looks loose. ' +
-    'Boiler feed pump 2 runs warmer again. The boiler forced draft fan is smooth after its repair. Wastewater lift pump 2 was on standby, so it was not checked.';
+  const LAST_SUMMARY = 'Boiler feed pump 2 shakes hard at the motor coupling end, runs 30 degrees warmer, and there is rubber dust under the coupling guard. ' +
+    'The cooling tower fan belts squeal and one motor foot looks loose. Evaporator fan 4 has ice on the blades. The boiler forced draft fan is smooth after its repair. Wastewater lift pump 2 was on standby, so it was not checked.';
   const runId = k => 'demo-run-' + (k + 1);
   // One machine's entry in run k: { machineId, status, ncReason, notes, action, readings, photos, captions, t, auto, picked }.
   // picked: the tech tapped the status, so the newer route page never changes it from the readings.
@@ -187,13 +193,30 @@
   // used (the nameplate agreed), the 1x and 2x lines in in/s rms, the biggest peak, and the way the sensor was held (H, V or A) where the
   // made-up tech set one. Mixer drive 2's motor and the whole of Plant air compressor 2 have no direction set, as happens on a real route.
   // Ammonia compressor 1's compressor end is mostly above running speed (made up: 5 times running speed, near 149 Hz).
-  const DEMO_DIR = { m01: ['H', 'H'], m02: ['V', 'H'], m03: ['H', 'A', 'H'], m04: ['H', 'V'], m05: ['H', 'H'], m07: ['H', 'H'], m09: ['', 'H'], m11: ['H', 'H'] };
+  const DEMO_DIR = { m01: ['H', 'H'], m02: ['V', 'H'], m03: ['H', 'H', 'A'], m04: ['H', 'V'], m05: ['H', 'H'], m07: ['H', 'H'], m09: ['', 'H'], m11: ['H', 'H'] };
   const OFF_SPEED = { m04: { 1: 5 } };
   function lines(p, i, val, ratio, oneXHz) {
     const belt = p.type === 'belt_fan' && i > 0, hz = belt ? r2(oneXHz * 8 / 32, 2) : oneXHz, off = (OFF_SPEED[p.key] || {})[i];
     const share = off ? 0.3 : 0.85, r = Number(ratio) || 0, v1 = share * val / Math.sqrt(1 + r * r), dir = (DEMO_DIR[p.key] || [])[i];
     return { rpmSource: 'record', rpm: p.rpm, oneXHz: hz, v1x: r2(v1, 4), v2x: r2(v1 * r, 4), peakHz: off ? r2(hz * off, 1) : r2(r > 1 ? 2 * hz : hz, 1), ...(dir ? { dir } : {}) };
   }
+
+  // The 3D view's buildings, tanks and pads, traced from demo-plant.svg (metres on the 3D page's 200 m wide drawing: 1 px = 1/6 m, centre
+  // of the drawing at 0,0). Heights are made up. Locked so a drag doesn't move them by accident; Draw buildings can still change them.
+  const D3 = [
+    ['Processing', 'building', -50.8, -28.3, 75, 53.3, 8],
+    ['Boiler house', 'building', 18.3, -40, 40, 30, 10],
+    ['Engine room', 'building', 19.2, -11.2, 41.7, 22.3, 7],
+    ['Cooling tower', 'building', 68.3, -41.7, 33.3, 23.3, 6],
+    ['Cold storage', 'building', -50.8, 32.9, 75, 40.8, 9],
+    ['Compressor room', 'building', 16.7, 21.7, 33.3, 18.3, 6],
+    ['Lift station', 'pad', 16.7, 45.5, 26.7, 17, 0.3],
+    ['Tank farm', 'pad', 71.7, 27.5, 40, 30, 0.3],
+    ['Tank 1', 'tank', 61.3, 21.5, 13.3, 13.3, 11],
+    ['Tank 2', 'tank', 80, 21.5, 13.3, 13.3, 11],
+    ['Tank 3', 'tank', 58.8, 35.8, 8.3, 8.3, 7],
+    ['Boiler stack', 'tank', 33.3, -29.7, 4.3, 4.3, 18]
+  ].map(([name, kind, x, z, w, d, h], i) => ({ id: 'vf3d' + (i + 1), name, kind, x, z, w, d, h, rot: 0, lock: true }));
 
   function buildMachine(p, idx, now, days) {
     const m = { id: 'demo-' + p.key, name: p.name, tag: p.tag, type: p.type === 'nh3' && !knowsNh3() ? 'comp' : p.type, hp: p.hp, rpm: p.rpm, volts: 460,
@@ -266,6 +289,7 @@
       notes: 'Made-up sample plant for trying the tools. Remove it any time in Settings or on the sample plant page.',
       demo: true, demoRev: REV, created: now,
       map: { kind: 'drawing', name: 'Plant layout (sample)', src: 'demo/demo-plant.svg', w: 1200, h: 800, type: 'image/svg+xml', blob: null, added: now },
+      view3d: { structures: D3.map(x => Object.assign({}, x)) },
       routeSetup: { checks: [VIB_CHECK].concat(RUN_CHECKS).map(c => Object.assign({}, c)), vibFsG: 115.6, everyDays: 30 },
       routes,
       machines

@@ -53,25 +53,28 @@ function bare(seed) {
     const cond = name => S.condition(by(name)).label;
     const labels = s.machines.map(m => S.condition(m).label);
     const count = l => labels.filter(x => x === l).length;
-    ok(cond('Evaporator fan 4') === 'CALL ACE', 'Evaporator fan 4 is CALL ACE');
+    // Build 3.5: the marketing page's story. Boiler feed pump 2 is the one CALL ACE; Evaporator fan 4 (ice on the blades) is WATCH IT.
+    ok(cond('Boiler feed pump 2') === 'CALL ACE', 'Boiler feed pump 2 is CALL ACE');
     ok(cond('Cooling tower fan') === 'FIX SOON', 'Cooling tower fan is FIX SOON');
-    ok(cond('Boiler feed pump 2') === 'WATCH IT', 'Boiler feed pump 2 is WATCH IT');
+    ok(cond('Evaporator fan 4') === 'WATCH IT', 'Evaporator fan 4 is WATCH IT');
     ok(count('CALL ACE') === 1 && count('FIX SOON') === 1 && count('WATCH IT') === 1, 'one each of WATCH IT, FIX SOON, CALL ACE');
     ok(count('NOT CHECKED') === 2, 'two NOT CHECKED (got ' + count('NOT CHECKED') + ')');
     ok(count('GOOD') + count('OKAY') === 7 && count('GOOD') >= 3 && count('OKAY') >= 2, 'the rest GOOD or OKAY (' + count('GOOD') + ' GOOD, ' + count('OKAY') + ' OKAY)');
     const vibOf = n => by(n).log.filter(e => e.tool === 'vib');
     const fsLast = vibOf('Cooling tower fan').pop();
     ok(fsLast.data.twoXoverOneX > 3 && fsLast.level === 4, 'FIX SOON shows a strong 2x pattern');
-    const caLast = vibOf('Evaporator fan 4').pop();
-    ok(caLast.level === 5 && caLast.data.overall > 0.18 && caLast.data.twoXoverOneX < 1 && /1x/.test(caLast.text), 'CALL ACE shows high 1x');
+    const caLast = vibOf('Boiler feed pump 2').pop();
+    ok(caLast.level === 5 && caLast.data.overall > 0.177 && caLast.data.twoXoverOneX > 3 && /2x/.test(caLast.text) && /misalignment/.test(caLast.text), 'CALL ACE shows strong 2x (misalignment wording)');
+    const waLast = vibOf('Evaporator fan 4').pop();
+    ok(waLast.level === 3 && waLast.data.overall === 0.084 && waLast.data.twoXoverOneX < 1 && /1x/.test(waLast.text) && /ice/.test(waLast.text), 'WATCH IT fan shows high 1x, ice on the blades');
     const rising = n => { const v = vibOf(n).map(e => e.data.overall); return v[v.length - 1] > v[0] * 2; };
-    ok(rising('Cooling tower fan') && rising('Boiler feed pump 2'), 'WATCH IT and FIX SOON machines trend up');
+    ok(rising('Cooling tower fan') && rising('Boiler feed pump 2') && rising('Evaporator fan 4'), 'the three machines that need a look trend up');
     const calm = s.machines.filter(m => S.condition(m).n && S.condition(m).n <= 2).flatMap(m => m.log.filter(e => e.level && e.level <= 2));
     ok(calm.every(e => !/imbalance|misalign|bearing|EASA|ISO/i.test(e.text)), 'GOOD and OKAY readings stay calm (no causes or standards)');
 
     // attention order
     const att = S.attention(D.SITE_ID);
-    ok(att[0].machine.name === 'Evaporator fan 4' && att[1].machine.name === 'Cooling tower fan' && att[2].machine.name === 'Boiler feed pump 2', 'attention() lists worst first');
+    ok(att[0].machine.name === 'Boiler feed pump 2' && att[1].machine.name === 'Cooling tower fan' && att[2].machine.name === 'Evaporator fan 4', 'attention() lists worst first');
     ok(att.every((x, i) => !i || att[i - 1].cond.n >= x.cond.n), 'attention() is sorted by level');
     ok(att.slice(-2).every(x => x.cond.label === 'NOT CHECKED'), 'NOT CHECKED machines come last');
 
@@ -100,7 +103,7 @@ function bare(seed) {
     ok(costOk, 'cost numbers follow the calculator math');
     ok(s.machines.flatMap(m => m.log).filter(e => e.tool === 'cost').every(e => e.data && typeof e.data.annual === 'number' && /Runs about \$[\d,]+ a year/.test(e.text)), 'cost log entries look like the cost page writes them');
     ok(s.machines.flatMap(m => m.log).every(e => !/NaN|undefined/.test(e.text)), 'no NaN or undefined in any reading text');
-    ok(by('Ammonia compressor 1').cost.inputs.eff === 96.2 && by('Boiler feed pump 2').cost.inputs.eff === 91 && by('Bottle washer motor').cost.inputs.eff === 91.7 && by('Boiler feed pump 2').cost.inputs.rpm === 3600, 'NEMA Premium efficiency by size and speed');
+    ok(by('Ammonia compressor 1').cost.inputs.eff === 96.2 && by('Boiler feed pump 2').cost.inputs.eff === 96.2 && by('Bottle washer motor').cost.inputs.eff === 91.7 && by('Boiler feed pump 2').cost.inputs.rpm === 1800 && by('Cooling tower fan').cost.inputs.eff === 93, 'NEMA Premium efficiency by size and speed');
 
     // map
     ok(s.map && s.map.src === 'demo/demo-plant.svg' && s.map.w === 1200 && s.map.h === 800, 'site.map has src fallback and size');
@@ -139,6 +142,40 @@ function bare(seed) {
     const vibLast = vibOf('Cooling tower fan').pop();
     ok(vibLast.data.value === vibLast.data.overall && vibLast.data.unit === 'in/s' && by('Cooling tower fan').spots.some(x => x.id === vibLast.data.spot && x.name === vibLast.data.spotName), 'vibration log data uses the vibration page fields (value, unit, spot id)');
     ok(mic.base.level < 0, 'phone mic normal is on the same relative scale the page measures');
+  }
+
+  // Build 3.5: the sample plant tells the marketing page's story (app-marketing page.tpl.html: "Boiler feed pump 2", CALL ACE,
+  // "0.214 in/s, up from 0.050", "250 HP motor, 1785 RPM, coupled to the pump", readings "on the motor bearing at the coupling end",
+  // "three months near 0.050, then 0.063, 0.088, 0.124 and 0.214", "Most of the shaking is at twice running speed"). If the page's
+  // numbers change, change them here and in app/demo/demo.js together.
+  console.log('the marketing page\'s pump');
+  {
+    const { w, S, D } = bare();
+    w.TextEncoder = require('util').TextEncoder;
+    w.eval(read('app/shared/vib-live.js')); w.eval(read('app/route/vib.js')); w.eval(read('app/shared/trend.js')); w.eval(read('app/shared/sample-signal.js'));
+    S.load(); await D.load();
+    const s = S.site(D.SITE_ID), V = w.AceVib, by = n => s.machines.find(m => m.name === n), p = by('Boiler feed pump 2');
+    ok(p.hp === 250 && p.rpm === 1785 && p.type === 'frame_pump' && p.route.spare === 'yes', 'Boiler feed pump 2: 250 HP, 1785 RPM, coupled pump, a second pump to switch to');
+    ok(V.limitsFor(p).key === 'mid' && V.limitsFor(p).cuts.join() === '0.055,0.11,0.14,0.177', 'graded on the 20 to 400 HP limits');
+    const sp = p.spots[0], hist = sp.hist.map(h => h.val);
+    ok(sp.id === 'main' && sp.name === 'Motor, coupling end', 'the story spot is first: the motor bearing at the coupling end');
+    ok(hist.join() === '0.05,0.049,0.051,0.063,0.088,0.124,0.214', 'six months: about 0.050 for three months, then 0.063, 0.088, 0.124 and 0.214 (' + hist.join(', ') + ')');
+    ok(S.condition(p).label === 'CALL ACE' && sp.last.val === 0.214 && sp.last.level === 5, 'today: CALL ACE at 0.214 in/s');
+    ok(s.machines.filter(m => S.condition(m).label === 'CALL ACE').map(m => m.name).join() === 'Boiler feed pump 2', 'the only CALL ACE on the sample plant');
+    const last = p.log.filter(e => e.tool === 'vib').pop();
+    ok(last.data.spot === 'main' && last.data.overall === 0.214 && /from 0\.050 to 0\.214 in\/s/.test(last.text) && /more than 4 times/.test(last.text), 'its last check says up from 0.050 to 0.214, more than 4 times');
+    ok(sp.hist[6].twoXoverOneX > 3 && sp.hist[6].v2x > 3 * sp.hist[6].v1x && Math.abs(sp.hist[6].peakHz - 2 * sp.hist[6].oneXHz) < 0.2, 'mostly at 2x running speed: the 2x line over 3 times the 1x, and the biggest peak');
+    // Every sensor reading on the plant lands on the grade the app's own AceVib.level5 gives, the 2x rule included.
+    const all = s.machines.flatMap(m => (m.spots || []).flatMap(x => (x.hist || []).filter(h => h.mode === 'sensor').map(h => ({ m, h }))));
+    ok(all.length > 50 && all.every(({ m, h }) => V.level5(h.val, h.twoXoverOneX, V.limitsFor(m)) === h.level), 'every sensor grade matches AceVib.level5 (' + all.length + ' readings)');
+    ok(p.spots[0].hist.map(h => h.level).join() === '1,1,1,2,2,3,5', 'its grades: GOOD three months, OKAY twice, WATCH IT, then CALL ACE');
+    const tr = w.AceTrend.vib({ val: 0.214, t: sp.last.t }, sp.hist.slice(0, 6).map(h => ({ val: h.val, t: h.t, mode: 'sensor' })), V.limitsFor(p).cuts[1]);
+    ok(tr.state === 'up' && tr.base === 0.063 && /^Up 240% from this spot's usual \(about 0\.063 in\/s\)$/.test(tr.words), 'the trend line follows from the history: ' + tr.words);
+    // The made-up recording the check plays reads the same number, CALL ACE, with 2x over 3 times 1x, through the app's own analysis.
+    const sig = w.AceSampleSignal.forMachine(p, sp, { site: s, mode: 'sensor' }), pc = V.pickChannel(sig.chs), r = V.analyzeAuto(pc.x, sig.sr, { rpm: p.rpm, fsG: pc.fsG || 58.1 });
+    ok(sig.kind === 'misalign' && r.overall.toFixed(3) === '0.214' && r.twoXoverOneX > 3 && V.level5(r.overall, r.twoXoverOneX, V.limitsFor(p)) === 5, 'made-up recording: ' + r.overall.toFixed(4) + ' in/s, 2x/1x ' + r.twoXoverOneX.toFixed(2) + ', CALL ACE');
+    const fan = by('Evaporator fan 4'), fs = fan.spots[0], fsig = w.AceSampleSignal.forMachine(fan, fs, { site: s, mode: 'sensor' }), fpc = V.pickChannel(fsig.chs), fr = V.analyzeAuto(fpc.x, fsig.sr, { rpm: fan.rpm, fsG: fpc.fsG || 58.1 });
+    ok(fr.overall.toFixed(3) === '0.084' && V.level5(fr.overall, fr.twoXoverOneX, V.limitsFor(fan)) === 3, 'Evaporator fan 4 made-up recording: 0.084 in/s, WATCH IT (' + fr.overall.toFixed(4) + ')');
   }
 
   console.log('load twice, remove, other sites');

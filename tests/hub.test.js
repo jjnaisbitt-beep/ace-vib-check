@@ -90,7 +90,8 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
     ok(d.getElementById('firstAdd') && /Add a machine/.test(d.getElementById('firstAdd').textContent), 'hub empty: Add a machine by hand link');
     ok(d.getElementById('tryDemo').getAttribute('href') === 'demo/', 'hub empty: Try with sample data links to ./demo/');
     ok(!!d.querySelector('#welcome a[href="vibration/"]'), 'hub empty: Start a vibration check link');
-    ok(d.getElementById('goCheck') && d.getElementById('routeDue') && d.querySelectorAll('#tools .btn').length === 2, 'hub empty: the two buttons, Check a machine and Walk the route');
+    // Build 3.5: the steel panel adds a third, quiet button beside them (Site status, #statusLink); the two stay as they were.
+    ok(d.getElementById('goCheck') && d.getElementById('routeDue') && d.querySelectorAll('#tools .btn:not(#statusLink)').length === 2, 'hub empty: the two buttons, Check a machine and Walk the route');
     ok(d.querySelector('.ace-header') && d.querySelector('.ace-nav a[aria-current="page"]'), 'hub: shell header and nav present');
     ok(d.getElementById('callAceQuiet').getAttribute('href') === 'tel:+12094646428' && !d.getElementById('sendAce'), 'hub empty: one quiet call line, no Send button');
     d.getElementById('firstAdd').click();

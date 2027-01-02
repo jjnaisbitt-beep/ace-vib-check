@@ -260,7 +260,9 @@ test('4 S2: on the sample plant the made-up reading the route plays is kept mark
   assert.match(p.vib.file || '', /^SAMPLE/);
   assert.ok(P.q('.rt-vib .rt-sample, .rt-res .rt-sample'), 'the reading tile says SAMPLE');
   assert.match(P.toast(), /SAMPLE reading \(made up, not measured\)/, 'the toast says SAMPLE: ' + P.toast());
-  assert.equal(it.status, 'ALERT', 'the sample machine plays a CALL ACE (0.224)'); assert.ok(it.autoSet && !it.picked);
+  // Build 3.5: the route opens on Boiler feed pump 2, the marketing page's pump, which plays its CALL ACE (0.214, mostly 2x).
+  assert.equal(P.w.AceStore.machine(mId).name, 'Boiler feed pump 2', 'the route opens on the marketing page\'s pump');
+  assert.equal(it.status, 'ALERT', 'the sample machine plays a CALL ACE (0.214)'); assert.ok(it.autoSet && !it.picked);
   P.click('.rt-rail [data-step="status"]'); await sleep(30); assert.ok(P.q('[data-say] [data-sample]'), 'the status set by it says SAMPLE');
   P.click('.rt-top [data-act="review"]'); await sleep(40);
   assert.ok(P.q('[data-sample-note]'), 'Review says some readings are made up');

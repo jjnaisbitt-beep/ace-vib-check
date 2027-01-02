@@ -9,6 +9,8 @@ const { chromium } = require('playwright-core'); const sp0 = require('@sparticuz
 const B = process.env.ACE_BASE || 'http://127.0.0.1:8841/app/'; const SHOT = process.argv[2]; const out = []; let fails = 0;
 const ok = (c, m) => { out.push((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' };
+// Since Jan 2027 the 3D page opens on the whole site; the first arrow goes in close on the card's machine (as it used to open).
+const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!window.Ace3D.state().gl || window.Ace3D.state().rendered > 0), null, { timeout: 60000 }).catch(() => {}); const went = await p.evaluate(() => { const A = window.Ace3D; if (A && A.state().gl && A.state().mode === 'free') { A.go(1); return true; } return false; }); if (went) await p.waitForTimeout(2500); };
 (async () => {
   const br = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args, headless: true });
   const errs = [], net = [];
@@ -30,7 +32,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
   const frames = (p, n, ms) => p.evaluate(([n, ms]) => new Promise(res => { const r0 = window.Ace3D.state().rendered, t0 = performance.now();
     const f = () => { if (window.Ace3D.state().rendered - r0 >= n || performance.now() - t0 > ms) res(window.Ace3D.state().rendered - r0); else setTimeout(f, 30); }; f(); }), [n, ms || 20000]);
   const landed = async p => { for (let i = 0; i < 60; i++) { const s = await st(p); if (!s.flying && s.motion.pucks.every(q => q.at.some(v => v !== 0))) return s; await p.waitForTimeout(250); } return st(p); };
-  const open3d = async p => { await p.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForTimeout(1500); await landed(p); await frames(p, 2); };
+  const open3d = async p => { await p.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded', timeout: 90000 }); await p.waitForTimeout(1500); await enterOrbit(p); await landed(p); await frames(p, 2); };
   const shot = (p, n) => SHOT ? p.screenshot({ path: `${SHOT}/${n}.png` }) : null;
   const rect = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, b: r.bottom, r: r.right }; }, sel);
   const go = async (p, name) => { await p.evaluate(n => window.Ace3D.focusOn(n), name); await p.waitForTimeout(900); await landed(p); await frames(p, 2); };
@@ -149,7 +151,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
   // ---- reduced motion ----
   await Q.context().close();
   const R = await page({ reducedMotion: 'reduce' }, true); await sample(R);
-  await R.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded', timeout: 90000 }); await R.waitForTimeout(1500);
+  await R.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded', timeout: 90000 }); await R.waitForTimeout(1500); await enterOrbit(R);
   await R.evaluate(() => window.Ace3D.focusOn('Cooling tower fan')); await R.waitForTimeout(800);
   s = await st(R); const r1 = s.motion.pucks; await R.waitForTimeout(500); const r2 = (await st(R)).motion.pucks;
   ok(s.motion.still && !s.motion.animating && r1.every(p => p.at.some(v => v !== 0)) && r1.every((p, i) => p.at.every((v, k) => Math.abs(v - r2[i].at[k]) < 1e-9)), 'reduced motion: still arrows, no movement');

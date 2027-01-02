@@ -283,7 +283,9 @@ test('page: loads clean with an aerial map, pins colored by condition', async ()
   assert.ok(Math.abs((bb[2] - bb[0]) - 152.874) < 0.01 && Math.abs((bb[3] - bb[1]) - 152.874) < 0.01, 'zoom 18 tile is 152.87 m square in web mercator');
   assert.equal(map.tile.options.maxNativeZoom, 18);
   assert.equal(page.$('#credit').textContent, 'Aerial: NAIP 2022 (60 cm), California Department of Fish and Wildlife');
-  assert.equal(page.$('#f3d').hidden, false, '3D button shows');
+  // jsdom draws no 3D: the flat map stays, with no 3D button and one short line saying why (tests/sitemap-default-3d.test.js has the rest)
+  assert.equal(page.$('#f3d').hidden, true, 'no 3D button on a device without 3D');
+  assert.match(page.$('#smWhy').textContent, /can't draw 3D, so the map is flat/);
   assert.equal(markers(page).length, 5, 'five machines placed, Mixer drive not');
   const cls = id => markers(page).find(mk => mk.o.alt === id).o.icon.html;
   assert.match(cls('Cooling tower fan'), /sm-pin lv5/);

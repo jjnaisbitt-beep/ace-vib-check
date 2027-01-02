@@ -22,6 +22,17 @@
 .ace-app .ace-header .title small { color: var(--muted); }
 .ace-app .ace-header .hback { color: var(--ink); }
 .ace-app .site-chip { background: var(--surface-2); color: var(--ink); border-color: var(--control-line); }
+/* [1b] Build 3.5, Jan 1 2027: JJ saw the December maintenance look and asked for it on every screen ("All of it"), so the bar is steel again:
+   steel, a 3 px Ace red line under it, the logo on a white tile, white title, the site button on steel-2. Same in light and dark.
+   White on --steel 16.7:1, white on --steel-2 14.2:1, --steel-muted on --steel 9.2:1 (WCAG AA 4.5:1). Only the bar: pages stay light. */
+:root { --steel: #201D1D; --steel-2: #2E2A2A; --steel-3: #433E3E; --steel-ink: #FFFFFF; --steel-muted: #C4BFBF; --steel-line: #8A8484; }
+.ace-app .ace-header { background: var(--steel); color: var(--steel-ink); border-bottom: 3px solid var(--ace-red); }
+.ace-app .ace-header .title, .ace-app .ace-header .hback { color: var(--steel-ink); } .ace-app .ace-header .title { font-weight: 700; }
+.ace-app .ace-header .title small { color: var(--steel-muted); }
+.ace-app .ace-header .logo img { width: 40px; height: 40px; border-radius: 8px; background: #fff; }
+.ace-app .ace-header .site-chip { background: var(--steel-2); color: var(--steel-ink); border-color: var(--steel-line); }
+.ace-app .ace-header .site-chip .tag { background: var(--steel-3); color: var(--steel-ink); }
+.ace-app .ace-header :focus-visible { outline-color: #fff; }
 /* [2] tab bar: the word in ink, only the picture and the marker in Ace red. No fade over the last row. */
 .ace-app .ace-nav a[aria-current="page"], .ace-app .ace-nav a.mo-to { color: var(--ink); }
 .ace-app .ace-nav a[aria-current="page"] svg, .ace-app .ace-nav a.mo-to svg { color: var(--ace-red); background: none; }

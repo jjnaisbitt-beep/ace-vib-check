@@ -68,6 +68,9 @@ async function load(file, url, opts) {
       w.HTMLCanvasElement.prototype.getContext = () => null;
       if (!w.TextEncoder) w.TextEncoder = require('util').TextEncoder;
       if (!w.TextDecoder) w.TextDecoder = require('util').TextDecoder;
+      // Build 3.5: this phone's sensor input passed the quick tap test before (tests/tap-test.test.js covers the test itself), so its
+      // one-channel readings are graded as before.
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ 'Digiducer 333D06 USB|1': 1 }));
       (opts.storage ? Object.entries(opts.storage) : []).forEach(([k, v]) => w.localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)));
       if (opts.deny) Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { const e = new Error('Permission denied'); e.name = opts.deny; throw e; } } });
       else Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({
@@ -479,8 +482,9 @@ test('sample plant: spots, levels and history show, and a new check adds to them
   assert.ok(heads.includes('Boiler house') && heads.includes('Packaging line'), heads.join(' | '));
   const sec = [...P.w.document.querySelectorAll('#list section')].find(x => /Boiler house/.test(x.textContent));
   assert.deepEqual([...sec.querySelectorAll('.m b')].map(b => b.textContent), ['Boiler feed pump 2', 'Boiler forced draft fan']);
+  // Build 3.5: Evaporator fan 4 (ice on the blades) is WATCH IT; Boiler feed pump 2 is the sample plant's one CALL ACE.
   [...P.w.document.querySelectorAll('#list .m')].find(b => /Evaporator fan 4/.test(b.textContent)).click();
-  assert.match(P.$('cNow').textContent, /CALL ACE/, 'the grade shows once the machine is tapped');
+  assert.match(P.$('cNow').textContent, /WATCH IT/, 'the grade shows once the machine is tapped');
   P.$('checkBack').click(); await sleep(20);
   assert.match(P.w.document.querySelector('#list [data-last]').textContent, /Last used[^]*Evaporator fan 4/, 'the last machine used is at the top');
   assert.ok(P.$('ovrBtn').hidden, 'site counts are on Home, not here');

@@ -57,6 +57,9 @@ async function open(query, store, blobMap, opts) {
           createMediaStreamSource() { return { connect(node) { setTimeout(() => { let o = 0; while (node.onaudioprocess && o < sig.x.length) { const c = Float32Array.from(sig.x.subarray(o, o + node.size)); o += node.size; const c2 = sig.x2 ? Float32Array.from(sig.x2.subarray(o - node.size, o)) : null; node.onaudioprocess({ inputBuffer: { numberOfChannels: c2 ? 2 : 1, getChannelData: i => i && c2 ? c2 : c } }); } }, 0); }, disconnect() {} }; } };
       }
       if (store) w.localStorage.setItem('ace-reliability-v1', typeof store === 'string' ? store : JSON.stringify(store));
+      // Build 3.5: this phone's sensor input passed the quick tap test before (tests/tap-test.test.js covers the test itself), so its
+      // one-channel readings are graded as before.
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ [(opts.label || 'Digiducer 333D06 USB') + '|1']: 1 }));
       // Stub file store: installed as soon as store.js defines AceStore.
       let real;
       Object.defineProperty(w, 'AceStore', { configurable: true, get: () => real, set: v => {
@@ -323,7 +326,8 @@ function makeWav() {
     click(w10, '[data-act="home"]'); startWalk(w10);
     // b34 walk: the plain Amps check is asked on the Amps step (per phase), not twice, so its last reading shows there
     const onChecks = $(w10, '.rt-machine').textContent; click(w10, '.rt-rail [data-step="amps"]');
-    ok(/Last: 71 °F/.test(onChecks) && !/Amps \(A\)/.test(onChecks) && /Last: 7\.8 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
+    // Build 3.5: the walk opens on Boiler feed pump 2 (168 °F and 210.1 A on the last sample run).
+    ok(/Last: 168 °F/.test(onChecks) && !/Amps \(A\)/.test(onChecks) && /Last: 210\.1 A/.test($(w10, '.rt-machine').textContent), 'sample plant: a new run shows last readings from the sample runs');
     w10.close();
   }
 

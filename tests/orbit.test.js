@@ -118,12 +118,12 @@ test('page without WebGL: the plain line, the list and Flat map; no orbit card o
   try {
     assert.equal(p.$('#panel').hidden, false, 'list shows');
     assert.match(p.$('#pBody').textContent, /3D view isn't available on this device/);
-    assert.ok(p.$('#pBody a[href="../sitemap/"]'), 'Flat map is one tap away');
+    assert.ok(p.$('#pBody a[href="../sitemap/?flat=1"]'), 'Flat map is one tap away (and stays flat: ?flat=1)');
     assert.equal(p.$('#pBody').querySelectorAll('.list button').length, 12, 'all 12 sample machines');
     assert.equal(p.$('#hud').hidden, true, 'no orbit card');
     assert.equal(p.$('#bMenu').hidden, true, 'no views menu');
     assert.equal(p.$('#gl').hidden, true, 'no canvas');
-    assert.ok(p.$('#back').getAttribute('href') === '../sitemap/', 'Site map link');
+    assert.ok(p.$('#back').getAttribute('href') === '../', 'Home link (the Site map tab opens this page)');
     p.assertClean('3D page without WebGL');
   } finally { s.close(); }
 });

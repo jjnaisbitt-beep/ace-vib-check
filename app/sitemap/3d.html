@@ -20,6 +20,11 @@ header{position:fixed;top:0;left:0;right:0;z-index:5;pointer-events:none}
 .bar a{color:#fff;text-decoration:none;font-weight:bold;display:inline-flex;align-items:center;min-height:44px;padding:0 6px}
 .bar h1{margin:0;font-size:17px}
 .bar .site{flex:1;text-align:center;font-size:14px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .flat{flex:none;min-height:40px;height:40px;padding:0 14px;border-radius:20px;background:#fff;color:var(--red);border:0;font-size:14px;font-weight:bold;white-space:nowrap}
+.bar .flat:active{background:#f1d7dc}
+.nob{display:flex;align-items:center;gap:8px;margin:8px auto 0;width:max-content;max-width:calc(100% - 20px);background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 14px;pointer-events:auto;font-size:14px}
+.nob span{overflow:hidden;text-overflow:ellipsis}.nob button{white-space:nowrap}
+.nob .x{width:40px;min-height:40px;height:40px;padding:0;font-size:20px}
 .bar .menu{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:22px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:22px;line-height:1;font-weight:bold;letter-spacing:1px}
 .chips{display:flex;gap:6px;padding:2px 0 10px;overflow-x:auto;scrollbar-width:none;max-width:100%}
 .chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:44px;min-height:44px;padding:0 12px;border-radius:22px;font-size:14px}
@@ -110,7 +115,8 @@ output{float:right;color:var(--ink)}
 </head>
 <body>
 <header id="hdr">
-  <div class="bar"><a href="../sitemap/" id="back">&#8249; Site map</a><h1 class="site" id="siteName"></h1><button class="menu" id="bMenu" aria-label="Views and tools" aria-haspopup="dialog" aria-expanded="false">&#8943;</button></div>
+  <div class="bar"><a href="../" id="back">&#8249; Home</a><h1 class="site" id="siteName"></h1><a class="flat" id="bFlat" href="../sitemap/?flat=1" aria-label="Flat map, for placing and moving pins">Flat map</a><button class="menu" id="bMenu" aria-label="Views and tools" aria-haspopup="dialog" aria-expanded="false">&#8943;</button></div>
+  <div class="nob" id="noBld" hidden><span>No buildings drawn yet.</span><button class="pri" id="nbDraw">Draw buildings</button><button class="x" id="nbX" aria-label="Hide this note">&times;</button></div>
   <div class="tour" id="tourCap" hidden><span id="tourTxt"></span><button id="tourStop">Stop</button></div>
   <div class="mlab" id="mLab" hidden role="note" aria-live="polite"><b id="mShort">Exaggerated illustration from the readings. Not a motion amplification video. <span class="mlm">More</span></b><p id="mL1"></p><p class="ml2" id="mL2"></p><p class="mln" id="mNotes" hidden></p><p class="mld" id="mDetail" hidden></p><p class="mlr" id="mReplay" hidden>Shown still after 30 seconds. Tap to play again.</p></div>
 </header>
@@ -129,7 +135,7 @@ output{float:right;color:var(--ink)}
   <div class="head"><b id="mTitle">Views and tools</b><button class="x" id="mClose" aria-label="Close">&times;</button></div>
   <div class="chips" id="chips"></div>
   <div class="grid">
-    <a class="btn pri" id="mFlat" href="../sitemap/">Flat map</a>
+    <a class="btn pri" id="mFlat" href="../sitemap/?flat=1">Flat map</a>
     <button id="bList">All machines</button>
     <button id="bTour">Tour</button>
     <button id="vHome">Whole site</button>
@@ -168,6 +174,7 @@ output{float:right;color:var(--ink)}
 <script src="orbit.js"></script>
 <script src="../route/vib.js"></script>
 <script src="motion.js"></script>
+<script src="models.js"></script>
 <script src="scan.js"></script>
 <script>
 {
@@ -179,10 +186,12 @@ const WORD = ['NOT CHECKED', 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE']
 const HEX = ['#8a8f93', '#2E7D32', '#7CB342', '#FBC02D', '#EF6C00', '#C41230'];
 const TXT = ['#c4c8cb', '#74d178', '#a9d870', '#FBC02D', '#ff9a3c', '#ff7088'];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-const RGB = HEX.map(rgb), WHITE = [1, 1, 1], BLD = rgb('#8f9497'), TANK = rgb('#b9bab5'), PAD = rgb('#5d6164'), BODYC = rgb('#7d8285'), FOG = rgb('#1e2123'), REDC = rgb('#C41230');
+const SLAB = rgb('#6e675c'), slabT = () => clamp(S.ground.pw * .015, 1.2, 8);
+const RGB = HEX.map(rgb), WHITE = [1, 1, 1], BLD = rgb('#8f9497'), TANK = rgb('#b9bab5'), PAD = rgb('#5d6164'), FOG = rgb('#1e2123'), REDC = rgb('#C41230');
 const DAY = 864e5, STALE_DAYS = 45, KEY = 'ace-3d-v1';
 const TYPES = { motor:'Motor', cc_pump:'Pump', frame_pump:'Pump', vert_pump:'Pump', dd_fan:'Fan', belt_fan:'Blower', gear:'Gearbox', comp:'Compressor' };
-const BODY = { Motor:[1.4, .9, .9], Pump:[1.8, 1, .9], Fan:[1.8, 1.1, 1.8], Compressor:[2.4, 1.5, 1.3], Blower:[1.8, 1.3, 1.2], Gearbox:[1.2, 1, 1], Other:[1.4, 1, 1] };
+// Each machine type is drawn as its own small model (app/sitemap/models.js): the housing in the level colour, the rest steel greys.
+const MD = window.AceModels, STEEL = rgb('#8e9397'), DARKC = rgb('#4b5054'), ROTC = rgb('#cfd2d4'), NEUT = rgb('#7e8993');
 const PER = { 3:2.6, 4:1.8, 5:1.1 }, REACH = { 3:6, 4:8, 5:10 };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ROUND = { tank:1, dome:1 };
@@ -202,9 +211,16 @@ const ago = t => { if(!t) return 'not checked yet'; const d = Math.floor((Date.n
 
 // ---------- the site, from the app ----------
 let store = null; try{ store = window.localStorage; }catch(e){ store = null; }
+// A link to one machine (?m=, as the Site map tab passes on): that machine's site, and the view opens framed on it.
+const QM = new URLSearchParams(location.search).get('m');
+if(QM){ try{ const f = A.find(QM); if(f && f.site && f.site.id !== A.currentSite().id) A.setCurrentSite(f.site.id); }catch(e){} }
+// The Site map tab opens here; Flat map (and Back to it) keeps the flat map on this device until 3D is chosen again (app/sitemap/core.js mapView).
+const VKEY = 'ace-map-view-v1';
+document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href*="flat=1"]'); if(a) try{ store && store.setItem(VKEY, 'flat'); }catch(er){} }, true);
 const site = A.currentSite();
 function extrasAll(){ try{ return JSON.parse(store.getItem(KEY)) || {}; }catch(e){ return {}; } }
-function extrasOf(){ const x = extrasAll()[site.id] || {}; return { structures:Array.isArray(x.structures) ? x.structures.map(fixS) : [], ground:x.ground || {} }; }
+// Buildings drawn here win; until then a site may carry its own (the sample plant's match its drawing).
+function extrasOf(){ const x = extrasAll()[site.id] || (site.view3d && Array.isArray(site.view3d.structures) ? { structures:site.view3d.structures } : {}); return { structures:Array.isArray(x.structures) ? x.structures.map(fixS) : [], ground:x.ground || {} }; }
 function fixS(s){ return { id:str(s.id, 20) || uid(), kind:['building', 'tank', 'dome', 'vessel', 'pad'].includes(s.kind) ? s.kind : 'building', name:str(s.name, 80),
   x:num(s.x), z:num(s.z), w:clamp(num(s.w, 10), .5, 500), d:clamp(num(s.d, 10), .5, 500), h:clamp(num(s.h, 5), .1, 200), rot:num(s.rot), lock:!!s.lock, note:str(s.note, 200) }; }
 const kind = site.map && site.map.kind === 'aerial' ? 'aerial' : site.map && site.map.kind ? 'picture' : '';
@@ -219,7 +235,8 @@ function buildAssets(){
     let x = a.x, z = a.z, unplaced = a.unplaced;
     if(kind === 'picture'){ unplaced = !a.pic; if(a.pic){ x = (a.pic.x - .5) * S.ground.pw; z = (a.pic.y - .5) * S.ground.pw * picAsp; } }
     if(!unplaced) reach = Math.max(reach, Math.abs(x), Math.abs(z));
-    return { id:String(m.id || a.id), aceId:m.id, name:a.name, type, tag:m.tag || '', x, z, y:0, unplaced, lv:clamp(Math.round(num(c.n)), 0, 5), t:num(c.t) || null, said:c.label || '' }; });
+    const mkey = MD.keyOf(m.type), hs = MD.scaleOf(m.hp), body = MD.build(mkey).body.map(v => v * hs);
+    return { id:String(m.id || a.id), aceId:m.id, name:a.name, type, mkey, hs, body, tag:m.tag || '', x, z, y:0, unplaced, lv:clamp(Math.round(num(c.n)), 0, 5), t:num(c.t) || null, said:c.label || '' }; });
   S.ground.size = clamp(Math.ceil(Math.max(reach * 2 + 60, num(ex.ground.size, 0), 160)), 80, 1600);
   // Machines not on the map yet wait in a row at the near edge, so they can be seen and tapped.
   let k = 0; S.assets.forEach(a => { if(a.unplaced){ a.x = (k % 12 - 5.5) * 8; a.z = S.ground.size / 2 - 10 - Math.floor(k / 12) * 8; k++; } }); }
@@ -250,7 +267,7 @@ const cv = $('gl');
 let gl = null; try{ gl = cv.getContext('webgl', { antialias:true, stencil:true, alpha:false }) || cv.getContext('experimental-webgl', { stencil:true, alpha:false }); }catch(e){ gl = null; }
 const nArr = $('nArr'), FOV = .8, cam = { tx:0, ty:0, tz:0, yaw:.75, pitch:.62, dist:170 }, lens = { x:0, y:0, tx:0, ty:0 };
 let VP = null, eye = [0, 0, 0], Fw = [0, 0, -1], Rt = [1, 0, 0], Upv = [0, 1, 0], W = 1, Hh = 1;
-let hdrH = 90, bk = 1, fly = null, orbitOn = !reduce, xrayOn = false, edit = false, sel = null, tour = null, lastTouch = 0, time = 0, panelMode = null;
+let hdrH = 90, bk = 1, mk = 1, overview = false, fly = null, orbitOn = !reduce, xrayOn = false, edit = false, sel = null, tour = null, lastTouch = 0, time = 0, panelMode = null;
 // The orbit: one machine at a time (mode 'orbit'), or the old free look over the whole site (mode 'free', from Whole site, Top view, Buildings).
 // ORD: the machines in arrow order; fi: the one in view. ob: the orbit around it: the heading it arrived with (yaw0), how far a finger turned
 // it (off, within OL.yaw either side), tilt, distance, and the slow drift (ph, ramp 0..1 so it eases in after a touch).
@@ -267,7 +284,7 @@ function model(x, y, z, r, sx, sy, sz){ const c = Math.cos(r), s = Math.sin(r); 
 const Ld = nrm([.45, .8, .35]), SHY = .07;
 const SH = new Float32Array([Ld[1], 0, 0, 0, -Ld[0], 0, -Ld[2], 0, 0, 0, Ld[1], 0, SHY * Ld[0], SHY * Ld[1], SHY * Ld[2], Ld[1]]);
 
-let U = {}, AT = {}, CUBE, CYL, DOME, VES, OCTA, DISC, RING, QUAD, SPH = null, gridT, phT = null, phSrc = null, curMesh = null, hasStencil = false;
+let U = {}, AT = {}, MESH = {}, CUBE, CYL, DOME, VES, OCTA, DISC, RING, QUAD, SPH = null, gridT, phT = null, phSrc = null, curMesh = null, hasStencil = false;
 function initGL(){
   const VS = `attribute vec3 aP;attribute vec3 aN;attribute vec2 aT;uniform mat4 uVP;uniform mat4 uM;varying vec3 vN;varying vec3 vW;varying vec2 vT;
 void main(){vec4 w=uM*vec4(aP,1.0);vW=w.xyz/w.w;vN=(uM*vec4(aN,0.0)).xyz;vT=aT;gl_Position=uVP*w;}`;
@@ -332,6 +349,9 @@ void main(){vec3 c=uC.rgb;float a=uC.a;
     return mk(P, N, T, I); };
   DISC = flat(0, 48); RING = flat(.72, 64);
   if(window.AceMotion){ const sp = window.AceMotion.sphere(12); SPH = mk(sp.P, sp.N, sp.T, sp.I); }
+  // one set of buffers per machine model, shared by every machine of that type
+  MD.KEYS.forEach(k => { const d = MD.build(k), parts = {}; Object.keys(d.parts).forEach(n => { const q = d.parts[n]; if(q.I.length) parts[n] = mk(q.P, q.N, q.T, q.I); });
+    MESH[k] = { parts, shadow:mk(d.shadow.P, d.shadow.N, d.shadow.T, d.shadow.I), rotor:d.rotor }; });
   QUAD = mk([-.5, 0, -.5, .5, 0, -.5, .5, 0, .5, -.5, 0, .5], [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0], [0, 2, 1, 0, 3, 2]);
   const g = document.createElement('canvas'); g.width = g.height = 512; const x = g.getContext('2d');
   x.fillStyle = '#272b2e'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#32373b'; for(let i = 1; i < 5; i++){ x.fillRect(i * 102.4 - 1, 0, 2, 512); x.fillRect(0, i * 102.4 - 1, 512, 2); }
@@ -362,12 +382,27 @@ function use(m){ if(curMesh === m) return; curMesh = m;
   if(AT.aT >= 0){ gl.bindBuffer(gl.ARRAY_BUFFER, m.t); gl.vertexAttribPointer(AT.aT, 2, gl.FLOAT, false, 0, 0); }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); }
 function dr(m, M, c, a, mode){ use(m); gl.uniformMatrix4fv(U.uM, false, M); gl.uniform4f(U.uC, c[0], c[1], c[2], a); gl.uniform1f(U.uMode, mode); gl.drawElements(gl.TRIANGLES, m.c, gl.UNSIGNED_SHORT, 0); }
-const bodyOf = a => BODY[a.type] || BODY.Other;
-const beaconBase = a => (a.y || 0) + bodyOf(a)[1];
+const bodyOf = a => a.body || [1.4, 1, 1];
+// Seen from across the site the machines stand larger (up to 6.5 times), so each one reads as its kind of machine with height and a shadow; in the
+// orbit around one machine they are true size (motion.js places its pucks on the true-size body).
+const bodyS = a => { const b = bodyOf(a); return mk === 1 ? b : [b[0] * mk, b[1] * mk, b[2] * mk]; };
+const beaconBase = a => (a.y || 0) + bodyS(a)[1];
 const beaconTop = a => beaconBase(a) + (2.6 + INF.get(a.id).lv * .55) * bk;
 const structM = s => model(s.x, 0, s.z, s.rot * Math.PI / 180, s.w, s.h, ROUND[s.kind] ? s.w : s.d), meshOf = s => s.kind === 'tank' ? CYL : s.kind === 'dome' ? DOME : s.kind === 'vessel' ? VES : CUBE;
-const bodyM = a => { const b = bodyOf(a); return model(a.x, a.y || 0, a.z, 0, b[0], b[1], b[2]); };
+const bodyM = a => { const k = (a.hs || 1) * mk; return model(a.x, a.y || 0, a.z, 0, k, k, k); };
+// The turning parts (shaft, coupling, fan wheel) turn about the shaft line: in Reading motion on the machine in view, 1 turn a second,
+// as its label says; still otherwise.
+function rotorM(a, M){ const r = MESH[a.mkey].rotor; if(!r || !(a === MOA && mAnimating(performance.now()))) return M;
+  const t = time * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), o = r.o, R = new Float32Array(16);
+  if(r.ax === 'y'){ R.set([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, o[0] - (c * o[0] + s * o[2]), 0, o[2] - (-s * o[0] + c * o[2]), 1]); }
+  else R.set([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, o[1] - (c * o[1] - s * o[2]), o[2] - (s * o[1] + c * o[2]), 1]);
+  return mul(M, R); }
+function drawMachine(a, dm){ const f = INF.get(a.id), me = MESH[a.mkey] || MESH.skid, M = bodyM(a), P = me.parts;
+  const main = f.lv ? mixc(NEUT, RGB[f.lv], f.stale ? .45 : .9) : NEUT, d = c => dm ? mixc(c, FOG, .4) : c;
+  dr(P.main, M, d(main), 1, 0); if(P.steel) dr(P.steel, M, d(STEEL), 1, 0); if(P.dark) dr(P.dark, M, d(DARKC), 1, 0); if(P.rotor) dr(P.rotor, rotorM(a, M), d(ROTC), 1, 0); }
 function xraySet(){ const set = new Set(); if(xrayOn || edit){ S.structures.forEach(s => (s.kind === 'building' || s.kind === 'dome') && set.add(s.id)); return set; }
+  // The opening view: buildings with machines inside turn to glass, so the machines show with their height and colour.
+  if(overview && mode === 'free'){ S.structures.forEach(s => { if((s.kind === 'building' || s.kind === 'dome') && S.assets.some(a => !a.unplaced && (a.y || 0) < s.h - .3 && inside(s, a.x, a.z))) set.add(s.id); }); return set; }
   const a = sel && sel.kind === 'asset' && byA(sel.id); if(a) S.structures.forEach(s => { if((s.kind === 'building' || s.kind === 'dome') && (a.y || 0) < s.h - .3 && inside(s, a.x, a.z)) set.add(s.id); }); return set; }
 function render(){
   gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(FOG[0], FOG[1], FOG[2], 1); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
@@ -375,7 +410,13 @@ function render(){
   const g = S.ground; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gridT); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, phT || gridT);
   gl.uniform1f(U.uHasPhoto, phT ? 1 : 0); gl.uniform4f(U.uPh, g.px, g.pz, g.pw, g.pw * g.asp); gl.uniform1f(U.uPhR, g.pr * Math.PI / 180);
   gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-  dr(QUAD, model(0, 0, 0, 0, G * 5, 1, G * 5), FOG, 1, 1);
+  // The site stands on a slab: the photo or drawing on top, a visible edge, and the grid a little lower all round, so the map reads as a
+  // model of the site and not a flat picture.
+  const slab = !!g.photo, T = slabT();
+  dr(QUAD, model(0, slab ? -T : 0, 0, 0, G * 5, 1, G * 5), FOG, 1, 1);
+  if(slab){ const r = g.pr * Math.PI / 180, ph = g.pw * g.asp;
+    gl.uniform1f(U.uR, 1e6); dr(QUAD, model(g.px, 0, g.pz, r, g.pw, 1, ph), FOG, 1, 1); gl.uniform1f(U.uR, G * .75);
+    gl.enable(gl.CULL_FACE); dr(CUBE, model(g.px, -T, g.pz, r, g.pw, T - .03, ph), SLAB, 1, 0); gl.disable(gl.CULL_FACE); }
   if(SC && SC.draw(VP, eye, cv.height / (2 * Math.tan(FOV / 2)))) curMesh = null;   // the site scan (scan.js), under the machines
   gl.enable(gl.CULL_FACE);
   const xr = xraySet(), selS = sel && sel.kind === 'struct' ? sel.id : null, fa = focusA();
@@ -383,15 +424,17 @@ function render(){
   const dim = a => mode === 'orbit' && !edit && ORD.length > 1 && !!fa && a.id !== fa.id;
   const sc = s => { const c = ROUND[s.kind] || s.kind === 'vessel' ? TANK : s.kind === 'pad' ? PAD : BLD; return s.id === selS ? mixc(c, REDC, .45) : c; };
   S.structures.forEach(s => { if(!xr.has(s.id)) dr(meshOf(s), structM(s), sc(s), 1, 0); });
-  S.assets.forEach(a => { const f = INF.get(a.id), c0 = f.lv ? mixc(BODYC, RGB[f.lv], f.stale ? .25 : .55) : BODYC; dr(a.type === 'Fan' ? CYL : CUBE, bodyM(a), dim(a) ? mixc(c0, FOG, .4) : c0, 1, 0); });
+  S.assets.forEach(a => drawMachine(a, dim(a)));
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   if(hasStencil){ gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); }
   gl.disable(gl.CULL_FACE);
   S.structures.forEach(s => { if(s.kind !== 'pad') dr(meshOf(s), mul(SH, structM(s)), [0, 0, 0], xr.has(s.id) ? .2 : .36, 2); });
-  S.assets.forEach(a => dr(a.type === 'Fan' ? CYL : CUBE, mul(SH, bodyM(a)), [0, 0, 0], .3, 2));
+  S.assets.forEach(a => dr((MESH[a.mkey] || MESH.skid).shadow, mul(SH, bodyM(a)), [0, 0, 0], .3, 2));
   if(hasStencil) gl.disable(gl.STENCIL_TEST);
+  // a soft contact shadow under each machine, so it sits on the ground
+  S.assets.forEach(a => { const b = bodyS(a), r = Math.max(b[0], b[2]) * .8; dr(DISC, model(a.x, (a.y || 0) + .05, a.z, 0, r, 1, r), [0, 0, 0], .5, 3); });
   gl.enable(gl.CULL_FACE);
-  S.structures.forEach(s => { if(xr.has(s.id)) dr(meshOf(s), structM(s), sc(s), edit && S.geo ? .1 : .22, 0); });
+  S.structures.forEach(s => { if(xr.has(s.id)) dr(meshOf(s), structM(s), sc(s), edit && S.geo ? .1 : overview && mode === 'free' && !xrayOn ? .5 : .22, 0); });
   gl.disable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
   S.assets.forEach(a => { const f = INF.get(a.id), y0 = (a.y || 0) + .09, c = f.stale ? mixc(RGB[f.lv], RGB[0], .6) : RGB[f.lv], r0 = 3 + f.lv * .5, k0 = dim(a) ? .5 : 1;
     dr(DISC, model(a.x, y0, a.z, 0, r0, 1, r0), c, (f.lv ? .55 : .25) * k0, 3);
@@ -411,6 +454,31 @@ function bounds(){ let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infin
   return x0 === Infinity ? { cx:0, cz:0, r:G / 3 } : { cx:(x0 + x1) / 2, cz:(z0 + z1) / 2, r:Math.max(x1 - x0, z1 - z0) / 2 + 4 }; }
 const homeDist = r => clamp(r / (Math.tan(FOV / 2) * Math.min(1, W / Hh)) * (S.geo && W < Hh ? 1.3 : .95), 25, G * 3.4);
 function home(ms){ const b = bounds(); flyTo({ tx:b.cx, ty:0, tz:b.cz, dist:homeDist(b.r), pitch:.62 }, ms); }
+// The opening view: the whole site from a low corner (about 30 degrees up), so buildings, tanks and machines stand up off the ground.
+// With intro it flies in from higher up (cut straight there with reduced motion).
+const OV = { pitch:.52, yaw:.62, yawTall:1.32, pitchTall:.6 };
+function siteBounds(){ const b = bounds(), g = S.ground; if(!g.photo) return b;
+  const hx = g.pw / 2, hz = g.pw * g.asp / 2, x0 = Math.min(b.cx - b.r, g.px - hx), x1 = Math.max(b.cx + b.r, g.px + hx), z0 = Math.min(b.cz - b.r, g.pz - hz), z1 = Math.max(b.cz + b.r, g.pz + hz);
+  return { cx:(x0 + x1) / 2, cz:(z0 + z1) / 2, r:Math.max(x1 - x0, z1 - z0) / 2 }; }
+// The distance at which the whole site (its slab corners, machines and the tops of buildings) fits between the header and the card.
+function fitDist(to, b){ const g = S.ground, pts = [];
+  // On a tall screen the slab's corners may run off the sides (the machines and buildings still fit), so the site is larger in view.
+  if(g.photo && W >= Hh){ const hx = g.pw / 2, hz = g.pw * g.asp / 2; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => pts.push([g.px + i * hx, 0, g.pz + j * hz])); }
+  S.structures.forEach(st => { const r = Math.max(st.w, st.d) / 2; pts.push([st.x - r, st.h, st.z - r], [st.x + r, st.h, st.z + r], [st.x - r, st.h, st.z + r], [st.x + r, st.h, st.z - r]); });
+  S.assets.forEach(a => pts.push([a.x, 0, a.z], [a.x, 12, a.z]));
+  if(!pts.length && g.photo){ const hx = g.pw / 2, hz = g.pw * g.asp / 2; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => pts.push([g.px + i * hx, 0, g.pz + j * hz])); }
+  if(!pts.length) return homeDist(b.r);
+  const keep = Object.assign({}, cam), top = hdrH + 12, bot = Hh - ($('hud').hidden ? 20 : $('hud').offsetHeight + 24);
+  const ok = d => { Object.assign(cam, to, { dist:d }); camVP(lens.tx, lens.ty);
+    return pts.every(q => { const p = proj(q[0], q[1], q[2]); return p && p.x > 10 && p.x < W - 10 && p.y > top && p.y < bot; }); };
+  let lo = 20, hi = G * 6; if(!ok(hi)){ Object.assign(cam, keep); camVP(lens.x, lens.y); return homeDist(b.r); }
+  for(let k = 0; k < 18; k++){ const m = (lo + hi) / 2; if(ok(m)) hi = m; else lo = m; }
+  Object.assign(cam, keep); camVP(lens.x, lens.y); return hi * 1.03; }
+function wholeSite(intro){ const b = siteBounds(); mode = 'free'; overview = true; sel = null; updHud(); setLens();
+  const to = { tx:b.cx, ty:0, tz:b.cz, pitch:W < Hh ? OV.pitchTall : OV.pitch, yaw:W < Hh ? OV.yawTall : OV.yaw }; to.dist = fitDist(to, b);
+  if(intro){ Object.assign(cam, to, { dist:to.dist * 1.45, pitch:1.08, yaw:OV.yaw - .55 }); stepCam(performance.now(), 0); flyTo(to, 1800, 0); }
+  else flyTo(to);
+  buildLabels(); }
 function flyTo(to, ms = 1500, arc){ if(reduce) ms = 1; const T = Object.assign({}, cam, to);
   const dy = ((T.yaw - cam.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; T.yaw = cam.yaw + dy;
   fly = { from:Object.assign({}, cam), to:T, t0:performance.now(), ms, arc:reduce ? 0 : arc != null ? arc : Math.min(Math.hypot(T.tx - cam.tx, T.tz - cam.tz) * .45, 120) }; kick(); }
@@ -428,11 +496,12 @@ function stepCam(now, dt){
     cam.yaw = ob.yaw0 + ob.off + O.drift(ob.ph, ob.ramp); cam.pitch = ob.pitch; cam.dist = ob.dist; }
   else if(orbitOn && !reduce && !ptrs.size && cam.pitch < 1.3 && now - lastTouch > 6000) cam.yaw += dt * .05;
   if(tour && !fly && now > tour.until) tourNext();
-  bk = clamp(cam.dist / 70, 1, 9); if(nArr) nArr.style.transform = `rotate(${cam.yaw.toFixed(3)}rad)`;
+  bk = clamp(cam.dist / 70, 1, 9); mk = mode === 'orbit' && !fly ? 1 : clamp(cam.dist / 38, 1, 6.5); if(nArr) nArr.style.transform = `rotate(${cam.yaw.toFixed(3)}rad)`;
   const lk = reduce ? 1 : Math.min(1, dt * 6); lens.x += (lens.tx - lens.x) * lk; lens.y += (lens.ty - lens.y) * lk;
-  const cp = Math.cos(cam.pitch), tg = [cam.tx, cam.ty, cam.tz];
+  camVP(lens.x, lens.y); }
+function camVP(lx, ly){ const cp = Math.cos(cam.pitch), tg = [cam.tx, cam.ty, cam.tz];
   eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
-  const P = persp(FOV, W / Hh, Math.max(.5, cam.dist * .02), cam.dist * 3 + G * 4); P[8] = -lens.x; P[9] = -lens.y;
+  const P = persp(FOV, W / Hh, Math.max(.5, cam.dist * .02), cam.dist * 3 + G * 4); P[8] = -lx; P[9] = -ly;
   VP = mul(P, look(eye, tg)); Fw = nrm(sub(tg, eye)); Rt = nrm(cross(Fw, [0, 1, 0])); Upv = cross(Rt, Fw); }
 function setLens(){ const H = innerHeight, Wd = innerWidth, hdr = hdrH = $('hdr').offsetHeight, p = $('panel'), open = !p.hidden;
   const wide = Wd >= 900, hud = $('hud').hidden ? 0 : $('hud').offsetHeight + 8, nav = edit ? $('enav').offsetHeight : hud, bottom = open && !wide ? p.offsetHeight + (edit ? nav : 0) : nav;
@@ -564,10 +633,10 @@ function frameOn(a, intro){ const mf = MO && MO.any && MOA === a ? MO : null, ty
   flyTo({ tx:a.x, ty, tz:a.z, dist:mf ? mf.dist : OL.dist, pitch:OL.pitch, yaw:intro ? cam.yaw + .5 : cam.yaw }, intro ? 1200 : F.ms, intro ? 0 : F.arc); }
 function focusOn(id, intro){ const i = ORD.findIndex(a => a.id === id); if(i < 0) return;
   if(edit) setEdit(false);
-  fi = i; mode = 'orbit'; if(!$('panel').hidden) { panelMode = null; $('panel').hidden = true; }
+  fi = i; mode = 'orbit'; overview = false; if(!$('panel').hidden) { panelMode = null; $('panel').hidden = true; }
   sel = focusSel(); motionBuild(ORD[i]); frameOn(ORD[i], intro); updHud(); setLens(); buildLabels();
   try{ sessionStorage.setItem(FKEY, JSON.stringify({ site:site.id, id:ORD[i].id })); }catch(e){} }
-function go(d){ if(!ORD.length) return; focusOn(ORD[O.step(fi, d, ORD.length)].id); }
+function go(d){ if(!ORD.length) return; if(overview && mode === 'free' && !edit && ORD[fi]) return focusOn(ORD[fi].id); focusOn(ORD[O.step(fi, d, ORD.length)].id); }
 $('hPrev').onclick = () => { tourEnd(); go(-1); }; $('hNext').onclick = () => { tourEnd(); go(1); };
 $('hCard').onclick = () => { tourEnd(); };
 function listUL(xs){ xs = xs.slice().sort((a, b) => INF.get(b.id).lv - INF.get(a.id).lv || INF.get(b.id).t - INF.get(a.id).t);
@@ -579,7 +648,7 @@ const GROUPS = [[5, 'Call Ace'], [4, 'Fix soon'], [3, 'Watch it'], [1, 'Good'], 
 const inGroup = (g, lv) => g === 1 ? lv === 1 || lv === 2 : lv === g;
 function openList(g){ closeMenu(false); sel = null; const xs = S.assets.filter(a => g == null || inGroup(g, INF.get(a.id).lv));
   const title = g == null ? 'All machines' : GROUPS.find(x => x[0] === g)[1];
-  openPanel('list', `<h2>${esc(title)}</h2><p class="mut">${esc(S.name)} · ${S.assets.length} ${S.assets.length === 1 ? 'machine' : 'machines'}</p>` + (gl ? '' : `<p class="tag warn">${esc(fallbackWhy)}</p><div class="row"><a class="btn pri" href="../sitemap/">Flat map</a></div>`) + listUL(xs) + (g == null ? '' : '<div class="row"><button id="lAll">Show all</button></div>'),
+  openPanel('list', `<h2>${esc(title)}</h2><p class="mut">${esc(S.name)} · ${S.assets.length} ${S.assets.length === 1 ? 'machine' : 'machines'}</p>` + (gl ? '' : `<p class="tag warn">${esc(fallbackWhy)}</p><div class="row"><a class="btn pri" href="../sitemap/?flat=1">Flat map</a></div>`) + listUL(xs) + (g == null ? '' : '<div class="row"><button id="lAll">Show all</button></div>'),
     () => { bindList(); if($('lAll')) $('lAll').onclick = () => openList(); }); buildLabels(); }
 function chips(){ const c = { 5:0, 4:0, 3:0, 1:0, 0:0 }; for(const f of INF.values()) c[f.lv === 2 ? 1 : f.lv]++;
   $('chips').innerHTML = GROUPS.filter(([g]) => c[g]).map(([g, l]) => `<button class="chip" data-g="${g}"><i class="dot" style="background:${HEX[g]}"></i>${l}</button>`).join('') || '<a class="chip btn" href="../sitemap/">No machines yet: add them on the Site map tab</a>';
@@ -604,6 +673,8 @@ const mAnimating = now => mShown() && MO.moving && !fly && !mStill(now);
 function setM(M, x, y, z, sx, sy, sz){ M[0] = sx; M[1] = 0; M[2] = 0; M[3] = 0; M[4] = 0; M[5] = sy; M[6] = 0; M[7] = 0; M[8] = 0; M[9] = 0; M[10] = sz; M[11] = 0; M[12] = x; M[13] = y; M[14] = z; M[15] = 1; return M; }
 function motionBuild(a){ MOA = a || null; MO = null;
   if(AM && a && gl){ try{ MO = AM.build(machineOf(a), { S:A, V:window.AceVib, B:window.AceBearing, site, body:bodyOf(a), aspect:W / Hh }); }catch(e){ MO = null; }
+    // each puck onto the model: motion.js places it by the block (s from -0.5 to 0.5 along it); the model says where that is on the machine
+    if(MO){ const b = bodyOf(a), d = MD.build(a.mkey), k = a.hs || 1; MO.pucks.forEach(p => { const s = b[0] ? p.pos[0] / (b[0] * .9) : 0, q = d.spot(clamp(s, -.5, .5)); p.pos = [q[0] * k, q[1] * k, q[2] * k + p.pos[2]]; }); }
     if(MO) MO.pucks.forEach((p, i) => { const c = p.kind === 'grey' ? RGB[0] : RGB[p.level]; MP[i].col = p.stale ? mixc(c, RGB[0], .5) : c; }); }
   motionT0 = performance.now(); motionDom(); }
 function motionDom(){ const box = $('mpk'); box.textContent = ''; MP.forEach(q => { q.el = null; q.px = q.py = -1e4; });
@@ -675,9 +746,15 @@ function bindStructForm(s){ $('fName').oninput = e => { s.name = str(e.target.va
   bindRanges(s); $('fDel').onclick = () => { S.structures = S.structures.filter(x => x !== s); save(); closePanel(); buildLabels(); }; }
 function groundForm(){ openPanel('edit', `<h2>Ground</h2>${rng('size', 'Site size (m)', S.ground.size, 80, 1600, 10)}<p class="mut small">${esc(S.credit || 'No aerial photo on this site.')}</p>`,
   () => bindRanges(S.ground, k => { if(k === 'size') G = S.ground.size; })); }
-function setEdit(on){ edit = on; document.body.classList.toggle('editing', on); tourEnd(); closeMenu(false); if(on) mode = 'free'; closePanel(); $('enav').hidden = !on; updHud(); buildLabels(); setLens();
+function setEdit(on){ edit = on; document.body.classList.toggle('editing', on); if(on) $('noBld').hidden = true; tourEnd(); closeMenu(false); if(on) mode = 'free'; closePanel(); $('enav').hidden = !on; updHud(); buildLabels(); setLens();
   if(on){ home(); toast('Add buildings, tanks and pads, and drag them into place. Machines are placed on the Site map tab.'); } else { save(); if(focusA()) focusOn(focusA().id); } }
-$('bEdit').onclick = () => setEdit(true); $('eDone').onclick = () => setEdit(false);
+$('bEdit').onclick = () => setEdit(true); $('eDone').onclick = () => { setEdit(false); noBld(); };
+// A site with no buildings drawn: a small note under the header with Draw buildings, until they draw one or hide the note (per site).
+const NOB = KEY + '-nob';
+function noBld(){ let off = {}; try{ off = JSON.parse(store.getItem(NOB)) || {}; }catch(e){ off = {}; }
+  const show = !!gl && !edit && !S.structures.length && !off[site.id]; if($('noBld').hidden === !show) return; $('noBld').hidden = !show; setLens(); }
+$('nbDraw').onclick = () => { $('noBld').hidden = true; setEdit(true); };
+$('nbX').onclick = () => { try{ const off = JSON.parse(store.getItem(NOB) || '{}') || {}; off[site.id] = 1; store.setItem(NOB, JSON.stringify(off)); }catch(e){} $('noBld').hidden = true; setLens(); };
 const addS = (kind, w, d, h, name) => { const s = { id:uid(), kind, name:name + ' ' + (S.structures.filter(x => x.kind === kind).length + 1), x:snap(cam.tx), z:snap(cam.tz), w, d, h, rot:0 }; S.structures.push(s); save(); select({ kind:'struct', id:s.id }, false); };
 $('eBld').onclick = () => addS('building', 16, 12, 6, 'Building'); $('eTank').onclick = () => addS('tank', 10, 10, 8, 'Tank'); $('ePad').onclick = () => addS('pad', 12, 8, .3, 'Pad');
 $('eGround').onclick = () => { sel = null; groundForm(); };
@@ -699,7 +776,7 @@ function openMenu(){ tourEnd(); $('menu').hidden = false; $('bMenu').setAttribut
 function closeMenu(refocus = true){ if($('menu').hidden) return; $('menu').hidden = true; $('bMenu').setAttribute('aria-expanded', 'false'); if(refocus) $('bMenu').focus(); }
 $('bMenu').onclick = openMenu; $('mClose').onclick = () => closeMenu();
 $('menu').onclick = e => { if(e.target === $('menu')) closeMenu(); };
-$('vHome').onclick = () => { closeMenu(false); touch(); mode = 'free'; closePanel(); home(); };
+$('vHome').onclick = () => { closeMenu(false); touch(); closePanel(); wholeSite(false); };
 $('vTop').onclick = () => { closeMenu(false); touch(); mode = 'free'; const b = bounds();
   if(cam.pitch < 1.3) flyTo({ tx:b.cx, tz:b.cz, ty:0, pitch:1.53, yaw:0, dist:homeDist(b.r) * .9 }); else flyTo({ pitch:.62 }); };
 $('vNorth').onclick = () => { closeMenu(false); touch(); if(mode === 'orbit') holdDrift(); flyTo({ yaw:0 }, 700); };
@@ -772,7 +849,7 @@ cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fallback('The
 // No WebGL, or it failed: the same machines as a list, with the flat map one tap away.
 let fallbackWhy = 'The 3D view isn\'t available on this device, so here is the list.';
 function fallback(why){ if(why) fallbackWhy = why; gl = null; if(raf) cancelAnimationFrame(raf); raf = 0; tourEnd(); closeMenu(false);
-  ['labels', 'hud', 'enav', 'bMenu', 'mLab', 'mpk'].forEach(id => $(id).hidden = true); cv.hidden = true; openList(); }
+  ['labels', 'hud', 'enav', 'bMenu', 'mLab', 'mpk', 'noBld'].forEach(id => $(id).hidden = true); cv.hidden = true; openList(); }
 
 // For the page's own checks (tests/browser/orbit-3d.js): what is in view, and how many frames were drawn.
 window.Ace3D = { state:() => ({ dpr:Math.min(devicePixelRatio || 1, dprCap), mode, index:fi, count:ORD.length, focus:focusA() && focusA().name, names:ORD.map(a => a.name), flying:!!fly, rendered, gl:!!gl,
@@ -789,12 +866,16 @@ window.Ace3D = { state:() => ({ dpr:Math.min(devicePixelRatio || 1, dprCap), mod
   refresh();
   const o = buildOrder();
   if(gl){ ready = true; resize();
-    // Opens framed on one machine: the one looked at last in this tab, else the route's next machine, else the worst one.
-    let back = null; try{ back = JSON.parse(sessionStorage.getItem(FKEY) || 'null'); }catch(e){}
-    const start = (back && back.site === site.id && ORD.find(a => a.id === back.id)) || ORD[o.start] || ORD[0];
-    if(start){ Object.assign(cam, { tx:start.x, ty:2, tz:start.z, dist:OL.dist * 3.2, pitch:1.05, yaw:.75 - .5 }); stepCam(performance.now(), 0); focusOn(start.id, true); }
-    else { const b = bounds(); mode = 'free'; Object.assign(cam, { tx:b.cx, tz:b.cz, dist:homeDist(b.r), pitch:.62, yaw:.75 }); }
-    buildLabels(); kick();
+    // A link to one machine (?m=), or Back to the machine looked at last in this tab: opens framed on that machine. Otherwise it
+    // opens on the whole site, tilted, with a short fly-in, and the card shows the route's next machine (else the worst); the arrows or a
+    // tap on a machine go in close.
+    let back = null, bf = false; try{ back = JSON.parse(sessionStorage.getItem(FKEY) || 'null'); const n = performance.getEntriesByType('navigation')[0]; bf = !!n && n.type === 'back_forward'; }catch(e){}
+    if(!bf) back = null;   // only Back to this page returns to the machine; the Site map tab opens on the whole site
+    const deep = (QM && ORD.find(a => String(a.aceId) === String(QM))) || (back && back.site === site.id && ORD.find(a => a.id === back.id));
+    const start = deep || ORD[o.start] || ORD[0];
+    if(deep){ Object.assign(cam, { tx:start.x, ty:2, tz:start.z, dist:OL.dist * 3.2, pitch:1.05, yaw:.75 - .5 }); stepCam(performance.now(), 0); focusOn(start.id, true); }
+    else { fi = start ? ORD.indexOf(start) : 0; wholeSite(true); }
+    buildLabels(); kick(); noBld();
     let seen = null; try{ seen = store && store.getItem(KEY + '-hint2'); store && store.setItem(KEY + '-hint2', '1'); }catch(e){}
     if(!seen && ORD.length > 1) setTimeout(() => toast('Drag to look around. The arrows go to the next machine. Tap the card to open it.'), 1600); }
   else fallback();

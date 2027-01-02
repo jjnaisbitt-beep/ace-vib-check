@@ -48,6 +48,8 @@ async function load(query, opts) {
       w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
       w.indexedDB = createFakeIndexedDB(idb, { onError: e => errors.push('idb: ' + e.message) });
       w.localStorage.setItem('ace-reliability-v1', JSON.stringify(opts.store || SEED()));
+      // Build 3.5: this input passed the quick tap test before (tests/tap-test.test.js covers the test), so one channel is graded as before.
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ 'Digiducer 333D06 USB|1': 1 }));
       Object.entries(opts.ls || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));   // preferences (e.g. ace-app-mode-v1)
       Object.defineProperty(w.navigator, 'storage', { configurable: true, value: { persist: async () => true, estimate: async () => ({ usage: 10, quota: 100 }) } });
       Object.defineProperty(w.navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ release: async () => {}, addEventListener() {} }) } });
@@ -132,6 +134,7 @@ async function openPage(file, query, store, idb, extra) {
       w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
       w.indexedDB = createFakeIndexedDB(idb || new Map(), {});
       w.localStorage.setItem('ace-reliability-v1', JSON.stringify(store));
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ 'Digiducer 333D06 USB|1': 1 }));   // Build 3.5: tap-confirmed before
       Object.entries((extra && extra.ls) || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
       Object.entries((extra && extra.ss) || {}).forEach(([k, v]) => w.sessionStorage.setItem(k, v));
     } });

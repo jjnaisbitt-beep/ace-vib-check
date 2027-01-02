@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#201D1D"><link rel="manifest" href="../manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
 <link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-motion.css"><script src="../shared/ace-motion.js"></script><link rel="stylesheet" href="../shared/ace-cards.css"><link rel="stylesheet" href="../shared/st-states.css"><title>Machine | Ace Reliability</title>
 <style>
@@ -51,9 +51,11 @@
 <link rel="stylesheet" href="../shared/ace-levels.css">
 <link rel="stylesheet" href="../shared/tablet.css">
 <link rel="stylesheet" href="../shared/ace-style.css">
+<link rel="stylesheet" href="../shared/ace-steel.css">
 </head>
 <body><main class="ace-main" id="main"><p class="muted">Loading machine...</p></main>
 <script src="../shared/ace-icons.js"></script>
+<script src="../shared/ace-art.js"></script>
 <script src="../shared/store.js"></script>
 <script src="../shared/bearing.js"></script><script src="../shared/ace-cards.js"></script>
 <script src="../route/vib.js"></script>
@@ -116,11 +118,15 @@
       : nsOnly ? S.NO_SIGNAL_SAY
       : fx ? 'Marked fixed. The next check sets its condition.' : 'No readings yet. Check it now, or mark it on your next route.';
     const head = AceCards.first(say), rest = say.replace(/\s+/g, ' ').trim().slice(head.length).trim();
+    // Build 3.5: a drawing of the machine on the steel panel (ace-art.js, 520 x 300), with a beacon in its level's color. Its parts turn
+    // only when the phone allows motion (the drawing's own CSS), and only for a machine with a reading. No drawing: the small icon, as before.
+    let hero = ''; try { hero = window.AceArt && AceArt.hero ? AceArt.hero(m.type || 'motor', { level: c.n, spin: c.n > 0 }) : ''; } catch (e) { hero = ''; }
     const call = `<a class="btn${c.n === 5 ? ' btn-primary' : ''}" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>`, send = `<a class="btn${c.n === 5 ? '' : ' btn-primary'}" id="mailOne" href="#">${ic('mail')}Send to Ace</a>`;
     const aceBox = need ? `<div class="acebox" id="aceBox"><div class="row">${c.n === 5 ? call + send : c.n === 4 || (c.over && c.over.n >= 4) ? send + call : send}</div></div>` : '';
     main.innerHTML = `
-      <section class="card mhead c${c.n}" id="head">
-        <div class="mh-top"><span class="art">${ic(m.type || 'motor', 44)}</span><div class="grow"><h1 id="mName">${esc(m.name)}</h1><p class="sub">${esc(subLine(m, site))}</p></div></div>
+      <section class="card mhead steel c${c.n}${hero ? ' has-pic' : ''}" id="head">
+        ${hero ? `<div class="mh-pic" aria-hidden="true">${hero}</div>` : ''}
+        <div class="mh-top">${hero ? '' : `<span class="art">${ic(m.type || 'motor', 44)}</span>`}<div class="grow"><h1 id="mName">${esc(m.name)}</h1><p class="sub">${esc(subLine(m, site))}</p></div></div>
         <div class="finding"><div class="mh-ans">${c.n ? UI.level(c) : AceCards.badge(0, nsOnly ? 'NO READING' : '')}${AceCards.trend(m, c.n)}</div>${c.over ? `<span class="over" id="overSay">Readings say ${esc(c.over.label)}</span>` : ''}
           <p>${rest ? `<b>${esc(head)}</b>${esc(rest)}` : esc(head)}${c.t ? `<small>${esc([S.TOOL_NAMES[c.tool], AceCards.ago(c.t)].filter(Boolean).join(', '))}</small>` : nsOnly ? `<small>${esc(AceCards.ago(ns[0].t))}</small>` : fx ? `<small>${esc(AceCards.ago(fx.t))}</small>` : ''}</p>${c.n && ns.length ? `<p class="mh-scale" id="noSignalSay">${esc(AceCards.noSignalNote(ns, c.n))}</p>` : ''}${c.n && S.scaleUnsure && S.scaleUnsure(m) ? `<p class="mh-scale" id="scaleSay">${esc(S.SCALE_SAY)}</p>` : ''}${bear ? `<p class="mh-bear" id="bearSay"><b>Early bearing check:</b> ${esc(bearNote(m))}</p>` : ''}</div>
         ${aceBox}

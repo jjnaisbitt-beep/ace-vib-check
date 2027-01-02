@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#201D1D"><link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Site status: every machine at a glance, from what is saved on this device.">
+<!-- Site status (Build 3.5). A true Android home-screen widget needs a native app; this page can be added to the home screen as a
+     shortcut instead (browser menu, Add to Home screen). It reads only local data, works offline and refreshes itself every minute. -->
+<link rel="stylesheet" href="../shared/ace.css"><link rel="stylesheet" href="../shared/ace-cards.css"><title>Site status | Ace Reliability</title>
+<style>
+  /* Site status: one sentence, one red button, the counts, who needs someone, the plant as blocks. Prefix ss-. Read at arm's length on a tablet. */
+  .ace-app .ace-main.ss { max-width: 1240px; padding-top: 12px; }
+  .ss-hero { padding: 18px; margin-bottom: 18px; border-radius: 22px; background: radial-gradient(120% 70% at 12% -8%, #524a4a 0, transparent 60%), linear-gradient(165deg, var(--steel-2), var(--steel) 55%, #161313); box-shadow: 0 14px 34px -14px rgba(0,0,0,.55); }
+  .ss-where { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 8px; color: var(--steel-muted); font-size: 1rem; } .ss-where b { color: var(--steel-muted); font-weight: 700; }
+  .ss-hero h1 { margin: 0 0 16px; font-size: min(1.75rem, 8.5vw); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+  .ss-go { width: 100%; min-height: 64px; border-radius: 16px; font-size: 1.25rem; font-weight: 800; overflow-wrap: anywhere; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 8px 18px -6px rgba(0,0,0,.6); }
+  .ss-counts { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ss-count { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; padding: 8px 4px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.16); border-top: 4px solid rgba(255,255,255,.16); text-align: center; }
+  .ss-count > b { font-size: 2rem; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .ss-count .mc-word { font-size: .8125rem; white-space: nowrap; flex-wrap: wrap; justify-content: center; gap: 2px 5px; line-height: 1.2; } .ss-count .mc-word svg { width: 18px; height: 18px; }
+  .ss-zero { opacity: .62; } .ss-lit.ss-l5 { border-top-color: var(--on-steel-lv5); } .ss-lit.ss-l4 { border-top-color: var(--on-steel-lv4); } .ss-lit.ss-l3 { border-top-color: var(--on-steel-lv3); }
+  .ss-cols h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 10px; font-size: 1.25rem; } .ss-cols h2 span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ss-need, .ss-plant { margin-bottom: 22px; }
+  .ss-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .ss-rows li + li { border-top: 1px solid var(--line); }
+  .ss-row { display: flex; align-items: flex-start; gap: 12px; min-height: 80px; padding: 12px 14px; color: var(--ink); text-decoration: none; }
+  .ss-row:active { background: var(--surface-2); }
+  .ss-pic { flex: none; width: 56px; height: 56px; } .ss-pic svg { display: block; width: 100%; height: 100%; }
+  .ss-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ss-txt > b { font-size: 1.125rem; line-height: 1.22; overflow-wrap: anywhere; }
+  .ss-why { font-size: 1rem; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; } .ss-last { font-size: .9375rem; color: var(--muted); font-weight: 600; }
+  .ss-none { margin: 0; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); }
+  .ss-plant { padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .ss-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 14px 14px; align-items: start; }
+  .ss-area h3 { margin: 0 0 6px; font-size: 1rem; color: var(--ink-2); } .ss-area h3 span { color: var(--muted); font-weight: 600; }
+  .ss-blocks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 8px; }
+  .ss-areas .ss-blocks { grid-template-columns: minmax(0, 1fr); }
+  /* a block: filled with its level's color, the word and shape on it; white on GOOD, FIX SOON, CALL ACE and not checked, dark on OKAY and WATCH IT */
+  .ss-b { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 64px; height: 100%; padding: 10px 12px; border-radius: 12px; text-decoration: none; background: var(--lv0); color: #fff; }
+  .ss-b > b { font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .ss-b .mc-word { font-size: .8125rem; color: inherit !important; white-space: normal; } .ss-b .mc-word svg { width: 18px; height: 18px; }
+  .ss-b .mc-shape { color: inherit !important; } .ss-b .mc-k { stroke: var(--b, #fff); } .ace-app .ss-b .mc-word svg { background: none; }   /* the shape's cut-out shows the block's own color */
+  .ss-b.ss-l1 { background: var(--lv1); --b: var(--lv1); } .ss-b.ss-l2 { background: var(--lv2); color: #10240f; --b: var(--lv2); } .ss-b.ss-l3 { background: var(--lv3); color: #2b1d00; --b: var(--lv3); }
+  .ss-b.ss-l4 { background: var(--lv4); --b: var(--lv4); } .ss-b.ss-l5 { background: var(--lv5); --b: var(--lv5); } .ss-b.ss-l0 { background: var(--lv0); --b: var(--lv0); }
+  .ss-b:active { filter: brightness(.92); }
+  .ss-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 4px 2px 8px; color: var(--muted); font-size: .9375rem; } .ss-foot span { flex: 1 1 18rem; }
+  .ss-wake[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  /* tablet, standing up (800 x 1280): six counts in a row, bigger words */
+  @media (min-width: 700px) {
+    .ss-hero { padding: 24px; } .ss-hero h1 { font-size: 2.25rem; } .ss-go { min-height: 72px; font-size: 1.375rem; }
+    .ss-counts { grid-template-columns: repeat(6, minmax(0, 1fr)); } .ss-count { min-height: 96px; } .ss-count > b { font-size: 2.5rem; }
+    .ss-b > b { font-size: 1.0625rem; }
+  }
+  /* tablet on its side or a laptop (1280 x 800): the sentence and its button left, the counts right; who needs someone beside the plant */
+  @media (min-width: 1000px) {
+    .ss-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: 28px; align-items: center; padding: 20px 24px; }
+    .ss-hero h1 { font-size: 2rem; margin-bottom: 14px; }
+    .ss-counts { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); } .ss-count { min-height: 84px; } .ss-count > b { font-size: 2.25rem; }
+    .ss-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 0 20px; align-items: start; }
+  }
+</style>
+<link rel="stylesheet" href="../shared/ace-levels.css">
+<link rel="stylesheet" href="../shared/tablet.css">
+<link rel="stylesheet" href="../shared/ace-style.css">
+<link rel="stylesheet" href="../shared/ace-steel.css">
+</head>
+<body><main class="ace-main ss" id="main"><p class="muted">Loading site status...</p></main>
+<script src="../shared/ace-icons.js"></script>
+<script src="../shared/ace-art.js"></script>
+<script src="../shared/store.js"></script>
+<script src="../shared/bearing.js"></script><script src="../shared/ace-cards.js"></script>
+<script src="../shared/shell.js" data-page="status" data-title="Site status" data-short="Status"></script>
+<script src="status.js"></script>
+<script>window.AceStatus.start();</script>
+</body></html>

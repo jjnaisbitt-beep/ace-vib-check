@@ -63,6 +63,8 @@ async function open(site, page, o) {
       w.indexedDB = createFakeIndexedDB(new Map(), { onError: () => {} });
       w.localStorage.setItem('ace-reliability-v1', JSON.stringify(seed));
       if (o.monoKey) w.localStorage.setItem('ace-vib-one-channel-fs', String(o.monoKey));
+      // Build 3.5: this input passed the quick tap test before (tests/tap-test.test.js covers the test), so one channel is graded as before.
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ [(o.label || 'Digiducer 333D06 USB') + '|1']: 1 }));
       Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [], getUserMedia: async c => { st.asked = c; return {
         getAudioTracks: () => [{ label: o.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: st.chs.length }) }], getTracks: () => [{ stop() {} }] }; } } });
       // Web Audio's own channel rules for a node that asks for one channel of a two-channel input: (left + right) / 2.

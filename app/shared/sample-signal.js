@@ -267,7 +267,8 @@
   // Mixer drive 2's gearbox (Build 3.3): a level still in range, with an outer race starting to knock; the early bearing check finds it.
   const STORY = { m01: ['unbalance'], m02: ['belt'], m03: ['misalign'], m09: ['healthy', 'bearing'], m10: ['healthy', 'bearing'] };
   const FRESH = { m08: [0.021, 0.026], m10: [0.024, 0.052] };
-  // Which take reads exactly what the history says (0.224 here is 0.224 on Home), to three places. Found with tests/salt.cjs; run it again after changing a number.
+  // Which take reads exactly what the history says (0.084 here is 0.084 on Home, 0.214 on Boiler feed pump 2), to three places. demo.test.js checks both
+  // story spots with the app's own analysis; change the take here if a new number ever misses.
   const SALT = { 'm01:main': 2 };
   const onSample = (m, site) => !!((m && m.demo === true) || (site && site.demo === true));
   // What the sample plant's history says for one spot on one visit (the last one, or visit 0 to 6 to replay an earlier month).

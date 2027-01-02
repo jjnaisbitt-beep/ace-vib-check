@@ -1,0 +1,21 @@
+/* Ace Reliability: the quick tap test (tap-test.js). Tokens from shared/ace.css. Prefix tap-.
+   One card at the bottom, over the live view (z 95) and any sheet (z 90): one instruction, one big button, one way out. */
+.tap-test { position: fixed; inset: 0; z-index: 98; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.45); }
+.tap-card { width: 100%; max-width: 480px; padding: 20px 18px 12px; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.35); text-align: center; }
+.tap-h { margin: 6px 0 4px; font-size: var(--t-xl); line-height: 1.25; font-weight: 800; letter-spacing: -.01em; }
+.tap-p { margin: 0 0 14px; font-size: var(--t-md); line-height: 1.4; color: var(--ink-2); }
+.tap-icon { position: relative; width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: var(--surface-3); }
+.tap-icon::before { content: ''; position: absolute; left: 22px; top: 22px; width: 20px; height: 20px; border-radius: 50%; background: var(--ace-red); }
+.tap-icon span { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--ace-red); opacity: 0; animation: tap-ring 1.6s ease-out infinite; }
+.tap-icon span + span { animation-delay: .3s; }
+@keyframes tap-ring { 0% { transform: scale(.35); opacity: .9; } 60% { opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tap-icon span { animation: none; opacity: .5; } }
+.tap-test[data-state="pass"] .tap-icon::before { background: var(--ok); }
+.tap-test[data-state="pass"] .tap-icon span { border-color: var(--ok); animation: none; opacity: .6; }
+.tap-test[data-state="fail"] .tap-icon span { animation: none; opacity: .35; }
+/* the level now against the quiet level; the line marks +20 dB, where a tap counts */
+.tap-meter { position: relative; height: 10px; margin: 0 0 14px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.tap-meter i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--ink-2); transition: width 80ms linear; }
+.tap-meter b { position: absolute; left: 66.6%; top: 0; bottom: 0; width: 3px; background: var(--ace-red); }
+.tap-hot .tap-meter i { background: var(--ok); }
+.tap-skip { margin-top: 6px; }

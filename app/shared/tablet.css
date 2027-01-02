@@ -114,9 +114,9 @@
   .ace-app :is(#rInfo, #sInfo) > .rd { margin-top: 0; }
   .ace-app :is(#rTop, #sTop):has(.rs-loose) { position: static; } .ace-app .rs-loose .rs-go { position: static; box-shadow: none; }   /* too tall for the screen (large text): it scrolls, and no button lies over another */
   /* machines in two columns, Home as a dashboard */
-  .ace-app .home:not([data-fo="first"], [data-fo="unread"]) .dash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
+  /* Build 3.5: Home's counters and buttons sit side by side in the steel panel (index.html), Needs attention under it at full width */
   .ace-app .ace-main.home { max-width: 1160px; }
-  .ace-app .home .col-a .mc-win { min-height: 88px; } .ace-app .home .col-a .hm-do .btn { min-height: 96px; font-size: 1.2rem; }
+  .ace-app .home .hm-hero .mc-win { min-height: 72px; }
   /* one machine: the answer and its charts left, the history right */
   .ace-app .ace-main:has(> .mhead) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: repeat(8, auto) 1fr; column-gap: 20px; align-items: start; }
   .ace-app .ace-main:has(> .mhead) > * { grid-column: 1; min-width: 0; } .ace-app .ace-main:has(> .mhead) > .card:has(.tl) { grid-column: 2; grid-row: 1 / -1; } .ace-app .ace-main:has(> .mhead) > #acts { margin-bottom: 16px; }

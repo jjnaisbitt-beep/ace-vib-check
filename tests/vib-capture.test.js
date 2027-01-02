@@ -75,6 +75,8 @@ async function load(query, opts) {
       if (opts.idb !== false) w.indexedDB = createFakeIndexedDB(new Map(), { onError: e => errors.push('idb: ' + e.message) });
       if (opts.estimate) Object.defineProperty(w.navigator, 'storage', { configurable: true, value: { estimate: async () => opts.estimate } });
       if (opts.store) w.localStorage.setItem('ace-reliability-v1', JSON.stringify(opts.store));
+      // Build 3.5: this input passed the quick tap test before (tests/tap-test.test.js covers the test), so one channel is graded as before.
+      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ [(opts.label || 'Digiducer 333D06 USB') + '|1']: 1 }));
       if (opts.dark) w.matchMedia = q => ({ matches: /dark/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
       if (opts.noMic) Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: undefined });
       else Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({

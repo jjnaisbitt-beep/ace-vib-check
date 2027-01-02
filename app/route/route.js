@@ -65,7 +65,8 @@
   const graded = v => RG.graded(v) && !dead(v);
   // A spot counts as recorded once it has a sensor reading (graded, or of a stopped machine). A phone-mic reading, or one whose two
   // channels didn't match, is kept but the spot still needs a real one: no check mark, and the walk stays on that spot.
-  const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1, slow: 1 };
+  // 'tap' (Build 3.5): one channel from an input the quick tap test couldn't confirm as the sensor (AceTapTest).
+  const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1, slow: 1, tap: 1 };
   // Readings this phone couldn't keep (its storage for the app is full): shown, but with no tick and a red NOT SAVED (B10). Cleared
   // as soon as a save goes through again (then they are kept after all).
   let UNSAVED = new WeakSet();
@@ -107,7 +108,10 @@
     quiet: 'Almost no signal came in, so this is not graded. Saved. Check that the sensor sits on the machine and that the machine is running, then record again.',
     slow: 'Strong slow movement below 10 Hz. This check covers 10 to 1000 Hz, so it is not graded. Saved. If it is a slow fan or a rocking base, send it to Ace.',
     // Under 600 RPM (Build 3.4): running speed is below the 10 Hz the grade starts at. Saved, not graded, and not asked whether it runs.
-    range: "Below this check's range (needs 2–1000 Hz); not graded. This machine turns under 600 RPM. Saved for Ace."
+    range: "Below this check's range (needs 2–1000 Hz); not graded. This machine turns under 600 RPM. Saved for Ace.",
+    // One channel from an input the quick tap test didn't confirm as the sensor (Build 3.5): kept, not graded, asked again next time.
+    tap: "Couldn't confirm the sensor (the tap didn't come through), so this reading isn't graded. Check the plug and try the tap again.",
+    tapSkip: "Couldn't confirm the sensor (the tap check was skipped), so this reading isn't graded. Check the plug and try the tap again."
   });
   const EXPORTED = 'ace-vib-exported-v1';   // keys that went out in a saved data file (app/shared/vib-data.js keep rule)
   const hhmm = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
@@ -1793,7 +1797,7 @@
         ctl.done = true; await settleLive(lv); stopLive(); document.removeEventListener('visibilitychange', onVis);
         if (document.body.contains(sh)) U.close();
         active = null;
-        await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, sample: r.sample });
+        await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, sample: r.sample, tap: r.tap });
       } catch (e) {
         stopLive(); ready(); document.removeEventListener('visibilitychange', onVis);
         const open = document.body.contains(sh), off = ctl.hidden || document.hidden;
@@ -1826,6 +1830,13 @@
   const PHONE_NAME = /iphone|ipad|built-?in|internal|speakerphone|earpiece|phone mic/i;   // the live view's own list (lm-live-moment.js)
   const otherName = l => !!l && !/digiducer|usb|333|sensor|accel/i.test(String(l));
   const notSensor = (pick, label) => pick.scale ? '' : otherName(label) ? 'mic' : pick.why === 'copies' || pick.why === 'mismatch' ? pick.why : '';
+  // The quick tap test (Build 3.5, ../shared/tap-test.js): one channel from an input named like the sensor (or with no name) can't be
+  // told from a USB headset or sound card by the data. So a live one-channel reading is graded only when the tech's finger tap on the
+  // sensor came through for this input name on this device (src.tap 'pass', or 'known' from an earlier pass); otherwise it is kept,
+  // not graded ('tap'). Never for two channels (the ratio decides), the sample plant or the preview's made-up sensor, or a WAV file.
+  const tapAsks = (label, chans) => chans === 1 && !otherName(label) && !!window.AceTapTest;
+  const tapGate = (chs, pick, src) => !!src && !!src.live && !src.sample && !pick.scale && tapAsks(src.label, chs.filter(c => c && c.length).length)
+    && src.tap !== 'pass' && src.tap !== 'known' && !AceTapTest.known(src.label, 1);
   // Which channel to read (AceVib.pickChannel), with two cases it can't see that say nothing about the plug (C4, G6):
   //  - both channels cut off at the top: the machine shakes harder than either scale holds, so the two no longer keep their ratio.
   //    Read the smaller one on the smaller full scale: the number is then the least it can be ('clipped'; unfit leaves only
@@ -1878,6 +1889,7 @@
     if (belowRange(p, m)) return null;   // not graded: no level for the live view to land on
     const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = pickOf(chs);
     if (notSensor(pick, r.label) || pick.why === 'quiet') return null;
+    if (tapGate(chs, pick, { live: true, label: r.label, sample: r.sample, tap: r.tap })) return null;   // not graded: the tap didn't come through
     const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG, ...speedOpt(p, m) });
     const stopped = AceVib.maybeStopped(pick.x, r.sr, out);
     if (unfit(pick.x, out, m, r.sr)) return null;
@@ -1951,7 +1963,7 @@
       // While the phone works the reading out, the walk already shows the answer: the meter can be typed meanwhile.
       st.busy = { mId: m.id, spotId: sp.id, pre, sample: r.sample === true };
       if (st.view === 'walk' && st.mId === m.id && st.spot === sp.id && st.step === 'spot') { st.step = 'meter'; st.animate = true; render(); }
-      try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, pre, sample: r.sample === true }); }
+      try { await addSamples(p, r.sr, r.chs, { live: true, label: r.label, settings: r.settings, pre, sample: r.sample === true, tap: r.tap }); }
       finally {
         if (st.busy) { st.busy = null; if (st.view === 'walk' && st.mId === m.id && !(st.rec && !st.rec.done)) render(); }
         if (st.view === 'summary' && st.runId === run.id && !typingIn()) render();   // Review was opened while it was being saved
@@ -2118,7 +2130,7 @@
     if (ctl && ctl.onInput) { try { ctl.onInput(label); } catch (e) { /* only for the live view */ } }
     const src = ctx.createMediaStreamSource(stream), skip = Math.round(0.5 * ctx.sampleRate), need = Math.round(seconds * ctx.sampleRate);
     const x = new Float64Array(need), x2 = new Float64Array(need), two = (settings.channelCount || 2) > 1;
-    let n = -skip, node = null, worklet = false, got2 = false;
+    let n = -skip, node = null, worklet = false, got2 = false, tapping = null;
     if (ctx.audioWorklet && window.AudioWorkletNode && window.Blob && URL.createObjectURL) {
       try {
         const url = URL.createObjectURL(new Blob([CAP], { type: 'application/javascript' })); await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
@@ -2129,7 +2141,7 @@
     const mute = ctx.createGain(); mute.gain.value = 0;   // keeps the graph running without playing anything
     let guard = null, dog = null, waitT = null, lastAt = 0, more = 0;
     const t0 = Date.now();
-    const stop = () => { clearTimeout(guard); clearInterval(dog); clearTimeout(waitT); if (track) track.onended = null;
+    const stop = () => { clearTimeout(guard); clearInterval(dog); clearTimeout(waitT); if (track) track.onended = null; if (tapping) { tapping.cancel(); tapping = null; }
       try { if (worklet) node.port.onmessage = null; else node.onaudioprocess = null; src.disconnect(); node.disconnect(); } catch (e) { /* already stopped */ }
       stream.getTracks().forEach(t => t.stop()); try { ctx.close(); } catch (e) { /* already closed */ } };
     return new Promise((ok, no) => {
@@ -2154,6 +2166,7 @@
         lastAt = Date.now();
         if (onChunk) { try { onChunk(d, d2, ctx.sampleRate); } catch (e) { /* the live view never stops a reading */ } }
         if (d2) got2 = true;
+        if (tapping) { tapping.feed(d); return; }   // the quick tap test listens; the reading itself starts after it
         for (let i = 0; i < d.length && n < need; i++, n++) if (n >= 0) { x[n] = d[i]; x2[n] = d2 ? d2[i] : d[i]; }
         tick(Math.max(0, n) / need);
         // About a second in: an input the end of the reading would call "not the sensor" (S5: not named like it, and not the sensor's
@@ -2163,7 +2176,28 @@
           const p1 = pickOf(two && got2 ? [x.subarray(0, n), x2.subarray(0, n)] : [x.subarray(0, n)]);
           if (p1.why !== 'quiet' && p1.why !== 'clipped' && notSensor(p1, label) === 'mic') { ctl.bad = PHONE_NAME.test(label) ? 'phone' : 'other'; abort(); return; }
         }
-        if (n >= need) { stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings, sample }); }
+        // About a second in, one channel from an input named like the sensor (or with no name) that hasn't passed the quick tap test on
+        // this device: the capture pauses, the tech taps the sensor (AceTapTest shows the one step and listens), and the 10 seconds
+        // then start again from zero, so no tap is in the reading. The outcome goes with the reading (r.tap); addSamples decides.
+        if (ctl && !sample && !ctl.tapChecked && n >= Math.round(ctx.sampleRate)) {
+          ctl.tapChecked = true;
+          if (tapAsks(label, two && got2 ? 2 : 1)) {
+            if (AceTapTest.known(label, 1)) ctl.tap = 'known';
+            else {
+              clearTimeout(guard); guard = null;   // the last-resort timer waits while the tech taps, and starts again with the reading
+              const sr = ctx.sampleRate, t = AceTapTest.start({ sr, seed: x.slice(Math.max(0, n - Math.round(sr / 2)), n), label, chans: 1 });
+              tapping = t; ctl.tapping = true;
+              t.done.then(res => {
+                if (tapping !== t) return; tapping = null; ctl.tapping = false;
+                if (res === 'cancel' || n >= need) return;
+                ctl.tap = res; n = -skip; tick(0);
+                guard = setTimeout(onGuard, (seconds + 8) * 1000);
+              });
+              return;
+            }
+          }
+        }
+        if (n >= need) { stop(); ok({ sr: ctx.sampleRate, x, chs: two && got2 ? [x, x2] : [x], label, settings, sample, tap: ctl ? ctl.tap : undefined }); }
       };
       if (worklet) node.port.onmessage = e => Array.isArray(e.data) ? take(e.data[0], e.data[1]) : take(e.data);
       else node.onaudioprocess = e => { const b = e.inputBuffer; take(b.getChannelData(0), b.numberOfChannels > 1 ? b.getChannelData(1) : null); };
@@ -2324,6 +2358,7 @@
     let ungraded = null, micWarn = '';
     const wrong = notSensor(pick, src.live ? src.label : '');
     if (wrong) { ungraded = wrong === 'mismatch' ? 'mismatch' : 'mic'; micWarn = UNGRADED[wrong]; }
+    else if (tapGate(chs, pick, src)) { ungraded = 'tap'; micWarn = src.tap === 'skip' ? UNGRADED.tapSkip : UNGRADED.tap; }
     else if (belowRange(p, m)) { ungraded = 'range'; micWarn = UNGRADED.range; }
     else { const u = unfit(pick.x, out, m, sr); if (u) { ungraded = u; micWarn = UNGRADED[u]; } }
     // A stopped machine is not graded GOOD: ask. "It's stopped" marks it Not checked (Not running) and still keeps the recording
@@ -2459,7 +2494,7 @@
     // a reading saved after the walk moved elsewhere).
     const then = here && next && goNow ? ' Next: ' + next.name + '.' : '';
     const said = notRunning ? 'Marked Not checked: not running. The recording is kept.'
-      : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : pt.vib.ungraded === 'incomplete' ? 'Not graded: the sound dropped out. Record again.' : pt.vib.ungraded === 'clip' ? 'Not graded: the signal was too strong. Check the sensor and record again.' : pt.vib.ungraded === 'quiet' ? 'Not graded: almost no signal. Is the sensor on the machine?' : "Not graded: the sensor channels don't match. Check the plug and record again.")
+      : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : pt.vib.ungraded === 'incomplete' ? 'Not graded: the sound dropped out. Record again.' : pt.vib.ungraded === 'clip' ? 'Not graded: the signal was too strong. Check the sensor and record again.' : pt.vib.ungraded === 'quiet' ? 'Not graded: almost no signal. Is the sensor on the machine?' : pt.vib.ungraded === 'tap' ? "Not graded: couldn't confirm the sensor. Check the plug and try the tap again." : "Not graded: the sensor channels don't match. Check the plug and record again.")
       : !lv ? where + 'Saved, not graded.'
       : here && !moved && !goNow && !smp ? '' : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
     const boxHere = here && st.spot === String(sp.id), shown = boxHere && NOT_SENSOR[pt.vib.ungraded];

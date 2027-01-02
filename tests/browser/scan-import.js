@@ -15,6 +15,8 @@ const ang = a => { a = a % (2 * Math.PI); return a > Math.PI ? a - 2 * Math.PI :
 // The scan's frame against the map: map = SCALE * (R(THETA) scan + T). The sample plant's drawing is 200 "metres" wide, so a 40 m plant.
 const THETA = 0.7, SCALE = 5, T = [3, -2], LIFT = -1.2;
 
+// Since Jan 2027 the 3D page opens on the whole site; the first arrow goes in close on the card's machine (as it used to open).
+const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!window.Ace3D.state().gl || window.Ace3D.state().rendered > 0), null, { timeout: 60000 }).catch(() => {}); const went = await p.evaluate(() => { const A = window.Ace3D; if (A && A.state().gl && A.state().mode === 'free') { A.go(1); return true; } return false; }); if (went) await p.waitForTimeout(2500); };
 (async () => {
   const br = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args, headless: true });
   const ctx = await br.newContext(PHONE); const P = await ctx.newPage(); const errs = [];
@@ -31,7 +33,7 @@ const THETA = 0.7, SCALE = 5, T = [3, -2], LIFT = -1.2;
   const keysBefore = await recKeys();
 
   // ---- 3D view: the ⋯ sheet has Site scan; with no scan it offers to bring one in ----
-  await P.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await wait(1600);
+  await P.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await wait(1600); await enterOrbit(P);
   await P.tap('#bMenu'); await wait(250);
   const menu = await P.evaluate(() => ({ scan: !!document.getElementById('bScan') && document.getElementById('bScan').offsetWidth > 0, show: document.getElementById('vScan').hidden }));
   ok(menu.scan && menu.show, 'the ⋯ sheet has Site scan; Show scan is hidden with no scan');

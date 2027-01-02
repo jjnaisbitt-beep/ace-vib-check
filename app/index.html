@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17181B" media="(prefers-color-scheme: dark)"><link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#201D1D"><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/start/ios-750x1334.png">
 <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/start/ios-1125x2436.png">
@@ -41,7 +41,7 @@
   .hm-mark::after { content: ''; position: absolute; inset: -9px -4px; }   /* 48 px to the thumb */
   .hm-gear { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -8px; border-radius: 12px; color: var(--ink-2); }
   .hm-gear:active { background: var(--surface-2); }
-  #summary { margin-bottom: 12px; padding: 14px; }
+  #summary { margin: 14px 0 16px; }
 
   /* the two things to do: check one (red), walk them all (outlined) */
   .hm-do { container-type: inline-size; margin-bottom: 20px; } .hm-do > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -77,37 +77,64 @@
   .foot { text-align: center; margin: 8px 0 6px; font-size: .875rem; color: var(--muted); } .foot a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 10px; }
 
   /* what Home hides while the first screen is up (first-open.js sets data-fo on main) */
-  main[data-fo="first"] > :is(.hm-line, .dash) { display: none; }
+  main[data-fo="first"] > .hm-hero { display: none; }
   main[data-fo="unread"] #goCheck { display: none; } main[data-fo="unread"] .hm-do > div { grid-template-columns: minmax(0, 1fr); }
 
-  @media (min-width: 600px) { .hm-do .btn { min-height: 72px; font-size: 1.25rem; } .hm-do small { font-size: 1rem; } #summary { padding: 18px; } }
-  @media (min-width: 1100px) { .ace-main.home { max-width: 1120px; }
-    .dash { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; } .home:not([data-fo="first"]) .dash { margin-bottom: 8px; }
-    main[data-fo="unread"] .dash { display: block; } }
+  @media (min-width: 600px) { .hm-do .btn { min-height: 72px; font-size: 1.25rem; } .hm-do small { font-size: 1rem; } }
+  @media (min-width: 1100px) { .ace-main.home { max-width: 1120px; } }
+
+  /* ---------- Build 3.5: the steel panel. Edge to edge on a phone (only its bottom corners round), a card from 600 px. ---------- */
+  .hm-hero { margin: -8px -16px 20px; margin-left: calc(-1 * max(16px, env(safe-area-inset-left))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right)));
+    padding: 14px max(16px, env(safe-area-inset-right)) 18px max(16px, env(safe-area-inset-left)); border-radius: 0 0 22px 22px;
+    background: radial-gradient(120% 70% at 12% -8%, #524a4a 0, transparent 60%), linear-gradient(165deg, var(--steel-2), var(--steel) 55%, #161313); box-shadow: 0 14px 34px -14px rgba(0,0,0,.55); }
+  .hm-hero .hm-line { margin: 0; }
+  .hm-hero .hm-hi h1 { color: var(--steel-ink); font-size: min(1.75rem, 9.5vw); letter-spacing: -.03em; }
+  .hm-hero .hm-where { color: var(--steel-muted); } .hm-hero .hm-where b { color: var(--steel-muted); font-weight: 650; }
+  .hm-hero .hm-mark { color: var(--steel-ink); border-color: var(--steel-line); }
+  .ace-app .hm-hero .hm-gear { color: var(--steel-ink); } .hm-hero .hm-gear:active { background: rgba(255,255,255,.12); }
+  .hm-hero .mc-say { font-size: 1.375rem; } .hm-hero .mc-num { font-size: 3.25rem; }
+  /* the one red button is full width; the others sit under it as white outlines */
+  .hm-hero .hm-do { margin-bottom: 0; }
+  .hm-hero .hm-do .btn-primary { grid-column: 1 / -1; order: -2; min-height: 64px; font-size: 1.25rem; font-weight: 800; box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 8px 18px -6px rgba(0,0,0,.6); }
+  .hm-hero .hm-do .btn:not(.btn-primary) { min-height: 56px; font-size: 1.0625rem; }
+  .hm-hero .hm-do .btn:not(.btn-primary) small { color: var(--steel-muted); } .hm-hero .hm-do .late:not(.btn-primary) small { color: var(--on-steel-lv4); }
+  .hm-hero .hm-do .btn > i { background: linear-gradient(#fff, #fff) 0 0 / var(--done) 100% no-repeat rgba(255,255,255,.22); }
+  .hm-hero .hm-do .btn-primary > i { background: linear-gradient(#fff, #fff) 0 0 / var(--done) 100% no-repeat rgba(255,255,255,.35); }
+  .hm-do .hm-stat svg { width: 22px; height: 22px; }
+  .hm-do > div > :only-child, .hm-do > div > .btn:not(.btn-primary):last-child:nth-child(even) { grid-column: 1 / -1; }
+  main[data-fo="unread"] #statusLink { display: none; }
+  @container (max-width: 25rem) { .hm-do .hm-stat svg { display: none; } }
+  @media (min-width: 600px) {
+    .hm-hero { margin: 0 0 24px; padding: 20px; border-radius: 22px; }
+    .hm-hero .hm-do .btn-primary { min-height: 72px; font-size: 1.375rem; } .hm-hero .hm-do .btn:not(.btn-primary) { min-height: 60px; font-size: 1.125rem; }
+  }
+  /* a laptop or a tablet on its side: the counters on the left, the buttons on the right */
+  @media (min-width: 900px) {
+    .hm-hero:not(:has(#summary[hidden])) { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(250px, 1fr); column-gap: 28px; align-items: end; }
+    .hm-hero .hm-line { grid-column: 1 / -1; } .hm-hero #summary { margin-bottom: 0; }
+    .hm-hero:not(:has(#summary[hidden])) .hm-do > div { grid-template-columns: minmax(0, 1fr); } .hm-hero .hm-do .btn-primary { min-height: 80px; }
+  }
 </style>
 <link rel="stylesheet" href="shared/ace-levels.css">
 <link rel="stylesheet" href="shared/tablet.css">
 <link rel="stylesheet" href="shared/ace-style.css">
+<link rel="stylesheet" href="shared/ace-steel.css">
 </head>
 <body><main class="ace-main home" id="main">
+  <!-- Build 3.5: the steel panel holds the greeting, how many need a look (the level counts as small counters) and the one red button. -->
+  <div class="hm-hero steel" id="hero">
   <div class="hm-line hello"><div class="hm-hi"><h1 id="hello"></h1><p class="hm-where"><b id="helloSub"></b><time id="helloDate"></time><a class="hm-mark" id="helloMark" href="demo/" aria-label="Sample plant, made-up readings" hidden>SAMPLE</a></p></div><a class="hm-gear" href="settings/" aria-label="Settings" id="gear"></a></div>
+  <section id="summary" aria-label="Site health"><div id="stats"></div></section>
+  <section id="tools" class="hm-do" aria-label="What to do"><div>
+    <a class="btn btn-primary" id="goCheck" href="vibration/"></a><a class="btn" id="routeDue" href="route/"></a><a class="btn hm-stat" id="statusLink" href="status/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Site status</span></a></div></section>
+  </div>
   <section id="welcome" hidden></section>
 
-  <div class="dash">
-  <div class="col-a">
-  <section id="summary" class="card" aria-label="Site health"><div id="stats"></div></section>
-  <section id="tools" class="hm-do" aria-label="What to do"><div>
-    <a class="btn btn-primary" id="goCheck" href="vibration/"></a><a class="btn" id="routeDue" href="route/"></a></div></section>
-  </div>
-
-  <div class="col-b">
   <section id="attention" aria-labelledby="attH">
     <div class="sec-head" id="attHead"><h2 id="attH">Needs attention</h2></div>
     <div id="attList"></div>
     <div class="hm-next" id="aceStrip"></div>
   </section>
-  </div>
-  </div>
 
   <section id="machines" aria-labelledby="machH">
     <div class="sec-head"><h2 id="machH">Machines</h2><button class="btn btn-sm" type="button" id="addMachine">Add a machine</button></div>
@@ -129,6 +156,7 @@
   <p class="foot"><span class="fo-only"><a href="#" id="firstAdd">Add a machine by hand</a></span><a href="settings/">Settings and backup</a><a href="../accuracy/">What a phone can measure</a><a href="../plans/?from=app" id="plansLink">Ace plans</a></p>
 </main>
 <script src="shared/ace-icons.js"></script>
+<script src="shared/ace-art.js"></script>
 <script src="shared/store.js"></script>
 <script src="shared/bearings.js"></script><script src="shared/bearing.js"></script><script src="shared/ace-cards.js"></script>
 <script src="shared/first-open.js"></script>

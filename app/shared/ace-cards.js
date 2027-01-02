@@ -81,6 +81,10 @@
   const caption = tr => { const v = tr.v; return tr.isLevel ? '' : `${v[v.length - 1].toFixed(3)} in/s, was ${v[v.length - 2].toFixed(3)}`; };
 
   // ---------- one machine ----------
+  // Build 3.5: where ace-art.js is on the page (Home, machine page, site status), the tile is a drawing of the machine with a lamp in its
+  // level's color (AceArt.thumb). Everywhere else it stays the flat icon. The level word and shape beside it say the same, never color alone.
+  const tile = (type, n) => { try { const A = W.AceArt, h = A && A.thumb && A.thumb(type || 'motor', { level: n, size: 52 }); if (typeof h === 'string' && h.indexOf('<svg') >= 0) return `<span class="mc-tile mc-art">${h}</span>`; } catch (e) { /* the icon below */ }
+    return `<span class="mc-tile">${kindIcon(type, 38)}</span>`; };
   function row(o) {
     o = o || {}; const n = lvl(o.level), word = o.word || WORD[n], T = o.href ? 'a' : 'button';
     let tr = o.trend; if (Array.isArray(tr)) { const v = tr.map(Number).filter(isFinite), isLevel = looksLikeLevels(v); tr = { v, isLevel, dir: direction(v, isLevel, n === 1) }; }
@@ -89,7 +93,7 @@
     const attrs = (o.href ? ` href="${esc(o.href)}"` : ' type="button"') + (o.id != null ? ` data-id="${esc(o.id)}"` : '') + Object.keys(o.data || {}).map(k => ` data-${k.replace(/[^a-z0-9-]/gi, '')}="${esc(o.data[k])}"`).join('');
     const cap = dir && caption(tr);
     return `<${T} class="mc-row mc-l${n}${o.cls ? ' ' + esc(o.cls) : ''}"${attrs}>` +
-      `<span class="mc-tile">${kindIcon(o.type, 38)}</span>` +
+      tile(o.type, n) +
       `<span class="mc-head"><b class="mc-name">${esc(o.name || 'Machine')}</b><span class="mc-line"><span class="mc-word">${shape(n, 20)}${esc(word)}</span>${o.bearing ? '<span class="mc-bear">Bearing check</span>' : ''}${o.lastText ? `<span class="mc-when">${esc(o.lastText)}</span>` : ''}</span></span>` +
       (dir ? `<span class="mc-trend mc-t-${dir}"><span class="mc-s">${spark(tr, n, 56, 24, 3.6)}</span><span class="mc-m">${spark(tr, n, 150, 40, 4.5)}</span><span aria-hidden="true">${DIR[dir]}</span><span class="sr-only">Trend: ${SAY[dir]}.</span>${cap ? `<small class="mc-m">${esc(cap)}</small>` : ''}</span>` : '') +
       (o.note || sub ? `<span class="mc-more">${o.note ? `<span class="mc-note">${esc(o.note)}</span>` : ''}${sub ? `<span class="mc-sub">${sub}</span>` : ''}</span>` : '') + `</${T}>`;

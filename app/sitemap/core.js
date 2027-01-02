@@ -268,7 +268,28 @@
     };
   }
 
+  // ---------------------------------------------------------------- which view the Site map tab opens (Jan 2027)
+  // The tab opens the 3D view when the site has a map, at least one machine is on it, and the device can draw 3D, unless the person
+  // chose the flat map on this device (pref 'flat'), asked for it in the link (?flat=1), came back to the flat map with Back, or came
+  // from the 3D view itself; a link to one machine that is not on the map yet stays flat so it can be placed.
+  // o: { kind, placed (machines on the map), webgl, pref ('3d'|'flat'|''), flat, back, from3d, deepUnplaced }
+  // -> { open3d, why }  why: 'nomap' | 'nopins' | 'nogl' | 'chosen' | ''
+  const VIEW_KEY = 'ace-map-view-v1';
+  function mapView(o) {
+    o = o || {};
+    if (!o.kind) return { open3d: false, why: 'nomap' };
+    if (!(o.placed > 0)) return { open3d: false, why: 'nopins' };
+    if (!o.webgl) return { open3d: false, why: 'nogl' };
+    if (o.pref === 'flat' || o.flat || o.back || o.from3d || o.deepUnplaced) return { open3d: false, why: 'chosen' };
+    return { open3d: true, why: '' };
+  }
+  const VIEW_WHY = {
+    nomap: 'No site photo or drawing yet, so there is no 3D view. Pick one below and the map opens in 3D.',
+    nopins: 'No machines on this map yet, so it is flat. Place them with Edit, then the map opens in 3D.',
+    nogl: 'This device can\'t draw 3D, so the map is flat.'
+  };
+
   return { DAY, OVERDUE_DAYS, MLAT, clamp, norm, parseLocation, fmtLatLon, googleMapsUrl, xzToLatLon, latLonToXZ, distanceM,
     lastReading, levelAt, overview, trend, trendCaption, fitView, screenToPic, picToScreen, zoomAt, inPic, clampPic, placed,
-    SV_TO_TYPE, TYPE_TO_SV, svLogs, importSiteView, exportSiteMap, validGeo };
+    SV_TO_TYPE, TYPE_TO_SV, svLogs, importSiteView, exportSiteMap, validGeo, mapView, VIEW_KEY, VIEW_WHY };
 });

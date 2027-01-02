@@ -6,6 +6,8 @@ const { chromium } = require('playwright-core'); const sp0 = require('@sparticuz
 const B = process.env.ACE_BASE || 'http://localhost:8771/'; const SHOT = process.argv[2]; const out = []; let fails = 0;
 const ok = (c, m) => { out.push((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' };
+// Since Jan 2027 the 3D page opens on the whole site; the first arrow goes in close on the card's machine (as it used to open).
+const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!window.Ace3D.state().gl || window.Ace3D.state().rendered > 0), null, { timeout: 60000 }).catch(() => {}); const went = await p.evaluate(() => { const A = window.Ace3D; if (A && A.state().gl && A.state().mode === 'free') { A.go(1); return true; } return false; }); if (went) await p.waitForTimeout(2500); };
 (async () => {
   const br = await chromium.launch({ executablePath: await sp.executablePath(), args: sp.args.concat(['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-webgl', '--ignore-gpu-blocklist']), headless: true });
   const page = async (opts, init) => { const c = await br.newContext(Object.assign({}, PHONE, opts || {})); const p = await c.newPage(); p.errs = []; p.net = [];
@@ -21,7 +23,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
   // ---- first open ----
   const P = await page();
   await sample(P);
-  await P.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await P.waitForTimeout(1800);
+  await P.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await P.waitForTimeout(1800); await enterOrbit(P);
   let s = await st(P);
   out.push('  order: ' + s.names.join(' | '));
   ok(s.gl && s.mode === 'orbit' && s.count >= 10, `opens in the orbit on the sample plant (${s.count} machines, focus ${s.focus})`);
@@ -86,7 +88,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
   const menu = await P.evaluate(() => ({ open: !document.getElementById('menu').hidden, items: [...document.querySelectorAll('#menu .grid > *')].map(x => x.textContent), chips: document.getElementById('chips').textContent,
     flat: document.getElementById('mFlat').getAttribute('href') }));
   out.push('  sheet: ' + menu.items.join(' | ') + ' || chips: ' + menu.chips);
-  ok(menu.open && menu.flat === '../sitemap/' && menu.items.includes('All machines') && menu.items.includes('Tour'), 'sheet has Flat map, All machines, Tour and the rest');
+  ok(menu.open && menu.flat === '../sitemap/?flat=1' && menu.items.includes('All machines') && menu.items.includes('Tour'), 'sheet has Flat map, All machines, Tour and the rest');
   await P.tap('#bList'); await P.waitForTimeout(300);
   const nList = await P.evaluate(() => document.querySelectorAll('#pBody .list button').length); ok(nList === s.count, `All machines lists ${nList}`);
   await P.tap('#pBody .list li:nth-child(3) button'); await P.waitForTimeout(1300); s = await st(P);
@@ -96,16 +98,16 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
   // the card opens the machine
   const name = s.focus; await Promise.all([P.waitForURL(/machine\/\?id=/, { waitUntil: 'commit' }), P.tap('#hCard')]); ok(true, 'card tap opened the machine page');
   await P.goBack(); await P.waitForTimeout(1500); s = await st(P); ok(s.focus === name, 'coming back frames the same machine');
-  await Promise.all([P.waitForURL(/sitemap\/(index\.html)?$/, { waitUntil: 'commit' }), P.tap('#back')]); ok(true, 'Site map link goes back to the flat map');
+  await Promise.all([P.waitForURL(/sitemap\/(index\.html)?\?flat=1$/, { waitUntil: 'commit' }), P.tap('#bFlat')]); ok(true, 'Flat map in the header goes to the flat map');
   await P.waitForTimeout(800);
   ok(await P.evaluate(() => { const b = document.getElementById('f3d'); return b && !b.hidden && b.offsetWidth > 0; }), 'flat map still shows the 3D button');
-  await Promise.all([P.waitForURL(/3d\.html/, { waitUntil: 'commit' }), P.tap('#f3d')]); await P.waitForTimeout(1500); ok((await st(P)).mode === 'orbit', 'the 3D button opens the orbit again');
+  await Promise.all([P.waitForURL(/3d\.html/, { waitUntil: 'commit' }), P.tap('#f3d')]); await P.waitForTimeout(1500); ok((await st(P)).gl, 'the 3D button opens the 3D view again (on the whole site)'); await enterOrbit(P);
   ok(P.errs.length === 0, 'no page errors' + (P.errs.length ? ': ' + P.errs.join(' | ') : ''));
   ok(!P.net.some(u => /^https?:/.test(u) && !/gis\.wildlife|nationalmap/.test(u)), 'no network but the aerial photo services: ' + P.net.slice(0, 3).join(' '));
 
   // ---- reduced motion: no fly, no drift, draws only when touched ----
   const R = await page({ reducedMotion: 'reduce' }); await sample(R);
-  await R.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await R.waitForTimeout(1500);
+  await R.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await R.waitForTimeout(1500); await enterOrbit(R);
   s = await st(R); await R.waitForTimeout(1200); const r1 = await st(R);
   ok(!s.drift.on && Math.abs(r1.cam.yaw - s.cam.yaw) < 1e-9, 'reduced motion: no drift');
   ok(r1.rendered - s.rendered === 0, `reduced motion: nothing drawn while nothing moves (${r1.rendered - s.rendered} frames in 1.2 s)`);
@@ -121,8 +123,8 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
 
   // ---- no WebGL: the list, with the flat map one tap away ----
   const N = await page({}, () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return /webgl/.test(t) ? null : g.call(this, t, o); }; });
-  await sample(N); await N.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await N.waitForTimeout(1200);
-  const nr = await N.evaluate(() => ({ list: !document.getElementById('panel').hidden, txt: document.getElementById('pBody').textContent, flat: !!document.querySelector('#pBody a[href="../sitemap/"]'),
+  await sample(N); await N.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await N.waitForTimeout(1200); await enterOrbit(N);
+  const nr = await N.evaluate(() => ({ list: !document.getElementById('panel').hidden, txt: document.getElementById('pBody').textContent, flat: !!document.querySelector('#pBody a[href="../sitemap/?flat=1"]'),
     hud: document.getElementById('hud').hidden, menu: document.getElementById('bMenu').hidden, canvas: document.getElementById('gl').hidden }));
   ok(nr.list && /isn't available/.test(nr.txt) && nr.flat && nr.hud && nr.menu && nr.canvas, 'no WebGL: a plain line, the list, and Flat map');
   await shot(N, '6-no-webgl');
@@ -130,7 +132,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, has
 
   // ---- a wider screen ----
   const D = await page({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, hasTouch: false, isMobile: false }); await sample(D);
-  await D.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await D.waitForTimeout(5000);
+  await D.goto(B + 'sitemap/3d.html', { waitUntil: 'domcontentloaded' }); await D.waitForTimeout(5000); await enterOrbit(D);
   const fd = await fps(D, 3000); out.push(`  fps desktop 1280x800 @1x: rAF ${fd.raf}, drawn ${fd.drawn}/s`);
   await D.keyboard.press('ArrowRight'); await D.waitForTimeout(1200); ok((await st(D)).index === 1, 'desktop: the right arrow key goes to the next machine');
   await shot(D, '7-desktop');

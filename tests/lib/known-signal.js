@@ -65,7 +65,7 @@ async function open(site, page, o) {
       w.localStorage.setItem('ace-reliability-v1', JSON.stringify(seed));
       if (o.monoKey) w.localStorage.setItem('ace-vib-one-channel-fs', String(o.monoKey));
       // Build 3.5: this input passed the quick tap test before (tests/tap-test.test.js covers the test), so one channel is graded as before.
-      w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ [(o.label || 'Digiducer 333D06 USB') + '|1']: 1 }));
+      if (!o.noTap) w.localStorage.setItem('ace-input-tap-v1', JSON.stringify({ [(o.label || 'Digiducer 333D06 USB') + '|1']: 1 }));
       Object.defineProperty(w.navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [], getUserMedia: async c => { st.asked = c; return {
         getAudioTracks: () => [{ label: o.label || 'Digiducer 333D06 USB', getSettings: () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: st.chs.length }) }], getTracks: () => [{ stop() {} }] }; } } });
       // Web Audio's own channel rules for a node that asks for one channel of a two-channel input: (left + right) / 2.
@@ -87,9 +87,11 @@ const lead = (chs, sr) => { const n = Math.round(sr / 2); return chs.map(x => { 
 const readBlob = (w, b) => new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(Uint8Array.from(new Uint8Array(fr.result)).buffer); fr.readAsArrayBuffer(b); });
 const shown = p => (p.$('rMic') && !p.$('rMic').hidden ? p.$('rMic').textContent : '');
 
+// The quick tap test, when it comes up: skipped.
+const skipTap = w => { const b = w.document.querySelector('[data-tap-skip]'); if (b && !b.hidden) b.click(); };
 async function vibResult(p) {
   // Build 4 (S5): input that isn't the sensor stops at once ("doesn't look like the sensor", "own microphone"): stopped, nothing saved.
-  await until(() => p.$('res') && !p.$('res').hidden || /isn't saved|Almost no|No signal|doesn't look like the sensor|own microphone/.test(p.$('noMic') ? p.$('noMic').textContent : '') || p.w.document.querySelector('.askq'), 60000, 'vibration result');
+  await until(() => { skipTap(p.w); return p.$('res') && !p.$('res').hidden || /isn't saved|Almost no|No signal|doesn't look like the sensor|own microphone/.test(p.$('noMic') ? p.$('noMic').textContent : '') || p.w.document.querySelector('.askq'); }, 60000, 'vibration result');
   const s = p.store().sites[0].machines[0].spots[0], h = (s.hist || []).slice(-1)[0] || {}, d = p.$('rDetail') ? p.$('rDetail').textContent : '', num = p.$('rNum') ? p.$('rNum').textContent : '';
   const out = { overall: h.val == null ? (/in\/s/.test(num) ? parseFloat(num) : null) : h.val, level: h.level == null ? null : Number(h.level), ungraded: h.ungraded || '', scale: /scale not confirmed/.test(d) ? 'none' : 'ok', warn: shown(p), detail: d, asked: !!p.w.document.querySelector('.askq'), wav: null, meta: null };
   out.stopped = p.$('res').hidden && !out.asked ? (p.$('noMic') && p.$('noMic').dataset.kind) || 'stopped' : '';
@@ -99,7 +101,7 @@ async function vibResult(p) {
 async function runVibration(site, chs, o) {
   o = o || {}; const p = await open(site, 'vibration', o); p.st.sr = o.sr || 48000; p.st.chs = lead(chs, p.st.sr);
   await until(() => p.$('check') && !p.$('check').hidden, 5000, 'check screen'); p.$('goBtn').click();
-  if (o.running) { await until(() => p.w.document.querySelector('.askq') || !p.$('res').hidden, 60000, 'question'); const a = p.w.document.querySelector('.askq [data-on]'); if (a) { a.click(); p.w.document.querySelector('.askq [data-yes]').click(); } }
+  if (o.running) { await until(() => p.w.document.querySelector('.askq') || !p.$('res').hidden || (p.$('noMic') && p.$('noMic').dataset.kind), 60000, 'question'); const a = p.w.document.querySelector('.askq [data-on]'); if (a) { a.click(); const y = p.w.document.querySelector('.askq [data-yes]'); if (y) y.click(); await sleep(600); await until(() => !p.w.document.querySelector('.askq'), 5000, 'the question closing'); } }
   const r = await vibResult(p);
   try { await until(async () => (await p.w.AceStore.blobs.keys()).some(k => /^vibrec:/.test(k)), 1500, 'recording'); const k = (await p.w.AceStore.blobs.keys()).filter(x => /^vibrec:/.test(x)).pop();
     r.wav = await readBlob(p.w, await p.w.AceStore.blobs.get(k)); r.meta = p.w.AceVib.readMeta(r.wav); r.fsG = r.meta && r.meta.fsG; } catch (e) { /* the live version keeps no recording */ }
@@ -118,8 +120,10 @@ async function runRoute(site, chs, o) {
   else { let b = stepFind(p.w, '.rt-bar [data-act="rec10"]');
     if (!b) { p.w.document.querySelector('[data-act="vib"]').dispatchEvent(new p.w.MouseEvent('click', { bubbles: true })); b = await until(() => p.w.document.querySelector('.ace-sheet [data-rec]'), 3000, 'Record button'); }   // the live version
     b.dispatchEvent(new p.w.MouseEvent('click', { bubbles: true })); }
-  const it = await until(() => { const a = p.w.document.querySelector('.ace-sheet [data-yes]'); if (a && /stopped\?/.test(a.closest('.ace-sheet').textContent)) { if (!o.running) return { asked: true }; a.click(); }
+  let bad = ''; const it = await until(() => { skipTap(p.w); const m = /(own microphone|isn't the sensor|Almost no signal|too strong)[^]*Nothing was saved/.exec(p.w.document.querySelector('main') ? p.w.document.querySelector('main').textContent : ''); if (m) { bad = { 'own microphone': 'phone', "isn't the sensor": 'other', 'Almost no signal': 'quiet', 'too strong': 'signal-strong' }[m[1]]; return { stopped: 1 }; }
+    const a = p.w.document.querySelector('.ace-sheet [data-yes]'); if (a && /stopped\?/.test(a.closest('.ace-sheet').textContent)) { if (!o.running) return { asked: true }; a.click(); }
     const i = ((p.store().sites[0].routes || [])[0] || { items: [] }).items[0]; return i && (i.vib || (i.points || [])[0]) ? i : null; }, 60000, 'route reading');
+  if (bad) { p.close(); return { stopped: bad, overall: null, level: null, ungraded: '', word: 'stopped: ' + bad }; }
   if (it.asked) { p.close(); return { asked: true, overall: null, level: null, ungraded: '', word: 'asks if running' }; }
   const v = it.vib, r = { overall: v.overall, level: v.level5 == null ? null : v.level5, ungraded: v.ungraded || '', fsG: v.fsG, scale: v.scale, warn: [v.scaleWarn, v.micWarn].filter(Boolean).join(' '), status: it.status, wav: null };
   r.word = v.ungraded ? WORD[0] : v.level5 == null ? v.level : WORD[v.level5];

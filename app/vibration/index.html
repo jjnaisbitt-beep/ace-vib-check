@@ -356,6 +356,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 <script src="../shared/trend.js"></script>
 <script src="../shared/site-file.js"></script>
 <script src="../shared/tap-test.js"></script>
+<script src="../shared/sensor-input.js"></script>
 <script>
 // Vibration reading from a Digiducer (or any USB accelerometer) WAV recording.
 // Runs in the phone's browser and in Node (for testing), so both give the same numbers.
@@ -1673,7 +1674,7 @@ function inChip(){ const c = $('inChip'), mic = D.mode === 'mic';
   $('inTxt').textContent = mic ? (D.probe ? 'Phone mic · probe' : 'Phone mic') : sensorSeen ? 'Sensor ready' : 'Sensor'; }
 const isSensorName = l => /digiducer|333d|333 ?d/i.test(String(l || ''));
 // The phone's own microphone, by a name that says so. "Default" says nothing, so it never decides on its own.
-const ownMic = l => /iphone|ipad|built-?in|internal|speakerphone|earpiece|phone mic/i.test(String(l || '')) && !/digiducer|usb|333|sensor|accel/i.test(String(l || ''));
+const ownMic = l => /iphone|ipad|built-?in|internal|speakerphone|earpiece|phone mic/i.test(String(l || '')) && IN.otherName(l);
 // Nothing plugged in, only the phone's own microphone: start on Phone mic, not on a sensor reading that can't come. The choice is the
 // page's, not the person's: it goes back to Sensor as soon as anything else shows up, and the sample plant always plays its sensor readings.
 function autoInput(ins){ const only = ins.length > 0 && ins.every(d => ownMic(d.label)) && !(cur && cur.demo === true);
@@ -1833,13 +1834,12 @@ function liveFeed(lv, mode, label, onNone, onWrong){ const chk = { a:[], b:[], n
     chk.done = true; let pk = null;
     let chs = null;
     try{ const cat = list => { const x = new Float64Array(list.reduce((t, c) => t + c.length, 0)); let o = 0; list.forEach(c => { x.set(c, o); o += c.length; }); return x; };
-      chs = chk.b.length === chk.a.length && chk.b.length ? [cat(chk.a), cat(chk.b)] : [cat(chk.a)]; pk = AceVib.pickChannel(chs); }catch(e){ pk = null; }
+      chs = chk.b.length === chk.a.length && chk.b.length ? [cat(chk.a), cat(chk.b)] : [cat(chk.a)]; pk = IN.pick(chs); }catch(e){ pk = null; }
     chk.a = chk.b = null;
     const lbl = typeof label === 'function' ? label() : label;
     const fair = chs && chs.every(x => { const q = signalQuality(x); return !tooQuiet(q) && !tooLoud(q); });   // a level the check can trust
     if(pk && pk.scale){ sensorSeen = true; sensorGone = false; }
-    else if(fair && onWrong && pk && chs.length > 1 && (pk.why === 'mismatch' || pk.why === 'copies')) onWrong('sensor-mismatch');
-    else if(fair && onWrong && pk && chs.length === 1 && phoneMic(lbl)){ try{ lv.setInput(lbl); }catch(e){ /* only words */ } onWrong('sensor-phone-mic'); }
+    else if(fair && onWrong && pk && IN.wrongInput(pk, lbl)){ const mic = phoneMic(lbl); if(mic) try{ lv.setInput(lbl); }catch(e){ /* only words */ } onWrong(mic ? 'sensor-phone-mic' : 'sensor-mismatch'); }
     else if(phoneMic(lbl)){ try{ lv.setInput(lbl); }catch(e){ /* only words on the live view */ } if(!ownMic(lbl) && onNone) onNone(); } }; }
 // "Default" can be the phone or the sensor. If the phone lists its own microphones and nothing on USB, ten seconds of it would end in
 // NO READING, so it stops at once and says why. Only once a visit: START again runs to the end and keeps the recording for Ace.
@@ -2237,27 +2237,14 @@ function askRunning(overall, live){ return new Promise(res => {
     q.querySelector('[data-yes]').onclick = () => { AceUI.close(); fin('yes'); };
     q.querySelector('[data-off]').onclick = () => { AceUI.close(); fin('off'); }; };
   const obs = new MutationObserver(() => { if(!document.body.contains(sh)){ obs.disconnect(); fin('stopped'); } }); obs.observe(document.body, { childList:true }); }); }
-// The cut-off and too-quiet rule, the same numbers the live view goes by (AceVibLive.SIG), so the live screen and the result never disagree.
-const SIG = (window.AceVibLive && AceVibLive.SIG) || { clipAt:0.985, clipShare:0.0005, quietDb:-80 };
+// Whether a reading can be graded: one set of rules, shared with the PM route (../shared/sensor-input.js). The cut-off and too-quiet
+// numbers are also the live view's (AceVibLive.SIG), so the live screen and the result never disagree.
+const IN = window.AceInput, SIG = { clipAt:IN.LIM.clipAt, clipShare:IN.LIM.clipShare, quietDb:20 * Math.log10(IN.LIM.quietRms) };
 const CLIPPED = SIG.clipShare;   // this share of samples at full scale means the signal was cut off
 function signalQuality(x){ let pk = 0, clip = 0, s2 = 0; for(let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if(a > pk) pk = a; if(a >= SIG.clipAt) clip++; s2 += x[i] * x[i]; }
   return { peak:pk, clip:clip / Math.max(1, x.length), rmsDb:Math.round(10 * Math.log10(Math.max(s2 / Math.max(1, x.length), 1e-20))) }; }
 const tooLoud = q => q.clip > SIG.clipShare, tooQuiet = q => q.rmsDb < SIG.quietDb;
-// Velocity rms from 2 to 10 Hz (in/s), below the band the grade covers, and its biggest line: a Hann-window FFT of up to the
-// first 2^18 samples (0.2 Hz lines at 48 kHz). Only for the slow-movement check (FINDINGS B8); the grade itself is unchanged.
-function slowBand(x, sr, fsG){ try{ let N = 1; while(N * 2 <= Math.min(x.length, 1 << 18)) N *= 2; if(N < 4 * sr) return null;
-  const re = new Float64Array(N), im = new Float64Array(N); let m = 0; for(let i = 0; i < N; i++) m += x[i]; m /= N;
-  for(let i = 0; i < N; i++) re[i] = (x[i] - m) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
-  AceVib.fft(re, im); const df = sr / N, G = (Number(fsG) || 115.6) * 386.09; let p = 0, best = 0, bf = 0;
-  for(let k = Math.ceil(2 / df); k <= Math.floor(10 / df); k++){ const v = Math.hypot(re[k], im[k]) * 4 / N * G / (2 * Math.PI * k * df); p += v * v / 2; if(v > best){ best = v; bf = k * df; } }
-  return { v:Math.round(Math.sqrt(p / 1.5) * 1000) / 1000, f:Math.round(bf * 10) / 10 }; }catch(e){ return null; } }
-// The phone's own microphone named by the track label (an empty label says nothing).
-const phoneMic = label => !!label && !/digiducer|usb|333|sensor|accel/i.test(String(label));
-// The quick tap test (Build 3.5): one channel from an input named like the sensor, or with no name, can't be told from a USB headset
-// or sound card by the data, so it is graded only once the tech's finger tap on the sensor came through for that input on this device.
-const tapAsks = (label, chans) => chans === 1 && !phoneMic(label) && !!window.AceTapTest;
-const tapFailed = (w, pk, label, rec) => !!rec && !rec.sample && !(pk && pk.scale) && tapAsks(label, (w.chs || [w.x]).filter(c => c && c.length).length)
-  && rec.tap !== 'pass' && rec.tap !== 'known' && !AceTapTest.known(label, 1);
+const phoneMic = IN.otherName, tapAsks = IN.tapAsks;
 function finish(w, micLabel, file, rv, rec, running, look){
   // rv: the reading's own details when Ace opens one that was sent. look: { t, who } when a WAV file was opened on this machine's
   // check screen: graded like a new reading on this spot, but saved nowhere until the person taps "Save as this spot's reading".
@@ -2272,32 +2259,24 @@ function finish(w, micLabel, file, rv, rec, running, look){
     if(tooLoud(q0)) ungraded = 'clip'; }
   let pre = null;   // the checks' analysis, used again for the grade when it is the same samples on the same scale (the slow part, done once)
   if(D.mode !== 'mic' && !rv){ let pk = null, r0 = null;
-    try{ pk = AceVib.pickChannel(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || w.fsG || AceVib.phoneScale() || 115.6, ...speedOpts(tRead) }); pre = { x:pk.x, fsG:pk.fsG || w.fsG || AceVib.phoneScale() || 115.6, r:r0 }; }catch(e){ r0 = null; }
+    try{ pk = IN.pick(w.chs || [w.x]); r0 = AceVib.analyzeAuto(pk.x, w.sr, { rpm:cur.rpm, fsG:pk.fsG || w.fsG || AceVib.phoneScale() || 115.6, ...speedOpts(tRead) }); pre = { x:pk.x, fsG:pk.fsG || w.fsG || AceVib.phoneScale() || 115.6, r:r0 }; }catch(e){ r0 = null; }
     // No signal at all (sensor unplugged, a dead input sends silence): never graded, nothing saved.
     if(r0 && signalQuality(pk.x).peak < 1e-6){ stopMsg('sensor-unplugged'); return; }
     // Sensor mode, but the phone's own microphone answered (it hears sound, not vibration), or two channels came in that are not
     // the sensor's two scales (a loose plug, or a phone mixing them): the number can't be trusted. The reading and its recording
     // are kept for Ace, but not graded, and the machine's level is left as it was.
-    // Checked in this order (G6, C4): how much came in, then whether it was cut off, and only then whether the two channels match.
-    // Next to nothing on every channel is a stopped machine or a sensor off the machine (asked below), not a bad plug. Every channel
-    // cut off at the top is the hardest shaking there is, not a bad plug: it is graded on the coarse channel, a level that can only be
-    // lower than the truth (so GOOD and OKAY are not said, below), with a note that it was cut off.
-    // "Next to nothing" is the page's own stopped-machine test (almost no vibration and no running-speed peak): on noise that small
-    // the two channels can't be told apart, so their match says nothing.
-    const chq = (w.chs || [w.x]).map(signalQuality), allCut = chq.length > 1 && chq.every(tooLoud);
-    const still = !allCut && !!r0 && AceVib.maybeStopped(pk.x, w.sr, r0);
-    if(pk && !pk.scale && phoneMic(micLabel)) ungraded = 'mic';
-    else if(!ungraded && tapFailed(w, pk, micLabel, rec)) ungraded = 'tap';   // one channel, the tap didn't come through: kept, not graded
-    else if(!ungraded && !still && !allCut && pk && (pk.why === 'mismatch' || pk.why === 'copies')) ungraded = 'mismatch';
-    if(!ungraded && belowRange(tRead)) ungraded = 'range';   // under 600 RPM: not graded, and not asked whether it runs
-    if(allCut && !ungraded && w.chs && w.chs.length > 1 && !(pk && pk.scale)){   // the smaller channel is the coarse one (A)
-      const rmsOf = x => { let e = 0; for(let i = 0; i < x.length; i++) e += x[i] * x[i]; return e; }, a = rmsOf(w.chs[0]) <= rmsOf(w.chs[1]) ? 0 : 1;
-      w = { ...w, x:w.chs[a], chs:[w.chs[a]], fsG:115.6, strong:true }; }
+    // The order of the checks, and which channel is read, are AceInput's. Every channel cut off at the top is the hardest shaking there
+    // is, not a bad plug: it is graded on the coarse channel, a level that can only be lower than the truth, with a note.
+    const allCut = !!pk && pk.why === 'clipped', still = !allCut && !!r0 && AceVib.maybeStopped(pk.x, w.sr, r0);
+    const why = pk ? IN.before({ chs:w.chs || [w.x], pick:pk, still, rpm:belowRange(tRead), live:!!micLabel || !!rec, label:micLabel, sample:!rec || rec.sample, tap:rec && rec.tap }) : '';
+    if(why === 'quiet'){ stopMsg('signal-weak', 'Nothing was saved.'); return; }
+    if(why && why !== 'ask') ungraded = why === 'copies' ? 'mismatch' : why;
+    if(allCut && !ungraded) w = { ...w, x:pk.x, chs:[pk.x], fsG:pk.fsG, strong:true };   // the smaller channel is the coarse one (A)
     // A stopped machine is not graded GOOD: ask first, and save nothing unless the sensor is on and the machine is running.
     if(!ungraded && !running && still && window.AceUI && AceUI.sheet){
       liveStop(); askRunning(r0.overall).then(ans => {
         // Running, but next to nothing came in: still not graded (a GOOD 0.000 would hide an unplugged or loose sensor).
-        if(ans === 'yes' && r0.overall < 0.0005) stopMsg('signal-weak', 'Nothing was saved.');
+        if(ans === 'yes' && IN.settled(pk, r0.overall)) stopMsg('signal-weak', 'Nothing was saved.');
         else if(ans === 'yes') finish(w, micLabel, file, rv, rec, true, look);
         else stopMsg(ans === 'off' ? 'signal-weak' : 'machine-off', ans === 'off' ? 'Nothing was saved.' : ''); });
       return; } }
@@ -2323,8 +2302,8 @@ function finish(w, micLabel, file, rv, rec, running, look){
     if(w.strong) r.strong = true;
     // Strong slow movement under 10 Hz (a slow fan, a loose base rocking) is outside the 10 to 1000 Hz the grade covers (B8): over the
     // OKAY limit and more than half the graded number, GOOD and OKAY can't be said. Kept with its recording, for Ace to look at.
-    if(r.mode === 'sensor' && !r.ungraded){ const lo = slowBand(w.x, w.sr, fsG), cut = AceVib.limitsFor(cur).cuts[1];
-      if(lo && lo.v > cut && lo.v > 0.5 * r.overall){ r.slow = lo; if(r.status <= 2){ r.status = 0; r.ungraded = 'slow'; } } } }
+    if(r.mode === 'sensor' && !r.ungraded){ const lo = IN.slow(w.x, w.sr, fsG, r.overall, AceVib.limitsFor(cur).cuts[1]);
+      if(lo){ r.slow = lo; if(r.status <= 2){ r.status = 0; r.ungraded = 'slow'; } } } }
   catch(e){ liveStop(); renderCheck(); $('noMic').hidden = false; $('noMic').innerHTML = '<div class="warn"></div>'; $('noMic').firstChild.textContent = e.message; return; }
   w.input = inputOf(w, micLabel, rec, r); w.env = S.envInfo ? S.envInfo(rec && rec.settings) : null;
   const t = rv ? rv.t : look && look.t || Date.now(), prev = sample ? (rv.past || []).slice(-1)[0] || null : rv || !S.lastComparable ? spot.last : S.lastComparable(cur, spot.id, r.mode, t);   // the same reading the trend ends on, the PM route's too

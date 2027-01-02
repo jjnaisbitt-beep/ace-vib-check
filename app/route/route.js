@@ -1824,48 +1824,11 @@
     st.rec = null; r.stopped = true; r.left = true;
     if (r.cancel) r.cancel();
   }
-  // Not the sensor? The same rule as the vibration check: two channels in the sensor's own ratio settle it, whatever the input is called
-  // (some tablets name it "Default"). Only without that: a live input that isn't named like the sensor, copies, or a wrong ratio.
-  // -> '' (the sensor) or the UNGRADED key that says why.
+  // Whether a reading can be graded (the sensor or not, the tap test, cut off, too quiet, slow movement): one set of rules, shared with
+  // the Vibration page (../shared/sensor-input.js).
+  const IN = window.AceInput;
   const PHONE_NAME = /iphone|ipad|built-?in|internal|speakerphone|earpiece|phone mic/i;   // the live view's own list (lm-live-moment.js)
-  const otherName = l => !!l && !/digiducer|usb|333|sensor|accel/i.test(String(l));
-  const notSensor = (pick, label) => pick.scale ? '' : otherName(label) ? 'mic' : pick.why === 'copies' || pick.why === 'mismatch' ? pick.why : '';
-  // The quick tap test (Build 3.5, ../shared/tap-test.js): one channel from an input named like the sensor (or with no name) can't be
-  // told from a USB headset or sound card by the data. So a live one-channel reading is graded only when the tech's finger tap on the
-  // sensor came through for this input name on this device (src.tap 'pass', or 'known' from an earlier pass); otherwise it is kept,
-  // not graded ('tap'). Never for two channels (the ratio decides), the sample plant or the preview's made-up sensor, or a WAV file.
-  const tapAsks = (label, chans) => chans === 1 && !otherName(label) && !!window.AceTapTest;
-  const tapGate = (chs, pick, src) => !!src && !!src.live && !src.sample && !pick.scale && tapAsks(src.label, chs.filter(c => c && c.length).length)
-    && src.tap !== 'pass' && src.tap !== 'known' && !AceTapTest.known(src.label, 1);
-  // Which channel to read (AceVib.pickChannel), with two cases it can't see that say nothing about the plug (C4, G6):
-  //  - both channels cut off at the top: the machine shakes harder than either scale holds, so the two no longer keep their ratio.
-  //    Read the smaller one on the smaller full scale: the number is then the least it can be ('clipped'; unfit leaves only
-  //    WATCH IT and up graded, as a lower bound).
-  //  - both channels almost silent: a stopped machine or the sensor off it, not a plug fault ('quiet': "Is it running?").
-  const QUIET_RMS = 1e-4;   // -80 dB of full scale, the Vibration tab's "too quiet" line
-  const rmsOf = x => { let m = 0; for (let i = 0; i < x.length; i++) m += x[i]; m /= x.length || 1; let q = 0; for (let i = 0; i < x.length; i++) q += (x[i] - m) * (x[i] - m); return Math.sqrt(q / (x.length || 1)); };
-  const cutShare = x => { let c = 0; for (let i = 0; i < x.length; i++) if (x[i] >= 0.985 || x[i] <= -0.985) c++; return c / Math.max(1, x.length); };
-  function pickOf(chs) {
-    const pick = AceVib.pickChannel(chs);
-    if (pick.scale || chs.length < 2 || !chs.every(x => x && x.length)) return pick;
-    const r = chs.map(rmsOf), lo = r[0] <= r[1] ? 0 : 1;
-    if (chs.every(x => cutShare(x) > CLIPPED)) return { x: chs[lo], fsG: AceVib.FS.A, scale: null, chs: 2, why: 'clipped' };
-    if (r.every(v => v < QUIET_RMS)) return Object.assign({}, pick, { x: chs[lo], why: 'quiet' });
-    return pick;
-  }
-  // The same two rules as the vibration check: too much of the sound missing, or cut off at the top while it still reads GOOD or OKAY
-  // (the true level is higher than it reads; WATCH IT and up still stand). -> '' or the UNGRADED key.
-  const CLIPPED = 0.0005;   // this share of samples at full scale means the signal was cut off
-  // Strong movement below 10 Hz (a slow fan, a rocking base) is outside the graded band: GOOD and OKAY can't be said, as on the vibration check.
-  function slowHides(x, out, m, sr) {
-    if (vibLevel(out.overall, out.twoXoverOneX, m) > 2) return false;
-    const lo = AceVib.slowBand(x, sr, out.fsG); return !!lo && lo.v > AceVib.limitsFor(m).cuts[1] && lo.v > 0.5 * out.overall;
-  }
-  function unfit(x, out, m, sr) {
-    if (out.incomplete) return 'incomplete';
-    let c = 0; for (let i = 0; i < x.length; i++) if (x[i] >= 0.985 || x[i] <= -0.985) c++;
-    return c / Math.max(1, x.length) > CLIPPED && vibLevel(out.overall, out.twoXoverOneX, m) <= 2 ? 'clip' : slowHides(x, out, m, sr) ? 'slow' : '';
-  }
+  const unfit = (x, out, m, sr) => IN.fit(x, sr, out, vibLevel(out.overall, out.twoXoverOneX, m), AceVib.limitsFor(m).cuts[1]);
   // The grade the page will give, worked out once the 10 seconds are in, so the live view can land on it before the result screen.
   // Same pick, scale and analysis as addSamples (which then uses this result as it is); null when it won't be graded.
   // Running speed options (Build 3.3): which shaft the spot is on, and a measured speed saved on the machine for that shaft (the
@@ -1887,9 +1850,8 @@
   }
   function preGrade(p, r, m) {
     if (belowRange(p, m)) return null;   // not graded: no level for the live view to land on
-    const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = pickOf(chs);
-    if (notSensor(pick, r.label) || pick.why === 'quiet') return null;
-    if (tapGate(chs, pick, { live: true, label: r.label, sample: r.sample, tap: r.tap })) return null;   // not graded: the tap didn't come through
+    const chs = Array.isArray(r.chs) ? r.chs : [r.chs], pick = IN.pick(chs), q = { chs, pick, live: true, label: r.label, sample: r.sample, tap: r.tap };
+    if (IN.before(q)) return null;   // not the sensor, no tap, or too quiet
     const fsG = pick.scale || pick.fsG ? pick.fsG : monoFs(), out = AceVib.analyzeAuto(pick.x, r.sr, { rpm: p.rpm, fsG, ...speedOpt(p, m) });
     const stopped = AceVib.maybeStopped(pick.x, r.sr, out);
     if (unfit(pick.x, out, m, r.sr)) return null;
@@ -2173,15 +2135,15 @@
         // two channels) stops now, with nothing saved, instead of after the full 10 seconds. Record anyway (ctl.anyway) runs on.
         if (ctl && !ctl.anyway && !sample && !ctl.inChecked && n >= Math.round(ctx.sampleRate)) {
           ctl.inChecked = true;
-          const p1 = pickOf(two && got2 ? [x.subarray(0, n), x2.subarray(0, n)] : [x.subarray(0, n)]);
-          if (p1.why !== 'quiet' && p1.why !== 'clipped' && notSensor(p1, label) === 'mic') { ctl.bad = PHONE_NAME.test(label) ? 'phone' : 'other'; abort(); return; }
+          const p1 = IN.pick(two && got2 ? [x.subarray(0, n), x2.subarray(0, n)] : [x.subarray(0, n)]);
+          if (p1.why !== 'quiet' && p1.why !== 'clipped' && IN.wrongInput(p1, label) === 'mic') { ctl.bad = PHONE_NAME.test(label) ? 'phone' : 'other'; abort(); return; }
         }
         // About a second in, one channel from an input named like the sensor (or with no name) that hasn't passed the quick tap test on
         // this device: the capture pauses, the tech taps the sensor (AceTapTest shows the one step and listens), and the 10 seconds
         // then start again from zero, so no tap is in the reading. The outcome goes with the reading (r.tap); addSamples decides.
         if (ctl && !sample && !ctl.tapChecked && n >= Math.round(ctx.sampleRate)) {
           ctl.tapChecked = true;
-          if (tapAsks(label, two && got2 ? 2 : 1)) {
+          if (IN.tapAsks(label, two && got2 ? 2 : 1)) {
             if (AceTapTest.known(label, 1)) ctl.tap = 'known';
             else {
               clearTimeout(guard); guard = null;   // the last-resort timer waits while the tech taps, and starts again with the reading
@@ -2349,31 +2311,30 @@
     if (!Array.isArray(chs)) chs = [chs];
     // src.pre: the same pick and analysis already worked out on the walk for the live view's grade (preGrade), used as it is.
     const pre = src.pre && src.pre.chs === chs && src.pre.rpm === p.rpm && (src.pre.tach || null) === (p.tach || null) ? src.pre : null;
-    const pick = pre ? pre.pick : pickOf(chs), one = !pick.scale && pick.why !== 'clipped';
+    const pick = pre ? pre.pick : IN.pick(chs), one = !pick.scale && pick.why !== 'clipped';
     const fsG = pick.scale || pick.fsG ? pick.fsG : p.fsG > 0 ? p.fsG : monoFs();
     let out;
     if (pre && pre.fsG === fsG) out = pre.out;
     else { try { out = AceVib.analyzeAuto(pick.x, sr, { rpm: p.rpm, fsG, ...speedOpt(p, m) }); } catch (e) { e.analysis = true; throw e; } }
-    // Not the sensor (notSensor): kept, not graded, and the machine status is left as it was.
+    // Not the sensor, or not a reading that can be graded (AceInput): kept, not graded, and the machine status is left as it was.
     let ungraded = null, micWarn = '';
-    const wrong = notSensor(pick, src.live ? src.label : '');
-    if (wrong) { ungraded = wrong === 'mismatch' ? 'mismatch' : 'mic'; micWarn = UNGRADED[wrong]; }
-    else if (tapGate(chs, pick, src)) { ungraded = 'tap'; micWarn = src.tap === 'skip' ? UNGRADED.tapSkip : UNGRADED.tap; }
-    else if (belowRange(p, m)) { ungraded = 'range'; micWarn = UNGRADED.range; }
+    const still = AceVib.maybeStopped(pick.x, sr, out);
+    const why = IN.before({ chs, pick, still, rpm: belowRange(p, m), live: src.live, label: src.label, sample: src.sample, tap: src.tap });
+    if (why && why !== 'ask') { ungraded = why === 'copies' ? 'mismatch' : why; micWarn = why === 'tap' && src.tap === 'skip' ? UNGRADED.tapSkip : UNGRADED[why]; }
     else { const u = unfit(pick.x, out, m, sr); if (u) { ungraded = u; micWarn = UNGRADED[u]; } }
     // A stopped machine is not graded GOOD: ask. "It's stopped" marks it Not checked (Not running) and still keeps the recording
     // and its numbers, as a reading that isn't graded. Closing the question asks again.
     let notRunning = false, techStopped = false;
     const nc0 = (item(run, m.id) || {}).status === 'NC';
     // On a machine already marked Not checked, the app's own stopped check is enough: a stopped reading is kept, not graded.
-    if (!ungraded && !p.running && nc0 && AceVib.maybeStopped(pick.x, sr, out)) notRunning = true;
-    else if (!ungraded && !p.running && AceVib.maybeStopped(pick.x, sr, out)) {
+    if (!ungraded && !p.running && nc0 && still) notRunning = true;
+    else if (!ungraded && !p.running && still) {
       notRunning = !(await askRunning(out.overall)); techStopped = notRunning;
       s = site(); run = getRun(p.runId, s); m = S.machine(p.mId);
       if (!run || !m) return;
     }
-    // Almost silent and not a clean pair, and it runs (or the app can't tell it stopped): not graded, never GOOD (G6).
-    if (!ungraded && !notRunning && pick.why === 'quiet') { ungraded = 'quiet'; micWarn = UNGRADED.quiet; }
+    // It looked stopped but it runs: almost nothing, or two channels that don't match, is not graded, never GOOD (G6).
+    if (!ungraded && !notRunning && still && IN.settled(pick, out.overall)) { ungraded = 'quiet'; micWarn = UNGRADED.quiet; }
     out.scale = pick.scale || (pick.why === 'clipped' ? 'none' : p.fsG > 0 ? 'file' : (localStorage.getItem(MONO_KEY) ? 'set' : 'none'));
     out.limits = AceVib.limitsFor(m).key;
     const it = item(run, m.id, true);
@@ -2398,7 +2359,7 @@
     // Graded although cut off at the top (WATCH IT and up, unfit): the number is the least it can be. Say so (C4).
     const cutWarn = pick.why === 'clipped' ? 'Both sensor channels were cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.'
       : 'The signal was cut off at the top: this machine shakes harder than the sensor can read, so the true level is higher than this number. Call Ace.';
-    if (!ungraded && !notRunning && cutShare(pick.x) > CLIPPED) extra.scaleWarn = cutWarn;
+    if (!ungraded && !notRunning && IN.isCut(pick.x)) extra.scaleWarn = cutWarn;
     else if (one && !ungraded && out.scale === 'none') extra.scaleWarn = ONE_CH;
     const t = Date.now(), r = rinfo(m), way = wayOf(m, sp.id);
     extra.t = t; extra.input = inputOf(chs, pick, sr, src); extra.env = S.envInfo ? S.envInfo(src.settings) : undefined;
@@ -2409,7 +2370,7 @@
     // Early bearing check (Build 3.3), beside the grade and never part of it.
     // Held by hand (Build 3.4): the check is skipped, and the card says why.
     if (!notRunning && !ungraded && way.mount === 'hand-held') out.bearing = { v: 1, found: false, skip: 'hand' };
-    else if (!notRunning && !ungraded && AceVib.bearingCheck && pick.why !== 'clipped' && cutShare(pick.x) <= CLIPPED) { try {
+    else if (!notRunning && !ungraded && AceVib.bearingCheck && pick.why !== 'clipped' && !IN.isCut(pick.x)) { try {
       // A bearing number on the spot (Build 3.4, app/shared/bearings.js): its own fault rates are checked too, at the speed this reading used.
       const bs = realSpot(m, sp.id), bf = window.AceBearings && bs ? AceBearings.factorsOf(bs) : null;
       const belt = AceVib.beltInfo ? AceVib.beltInfo(m, bs || sp) : null;   // a belt drive: a belt family is told from a bearing (Build 3.4)

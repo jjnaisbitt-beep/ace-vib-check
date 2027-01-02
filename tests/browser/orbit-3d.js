@@ -118,7 +118,8 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
 
   // ---- hidden page draws nothing ----
   const h0 = (await st(P)).rendered; await P.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-  let hw = -1; for (let i = 0; i < 20 && hw !== (await st(P)).rendered; i++) { hw = (await st(P)).rendered; await P.waitForTimeout(600); } const h1 = (await st(P)).rendered;   // frames already on their way finish first await P.waitForTimeout(800); const h2 = (await st(P)).rendered;
+  let hw = -1; for (let i = 0; i < 20 && hw !== (await st(P)).rendered; i++) { hw = (await st(P)).rendered; await P.waitForTimeout(600); } const h1 = (await st(P)).rendered;   // frames already on their way finish first
+  await P.waitForTimeout(800); const h2 = (await st(P)).rendered;
   ok(h2 - h1 === 0, `hidden page: no frames drawn (${h2 - h1})`); void h0;
 
   // ---- no WebGL: the list, with the flat map one tap away ----

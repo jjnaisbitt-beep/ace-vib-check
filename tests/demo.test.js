@@ -17,7 +17,7 @@ function bare(seed) {
   w.eval(read('app/shared/store.js'));
   const store = new Map();
   w.AceStore.blobs = { put: (k, v) => { store.set(k, v); return Promise.resolve(); }, get: k => Promise.resolve(store.get(k)), del: k => { store.delete(k); return Promise.resolve(); } };
-  w.eval(read('app/demo/demo.js'));
+  w.eval(read('app/route/vib.js')); w.eval(read('app/demo/demo.js'));
   return { w, S: w.AceStore, D: w.AceDemo, blobStore: store };
 }
 
@@ -283,7 +283,7 @@ function bare(seed) {
     const { ResourceLoader: RL } = require('jsdom');
     class Files2 extends RL { fetch(url) { const f = path.join(ROOT, new URL(url).pathname); return fs.existsSync(f) && fs.statSync(f).isFile() ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('404 ' + url)); } }
     const bare = new JSDOM('<!doctype html><body></body>', { url: 'https://example.test/app/demo/', runScripts: 'dangerously' });
-    bare.window.eval(read('app/shared/store.js')); bare.window.eval(read('app/demo/demo.js'));
+    bare.window.eval(read('app/shared/store.js')); bare.window.eval(read('app/route/vib.js')); bare.window.eval(read('app/demo/demo.js'));
     const site = bare.window.AceDemo.buildSite();
     const vc = new VirtualConsole(), errs = []; vc.on('jsdomError', e => { if (!/navigation|Could not load img|404|Not implemented/i.test(e.message)) errs.push(e.message); });
     const dom = new JSDOM(read('app/cost/index.html'), { url: 'https://example.test/app/cost/?m=demo-m02', runScripts: 'dangerously', resources: new Files2(), virtualConsole: vc, pretendToBeVisual: true,

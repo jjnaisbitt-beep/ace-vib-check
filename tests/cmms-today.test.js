@@ -71,7 +71,7 @@ test('low parts and jobs waiting on Ace get one quiet line each', async () => {
   const l = p.$$('.t-quiet a').map(a => a.getAttribute('href')); assert.deepEqual(l, ['#job-' + C.jobs()[0].id, '#parts']); p.assertClean(); s.close();
 });
 test('the sample plant opens clean, in English and Spanish', async () => {
-  const { s, p, S, w } = await plant(); const html = require('fs').readFileSync(require('path').join(__dirname, '../app/demo/demo-work.js'), 'utf8') + ';' + require('fs').readFileSync(require('path').join(__dirname, '../app/demo/demo.js'), 'utf8');
+  const { s, p, S, w } = await plant(); const html = require('fs').readFileSync(require('path').join(__dirname, '../app/route/vib.js'), 'utf8') + ';' + require('fs').readFileSync(require('path').join(__dirname, '../app/demo/demo-work.js'), 'utf8') + ';' + require('fs').readFileSync(require('path').join(__dirname, '../app/demo/demo.js'), 'utf8');
   w.eval(html); await w.AceDemo.load(); await w.App.sample(); w.App.refresh(); assert.ok(p.$$('.todo').length > 4); w.AceLang('es'); w.App.refresh(); assert.ok(p.$('.t-gauge')); p.assertClean(); s.close();
 });
 test('a machine that is down and waiting stays on top, in red, and is never "all clear"', async () => {

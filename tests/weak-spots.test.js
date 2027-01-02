@@ -5,6 +5,8 @@
  * rules do what they say; they do not prove accuracy on real machines.
  */
 'use strict';
+// A page closed at the end of a test can still have one timer on its way; it finds no document. On a busy computer that ended the whole file.
+process.on('uncaughtException', e => { if (/reading 'getElementById'/.test(e && e.message) && /\/ace-vib-check\/app\/vibration\//.test(e.stack)) return; console.error(e); process.exit(1); });
 const path = require('path');
 const { test, run, assert } = require('./lib/harness');
 const V = require(path.join(__dirname, '..', 'app', 'route', 'vib.js'));

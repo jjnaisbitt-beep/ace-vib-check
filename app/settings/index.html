@@ -93,9 +93,10 @@
     <label class="tog" for="withPhotos"><input type="checkbox" id="withPhotos"> Include photos and map pictures</label>
     <p class="under tick" id="photoHint" aria-live="polite">Without this, site map pictures and photos stay on this phone only.</p>
     <button class="btn btn-block" type="button" id="exportBtn">Download a backup</button>
-    <p class="under" id="bkRec">Backups keep readings and pictures, not the vibration recordings. Use Download the data to keep the recordings.</p>
+    <p class="under" id="bkRec">The backup keeps readings and pictures. Vibration recordings are bigger, so they go in a file of their own.</p>
+    <button class="btn btn-block" type="button" id="recBtn" hidden>Save the recordings too</button>
     <div class="rows">
-      <label class="file-btn" for="importFile"><span><b>Restore from a backup file</b><small>Add it to what is here, or replace it.</small></span><input id="importFile" type="file" accept="application/json,.json"></label>
+      <label class="file-btn" for="importFile"><span><b>Restore from a backup file</b><small>The backup first, then the recordings file.</small></span><input id="importFile" type="file" accept="application/json,.json,application/zip,.zip"></label>
       <button type="button" id="csvBtn"><span><b>Download a spreadsheet of every machine</b><small>Condition, last checks, running cost and latest readings, for Excel or Google Sheets.</small></span></button>
     </div>
     <div id="useBox" hidden style="margin-top:14px"><b>Storage used</b><span class="use" aria-hidden="true"><i id="useBar"></i></span><p class="hint" style="margin:0" id="useText"></p></div>
@@ -164,6 +165,7 @@
 <script src="../shared/trend.js"></script>
 <script src="../shared/route-take.js"></script>
 <script src="../shared/site-file.js"></script>
+<script src="../shared/rec-backup.js"></script>
 <script>
 (function () {
   'use strict';
@@ -181,8 +183,8 @@
     $('demoMeta').textContent = showing ? 'The sample plant is on screen. Your own sites are hidden until you go back.' : real ? 'A made-up plant to show customers. Your own sites stay as they are and are hidden while it shows.'
       : demo ? 'The made up sample plant is on this phone, next to your own sites. Remove it any time.' : 'Load a made up plant with machines, readings and a route to see how everything fits together.';
     const w = workCount(S.sites());
-    $('bkMeta').textContent = `${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}${w ? ', with ' + w : ''}, kept on this phone only. Save a backup now and then, and before you switch phones (not the vibration recordings, those are above).` + (t ? ` Last backup ${S.ago(t)}.` : '');
-    paintSpace(); paintData();
+    $('bkMeta').textContent = `${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}${w ? ', with ' + w : ''}, kept on this phone only. Save a backup now and then, and before you switch phones (the vibration recordings go in a file of their own).` + (t ? ` Last backup ${S.ago(t)}.` : '');
+    paintSpace(); paintData(); paintRecs();
   }
 
   // "3 PMs, 12 jobs and 4 parts" for a list of sites, or '' when there are none.
@@ -196,9 +198,7 @@
   function paintSpace() {
     let u = null; try { u = S.usage && S.usage(); } catch (e) {}
     $('useBox').hidden = !u; if (u) { const p = Math.max(1, Math.min(100, Math.round(u.pct || 0))); $('useBar').style.width = p + '%'; $('useText').textContent = `${p} percent of the space for records on this phone.` + (p >= 70 ? ' Getting full. Save a backup, then remove a site or the sample plant you no longer use.' : ' Photos are kept apart from this.'); }
-    const last = Number(S.get().lastBackup) || 0; let first = 0; const see = t => { t = Number(t) || 0; if (t > last + 1000 && (!first || t < first)) first = t; };
-    S.sites().forEach(s => { if (s.demo) return; s.machines.forEach(m => { see(m.created); (m.log || []).forEach(e => see(e.t)); }); ['pms', 'wos', 'parts'].forEach(k => (s[k] || []).forEach(x => see(x.created))); });
-    const days = first ? Math.floor((Date.now() - first) / 864e5) : 0; $('bkDue').hidden = days < 14; $('bkDue').textContent = `${days} days of work are on this phone only. Download a backup today.`;
+    const bd = S.backupDue(); $('bkDue').hidden = !bd.due; $('bkDue').textContent = `${bd.days} days of work are on this phone only. Download a backup today.`;
   }
 
   $('demoShow').onclick = e => { const b = e.currentTarget; if (S.showing && S.showing()) { S.endShowing(); location.href = '../'; return; } b.disabled = true; UI.showSample().catch(() => { b.disabled = false; }); };
@@ -295,6 +295,28 @@
       <div class="stack"><button class="btn btn-primary btn-block" type="button" id="bkSeen">I see the file</button>
       ${href ? `<a class="btn btn-block" id="bkSave" href="${esc(href)}" download="${esc(name)}">Save it again</a>` : ''}</div>`);
     sh.querySelector('#bkSeen').onclick = () => { S.get().lastBackup = Date.now(); S.save(); fill(); UI.close(); UI.toast('Backup noted. Keep that file somewhere safe.'); };
+  }
+  // ---------- the recordings, in a file of their own (shared/rec-backup.js) ----------
+  const RB = window.AceRecBackup, recs = n => n + (n === 1 ? ' recording' : ' recordings');
+  let recGen = 0;
+  async function paintRecs() {
+    const gen = ++recGen; let c = null; try { c = RB && await RB.count(S); } catch (e) { c = null; } if (gen !== recGen || !window.document) return;
+    $('recBtn').hidden = !(c && c.n); if (c && c.n) $('recBtn').textContent = `Save the recordings too (${c.n}, about ${mb(c.bytes)})`;
+  }
+  $('recBtn').onclick = async () => {
+    const sh = UI.sheet('Save the recordings', '<p id="rcSay" aria-live="polite">Getting the recordings ready...</p><div class="stack" id="rcGo"></div>'), say = sh.querySelector('#rcSay'); let z;
+    try { z = await RB.build(S, (i, n) => { say.textContent = `Getting the recordings ready: ${i} of ${n}...`; }); } catch (e) { say.textContent = 'Could not make the file: ' + (e && e.message || 'unknown error'); return; }
+    if (!sh.isConnected) return; const url = URL.createObjectURL(z.blob); setTimeout(() => { try { URL.revokeObjectURL(url); } catch (er) { /* gone */ } }, 600000);
+    say.innerHTML = `<b>${esc(recs(z.n))}, ${esc(mb(z.bytes))}.</b> Keep this file with your backup. To bring everything back, restore the backup first, then this file.`;
+    sh.querySelector('#rcGo').innerHTML = `<a class="btn btn-primary btn-block" id="rcSave" href="${esc(url)}" download="${esc(z.name)}">Save the file</a><p class="hint" style="margin:0">${esc(z.name)}</p>`;
+    sh.querySelector('#rcSave').addEventListener('click', () => { const p = sh.querySelector('#rcGo .hint'); p.textContent = `Look in your downloads for ${z.name}.`; }); sh.querySelector('#rcSave').focus();
+  };
+  async function restoreRecs(file) {
+    if (!S.allMachines().length) { UI.sheet('Restore the backup first', '<p>This file holds recordings only. Restore the backup file first, then choose this one again, so each recording finds its reading.</p>'); return; }
+    const sh = UI.sheet('Bringing back the recordings', '<p id="rcSay" aria-live="polite">Reading the file...</p>'), say = sh.querySelector('#rcSay'); let r;
+    try { r = await RB.restore(file, S, (i, n) => { say.textContent = `Recording ${i} of ${n}...`; }); } catch (e) { say.setAttribute('role', 'alert'); say.textContent = e && /recordings file/.test(e.message) ? e.message : 'This phone could not keep them all. It may be out of space: free some up, then choose the file again. It goes on where it stopped.'; fill(); return; }
+    say.innerHTML = `<b>${esc(recs(r.n))} brought back.</b>` + (r.had ? ` ${r.had} already on this phone ${r.had === 1 ? 'was' : 'were'} left as ${r.had === 1 ? 'it is' : 'they are'}.` : '') + (r.bad ? ` ${r.bad} ${r.bad === 1 ? 'was' : 'were'} damaged in the file and left out.` : '') + (r.orphans ? ` ${r.orphans} ${r.orphans === 1 ? 'has' : 'have'} no reading on this phone: restore the matching backup too.` : '');
+    fill();
   }
   $('csvBtn').onclick = () => {
     if (!window.AceCSV) { UI.toast('The spreadsheet tool did not load. Open the app once with a signal, then try again.'); return; }
@@ -421,6 +443,7 @@
   $('importFile').addEventListener('change', async e => {
     const file = e.target.files && e.target.files[0]; e.target.value = '';
     if (!file) return;
+    if (RB && await RB.is(file)) return restoreRecs(file);
     if (file.size > MAX_FILE) { UI.toast('That file is too big to be an Ace Reliability backup'); return; }
     let obj;
     { const txt = await readFile(file).catch(() => ''), sf = window.AceSiteFile && AceSiteFile.parse(txt); if (sf) { if (await AceSiteFile.open(sf)) setTimeout(() => location.reload(), 600); return; } }

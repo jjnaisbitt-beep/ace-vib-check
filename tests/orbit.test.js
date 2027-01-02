@@ -95,7 +95,7 @@ test('flight takes 600 to 900 ms with a slight rise; easing and drift stay withi
 function samplePlant() {
   const { JSDOM } = require('jsdom');
   const bare = new JSDOM('<!doctype html><body></body>', { url: 'https://example.test/app/demo/', runScripts: 'dangerously' });
-  bare.window.eval(read('app/shared/store.js')); bare.window.eval(read('app/demo/demo.js'));
+  bare.window.eval(read('app/shared/store.js')); bare.window.eval(read('app/route/vib.js')); bare.window.eval(read('app/demo/demo.js'));
   const site = JSON.parse(JSON.stringify(bare.window.AceDemo.buildSite())); bare.window.close();
   return { v: 1, sites: [site], current: { site: site.id }, settings: {} };
 }

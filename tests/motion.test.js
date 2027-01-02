@@ -221,7 +221,7 @@ test('page wiring: only the machine in view, still with reduced motion or the to
 test('sample plant: direction motion, a machine with no direction, the off-speed compressor end, all made up', () => {
   const { JSDOM } = require('jsdom');
   const bare = new JSDOM('<!doctype html><body></body>', { url: 'https://example.test/app/demo/', runScripts: 'dangerously' });
-  bare.window.eval(read('app/shared/store.js')); bare.window.eval(read('app/demo/demo.js'));
+  bare.window.eval(read('app/shared/store.js')); bare.window.eval(read('app/route/vib.js')); bare.window.eval(read('app/demo/demo.js'));
   const site = JSON.parse(JSON.stringify(bare.window.AceDemo.buildSite())); bare.window.close();
   assert.ok(site.demo && /made-up/i.test(site.customer));
   const S = nodeStore({ v: 1, sites: [site], current: { site: site.id }, settings: {} }), s = S.currentSite();

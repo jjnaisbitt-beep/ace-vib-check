@@ -501,7 +501,7 @@ test('page: the sample plant drawing (kind drawing, src) and a picture kept on a
   page.assertClean('missing picture');
 });
 test('page: the sample plant shows its drawing and all 12 pins, from the stored copy or from the file', async () => {
-  const mod = require('../app/demo/demo.js'), AceDemo = mod.AceDemo || global.AceDemo;   // demo.js attaches AceDemo to its root
+  const mod = require('../app/demo/demo.js'), AceDemo = mod.AceDemo || global.AceDemo; (mod.AceDemo ? mod : global).AceVib = require('../app/route/vib.js');   // demo.js attaches AceDemo to its root
   const site = AceDemo.buildSite(Date.now());
   const data = { v: 1, current: { site: site.id }, sites: [site] };
   // 1) the drawing stored in the file store (what AceDemo.load does when IndexedDB works)

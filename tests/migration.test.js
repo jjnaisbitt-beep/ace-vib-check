@@ -39,7 +39,7 @@ function missing(was, now, at) {
 // ---------- a phone used for months on the live version ----------
 function livePhone() {
   const L = liveStore(), S = L.S, now = Date.now();
-  const root = {}; new Function('self', fs.readFileSync(path.join(SITE, 'app/demo/demo.js'), 'utf8')).call(root, root);   // no demo-work.js here: the shape the live version made
+  const root = { AceVib: require('../app/route/vib.js') }; new Function('self', fs.readFileSync(path.join(SITE, 'app/demo/demo.js'), 'utf8')).call(root, root);   // no demo-work.js here: the shape the live version made
   const plant = root.AceDemo.buildSite(now); plant.id = 'plant-a'; plant.name = 'North plant'; plant.customer = 'Valley Foods'; delete plant.demo;
   plant.map.blob = 'map:plant-a'; plant.routes[plant.routes.length - 1].items[0].photos = ['photo:run9:m1:1']; plant.routes[plant.routes.length - 1].items[0].captions = { 'photo:run9:m1:1': 'Fan end' };
   S.addSite(plant);

@@ -8,6 +8,7 @@ const ROOT = path.resolve(__dirname, '..', '..'), args = process.argv.slice(2), 
 const SHOTS = path.resolve(flag('shots') || '/tmp/ace-shots'), names = args.filter(a => !a.startsWith('-')), TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webmanifest: 'application/manifest+json' };
 function serve(root, port) {
   return new Promise(res => http.createServer((q, r) => {
+    if (/favicon\.ico$/.test(q.url)) { r.writeHead(204); return r.end(); }      // Chrome asks for one by itself
     let f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(root)) { r.writeHead(403); return r.end(); }
     try { if (fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); const b = fs.readFileSync(f); r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(b); } catch (e) { r.writeHead(404); r.end(); }
   }).listen(port, '127.0.0.1', res));

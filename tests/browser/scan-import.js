@@ -134,9 +134,10 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   ok(/made-up-plant · [\d,]+ points · \w{3} \d+, \d{4}/.test(p2.line), 'panel line: scan name, point count, date');
   ok(/send the PLY file itself to move it/.test(p2.body) && /leave it out/.test(p2.body), 'panel says the site file leaves the scan out');
   await wait(1500); const dataAtRemove = await P.evaluate(() => localStorage.getItem('ace-reliability-v1'));   // the 3D page's bearing catch-up may have saved its results by now
-  await P.tap('#scRemove'); await wait(150);
-  ok(/Tap again/.test(await P.evaluate(() => document.getElementById('scRemove').textContent)) && (await recKeys()).some(k => /^scan:/.test(k)), 'first tap on Remove scan only asks');
-  await P.tap('#scRemove'); await wait(500); await shot('9b-after-remove-tap');
+  // Both presses are made in the page, one after the other: a slow computer could otherwise take longer between them than the button waits.
+  const asked = await P.evaluate(() => { document.getElementById('scRemove').click(); return document.getElementById('scRemove').textContent; });
+  ok(/Tap again/.test(asked) && (await recKeys()).some(k => /^scan:/.test(k)), 'first tap on Remove scan only asks');
+  await P.evaluate(() => { const b = () => document.getElementById('scRemove'); if (!/Tap again/.test(b().textContent)) b().click(); b().click(); }); for (let i = 0; i < 40 && (await recKeys()).some(k => /^scan:/.test(k)); i++) await wait(250); await wait(500); await shot('9b-after-remove-tap');
   out.push('  after remove: ' + await P.evaluate(() => document.getElementById('toast').textContent + ' | ' + (document.getElementById('scRemove') ? document.getElementById('scRemove').outerHTML : 'no button')));
   const keysAfter = await recKeys(), dataAfter = await P.evaluate(() => localStorage.getItem('ace-reliability-v1'));
   ok(!keysAfter.some(k => /^scan:/.test(k)), 'second tap removes the scan from the phone');
@@ -149,7 +150,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
 
   // ---- not a PLY: a plain message ----
   await P.goto(B + 'sitemap/scan.html', { waitUntil: 'domcontentloaded' }); await wait(500);
-  await P.setInputFiles('#fPly', { name: 'site.e57', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('ASTM-E57'), Buffer.alloc(64)]) }); await wait(400);
+  await P.setInputFiles('#fPly', { name: 'site.e57', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('ASTM-E57'), Buffer.alloc(64)]) }); await P.waitForFunction(() => document.getElementById('iErr').textContent, null, { timeout: 15000 }).catch(() => {});
   const e57 = await P.evaluate(() => document.getElementById('iErr').textContent);
   ok(/E57 isn't read yet; export PLY from SiteScape, or convert to PLY on a computer/.test(e57), 'E57 gets its own message: ' + e57);
   await shot('11-e57-message');

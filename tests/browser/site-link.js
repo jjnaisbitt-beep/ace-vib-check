@@ -64,7 +64,7 @@ const B = 'http://localhost:8771/'; const out = []; const ok = (c, m) => { out.p
   const add = await C.$('[data-yes]'); if (add) await add.click(); const got = await pr;
   ok(got === 5, 'file on a fresh device: confirm sheet, then 5 machines added');
   r = await C.evaluate(() => { const s = AceStore.currentSite(); return { name: s.name, logs: s.machines.reduce((a, m) => a + m.log.length, 0), map: !!s.map, sites: AceStore.sites().length }; });
-  ok(r.name === 'SAMPLE site link test' && r.logs === 4 && r.map && r.sites === 1, 'file on a fresh device: readings and map, no empty extra site (' + JSON.stringify(r) + ')');
+  ok(r.name === 'SAMPLE site link test' && r.logs === 1 && r.map && r.sites === 1, 'file on a fresh device: the one reading B took and map, no empty extra site (' + JSON.stringify(r) + ')');
   // Settings page: card, paste box
   await C.goto(B + 'settings/', { waitUntil: 'networkidle' });
   ok(await C.isVisible('#sfSend') && await C.isVisible('#slPaste'), 'Settings shows Send site file and the paste box');
@@ -75,8 +75,8 @@ const B = 'http://localhost:8771/'; const out = []; const ok = (c, m) => { out.p
   // 40 machines link length
   const L40 = await D.evaluate(() => { const s = JSON.parse(JSON.stringify(AceStore.currentSite())); s.machines = Array.from({ length: 40 }, (_, i) => ({ id: 'mach' + i + 'xxxxxxx', name: 'Machine number ' + i, type: 'frame_pump', rpm: 1780, hp: 40, tag: 'P-' + i, loc: 'Building 2, line ' + i, map: { lat: 37.95 + i * 1e-4, lon: -121.29 - i * 1e-4 }, spots: [{ id: 'de', name: 'Motor DE', dir: 'H' }, { id: 'ode', name: 'Motor ODE' }, { id: 'p', name: 'Pump IB' }] })); return AceSiteFile.link(s, '').length; });
   out.push('  link length, 40 machines with 3 spots and pins each: ' + L40);
-  // Site map More sheet
-  await A.goto(B + 'sitemap/', { waitUntil: 'networkidle' }); await A.waitForTimeout(800);
+  // Site map More sheet (on the flat map: the page opens in 3D since Build 3.5)
+  await A.goto(B + 'sitemap/?flat=1', { waitUntil: 'networkidle' }); await A.waitForTimeout(800);
   const more = await A.$('#fMore'); if (more) { await more.click(); await A.waitForTimeout(400); }
   ok(!!(await A.$('[data-sfsend]')) && !!(await A.$('[data-sfopen]')), 'Site map settings sheet has Send site file and Open site file');
   await A.screenshot({ path: '/tmp/sl/sitemap-more.png' });

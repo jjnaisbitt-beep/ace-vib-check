@@ -746,6 +746,13 @@
   };
 
   // ---- backup ----
+  // How long work has been on this device only: { due, last, days, changes }. The sample plant doesn't count. Said on Home, in Settings and in Maintenance after 14 days.
+  const BACKUP_DAYS = 14;
+  function backupDue() {
+    const last = Number(get().lastBackup) || 0; let first = 0, changes = 0; const see = t => { t = Number(t) || 0; if (t > last + 1000) { changes++; if (!first || t < first) first = t; } };
+    get().sites.forEach(s => { if (s.demo) return; s.machines.forEach(m => { see(m.created); m.log.forEach(e => see(e.t)); }); RECORDS.forEach(k => (s[k] || []).forEach(x => see(x.created))); });
+    const days = first ? Math.floor((Date.now() - first) / 864e5) : 0; return { due: changes > 0 && days >= BACKUP_DAYS, last, days, changes };
+  }
   // exportJSON: everything but jobs moved to the archive; made at once. exportFull: everything, archive too (a Promise). A backup file is exportFull's.
   function exportJSON() { return { schema: 'ace-reliability/1', exported: new Date().toISOString(), data: get() }; }
   async function exportFull() {
@@ -975,7 +982,7 @@
   const api = { KEY, FORMAT, FORMAT_STEPS, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote, startShowing, showing, shownSites, backSite, endShowing, routeState,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, deadSensor, levelOf, NO_SIGNAL_SAY, noSignal, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, exportFull, importJSON, mergePin, lastImport: null, settled, usage, blobs, arch, doneData, clearLine, lineOf, trimLog, joinPms, tidyJob, esc, ago,
+    log, condition, lastChecked, deadSensor, levelOf, NO_SIGNAL_SAY, noSignal, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, backupDue, exportJSON, exportFull, importJSON, mergePin, lastImport: null, settled, usage, blobs, arch, doneData, clearLine, lineOf, trimLog, joinPms, tidyJob, esc, ago,
     APP_VERSION, envInfo, wavAll, saveError: null, useBackend, receive, backend: local };
   return api;
 });

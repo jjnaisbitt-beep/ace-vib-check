@@ -19,10 +19,10 @@
  * site.map and machine.map as the site map.
  *
  * GRADES. Every sensor reading keeps what it was graded with, as the newer app's route readings do: limits ('small' | 'mid' | 'big', the
- * AceVib.limitsFor key), hp, and sc, the sensor scale ('B', what a two-channel sensor reads as). The cut points are in LIMITS below.
+ * AceVib.limitsFor key), hp, and sc, the sensor scale ('B', what a two-channel sensor reads as). The cut points are the app's own.
  * Every reading lands on its grade by those printed limits alone, without the 2x rule, a little clear of each line (sample-signal.js clear()).
  * Boiler feed pump 2 (250 HP, Build 3.5) tells the marketing page's story on the 20 to 400 HP limits: 0.050 GOOD for three months, then
- * 0.063 and 0.088 OKAY, 0.124 WATCH IT and 0.214 CALL ACE. demo.test.js checks every grade with the app's own AceVib.level5.
+ * 0.063 and 0.088 OKAY, 0.124 WATCH IT and 0.214 CALL ACE. buildSite() grades with AceVib.level5, so it needs route/vib.js loaded (load() sees to that).
  */
 (function (root) {
   'use strict';
@@ -54,12 +54,10 @@
     return { annual: Math.round(yr), monthly: Math.round(yr / 12), kwh: Math.round(kwh), kw: r2(kw, 2),
       inputs: { hp: m.hp, rpm, hoursPerDay: m.hoursPerDay, daysPerWeek: m.daysPerWeek, hoursSet: true, load: LOAD, eff, effAuto: true, rate: RATE }, t };
   }
-  // Sensor limits by size, in/s rms, 10 to 1000 Hz: OKAY from, WATCH IT from, FIX SOON from, CALL ACE over. The same numbers AceVib.limitsFor gives.
-  const LIMITS = { small: [0.03, 0.07, 0.11, 0.18], mid: [0.055, 0.11, 0.14, 0.177], big: [0.091, 0.177, 0.223, 0.28] };
-  const sizeKey = hp => !(hp > 20) ? 'small' : hp <= 400 ? 'mid' : 'big';
-  // A strong 2x (over 3 times 1x) is at least WATCH IT once the level has left GOOD (at or above c[0]), as AceVib.level5 does.
-  // No reading here needs that rule: each one lands on its grade by the printed limits alone.
-  const sensorLevel = (v, x2, c) => Math.max(v < c[0] ? 1 : v < c[1] ? 2 : v < c[2] ? 3 : v <= c[3] ? 4 : 5, x2 > 3 && v >= c[0] ? 3 : 1);
+  // Graded by the app's own rule (AceVib in route/vib.js, loaded first by load()): the sample can't drift from what the app says.
+  // No reading here needs the 2x rule: each one lands on its grade by the printed limits alone.
+  const sizeKey = hp => root.AceVib.limitsFor({ hp }).key;
+  const sensorLevel = (v, x2, hp) => root.AceVib.level5(v, x2, root.AceVib.limitsFor({ hp }));
   const money = v => '$' + Math.round(v).toLocaleString('en-US');
   const FT = 'Send readings to Ace if it gets worse.';
   // How texts are written: Home shows only the first sentence, so that one stands alone, stays under 75 characters and says how much worse
@@ -231,7 +229,7 @@
       days.forEach((dd, k) => {
         const t = at(now, dd - 1, 30 + idx * 6);
         const spots = m.spots.map((s, i) => {
-          const val = p.vib[i][k], ratio = pick(p.x2[i], k), level = sensorLevel(val, ratio, LIMITS[graded.limits]);
+          const val = p.vib[i][k], ratio = pick(p.x2[i], k), level = sensorLevel(val, ratio, p.hp);
           s.hist.push({ t, level, mode: 'sensor', val, ...graded, twoXoverOneX: ratio, ...lines(p, i, val, ratio, oneXHz) }); s.last = { t, level, mode: 'sensor', val, ...graded };
           return { id: s.id, name: s.name, level, val, oneXHz, twoXoverOneX: ratio, ...graded };
         });
@@ -393,6 +391,7 @@
 
   function load(opts) {
     const st = S(); if (!st) return Promise.reject(new Error('AceStore is not loaded.'));
+    if (!root.AceVib) return need('AceVib', 'route/vib.js').then(got => { if (!got) throw new Error('The grading rules did not load.'); return load(opts); });
     let s = st.site(SITE_ID);
     if (s) {
       const old = s.demoRev !== REV || Date.now() - (s.created || 0) > FRESH_DAYS * 864e5;

@@ -26,7 +26,7 @@ const wav = seed => { const b = crypto.createHash('sha512').update(seed).digest(
 
 // A phone used for a while on that build.
 function oldPhone(commit) {
-  const src = read(commit, 'app/shared/store.js'), L = storeOf(src), S = L.S, now = Date.now(), root = {};
+  const src = read(commit, 'app/shared/store.js'), L = storeOf(src), S = L.S, now = Date.now(), root = { AceVib: require('../app/route/vib.js') };
   for (const f of ['app/demo/demo.js', 'app/demo/demo-work.js']) { const s = read(commit, f); if (s) new Function('self', s).call(root, root); }
   const plant = root.AceDemo.buildSite(now); plant.id = 'plant-a'; plant.name = 'North plant'; plant.customer = 'Sample Foods'; delete plant.demo; S.addSite(plant);
   const yard = S.addSite({ name: 'Yard', address: '1 Test Way', notes: 'Gate by the scale' });
@@ -75,7 +75,7 @@ const now = fs.readFileSync(path.join(SITE, 'app/shared/store.js'), 'utf8'), FIL
 const unpacked = storage => clone(storeOf(now, storage).S.get());     // what is stored, with finished jobs opened up again
 const list = d => Object.fromEntries([...shape(d)].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, [...v].sort().join(' or ')]));
 test('the saved format: every field is on the list, none changed type or went away without a new version', () => {
-  const S = storeOf(now).S; assert.ok(Number.isInteger(S.FORMAT) && S.FORMAT >= 1, 'AceStore.FORMAT is the version'); const root = {};
+  const S = storeOf(now).S; assert.ok(Number.isInteger(S.FORMAT) && S.FORMAT >= 1, 'AceStore.FORMAT is the version'); const root = { AceVib: require('../app/route/vib.js') };
   for (const f of ['app/demo/demo.js', 'app/demo/demo-work.js']) new Function('self', fs.readFileSync(path.join(SITE, f), 'utf8')).call(root, root);
   const all = { sites: [] }; Object.values(formats).forEach(d => { const o = unpacked({ [KEY]: JSON.stringify(d) }); all.sites.push(...o.sites); Object.keys(o).forEach(k => { if (k !== 'sites') all[k] = o[k]; }); }); delete all.fromALaterBuild; delete all.saw;
   const have = list(all); if (process.argv.includes('--write')) { fs.writeFileSync(FILE, JSON.stringify({ format: S.FORMAT, fields: have }, null, 1) + '\n'); return; }

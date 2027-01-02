@@ -470,7 +470,7 @@ test('?m= for a machine that is not on this phone says so and shows the list', a
 test('sample plant: spots, levels and history show, and a new check adds to them', async () => {
   const bare = new JSDOM('<!doctype html><body></body>', { url: BASE + 'app/demo/', runScripts: 'dangerously' });
   bare.window.eval(fs.readFileSync(path.join(SITE, 'app/shared/store.js'), 'utf8'));
-  bare.window.eval(fs.readFileSync(path.join(SITE, 'app/demo/demo.js'), 'utf8'));
+  bare.window.eval(fs.readFileSync(path.join(SITE, 'app/route/vib.js'), 'utf8')); bare.window.eval(fs.readFileSync(path.join(SITE, 'app/demo/demo.js'), 'utf8'));
   const site = JSON.parse(JSON.stringify(bare.window.AceDemo.buildSite()));
   const P = await load(NEW_PAGE, NEW_URL, { storage: { 'ace-reliability-v1': { v: 1, sites: [site], current: { site: site.id }, settings: {} } } });
   assert.deepEqual(P.errors, []);

@@ -181,6 +181,7 @@
     <button class="btn btn-primary btn-block" style="margin-top:10px" type="button" id="backMine" hidden>Back to my sites</button>
   </section>
 
+  <p class="quiet" id="bkDue" hidden></p>
   <p class="quiet" id="quiet">Questions? Call Ace, <a href="tel:+12094646428" id="callAceQuiet">(209) 464-6428</a></p>
   <p class="foot"><span class="fo-only"><a href="#" id="firstAdd">Add a machine by hand</a></span><a href="settings/">Settings and backup</a><a href="../accuracy/">What a phone can measure</a><a href="../plans/?from=app" id="plansLink">Ace plans</a></p>
 </main>
@@ -256,6 +257,7 @@
     document.querySelector('main').dataset.moScreen = 'home-' + (view === 'first' ? 'first' : 'site');
     paintHello(); $('helloSub').textContent = shortName(S.siteLabel(site)); $('helloMark').hidden = !isSample(site);
     $('gear').innerHTML = ic('settings');
+    { const bd = S.backupDue(), on = bd.due && !(S.showing && S.showing()) && !isSample(site); $('bkDue').hidden = !on; if (on) $('bkDue').innerHTML = `${bd.days} days of work are on this phone only. <a href="settings/#backup">Save a backup</a>`; }
     const on = view !== 'first';
     ['summary', 'tools', 'attention', 'machines', 'sites'].forEach(id => { $(id).hidden = !on; }); if (!site.machines.length) $('summary').hidden = $('attention').hidden = true;
     if (view === 'unread' && S.routeState(site)) $('tools').hidden = true;   // the first screen already leads with the route and offers one machine

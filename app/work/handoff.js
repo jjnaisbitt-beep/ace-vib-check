@@ -264,11 +264,7 @@
       UI.toast(pic.left ? T('Saved to your downloads. {n} photos were too big to fit; Settings can add them.', { n: pic.left }) : T('Look for {file} in your downloads', { file: name })); return true;
     } catch (e) { console.warn('backup', e); UI.toast(T('Could not save the file. Try again from Settings.')); return false; }
   }
-  function backupDue() {
-    const last = Number(S.get().lastBackup) || 0; let first = 0, changes = 0; const see = t => { t = Number(t) || 0; if (t > last + 1000) { changes++; if (!first || t < first) first = t; } };
-    S.sites().forEach(s => { if (s.demo) return; s.machines.forEach(m => { see(m.created); (m.log || []).forEach(e => see(e.t)); }); ['pms', 'wos', 'parts'].forEach(k => (s[k] || []).forEach(x => see(x.created))); });
-    const days = first ? Math.floor((Date.now() - first) / DAY) : 0; return { due: changes > 0 && days >= 14, last, days, changes };
-  }
+  const backupDue = () => S.backupDue();   // shared/store.js, the same answer as Home and Settings
   async function sendPlant(siteId) {
     const f = plantFile(siteId); try { const all = S.exportFull && await S.exportFull(), old = all && all.archive && all.archive[f.site.id]; if (old) f.obj.archive = { [f.site.id]: old }; } catch (e) { console.warn('old jobs', e); }   // jobs from months ago live apart
     const text = JSON.stringify(f.obj); let share = null;   // .txt because Android only shares a few kinds of file

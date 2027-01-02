@@ -244,7 +244,7 @@ async function samplePlant() {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://example.test/app/demo/', runScripts: 'dangerously' }), w = dom.window, rd = f => fs.readFileSync(path.join(SITE, f), 'utf8');
   w.TextEncoder = util.TextEncoder; w.eval(rd('app/shared/store.js'));
   const keep = new Map(); w.AceStore.blobs = { put: (k, v) => { keep.set(k, v); return Promise.resolve(); }, get: k => Promise.resolve(keep.get(k)), del: k => { keep.delete(k); return Promise.resolve(); }, keys: () => Promise.resolve([...keep.keys()]) };
-  w.eval(rd('app/demo/demo.js')); w.AceStore.load(); await w.AceDemo.load();
+  w.eval(rd('app/route/vib.js')); w.eval(rd('app/demo/demo.js')); w.AceStore.load(); await w.AceDemo.load();
   const out = w.localStorage.getItem('ace-reliability-v1'); w.close(); return out;
 }
 test('4 S2: on the sample plant the made-up reading the route plays is kept marked SAMPLE on the tile, the status, the toast and Review', async () => {

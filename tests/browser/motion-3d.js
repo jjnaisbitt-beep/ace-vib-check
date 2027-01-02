@@ -117,15 +117,16 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   ok(s.motion.pucks.length === 1 && s.motion.pucks[0].kind === 'grey' && !s.motion.animating, 'mic-only machine: one grey puck, no motion');
 
   // ---- the toggle: Reading motion off shows still arrows ----
+  const press = q => P.evaluate(x => document.querySelector(x).click(), q);   // drawing in software can hold a real tap past its time limit
   await go(P, 'Cooling tower fan');
   await P.tap('#bMenu'); await P.waitForTimeout(200);
   const btn = await P.evaluate(() => { const b = document.getElementById('vMotion'); return { t: b.textContent, p: b.getAttribute('aria-pressed'), d: b.disabled }; });
   ok(btn.p === 'true' && !btn.d, 'Views and tools has Reading motion, on: ' + btn.t);
-  await P.tap('#vMotion'); await P.tap('#mClose'); await P.waitForTimeout(400); s = await st(P);
+  await press('#vMotion'); await press('#mClose'); await P.waitForTimeout(400); s = await st(P);
   await frames(P, 1); const d1 = await pos(); await P.waitForTimeout(600); const d2 = await pos();
   ok(!s.motion.on && s.motion.still && d1.every((p, i) => p.at.every((v, k) => Math.abs(v - d2[i].at[k]) < 1e-9)), 'toggle off: still arrows, nothing moves');
   const t2 = await P.evaluate(() => document.getElementById('mL1').textContent); ok(/shown still/.test(t2), 'label says shown still: ' + t2.slice(0, 70));
-  await P.tap('#bMenu'); await P.waitForTimeout(150); await P.tap('#vMotion'); await P.tap('#mClose'); await P.waitForTimeout(300);
+  await P.tap('#bMenu'); await P.waitForTimeout(150); await press('#vMotion'); await press('#mClose'); await P.waitForTimeout(300);
   ok((await st(P)).motion.animating, 'toggle on again: it plays');
   // the flat-map fallback, card and arrows still there
   ok(await P.evaluate(() => !document.getElementById('hud').hidden && !!document.getElementById('hNext') && document.getElementById('mFlat').getAttribute('href') === '../sitemap/'), 'card, arrows and Flat map unchanged');

@@ -314,7 +314,7 @@ function makeWav() {
   {
     const bare = new JSDOM('<!doctype html><body></body>', { url: ORIGIN + 'app/demo/', runScripts: 'dangerously' });
     bare.window.eval(fs.readFileSync(path.join(ROOT, 'app/shared/store.js'), 'utf8'));
-    bare.window.eval(fs.readFileSync(path.join(ROOT, 'app/demo/demo.js'), 'utf8'));
+    bare.window.eval(fs.readFileSync(path.join(ROOT, 'app/route/vib.js'), 'utf8')); bare.window.eval(fs.readFileSync(path.join(ROOT, 'app/demo/demo.js'), 'utf8'));
     const demoSite = bare.window.AceDemo.buildSite();
     const w10 = await open('', { v: 1, sites: [JSON.parse(JSON.stringify(demoSite))], current: { site: demoSite.id }, settings: {} }, new Map());
     const past = w10.document.querySelectorAll('[data-act="open-run"]');

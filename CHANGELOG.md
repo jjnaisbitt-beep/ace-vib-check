@@ -16,7 +16,8 @@ Every build since the repository started (Dec 1, 2026). Dates are UTC from the c
 | Build 3.4 | Jan 1, 2027 | 4ee9b9b | Phone 3D site map, tech's own take, amps and thermal picture, bearing numbers, Ace and customer report copies, 2x rule only past GOOD. |
 | Build 3.4.1 | Jan 2, 2027 | 94d996c | Sensor readings saved at exactly 0.000 in/s show as NO READING, never GOOD. |
 | Build 3.5 | Jan 2, 2027 | 4dc92f5 | New steel look, site status page, Site map opens in 3D with little motor, pump, fan and blower models, sensor tap check for a one-channel input, sample plant pump story. |
-| Build 3.6 | Jan 2, 2027 | this commit | Maintenance system in the app (jobs, PMs, plant board, parts, machine tags), its ready-made PM library marked Not yet checked by Ace; Home's All tools list opens every tool; customer request form (Ask Ace) that builds an email the person sends. No prices in the app: Ace will quote them. |
+| Build 3.6 | Jan 2, 2027 | 14904ba | Maintenance system in the app (jobs, PMs, plant board, parts, machine tags), its ready-made PM library marked Not yet checked by Ace; Home's All tools list opens every tool; customer request form (Ask Ace) that builds an email the person sends. No prices in the app: Ace will quote them. |
+| Build 3.7 | Jan 2, 2027 | this commit | The vibration recordings can be saved in a file of their own beside the backup, and restored; Home reminds after 14 days of work with no backup. Every button on the route, the vibration check and the 3D map is at least 48 px; route steps keep a readable width on a tablet on its side. Every push runs the whole test suite, opens data from every build since Dec 24 and goes back, and checks the pages in Chrome. |
 
 ## Bugs fixed (main ones)
 
@@ -37,4 +38,3 @@ Every build since the repository started (Dec 1, 2026). Dates are UTC from the c
 - Nothing in Build 3.4, 3.5 or 3.6 has been tried on a real phone or tablet before going live.
 - The ready-made PM library has not been reviewed by a qualified person at Ace; it says so on screen.
 - Crews on different phones don't share maintenance records yet (each device keeps its own; a backup file moves them).
-- Known test failure: hub "photo note" (jsdom can't load a blob image; not an app fault).

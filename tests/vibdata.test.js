@@ -362,8 +362,8 @@ test('the backup is left as it was: recordings are not in it, and the page says 
   const { files } = await w.AceSettings.collectFiles(); assert.deepEqual(Object.keys(files), [], 'no recordings among the backup files');
   const note = p.$('#bkRec'); assert.ok(note, 'note beside the backup button');
   assert.equal(note.previousElementSibling.id, 'exportBtn', 'right under Download a backup');
-  assert.equal(note.textContent, 'Backups keep readings and pictures, not the vibration recordings. Use Download the data to keep the recordings.');
-  assert.doesNotMatch(p.$('#bkMeta').textContent, /holds all of it/); assert.match(p.$('#bkMeta').textContent, /not the vibration recordings/);
+  assert.equal(note.textContent, 'The backup keeps readings and pictures. Vibration recordings are bigger, so they go in a file of their own.');
+  assert.doesNotMatch(p.$('#bkMeta').textContent, /holds all of it/); assert.match(p.$('#bkMeta').textContent, /the vibration recordings go in a file of their own/);
   // Download the data has its own card now, with a line on what it holds
   const card = p.$('#dataBtn').closest('section'); assert.equal(card.id, 'vibdata'); assert.notEqual(card, p.$('#exportBtn').closest('section'));
   assert.equal(card.querySelector('h2').textContent, 'Vibration data');

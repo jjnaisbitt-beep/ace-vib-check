@@ -11,6 +11,8 @@ const tests = [];
 const SKIP = Symbol('skip');
 
 // ONLY=<regex> runs only the tests whose name matches (while working on one).
+// SLOW=3 gives every test three times as long (GitHub's computers).
+const SLOW = Number(process.env.SLOW) || 1;
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 function test(name, fn, opts) { if (ONLY && !ONLY.test(name)) return; tests.push({ name, fn, opts: opts || {} }); }
 function skip(name, reason) { tests.push({ name, fn: c => c.skip(reason || 'skipped'), opts: {} }); }
@@ -25,7 +27,7 @@ async function run(opts) {
     const ctx = { skip(reason) { const e = new Error(reason); e[SKIP] = true; throw e; }, notes: [], note(s) { this.notes.push(s); } };
     const s = Date.now();
     try {
-      await withTimeout(Promise.resolve().then(() => t.fn(ctx)), t.opts.timeout || 30000, t.name);
+      await withTimeout(Promise.resolve().then(() => t.fn(ctx)), (t.opts.timeout || 30000) * SLOW, t.name);
       pass++; console.log(`PASS     ${t.name}  (${Date.now() - s} ms)`);
       ctx.notes.forEach(n => console.log(`         note: ${n}`));
     } catch (e) {

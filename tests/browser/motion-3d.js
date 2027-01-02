@@ -27,6 +27,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
     const n = await p.evaluate(async () => { if (!window.AceVib) { const s = document.createElement('script'); s.src = 'route/vib.js'; document.head.append(s); await new Promise(r => { s.onload = r; }); }
       return window.AceBearing.enrich(AceStore.sites(), k => AceStore.blobs.get(k), null, () => AceStore.save()); });
     await p.evaluate(() => { try { sessionStorage.clear(); localStorage.removeItem('ace-3d-motion'); } catch (e) {} }); return n; };
+  const press = q => P.evaluate(x => document.querySelector(x).click(), q);   // in the page: drawing in software can hold a real tap past its time limit
   const st = p => p.evaluate(() => window.Ace3D.state());
   // This software renderer can draw only a few frames a second (less with other work on the machine): wait for frames, not time.
   const frames = (p, n, ms) => p.evaluate(([n, ms]) => new Promise(res => { const r0 = window.Ace3D.state().rendered, t0 = performance.now();
@@ -54,10 +55,10 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   const lab = await rect(P, '#mLab'), card = await rect(P, '#hCard'), txt = await P.evaluate(() => document.getElementById('mLab').innerText);
   ok(lab && card && lab.b < card.y - 100, `label sits at the top (ends at ${Math.round(lab.b)} px), well clear of the card (starts at ${Math.round(card.y)} px)`);
   ok(/Exaggerated illustration from the readings\. Not a motion amplification video\./.test(txt), 'short label always says exaggerated illustration from the readings, not motion amplification');
-  await P.tap('#mLab'); await P.waitForTimeout(300); const full = await P.evaluate(() => document.getElementById('mLab').innerText);
+  await press('#mLab'); await P.waitForTimeout(300); const full = await P.evaluate(() => document.getElementById('mLab').innerText);
   ok(/Exaggerated illustration from the readings: slowed \(1 shaft turn = 1 second; really 1\/\d+ s at [\d,]+ rpm\) and enlarged\./.test(full) && /Ace can film it with a motion amplification camera\./.test(full), 'tapping the label shows the full wording with the real rpm');
   if (SHOT) await P.screenshot({ path: SHOT + '/0-label-open.png' });
-  await P.tap('#mLab'); await P.waitForTimeout(200);
+  await press('#mLab'); await P.waitForTimeout(200);
   const fs = await P.evaluate(() => parseFloat(getComputedStyle(document.getElementById('mL1')).fontSize));
   ok(fs >= 11, `label text is ${fs} px (phone readable, small)`);
   // Pucks sit under the label and over the machine, not under the card
@@ -117,16 +118,15 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   ok(s.motion.pucks.length === 1 && s.motion.pucks[0].kind === 'grey' && !s.motion.animating, 'mic-only machine: one grey puck, no motion');
 
   // ---- the toggle: Reading motion off shows still arrows ----
-  const press = q => P.evaluate(x => document.querySelector(x).click(), q);   // drawing in software can hold a real tap past its time limit
   await go(P, 'Cooling tower fan');
-  await P.tap('#bMenu'); await P.waitForTimeout(200);
+  await press('#bMenu'); await P.waitForTimeout(200);
   const btn = await P.evaluate(() => { const b = document.getElementById('vMotion'); return { t: b.textContent, p: b.getAttribute('aria-pressed'), d: b.disabled }; });
   ok(btn.p === 'true' && !btn.d, 'Views and tools has Reading motion, on: ' + btn.t);
   await press('#vMotion'); await press('#mClose'); await P.waitForTimeout(400); s = await st(P);
   await frames(P, 1); const d1 = await pos(); await P.waitForTimeout(600); const d2 = await pos();
   ok(!s.motion.on && s.motion.still && d1.every((p, i) => p.at.every((v, k) => Math.abs(v - d2[i].at[k]) < 1e-9)), 'toggle off: still arrows, nothing moves');
   const t2 = await P.evaluate(() => document.getElementById('mL1').textContent); ok(/shown still/.test(t2), 'label says shown still: ' + t2.slice(0, 70));
-  await P.tap('#bMenu'); await P.waitForTimeout(150); await press('#vMotion'); await press('#mClose'); await P.waitForTimeout(300);
+  await press('#bMenu'); await P.waitForTimeout(150); await press('#vMotion'); await press('#mClose'); await P.waitForTimeout(300);
   ok((await st(P)).motion.animating, 'toggle on again: it plays');
   // the flat-map fallback, card and arrows still there
   ok(await P.evaluate(() => !document.getElementById('hud').hidden && !!document.getElementById('hNext') && document.getElementById('mFlat').getAttribute('href') === '../sitemap/'), 'card, arrows and Flat map unchanged');
@@ -136,7 +136,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   await P.waitForTimeout(400); s = await st(P);
   const idleTxt = await P.evaluate(() => !document.getElementById('mReplay').hidden);
   ok(s.motion.still && !s.motion.animating && idleTxt, 'after 30 s untouched: still, with "Tap to play again"');
-  await P.tap('#mLab'); await P.waitForTimeout(300);
+  await press('#mLab'); await P.waitForTimeout(300);
   ok((await st(P)).motion.animating, 'a tap plays it again');
 
   // ---- slow phone fallback (without ACE_MOTION_KEEP) ----

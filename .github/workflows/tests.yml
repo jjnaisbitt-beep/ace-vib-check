@@ -8,6 +8,7 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 env:
+  SLOW: 3
   TOOLS: jsdom@26.1.0 playwright-core@1.66.1
 jobs:
   suite:
@@ -36,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: mkdir ../tools && cd ../tools && npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund $TOOLS
-      - run: NODE_PATH="$PWD/../tools/node_modules" node tests/browser/run-all.js --shard=${{ matrix.part }}/4 --shots="$PWD/../shots"
+      - run: NODE_PATH="$PWD/../tools/node_modules" node tests/browser/run-all.js --shard=${{ matrix.part }}/4 --shots="$PWD/shots"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'screens-${{ matrix.part }}', path: ../shots, retention-days: 7, if-no-files-found: ignore }
+        with: { name: 'screens-${{ matrix.part }}', path: shots, retention-days: 7, if-no-files-found: ignore }

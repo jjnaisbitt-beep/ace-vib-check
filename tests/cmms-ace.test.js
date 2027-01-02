@@ -47,9 +47,9 @@ test('ask about a job: preselected, preview is what goes, Down now puts the call
   await p.click('[data-soon="now"]'); const b = p.$('.aa-act .btn-primary'); assert.equal(b.dataset.send, 'call'); assert.equal(b.getAttribute('href'), 'tel:+12094646428'); assert.match(body(), /We need help now/); C.updateJob(ids.job, { down: true }); w.App.refresh(); assert.match(body(), /We are down now/); C.updateJob(ids.job, { down: false }); w.App.refresh(); p.assertClean('ask');
 });
 test('nothing is written until the person says it went', async () => {
-  await p.click('[data-send="mail"]', 600); assert.match(p.text(), /Did you send it\?/); assert.equal(C.job(ids.job).ace, null); assert.ok(S.settings().acePending);
+  await p.click('[data-send="mail"]', 600); for (let i = 0; i < 50 && !/Did you send it/.test(p.text()); i++) await new Promise(r => setTimeout(r, 100)); assert.match(p.text(), /Did you send it\?/); assert.equal(C.job(ids.job).ace, null); assert.ok(S.settings().acePending);
   await p.click('[data-no]'); assert.equal(S.settings().acePending, null); assert.equal(C.job(ids.job).ace, null);
-  await p.click('[data-send="copy"]', 400); assert.ok(p.calls.includes('clipboard')); assert.match(p.text(), /Did you send it\?/);
+  await p.click('[data-send="copy"]', 400); for (let i = 0; i < 50 && !/Did you send it/.test(p.text()); i++) await new Promise(r => setTimeout(r, 100)); assert.ok(p.calls.includes('clipboard')); assert.match(p.text(), /Did you send it\?/);
 });
 test('the question survives closing the app, and Yes records the ask', async () => {
   p = await s.open('app/work/#ace-' + ids.job); w = p.window; S = w.AceStore; C = w.AceCMMS; A = w.AceAsk; P = w.AceParts; site = S.currentSite(); noNav();

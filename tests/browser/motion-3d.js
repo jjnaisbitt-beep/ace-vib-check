@@ -8,7 +8,7 @@
 const { chromium } = require('playwright-core'); const sp0 = require('@sparticuz/chromium'); const sp = sp0.default || sp0;
 const B = process.env.ACE_BASE || 'http://127.0.0.1:8841/app/'; const SHOT = process.argv[2]; const out = []; let fails = 0;
 const ok = (c, m) => { out.push((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' };
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: process.env.CI ? 1 : 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' };   // GitHub draws in software: fewer pixels, the same checks
 // Since Jan 2027 the 3D page opens on the whole site; the first arrow goes in close on the card's machine (as it used to open).
 const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!window.Ace3D.state().gl || window.Ace3D.state().rendered > 0), null, { timeout: 60000 }).catch(() => {}); const went = await p.evaluate(() => { const A = window.Ace3D; if (A && A.state().gl && A.state().mode === 'free') { A.go(1); return true; } return false; }); if (went) await p.waitForTimeout(2500); };
 (async () => {

@@ -161,7 +161,7 @@ body.typing #vib input,body.typing #vib select{margin:4px 0 10px}
 @media (max-height:500px) and (orientation:landscape){#res:not([hidden]),#sum:not([hidden]){display:flex;flex-direction:column;max-width:none}#res>.topbar,#sum>.topbar{order:1}#res>#rMore,#sum>#sMore{order:2}}
 /* short phones (360x740 and under): tighten the top so START and its note clear the nav */
 @media (max-height:760px){:root{--go-size:clamp(168px,min(56vw,28vh),240px)}#check.busy>.topbar{display:none}#live .acevl-wbox{height:84px}#live .acevl-sp{height:116px}
-  .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:var(--s3)}.gonote{margin-top:var(--s3)}}
+  .spotbar{margin-top:var(--s4)}.stage{padding-top:var(--s4)}.micline{padding:8px 10px}.mhead h1,#vib .mhead h1{font-size:var(--t-xl)}.inrow{margin-top:calc(var(--s3) - 4px)}.gonote{margin-top:var(--s3)}}
 /* Phone mic on a short phone (360x640, 390x664): the mic line takes one short line and START a little less, so all of START stays
    above the tab bar (S3). The full sentence is still read out, and shows on taller screens. */
 @media (max-height:700px){#check.mic{--go-size:clamp(150px,min(50vw,23vh),200px)}#check.mic .stage{padding-top:var(--s3);min-height:calc(var(--go-size) + 40px)}

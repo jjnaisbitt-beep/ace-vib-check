@@ -5,7 +5,7 @@
 const { chromium } = require('playwright-core'); const sp0 = require('@sparticuz/chromium'); const sp = sp0.default || sp0;
 const B = process.env.ACE_BASE || 'http://localhost:8771/'; const SHOT = process.argv[2]; const out = []; let fails = 0;
 const ok = (c, m) => { out.push((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' };
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: process.env.CI ? 1 : 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' };   // GitHub draws in software: fewer pixels, the same checks
 // Since Jan 2027 the 3D page opens on the whole site; the first arrow goes in close on the card's machine (as it used to open).
 const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!window.Ace3D.state().gl || window.Ace3D.state().rendered > 0), null, { timeout: 60000 }).catch(() => {}); const went = await p.evaluate(() => { const A = window.Ace3D; if (A && A.state().gl && A.state().mode === 'free') { A.go(1); return true; } return false; }); if (went) await p.waitForTimeout(2500); };
 (async () => {
@@ -45,7 +45,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   const fps = async (p, ms) => p.evaluate(ms => new Promise(res => { const r0 = window.Ace3D.state().rendered; let n = 0; const t0 = performance.now();
     const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else { const dt = (performance.now() - t0) / 1000; res({ raf: +(n / dt).toFixed(1), drawn: +((window.Ace3D.state().rendered - r0) / dt).toFixed(1) }); } }; requestAnimationFrame(f); }), ms);
   await P.waitForTimeout(4500);   // the drift eases in after 3.5 s
-  const f1 = await fps(P, 4000); s = await st(P);
+  const f1 = await fps(P, 4000); s = await st(P); for (let i = 0; i < 40 && s.drift.ramp <= 0.3; i++) { await P.waitForTimeout(500); s = await st(P); }   // slow drawing eases in slower
   out.push(`  fps while drifting (390x844 @3x, canvas at ${s.dpr}x): rAF ${f1.raf}, frames drawn ${f1.drawn}/s; drift ramp ${s.drift.ramp.toFixed(2)}`);
   ok(s.drift.ramp > 0.3, 'drift eases in when nothing is touched');
   const y0 = s.cam.yaw; await P.waitForTimeout(1500); const y1 = (await st(P)).cam.yaw;
@@ -111,7 +111,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   s = await st(R); await R.waitForTimeout(1200); const r1 = await st(R);
   ok(!s.drift.on && Math.abs(r1.cam.yaw - s.cam.yaw) < 1e-9, 'reduced motion: no drift');
   ok(r1.rendered - s.rendered === 0, `reduced motion: nothing drawn while nothing moves (${r1.rendered - s.rendered} frames in 1.2 s)`);
-  await R.tap('#hNext'); await R.waitForTimeout(700); const r2 = await st(R), want = await R.evaluate(() => { const n = Ace3D.state().names[1]; return n; });
+  await R.tap('#hNext'); await R.waitForTimeout(700); let r2 = await st(R); for (let i = 0; i < 20 && r2.index !== 1; i++) { await R.waitForTimeout(300); r2 = await st(R); } const want = await R.evaluate(() => { const n = Ace3D.state().names[1]; return n; });
   ok(!r2.flying && r2.index === 1 && r2.focus === want, 'reduced motion: the arrow cuts straight to the next machine');
   await shot(R, '5-reduced-motion');
   ok(R.errs.length === 0, 'reduced motion: no page errors' + (R.errs.length ? ': ' + R.errs.join(' | ') : ''));

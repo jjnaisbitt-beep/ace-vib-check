@@ -10,5 +10,5 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: mkdir ../tools && cd ../tools && npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
-      - run: NODE_PATH="$PWD/../tools/node_modules" node tests/browser/run-all.js touch --shots="$PWD/shots" || true
-      - run: cd shots/touch && for f in *.jpg; do echo "IMG $f $(base64 -w0 $f)"; done
+      - run: NODE_PATH="$PWD/../tools/node_modules" node tests/browser/run-all.js backup --shots="$PWD/shots" || true
+      - run: cd shots/backup && for f in *.jpg; do echo "IMG $f $(base64 -w0 $f)"; done

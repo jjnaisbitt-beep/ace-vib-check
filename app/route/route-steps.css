@@ -185,6 +185,8 @@ body:is(.rt-walking, .rt-review, .rt-home) .ace-toast { bottom: calc(var(--rw-ba
   body.rt-walking { --rt-max: 1080px; --rw-go: 280px; --rw-art: 260px; --rw-key: 66px; --rw-box: 76px; }
   body.rt-walking .rt-bar.rw-rec { left: auto; right: max(16px, calc((100vw - 92px - 1080px) / 2 + 16px)); width: min(400px, 36vw); padding: 0 0 24px; background: none; } .rw-goring { margin-bottom: 64px; }
   .rt-machine[data-step="spot"] { padding-right: calc(min(400px, 36vw) + 40px); } body.rt-walking:has(.rw-rec) .ace-main { padding-bottom: 24px; }
+  /* one thing at a time doesn't need the whole width: the steps with a single column stay as wide as a page is easy to read (R17) */
+  .rt-machine:is([data-step="checks"], [data-step="amps"], [data-step="status"]) .rt-step { max-width: 720px; margin-left: auto; margin-right: auto; }
   .rt-machine[data-step="meter"] .rt-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; align-items: start; } .rt-machine[data-step="meter"] .rt-meter { margin-top: 0; } .rt-machine[data-step="meter"] .rw-addm { margin-top: 0; }
 }
 @media (max-width: 340px) { .rt-readings { grid-template-columns: 1fr; } }

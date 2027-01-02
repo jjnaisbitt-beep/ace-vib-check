@@ -65,7 +65,7 @@ small, .small { font-size: .85rem; } .muted { color: var(--muted); }
   .ace-header { background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px); }
   .ace-nav { background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px); }
 }
-.ace-header .logo { display: flex; align-items: center; justify-content: center; height: 44px; min-width: 44px; margin: 0 -4px; flex: none; }   /* a 44 px tap target; the picture stays where it was */
+.ace-header .logo { display: flex; align-items: center; justify-content: center; height: 48px; min-width: 48px; margin: 0 -6px; flex: none; }   /* a 48 px tap target; the picture stays where it was */
 .ace-header .logo img { height: 36px; width: 36px; border-radius: 9px; }
 /* The title never truncates: it keeps its width and the site chip gives way (its name ellipsizes, then it becomes a pin). */
 .ace-header .title { margin: 0 auto 0 0; line-height: 1.2; font-weight: 800; font-size: var(--t-lg); letter-spacing: -.015em; white-space: nowrap; flex: 0 0 auto; min-width: 0; }

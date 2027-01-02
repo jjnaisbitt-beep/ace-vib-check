@@ -33,7 +33,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
       href: document.getElementById('hCard').getAttribute('href'), buttons: [...document.querySelectorAll('button')].filter(x => !x.classList.contains('mpk') && x.offsetParent && x.getBoundingClientRect().width > 0).map(x => x.id || x.textContent) }; });
   out.push('  hud: ' + JSON.stringify(hud));
   ok(hud.shown && hud.h >= 56 && hud.h <= 72, `HUD card is small (${hud.h} px tall)`);
-  ok(hud.aw >= 44 && hud.ah >= 44 && hud.bw >= 44, 'arrows are 44 px touch targets');
+  ok(hud.aw >= 48 && hud.ah >= 48 && hud.bw >= 48, 'arrows are 48 px touch targets');
   ok(/^\.\.\/machine\/\?id=/.test(hud.href), 'card opens the machine page');
   ok(hud.name === s.focus && hud.word.length > 0 && hud.thing.length > 0, `HUD says ${hud.name}, ${hud.word} ${hud.thing}`);
   ok(hud.buttons.length <= 3, 'phone shows only the menu button and two arrows (Reading motion puck tap targets aside): ' + hud.buttons.join(', '));
@@ -118,7 +118,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
 
   // ---- hidden page draws nothing ----
   const h0 = (await st(P)).rendered; await P.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-  await P.waitForTimeout(600); const h1 = (await st(P)).rendered; await P.waitForTimeout(800); const h2 = (await st(P)).rendered;
+  let hw = -1; for (let i = 0; i < 20 && hw !== (await st(P)).rendered; i++) { hw = (await st(P)).rendered; await P.waitForTimeout(600); } const h1 = (await st(P)).rendered;   // frames already on their way finish first await P.waitForTimeout(800); const h2 = (await st(P)).rendered;
   ok(h2 - h1 === 0, `hidden page: no frames drawn (${h2 - h1})`); void h0;
 
   // ---- no WebGL: the list, with the flat map one tap away ----

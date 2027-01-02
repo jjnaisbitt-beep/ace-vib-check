@@ -46,7 +46,12 @@
   let D = null;
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const blank = () => ({ v: 1, sites: [], current: { site: null }, settings: { mail: 'j.naisbitt@aceelectricmotor.com', who: '', company: '', phone: '' } });
+  /* The version of the saved format, kept in data.v. New fields don't change it: every build leaves fields it doesn't know alone.
+   * When a field changes meaning or type, or goes away: raise FORMAT and add FORMAT_STEPS[old version] = d => { change d in place }.
+   * Data from a later build keeps its own number. tests/upgrade.test.js checks both on every push. */
+  const FORMAT = 1, FORMAT_STEPS = {};
+  function stepUp(d) { let v = Number.isInteger(d.v) && d.v > 0 ? d.v : 1; while (v < FORMAT) { if (FORMAT_STEPS[v]) FORMAT_STEPS[v](d); v++; } d.v = v; return d; }
+  const blank = () => ({ v: FORMAT, sites: [], current: { site: null }, settings: { mail: 'j.naisbitt@aceelectricmotor.com', who: '', company: '', phone: '' } });
 
   const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   // Deep copy that drops keys able to change prototypes (__proto__, constructor, prototype).
@@ -164,7 +169,7 @@
   }
 
   function normalize(d) {
-    d = Object.assign(blank(), isObj(d) ? d : {});
+    d = stepUp(Object.assign(blank(), isObj(d) ? Object.assign({ v: 1 }, d) : {}));
     d.settings = Object.assign(blank().settings, isObj(d.settings) ? d.settings : {}); maybe(d.settings, ['mail', 'who', 'company', 'phone', 'lang']); if (d.gone != null && !isObj(d.gone)) d.gone = {};
     d.current = d.current || { site: null };
     if (!d.current || typeof d.current !== 'object') d.current = { site: null };
@@ -967,7 +972,7 @@
     return buf;
   }
 
-  const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
+  const api = { KEY, FORMAT, FORMAT_STEPS, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote, startShowing, showing, shownSites, backSite, endShowing, routeState,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
     log, condition, lastChecked, deadSensor, levelOf, NO_SIGNAL_SAY, noSignal, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, exportFull, importJSON, mergePin, lastImport: null, settled, usage, blobs, arch, doneData, clearLine, lineOf, trimLog, joinPms, tidyJob, esc, ago,

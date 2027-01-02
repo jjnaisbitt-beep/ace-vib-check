@@ -1,0 +1,42 @@
+# Every push and pull request: the whole test suite, every old live build opened in this one and back, and the browser checks.
+# Nothing here publishes the site or changes the repository.
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TOOLS: jsdom@26.1.0 playwright-core@1.66.1
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }          # the upgrade tests read old builds from the history
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir ../tools && cd ../tools && npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund $TOOLS
+      - run: node tools/build-sw.mjs --check
+      - run: NODE_PATH="$PWD/../tools/node_modules" node tests/run-all.js --jobs=4 --shard=${{ matrix.part }}/4
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir ../tools && cd ../tools && npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund $TOOLS
+      - run: NODE_PATH="$PWD/../tools/node_modules" node tests/browser/run-all.js --shard=${{ matrix.part }}/4 --shots="$PWD/../shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'screens-${{ matrix.part }}', path: ../shots, retention-days: 7, if-no-files-found: ignore }

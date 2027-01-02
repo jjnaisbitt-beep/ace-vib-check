@@ -2,7 +2,7 @@
  * all on one phone (one localStorage, one file store shared by every page, as in a browser).
  * Also: old data on every vibration page, failure paths (storage full, missing or broken recordings, phone mic), the live view
  * (no level before the end, a denied mic, a sensor that stops sending), sample mode, and one known signal giving the same
- * overall everywhere. The ZIP is opened with Python (zipfile CRC test, wave and scipy for the WAV, pandas for the CSVs).
+ * overall everywhere. The ZIP is opened with Python (zipfile CRC test, the wave module and a plain chunk reader for the WAV, csv for the CSVs; no packages needed).
  *   NODE_PATH=/tmp/cv/node_modules node tests/e2e-vibration.test.js
  * Every reading is a made-up signal (SAMPLE), no customer data.
  */
@@ -159,41 +159,54 @@ const runItem = (ph, mid) => { const s = data(ph).sites[0]; for (const r of s.ro
 
 // ---------- the ZIP, opened in Python ----------
 const PY = `
-import sys, json, zipfile, io, wave, warnings
-import numpy as np, pandas as pd
-from scipy.io import wavfile
+import sys, json, zipfile, io, wave, csv, math, cmath
 z = zipfile.ZipFile(sys.argv[1])
 out = {'bad': z.testzip(), 'names': z.namelist(), 'folders': {}}
-rd = pd.read_csv(io.BytesIO(z.read('readings.csv')), keep_default_na=False)
-out['readings'] = rd.astype(str).to_dict('records')
-for folder in [f for f in rd['folder'] if f]:
+def rows(name):
+    r = list(csv.reader(io.StringIO(z.read(name).decode('utf-8-sig'))))
+    return r[0], r[1:]
+def riff(raw):   # the file read chunk by chunk, apart from Python's own wave module
+    assert raw[:4] == b'RIFF' and raw[8:12] == b'WAVE' and int.from_bytes(raw[4:8], 'little') == len(raw) - 8
+    at, got = 12, {}
+    while at + 8 <= len(raw):
+        n = int.from_bytes(raw[at + 4:at + 8], 'little'); got[raw[at:at + 4].decode('latin1')] = raw[at + 8:at + 8 + n]; at += 8 + n + n % 2
+    sr, wide = int.from_bytes(got['fmt '][4:8], 'little'), int.from_bytes(got['fmt '][14:16], 'little') // 8
+    d = got['data']; full = 2.0 ** (8 * wide - 1)
+    return sr, [int.from_bytes(d[i:i + wide], 'little', signed=True) / full for i in range(0, len(d), wide)]
+def fft(a):
+    n = len(a)
+    if n == 1: return a
+    e, o = fft(a[0::2]), fft(a[1::2]); t = [cmath.exp(-2j * math.pi * k / n) * o[k] for k in range(n // 2)]
+    return [e[k] + t[k] for k in range(n // 2)] + [e[k] - t[k] for k in range(n // 2)]
+def overall(x, sr, fsg):   # in/s rms, 10 to 1000 Hz. Averaged down to about 4 kHz first: plenty for the slow shaking these tests use
+    k = max(1, sr // 4000); m = sum(x) / len(x); a = [(sum(x[i:i + k]) / k - m) * fsg * 386.09 for i in range(0, len(x) - k + 1, k)]
+    n, r = len(a), sr / k; win = [0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1)) for i in range(n)]; N = 1
+    while N < n: N *= 2
+    X = fft([a[i] * win[i] for i in range(n)] + [0.0] * (N - n)); ms = sum(w * w for w in win) / n; s = 0.0
+    for j in range(1, N // 2):
+        f = j * r / N
+        if 10 <= f <= 1000: s += 2 * abs(X[j]) ** 2 / (n * N * ms) / (2 * math.pi * f) ** 2
+    return math.sqrt(s)
+head, rd = rows('readings.csv')
+out['readings'] = [dict(zip(head, r)) for r in rd]
+for folder in [r['folder'] for r in out['readings'] if r['folder']]:
     j = json.loads(z.read(folder + 'reading.json'))
     raw = z.read(folder + 'recording.wav')
     with wave.open(io.BytesIO(raw)) as w:
         info = {'channels': w.getnchannels(), 'width': w.getsampwidth(), 'sr': w.getframerate(), 'frames': w.getnframes()}
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        sr, x = wavfile.read(io.BytesIO(raw))
-    x = x.astype(np.float64) / 2147483648.0 if x.dtype == np.int32 else x.astype(np.float64) / 8388608.0
-    wf = pd.read_csv(io.BytesIO(z.read(folder + 'waveform.csv'))) if (folder + 'waveform.csv') in out['names'] else pd.DataFrame()
-    sp = pd.read_csv(io.BytesIO(z.read(folder + 'spectrum.csv')))
-    ov_wav = None
-    if j.get('fsG'):
-        a = (x - x.mean()) * j['fsG'] * 386.09
-        win = np.hanning(len(a)); X = np.fft.rfft(a * win); f = np.fft.rfftfreq(len(a), 1.0 / sr)
-        p = 2 * np.abs(X) ** 2 / (len(a) ** 2 * np.mean(win ** 2))
-        band = (f >= 10) & (f <= 1000)
-        ov_wav = float(np.sqrt(np.sum(p[band] / (2 * np.pi * f[band]) ** 2)))
+    sr, x = riff(raw)
+    wc, wf = rows(folder + 'waveform.csv') if (folder + 'waveform.csv') in out['names'] else (None, [])
+    sc, sp = rows(folder + 'spectrum.csv'); hz = sc.index('freq_hz')
     ov_sp = None
-    if 'velocity_in_s_rms' in sp.columns:
-        b = sp[(sp.freq_hz >= 10) & (sp.freq_hz <= 1000)]
-        ov_sp = float(np.sqrt((b.velocity_in_s_rms ** 2).sum() / 1.5))
-    wf_g_vs_wav = None
-    if 'accel_g' in wf.columns and j.get('fsG'):
-        wf_g_vs_wav = float(np.max(np.abs(wf.accel_g.values[:len(x)] - x[:len(wf)] * j['fsG'])))
-    out['folders'][folder] = {'json': j, 'wave': info, 'scipy_sr': int(sr), 'scipy_n': int(len(x)), 'wf_cols': list(wf.columns) or None, 'wf_rows': len(wf),
-        'sp_cols': list(sp.columns), 'sp_top_hz': float(sp.freq_hz.iloc[int(np.nanargmax(sp.iloc[:, 1].values))]), 'ov_wav': ov_wav, 'ov_sp': ov_sp, 'wf_err': wf_g_vs_wav}
-print(json.dumps(out, default=str))
+    if 'velocity_in_s_rms' in sc:
+        v = sc.index('velocity_in_s_rms'); ov_sp = math.sqrt(sum(float(r[v]) ** 2 for r in sp if r[v] and 10 <= float(r[hz]) <= 1000) / 1.5)
+    err = None
+    if wc and 'accel_g' in wc and j.get('fsG'):
+        g = wc.index('accel_g'); err = max(abs(float(r[g]) - v * j['fsG']) for r, v in zip(wf, x))
+    top = max((r for r in sp if r[1]), key=lambda r: float(r[1]))
+    out['folders'][folder] = {'json': j, 'wave': info, 'riff_sr': sr, 'riff_n': len(x), 'wf_cols': wc, 'wf_rows': len(wf), 'sp_cols': sc, 'sp_top_hz': float(top[hz]),
+        'ov_wav': overall(x, sr, j['fsG']) if j.get('fsG') else None, 'ov_sp': ov_sp, 'wf_err': err}
+print(json.dumps(out))
 `;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ace-e2e-'));
 const PYDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ace-e2e-py-'));
@@ -300,10 +313,10 @@ test('Settings, Download the data: the ZIP holds both readings and recordings; P
   for (const [dir, f] of folders) {
     ['recording.wav', 'waveform.csv', 'spectrum.csv', 'reading.json'].forEach(n => assert.ok(z.names.includes(dir + n), dir + n));
     assert.deepEqual(f.wave, { channels: 1, width: 3, sr: 48000, frames: 480000 }, 'wave module reads 24-bit mono');
-    assert.equal(f.scipy_sr, 48000); assert.equal(f.scipy_n, 480000);
+    assert.equal(f.riff_sr, 48000); assert.equal(f.riff_n, 480000);
     assert.equal(f.json.overall_in_s_rms, 0.3, 'reading.json overall matches the page');
     assert.equal(f.json.fsG, 58.1); assert.equal(f.json.sensor_scale, 'B');
-    assert.ok(Math.abs(f.ov_wav - 0.3) < 0.006, 'overall worked out from the WAV in numpy: ' + f.ov_wav);
+    assert.ok(Math.abs(f.ov_wav - 0.3) < 0.006, 'overall worked out from the WAV in Python: ' + f.ov_wav);
     assert.ok(Math.abs(f.ov_sp - 0.3) < 0.009, 'overall from spectrum.csv: ' + f.ov_sp);
     assert.ok(Math.abs(f.sp_top_hz - 29.67) < 0.3, 'spectrum peak at 1x: ' + f.sp_top_hz);
     assert.deepEqual(f.wf_cols, ['time_s', 'accel_g']); assert.equal(f.wf_rows, 480000); assert.ok(f.wf_err < 1e-5, 'waveform.csv is the WAV x fsG');
@@ -600,7 +613,7 @@ test('a recording with an odd number of samples keeps its details chunk (RIFF ch
   assert.equal(AceVib.parseWav(b).x.length, 8001);
   assert.equal(new DataView(b).getUint32(4, true), b.byteLength - 8, 'RIFF size is the file size less 8');
   const f = path.join(TMP, 'odd.wav'); fs.writeFileSync(f, Buffer.from(b));
-  const out = execFileSync('python3', ['-I', '-c', 'import sys,wave,warnings\nfrom scipy.io import wavfile\nwarnings.simplefilter("ignore")\nsr,x=wavfile.read(sys.argv[1]);w=wave.open(sys.argv[1]);print(sr,len(x),w.getnframes())', f], { cwd: PYDIR }).toString().trim();
+  const out = execFileSync('python3', ['-I', '-c', 'import sys,wave\nb=open(sys.argv[1],"rb").read();w=wave.open(sys.argv[1]);n=int.from_bytes(b[40:44],"little");print(w.getframerate(),n//w.getsampwidth(),w.getnframes())', f], { cwd: PYDIR }).toString().trim();
   assert.equal(out, '8000 8001 8001');
 });
 

@@ -4,6 +4,8 @@
  *   node tests/run-all.js store links          only files whose name contains "store" or "links"
  *   node tests/run-all.js --verbose            print every file's full output, not just failing ones
  *   node tests/run-all.js --timeout=400 --jobs=2 --static
+ * Needs jsdom (25 or 26) and Python 3. lib/canvas-standin.js stands in for the canvas package when it isn't installed; for one file:
+ *   node -r ./tests/lib/canvas-standin.js tests/report.test.js
  * --static passes --static to links.test.js (skip loading pages with scripts). NODE_PATH defaults to the
  * node_modules next to the site folder if it isn't set. Exit code 1 if any file fails or times out.
  */
@@ -19,11 +21,13 @@ const flag = (name, def) => { const a = args.find(x => x.startsWith('--' + name 
 const VERBOSE = args.includes('--verbose') || args.includes('-v');
 const TIMEOUT = Number(flag('timeout', 300)) * 1000;   // accuracy.test.js alone takes about 90 s
 const JOBS = Math.max(1, Number(flag('jobs', Math.min(4, os.cpus().length || 2))));
+const SHARD = flag('shard', '');                       // --shard=2/4: every fourth file, starting at the second
 const filters = args.filter(a => !a.startsWith('-'));
 
 const NODE_PATH = process.env.NODE_PATH || [path.resolve(DIR, '..', '..', 'node_modules'), path.resolve(DIR, '..', 'node_modules')].find(p => fs.existsSync(p)) || '';
 const files = fs.readdirSync(DIR).filter(f => f.endsWith('.test.js')).sort()
-  .filter(f => !filters.length || filters.some(x => f.includes(x)));
+  .filter(f => !filters.length || filters.some(x => f.includes(x)))
+  .filter((f, i) => { if (!SHARD) return true; const [n, of] = SHARD.split('/').map(Number); return i % of === n - 1; });
 
 if (!files.length) { console.log('No test files match.'); process.exit(1); }
 
@@ -31,7 +35,7 @@ function runOne(file) {
   return new Promise(resolve => {
     const t0 = Date.now();
     const extra = args.includes('--static') && file === 'links.test.js' ? ['--static'] : [];
-    const child = spawn(process.execPath, [path.join(DIR, file), ...extra], {
+    const child = spawn(process.execPath, ['-r', path.join(DIR, 'lib', 'canvas-standin.js'), path.join(DIR, file), ...extra], {
       cwd: path.resolve(DIR, '..'), env: Object.assign({}, process.env, { NODE_PATH, FORCE_COLOR: '0' }), stdio: ['ignore', 'pipe', 'pipe']
     });
     let out = '', timedOut = false;

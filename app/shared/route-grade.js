@@ -19,6 +19,9 @@
   const has = v => v !== '' && v != null;
   const clone = o => JSON.parse(JSON.stringify(o));
   function vibLevel(overall, twoX, m) { return V().level5(overall, twoX, V().limitsFor(m)); }
+  // A sensor reading an older version saved at exactly 0.000 (a dead input, Build 3.4.1): never graded again here and never
+  // rewritten, so the stored reading stays as it was saved (AceStore.deadSensor; the pages show it as NO READING).
+  const dead = v => !!(S() && S().deadSensor && S().deadSensor(v));
   // A sensor reading is graded only when the machine ran and the sensor (not a phone microphone) was heard.
   const graded = v => !!v && typeof v === 'object' && !v.notRunning && !v.ungraded && v.overall != null && v.overall !== '' && isFinite(Number(v.overall));
   // Marks a route log entry that holds a sensor reading, so a newer route reading can replace older spot checks (store.js condition).
@@ -78,6 +81,7 @@
   function gradeVib(v, m) {
     if (!v || typeof v !== 'object') return;
     if (!graded(v)) { v.level5 = 0; return; }
+    if (dead(v)) return;   // a saved 0.000 keeps what it was saved with
     const lim = V().limitsFor(m), hp = Number(m && m.hp);
     v.level5 = V().level5(v.overall, v.twoXoverOneX, lim); v.limits = lim.key; v.hp = hp > 0 ? hp : null;
   }
@@ -219,7 +223,7 @@
     (Array.isArray(s.routes) ? s.routes : []).forEach(run => (run && Array.isArray(run.items) ? run.items : []).forEach(it => {
       if (!it || typeof it !== 'object' || it.machineId !== m.id) return;
       it.readings = it.readings || {};
-      const vs = (Array.isArray(it.points) ? it.points.map(p => p && p.vib) : []).concat([it.vib]).filter(graded);
+      const vs = (Array.isArray(it.points) ? it.points.map(p => p && p.vib) : []).concat([it.vib]).filter(v => graded(v) && !dead(v));
       if (onlyStale ? !vs.some(v => v.limits && v.limits !== key) : !vs.length && !has(it.readings.Vibration)) return;
       if (Array.isArray(it.points)) mirror(it, m); else if (graded(it.vib)) gradeVib(it.vib, m);
       applyAuto(run, it, { keepT: true });
@@ -259,7 +263,7 @@
     m.log.forEach(e => {
       if (!e || e.tool !== 'vib' || !e.data || typeof e.data !== 'object' || e.data.summary) return;
       const d = e.data;
-      if (d.mode === 'mic' || d.ungraded || (d.unit && d.unit !== 'in/s') || !isNum(d.value) || !(e.level >= 1)) return;
+      if (d.mode === 'mic' || d.ungraded || (d.unit && d.unit !== 'in/s') || !isNum(d.value) || !(e.level >= 1) || dead(e)) return;
       if (d.limits === key) return;
       const r = regradeOf(d.value, d.twoX, e.level, d);
       const was = e.level;
@@ -272,7 +276,7 @@
     });
     // The spot's own points follow their log line (same spot, within 2 s).
     (Array.isArray(m.spots) ? m.spots : []).filter(x => x && typeof x === 'object').forEach(sp => {
-      const pts = (Array.isArray(sp.hist) ? sp.hist : []).concat(sp.last && typeof sp.last === 'object' ? [sp.last] : []).filter(p => p && typeof p === 'object' && p.mode !== 'mic' && !p.ungraded && isNum(p.val) && p.level >= 1);
+      const pts = (Array.isArray(sp.hist) ? sp.hist : []).concat(sp.last && typeof sp.last === 'object' ? [sp.last] : []).filter(p => p && typeof p === 'object' && p.mode !== 'mic' && !p.ungraded && isNum(p.val) && p.level >= 1 && !dead(p));
       pts.forEach(p => {
         const e = m.log.find(x => x && x.tool === 'vib' && x.data && !x.data.summary && (x.data.spot === sp.id || (!x.data.spot && m.spots.length === 1)) && Math.abs((x.t || 0) - (p.t || 0)) < 2000);
         if (!e || e.data.mode === 'mic') return;   // a point with no log line (made-up or carried over from an old version) keeps its level

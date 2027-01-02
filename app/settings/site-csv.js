@@ -38,18 +38,23 @@
   // older whole-machine reading). Readings before "Mark as fixed" don't count. -> [{ spot, v, n, t }] in the machine's spot order.
   const WORD = [null, 'GOOD', 'OKAY', 'WATCH IT', 'FIX SOON', 'CALL ACE'];
   const lvOf = v => typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0;
-  function spotVib(m, site) {
+  // A sensor reading an older version saved at exactly 0.000 (a dead input) is no reading (AceStore.deadSensor, Build 3.4.1): left out.
+  // S: the store (build passes it); else the page's window.AceStore.
+  const G = typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : {};
+  const deadIn = S => { const St = S && S.deadSensor ? S : G.AceStore; return x => !!(St && St.deadSensor && St.deadSensor(x)); };
+  function spotVib(m, site, S) {
+    const dead = deadIn(S);
     const spots = (Array.isArray(m.spots) ? m.spots : []).filter(x => x && typeof x === 'object'), name = id => { const x = spots.find(s => s.id === id); return x ? x.name || 'Spot' : ''; };
     let fixedAt = 0; (m.log || []).forEach(e => { if (e && e.fixed && (e.t || 0) > fixedAt) fixedAt = e.t || 0; });
     const by = new Map(), put = (id, nm, v, n, t) => { if (v == null || !(t >= fixedAt)) return; const k = String(id == null || id === '' ? 'main' : id), o = by.get(k);
       if (!o || t >= o.t) by.set(k, { id: k, spot: name(k) || nm || (k === 'main' ? 'Machine' : 'Spot'), v, n: lvOf(n), t }); };
     spots.forEach(x => (Array.isArray(x.hist) ? x.hist : x.last ? [x.last] : []).forEach(h => {
-      if (h && typeof h === 'object' && h.mode !== 'mic' && h.mode !== 'accel' && !h.ungraded && !h.notRunning) put(x.id, x.name, num(h.val), h.level, h.t || 0); }));
+      if (h && typeof h === 'object' && h.mode !== 'mic' && h.mode !== 'accel' && !h.ungraded && !h.notRunning && !dead(h)) put(x.id, x.name, num(h.val), h.level, h.t || 0); }));
     (m.log || []).forEach(e => {
-      if (!e || e.tool !== 'vib' || !e.data || e.data.summary || e.data.ungraded || e.data.mode === 'mic' || e.data.mode === 'accel' || (e.data.unit && e.data.unit !== 'in/s')) return;
+      if (!e || e.tool !== 'vib' || !e.data || e.data.summary || e.data.ungraded || e.data.mode === 'mic' || e.data.mode === 'accel' || (e.data.unit && e.data.unit !== 'in/s') || dead(e)) return;
       put(e.data.spot, e.data.spotName, num(e.data.overall) != null ? num(e.data.overall) : num(e.data.value), e.level, e.t || 0);
     });
-    const ok = v => v && typeof v === 'object' && !v.notRunning && !v.ungraded && v.mode !== 'mic' && num(v.overall) != null;
+    const ok = v => v && typeof v === 'object' && !v.notRunning && !v.ungraded && v.mode !== 'mic' && num(v.overall) != null && !dead(v);
     (site && Array.isArray(site.routes) ? site.routes : []).forEach(r => (r && Array.isArray(r.items) ? r.items : []).forEach(it => {
       if (!it || it.machineId !== m.id) return;
       if (Array.isArray(it.points) && it.points.length) it.points.forEach(p => { if (p && ok(p.vib)) put(p.spotId, p.spot, num(p.vib.overall), p.vib.level5, num(p.vib.t) || it.t || r.started || 0); });
@@ -61,24 +66,27 @@
   // The reading that sets the grade: worst level, then newest.
   const gradeSpot = list => list.slice().sort((a, b) => b.n - a.n || b.t - a.t)[0] || null;
   const fmtV = v => v.toFixed(3);
-  function lastRoute(m, site) {
+  function lastRoute(m, site, S) {
+    const dead = deadIn(S);
     const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && Array.isArray(r.items)).sort((a, b) => (b.finished || b.started || 0) - (a.finished || a.started || 0));
     for (const r of runs) {
       const it = r.items.find(i => i && i.machineId === m.id);
       if (!it || !it.readings || typeof it.readings !== 'object' || Array.isArray(it.readings)) continue;
       const checks = Array.isArray(r.checks) ? r.checks : [];
-      const parts = Object.keys(it.readings).filter(k => it.readings[k] !== '' && it.readings[k] != null && typeof it.readings[k] !== 'object').map(k => {
+      // the route copies its sensor reading into the Vibration box: a dead one (0.000) is no reading; a typed meter value stays
+      const deadVib = !!(it.vib && dead(it.vib));
+      const parts = Object.keys(it.readings).filter(k => it.readings[k] !== '' && it.readings[k] != null && typeof it.readings[k] !== 'object' && !(deadVib && k === 'Vibration' && num(it.readings[k]) === 0)).map(k => {
         const c = checks.find(x => x && x.label === k);
         return k + ' ' + it.readings[k] + (c && c.unit ? ' ' + c.unit : '');
       });
-      if (it.vib && num(it.vib.overall) != null && !('Vibration' in it.readings)) parts.push('Vibration ' + num(it.vib.overall).toFixed(3) + ' in/s');
+      if (it.vib && !deadVib && num(it.vib.overall) != null && !('Vibration' in it.readings)) parts.push('Vibration ' + num(it.vib.overall).toFixed(3) + ' in/s');
       if (parts.length) return (ROUTE_WORD[it.status] ? ROUTE_WORD[it.status] + ': ' : '') + parts.join('; ');
     }
     return '';
   }
 
-  function vibCols(m, site) {
-    const list = spotVib(m, site), g = gradeSpot(list);
+  function vibCols(m, site, S) {
+    const list = spotVib(m, site, S), g = gradeSpot(list);
     if (!g) return ['', '', '', '', ''];
     return [g.spot, fmtV(g.v), WORD[g.n] || '', day(g.t), list.map(x => x.spot + ' ' + fmtV(x.v) + (WORD[x.n] ? ' ' + WORD[x.n] : '') + ' (' + day(x.t) + ')').join('; ')];
   }
@@ -94,7 +102,7 @@
       const crit = m.route && /^[ABC]$/.test(m.route.crit) ? m.route.crit : '';
       rows.push([S.siteLabel(site) + (made(site, m) ? ' (SAMPLE, made-up data)' : ''), site.demo && !m.demo ? '' : site.customer || '', m.name || '', m.tag || '', TYPES[m.type] || m.type || '', m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
         c.n ? c.label : 'Not checked', c.tool ? (S.TOOL_NAMES[c.tool] || '') : '', day(c.t), c.n >= 3 ? String(c.text || '').replace(/\s+/g, ' ') : '']
-        .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m)]).concat(vibCols(m, site)).concat([lastRoute(m, site)]));
+        .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m)]).concat(vibCols(m, site, S)).concat([lastRoute(m, site, S)]));
     }));
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
   }

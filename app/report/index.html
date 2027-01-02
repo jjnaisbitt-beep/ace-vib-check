@@ -302,6 +302,11 @@
     belt_fan: 'Belt-driven fan or blower', gear: 'Gearbox drive', comp: 'Air compressor' };
   const ORDER = [5, 4, 3, 2, 1, 0];
   const LV = n => (n && S.LEVELS[n]) || { n: 0, label: 'NOT CHECKED', color: '#808080' };
+  // Build 3.4.1: a sensor reading an older version saved at exactly 0.000 (a dead input) is no reading: it is never graded here,
+  // never counted, and prints as NO READING with why (AceStore.deadSensor; the stored reading is left as it was saved).
+  const dead = x => !!(S.deadSensor && S.deadSensor(x));
+  const lvLine = e => (S.levelOf ? S.levelOf(e) : (e && e.level) || 0);
+  const noReadBadge = () => '<span class="rb rb0">NO READING</span>';
   // Route statuses are stored as OK, WATCH, ALERT and NC; on paper they use the same words as every other screen.
   const ROUTE = { ALERT: { n: 5, label: 'CALL ACE', rank: 3 }, WATCH: { n: 3, label: 'WATCH IT', rank: 2 }, OK: { n: 1, label: 'GOOD', rank: 1 }, NC: { n: 0, label: 'NOT CHECKED', rank: 0 } };
   const CALM = { 1: 'Running normally at the last check.', 2: 'Fine at the last check. Keep it on the normal schedule.' };
@@ -488,7 +493,7 @@
     // Same rule as AceStore.condition: a "Mark as fixed" entry starts the count again.
     let fixedAt = 0; (m.log || []).forEach(e => { if (e && e.fixed && e.t > fixedAt) fixedAt = e.t; });
     const cutoff = Math.max(Date.now() - 365 * 864e5, fixedAt), out = {};
-    (m.log || []).forEach(e => { if (e.level && e.t >= cutoff && (!out[e.tool] || e.t >= out[e.tool].t)) out[e.tool] = e; });
+    (m.log || []).forEach(e => { if (lvLine(e) && e.t >= cutoff && (!out[e.tool] || e.t >= out[e.tool].t)) out[e.tool] = e; });
     return Object.values(out).sort((a, b) => b.level - a.level || b.t - a.t);
   }
 
@@ -522,6 +527,7 @@
     if (typeof v === 'number') return v.toFixed(3) + ' in/s rms overall';
     if (typeof v === 'object') {
       if (v.mode === 'mic') return 'Phone mic screening (hears sound, not vibration)';
+      if (dead(v)) return 'No signal came in (0.000 in/s)';
       const parts = [];
       const ov = num(v.overall) != null ? num(v.overall) : num(v.value);
       if (ov != null) parts.push(ov.toFixed(3) + ' in/s rms overall');
@@ -643,7 +649,7 @@
   }
   // The sensor reading before the latest one at a spot, from its history.
   function prevPoint(s) {
-    const pts = (Array.isArray(s.hist) ? s.hist : []).filter(x => x && typeof x === 'object' && x.mode !== 'mic' && num(x.val) != null).sort((a, b) => (toMs(a.t) || 0) - (toMs(b.t) || 0));
+    const pts = (Array.isArray(s.hist) ? s.hist : []).filter(x => x && typeof x === 'object' && x.mode !== 'mic' && num(x.val) != null && !dead(x)).sort((a, b) => (toMs(a.t) || 0) - (toMs(b.t) || 0));
     const l = s.last && typeof s.last === 'object' ? s.last : pts[pts.length - 1];
     if (!l) return null;
     const lt = toMs(l.t) || 0, before = pts.filter(x => (toMs(x.t) || 0) < lt - 1000);
@@ -663,8 +669,8 @@
     return withMeter && meterOk(it.meter) ? [{ spotId: 'route', spot: '', vib: null, meter: it.meter, pt: false }] : [];
   }
   // Saved without a grade: not running, the phone's own mic, or two channels that didn't match the sensor.
-  const UNGRADED_SAY = { notRunning: 'Not graded: not running', mic: 'Not graded: phone mic, not the sensor', mismatch: 'Not graded: the channels did not match the sensor', incomplete: 'Not graded: the sound dropped out', clip: 'Not graded: the signal was too strong' };
-  const ungradedOf = v => (!v || typeof v !== 'object' ? '' : v.notRunning ? 'notRunning' : UNGRADED_SAY[v.ungraded] ? v.ungraded : v.mode === 'mic' ? 'mic' : '');
+  const UNGRADED_SAY = { notRunning: 'Not graded: not running', mic: 'Not graded: phone mic, not the sensor', mismatch: 'Not graded: the channels did not match the sensor', incomplete: 'Not graded: the sound dropped out', clip: 'Not graded: the signal was too strong', noSignal: 'Not graded: no signal came in (0.000 in/s)' };
+  const ungradedOf = v => (!v || typeof v !== 'object' ? '' : v.notRunning ? 'notRunning' : UNGRADED_SAY[v.ungraded] ? v.ungraded : v.mode === 'mic' ? 'mic' : dead(v) ? 'noSignal' : '');
   // The vibration grade of one route reading: the grade stored with it (vib.level5); an older reading without one is graded on the machine's limits, as the route did.
   function vibGrade(v, m) {
     if (!v || typeof v !== 'object' || ungradedOf(v)) return 0;
@@ -709,10 +715,10 @@
     // A spot read only on the route (no vibration check yet) shows once, as its route row, not also as "Not checked yet".
     const onRoute = new Set(rv.map(r => r.spotId)), spots = spots0.filter(s => s.last || !onRoute.has(s.id));
     const rows = spots.map(s => {
-      const l = s.last || null, n = l ? lvOf(l.level) : 0, val = l ? num(l.val) : null;
-      const rd = !l ? 'Not checked yet' : val != null ? val.toFixed(3) + ' in/s rms' : l.mode === 'mic' ? 'Phone mic screening' : 'Phone screening';
-      const lastV = !l ? '' : l.mode === 'mic' ? 'Compared with its own normal sound' : vsLast(val, prevPoint(s), usualOf(m, s.id, val, toMs(l.t), s.dir));
-      return `<tr><td>${esc(s.name || 'Spot')}</td><td>${badge(n)}</td><td>${esc(rd)}</td><td>${lastV}</td><td>${l ? checkedCell(l.t) : 'Never'}</td></tr>`;
+      const l = s.last || null, d0 = !!l && dead(l), n = l && !d0 ? lvOf(l.level) : 0, val = l && !d0 ? num(l.val) : null;
+      const rd = !l ? 'Not checked yet' : d0 ? S.NO_SIGNAL_SAY : val != null ? val.toFixed(3) + ' in/s rms' : l.mode === 'mic' ? 'Phone mic screening' : 'Phone screening';
+      const lastV = !l || d0 ? '' : l.mode === 'mic' ? 'Compared with its own normal sound' : vsLast(val, prevPoint(s), usualOf(m, s.id, val, toMs(l.t), s.dir));
+      return `<tr${d0 ? ' data-noread="1"' : ''}><td>${esc(s.name || 'Spot')}</td><td>${d0 ? noReadBadge() : badge(n)}</td><td>${esc(rd)}</td><td>${lastV}</td><td>${l ? checkedCell(l.t) : 'Never'}</td></tr>`;
     });
     // One row per route spot: its latest graded reading, printed with the grade stored with that reading. Spots in the machine's own order.
     const order = g => { const i = spots0.findIndex(s => s.id === g[0].spotId), pts = Array.isArray(g[0].it.points) ? g[0].it.points : []; return i >= 0 ? i : 1000 + Math.max(0, pts.findIndex(q => q && q.spotId === g[0].spotId)); };
@@ -725,14 +731,14 @@
   // The reading behind a machine's grade (its worst sensor spot, or its worst route spot) and the one before it at the same spot.
   function behind(m, site) {
     const c = [];
-    (m.spots || []).filter(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null).forEach(s => c.push({ n: lvOf(s.last.level), val: num(s.last.val), t: toMs(s.last.t) || 0, prev: prevPoint(s), spotId: s.id, dir: s.dir }));
+    (m.spots || []).filter(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null && !dead(s.last)).forEach(s => c.push({ n: lvOf(s.last.level), val: num(s.last.val), t: toMs(s.last.t) || 0, prev: prevPoint(s), spotId: s.id, dir: s.dir }));
     if (site) routeGroups(routeVibs(m, site)).forEach(g => c.push({ n: g[0].n, val: g[0].val, t: g[0].t, prev: g[1] || null, spotId: g[0].spotId, dir: g[0].v && g[0].v.dir, older: g.slice(1) }));
     return c.sort((a, b) => b.n - a.n || b.t - a.t)[0] || null;
   }
   // A machine graded on vibration with no HP saved: the strictest limits were used, so its row says so.
   function noHp(m, site) {
     if (num(m.hp) > 0) return false;
-    return (m.log || []).some(e => e && e.tool === 'vib' && e.level && !(e.data && e.data.mode === 'mic')) || (m.spots || []).some(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null) || !!(site && routeVibs(m, site).length);
+    return (m.log || []).some(e => e && e.tool === 'vib' && lvLine(e) && !(e.data && e.data.mode === 'mic')) || (m.spots || []).some(s => s && s.last && s.last.mode !== 'mic' && num(s.last.val) != null && !dead(s.last)) || !!(site && routeVibs(m, site).length);
   }
   // A calm machine whose latest vibration reading heard sharp ticks, or was still fine but up from its spot's usual (the one trend
   // rule, AceTrend, worked out here from the readings, check and route alike): "check again sooner than usual", with no cause.
@@ -748,7 +754,7 @@
         return !!l && l.t >= cutoff && l.level > 0 && l.level <= 2 && (usualOf(m, id, l.val, l.t, l.dir || (sp && sp.dir)) || {}).state === 'up'; });
       if (up) return true;
     }
-    (m.log || []).forEach(e => { if (!e || e.tool !== 'vib' || !e.level || !(e.t >= cutoff) || !e.data) return; const k = e.data.summary ? '*' : (e.data.spot || 'main'); if (!last[k] || e.t >= last[k].t) last[k] = e; });
+    (m.log || []).forEach(e => { if (!e || e.tool !== 'vib' || !lvLine(e) || !(e.t >= cutoff) || !e.data) return; const k = e.data.summary ? '*' : (e.data.spot || 'main'); if (!last[k] || e.t >= last[k].t) last[k] = e; });
     return Object.values(last).some(e => e.level <= 2 && (Number(e.data.knock) >= 6 || /sharp, repeating impacts|sharp ticks|climbing|sooner than usual/i.test(String(e.text || '') + ' ' + String(e.data.why || ''))));
   }
   const calmSay = (m, n) => (soonOf(m) ? SOON[n] : CALM[n]);
@@ -1016,7 +1022,7 @@
 
   // When someone last looked at a machine. A reported problem or a repair is not a check.
   // A machine walked on a PM route and marked Not checked because it wasn't running was still looked at: that walk counts.
-  const logLook = m => Math.max(0, ...(m.log || []).filter(e => (e.level && !e.fixed) || (e.data && e.data.event === 'done' && e.data.kind === 'pm')).map(e => e.t || 0)) || null;
+  const logLook = m => Math.max(0, ...(m.log || []).filter(e => (lvLine(e) && !e.fixed) || (e.data && e.data.event === 'done' && e.data.kind === 'pm')).map(e => e.t || 0)) || null;
   // When a route item was last touched: its status time, or a reading taken on it later (read after the status was set).
   function itemAt(it, run) {
     let t = toMs(it.t) || toMs(run.started) || toMs(run.finished) || 0;
@@ -1154,6 +1160,15 @@
   }
   // A route item's result in five words. The tech's status picks the band (three buttons, the tech's call always stands); the vibration grade
   // stored with the readings says where in that band it sits, so a WATCH with a FIX SOON reading prints FIX SOON and an OK with an OKAY reading prints OKAY.
+  // Build 3.4.1: a status the readings set (never one the tech tapped) when its only sensor readings are dead inputs an older version
+  // saved at 0.000: the status is worked out again from the item's other readings, on a copy (the stored item stays as it is).
+  // '' when nothing else speaks, so the item prints NO READING; null when this doesn't apply.
+  function deadAuto(it, m, run) {
+    const RG = window.AceRouteGrade, pts = itemPoints(it).filter(p => p.vib);
+    if (!RG || !it || !it.autoSet || it.picked || !pts.length || !pts.some(p => dead(p.vib)) || pts.some(p => !ungradedOf(p.vib))) return null;
+    const cp = JSON.parse(JSON.stringify(it)); delete cp.vib; delete cp.points; if (cp.readings && num(cp.readings.Vibration) === 0) delete cp.readings.Vibration;
+    try { return RG.autoStatus(run, cp) || ''; } catch (e) { return null; }
+  }
   function itemLevel(st, it, m) {
     if (st === 'NC') return 0;
     const g = itemGrade(it, m);
@@ -1203,8 +1218,8 @@
     const { run, route, site } = found;
     mode = 'run'; ctx = { key: 'run:' + run.id, site, run };
     const items = (run.items || []).map((it, i) => {
-      const m = S.find(it.machineId).machine, st = ROUTE[it.status] ? it.status : 'NC';
-      return { it, m, st, i, n: itemLevel(st, it, m), ov: itemOver(st, it, m), pts: itemPoints(it), shown: itemPoints(it, true), name: m ? mName(m) : (it.name || 'Machine no longer saved'), rd: withWhere(runReadings(it, run, site), it, run, site, m) };
+      const m = S.find(it.machineId).machine, da = ROUTE[it.status] && it.status !== 'NC' ? deadAuto(it, m, run) : null, st = da ? da : ROUTE[it.status] ? it.status : 'NC', noSig = da === '';
+      return { it, m, st, i, noSig, n: noSig ? 0 : itemLevel(st, it, m), ov: itemOver(st, it, m), pts: itemPoints(it), shown: itemPoints(it, true), name: m ? mName(m) : (it.name || 'Machine no longer saved'), rd: withWhere(runReadings(it, run, site), it, run, site, m) };
     }).sort((a, b) => b.n - a.n || ROUTE[b.st].rank - ROUTE[a.st].rank || a.i - b.i);
     sampleMode = siteSample(site) || isS(run) ? 'all' : items.some(x => itemSample(x.it)) ? 'some' : '';
     const counts = {}; items.forEach(x => counts[x.n] = (counts[x.n] || 0) + 1);
@@ -1231,8 +1246,8 @@
       ${items.map(x => { const small = [x.ov && x.st !== 'OK' ? 'Readings: ' + overSay(x.ov.spots) : '', x.st !== 'NC' && x.rd.length ? x.rd.map(([k, v]) => k + ' ' + v).join(' · ') : '', vibSmall(x),
           x.st !== 'NC' && ampsSay(x.it, x.m, run, site) ? 'Amps ' + ampsSay(x.it, x.m, run, site) : '', x.st !== 'NC' ? greaseSay(x.it) : '', x.st !== 'NC' && thermalSay(x.it, run, site, x.m) ? 'Thermal: ' + thermalSay(x.it, run, site, x.m) : '',
           x.st !== 'NC' && scaleOn(x) ? S.SCALE_SAY : '', takeSay(x.it) ? "Technician's take: " + takeSay(x.it) : '', takeVs(x)].filter(Boolean);
-        return `<tr data-status="${x.st}" data-level="${x.n}"><td><b>${esc(x.name)}</b>${sTag(itemSample(x.it))}${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${badge(x.n)}</td><td>${esc(fmtTime(x.it.t))}</td>
-        <td class="finding">${esc(x.st === 'OK' ? (x.ov ? 'Tech marked GOOD. Readings: ' + overSay(x.ov.spots) + '.' : 'No issues found.') : x.st === 'NC' ? ncText(x.it, !t1) : firstSentence(x.it.notes) || 'See details below.')}${small.map(t => `<small>${esc(t)}</small>`).join('')}${x.st !== 'NC' && picOf(x.it, 'thermal') ? `<span class="rp-tthumb"><span class="miss" data-blob="${esc(picOf(x.it, 'thermal'))}" data-cap="Thermal picture, ${esc(x.name)}">Loading picture</span></span>` : ''}</td></tr>`; }).join('')}
+        return `<tr data-status="${x.st}" data-level="${x.n}"><td><b>${esc(x.name)}</b>${sTag(itemSample(x.it))}${x.m && mSub(x.m) ? `<small>${esc(mSub(x.m))}</small>` : ''}</td><td>${esc(x.m ? typeLabel(x.m.type) : '')}</td><td>${x.noSig ? noReadBadge() : badge(x.n)}</td><td>${esc(fmtTime(x.it.t))}</td>
+        <td class="finding">${esc(x.noSig ? S.NO_SIGNAL_SAY : x.st === 'OK' ? (x.ov ? 'Tech marked GOOD. Readings: ' + overSay(x.ov.spots) + '.' : 'No issues found.') : x.st === 'NC' ? ncText(x.it, !t1) : firstSentence(x.it.notes) || 'See details below.')}${small.map(t => `<small>${esc(t)}</small>`).join('')}${x.st !== 'NC' && picOf(x.it, 'thermal') ? `<span class="rp-tthumb"><span class="miss" data-blob="${esc(picOf(x.it, 'thermal'))}" data-cap="Thermal picture, ${esc(x.name)}">Loading picture</span></span>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>`) : sec('Results', '<p>This run has no machines on it.</p>');
     let fig = 0;
     const detail = flagged.length ? sec('Findings', flagged.map(x => {
@@ -1261,7 +1276,7 @@
       }).join('')}</tbody></table></div>` : '';
       const pat = wp && vibGrade(wp.vib, x.m) >= 3 ? routePattern(wp.vib, x.m) : '';
       const un = pts.find(p => ungradedOf(p.vib) !== 'mic' && p.vib.mode !== 'mic' && p.vib.scale === 'none');
-      return `<div class="rp-m${data ? ' rp-m-data' : ''}${shown.length > 8 ? ' rp-m-long' : ''}" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}${sTag(itemSample(it))}</h3>${badge(lv)}</div>
+      return `<div class="rp-m${data ? ' rp-m-data' : ''}${shown.length > 8 ? ' rp-m-long' : ''}" style="--c:${LV(lv).color}"><div class="hd"><h3>${esc(x.name)}${sTag(itemSample(it))}</h3>${x.noSig ? noReadBadge() : badge(lv)}</div>
         <div class="meta">${esc([x.m && typeLabel(x.m.type), x.m && mSub(x.m), x.m && nameplate(x.m), fmtTime(it.t)].filter(Boolean).join(' · '))}</div>${x.m && noHp(x.m, site) ? `<p class="rp-hp">${esc(HP_SAY)}</p>` : ''}
         <dl>${rd.length ? `<dt>Readings</dt><dd>${rd.map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</dd>` : ''}${vib}
         ${ampsSay(it, x.m, run, site) ? `<dt>Amps</dt><dd data-amps>${esc(ampsSay(it, x.m, run, site))} Clamp-on quick check; notes are for Ace to look at, not grades.</dd>` : ''}${greaseSay(it) ? `<dt>Grease</dt><dd data-grease>${esc(greaseSay(it))}</dd>` : ''}${thermalSay(it, run, site, x.m) ? `<dt>Thermal</dt><dd data-thermal>${esc(thermalSay(it, run, site, x.m))} From the thermal camera's picture; a quick check, not a grade.</dd>` : ''}
@@ -1324,7 +1339,7 @@
     sampleMode = siteSample(site) || isS(m) ? 'all' : machineSample(m) ? 'some' : '';
     const cond = S.condition(m), last = lastLook(m, site), name = mName(m), stopped = stoppedAt(m, site), ncIt = site && last ? ncLatest(m, site, last) : null;
     const ncSay = ncIt ? ncReason(ncIt).why : '';
-    let summary = `<p><b>${esc(name)}</b> is at ${badge(cond.n)} ${cond.n ? 'from its latest checks' : last && /repair/.test(notYet(m, last)) ? 'because it has not been checked since its repair' : last && stopped && stopped >= last ? 'because it was not running when it was last walked on the PM route' : ncIt ? 'because it was not checked when it was last walked on the PM route' + (ncSay ? ' (' + esc(lowerFirst(ncSay)) + ')' : '') : last ? 'because it has no check in the last 12 months' : 'because it has not been checked yet'}.${last ? ' Last checked: ' + esc(fmtDate(last)) + '.' : ''}</p>`;
+    let summary = `<p><b>${esc(name)}</b> is at ${badge(cond.n)} ${cond.n ? 'from its latest checks' : S.noSignal && S.noSignal(m, { site }).length ? 'because its latest reading had no signal (0.000 in/s), so it isn\'t graded' : last && /repair/.test(notYet(m, last)) ? 'because it has not been checked since its repair' : last && stopped && stopped >= last ? 'because it was not running when it was last walked on the PM route' : ncIt ? 'because it was not checked when it was last walked on the PM route' + (ncSay ? ' (' + esc(lowerFirst(ncSay)) + ')' : '') : last ? 'because it has no check in the last 12 months' : 'because it has not been checked yet'}.${last ? ' Last checked: ' + esc(fmtDate(last)) + '.' : ''}</p>`;
     if (cond.n && cond.t && isOld(cond.t)) summary += `<p class="rp-old">This grade comes from a reading on ${esc(fmtDate(cond.t))}, ${esc(OLD_SAY)}.</p>`;
     if (cond.n && noHp(m, site)) summary += `<p class="rp-hp">${esc(HP_SAY)}</p>`;
     if (cond.n && S.scaleUnsure && S.scaleUnsure(m, { site })) summary += `<p class="rp-hp" data-scale>${esc(S.SCALE_SAY)}</p>`;
@@ -1340,15 +1355,16 @@
     const sp = cond.n < 3 ? spotsTable(m, site) : '', spots = sp ? sec('Vibration spots', sp) : '';
     const log = (m.log || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
     const hist = sec('History', log.length ? `<div class="rp-wrap"><table class="rp-table rp-scroll" id="histTable"><thead><tr><th>Date</th><th>Tool</th><th>Result</th><th>Note</th></tr></thead><tbody>${log.map(e => {
-      const lvl = e.level ? lvOf(e.level) : 0;
-      let note = e.text || '';
+      const lvl = lvLine(e) ? lvOf(lvLine(e)) : 0, d0 = dead(e);
+      let note = d0 ? S.NO_SIGNAL_SAY : e.text || '';
       const ovr = e.data ? (num(e.data.overall) != null ? num(e.data.overall) : e.tool === 'vib' ? num(e.data.value) : null) : null;
       // A route line whose tapped status holds less than a spot's FIX SOON or CALL ACE reading says both, never "running normally".
       const held = e.tool === 'route' && e.data && Array.isArray(e.data.points) && BAND_TOP[e.status] != null ? e.data.points.filter(p => p && num(p.level5) >= 4 && num(p.level5) > BAND_TOP[e.status]).map(p => ({ name: String(p.spot || ''), n: lvOf(p.level5) })) : [];
-      if (held.length && lvl <= 2) note = (e.status === 'NC' ? String(e.text || 'Not checked').split('.')[0] : 'Tech marked ' + (ST_WORD[e.status] || 'GOOD')) + '. Readings: ' + overSay(held) + '.';
+      if (d0) { /* no reading: its why stands */ }
+      else if (held.length && lvl <= 2) note = (e.status === 'NC' ? String(e.text || 'Not checked').split('.')[0] : 'Tech marked ' + (ST_WORD[e.status] || 'GOOD')) + '. Readings: ' + overSay(held) + '.';
       else if (lvl === 1 || lvl === 2) note = CALM[lvl] + (ovr != null ? ` Overall ${ovr.toFixed(3)} in/s rms.` : '');
       else if (lvl >= 3) note = plain(note);
-      return `<tr data-level="${lvl}"><td>${esc(fmtShort(e.t))}</td><td>${esc(S.TOOL_NAMES[e.tool] || 'Note')}</td><td>${lvl ? badge(lvl) : e.fixed ? '<span class="rb rb1">FIXED</span>' : e.status === 'NC' ? rbadge('NC') : ''}</td><td class="finding">${esc(note)}${sTag(isS(e) || isS(e.data))}</td></tr>`;
+      return `<tr data-level="${lvl}"><td>${esc(fmtShort(e.t))}</td><td>${esc(S.TOOL_NAMES[e.tool] || 'Note')}</td><td>${lvl ? badge(lvl) : d0 ? noReadBadge() : e.fixed ? '<span class="rb rb1">FIXED</span>' : e.status === 'NC' ? rbadge('NC') : ''}</td><td class="finding">${esc(note)}${sTag(isS(e) || isS(e.data))}</td></tr>`;
     }).join('')}</tbody></table></div>` : '<p>No history yet.</p>', '', 'histSec');
     const recs = cond.n >= 3 ? [`<b>${esc(name)}:</b> ${esc(NEXT[cond.n])}`] : cond.over ? [`<b>${esc(name)}:</b> ${esc(overShort(cond.over) + '. ' + OVER_NEXT)}`] : cond.n ? [soonOf(m) ? `<b>${esc(name)}:</b> check again sooner than usual.` : 'No action needed. Keep checking on the normal schedule.'] : [`Check ${esc(name)} on the next round.`];
     $('report').innerHTML = head('Machine Report', name, [['Customer', site.customer || S.siteLabel(site)], ['Site', S.siteLabel(site)], ['Machine', [name, m.tag && m.tag !== name ? m.tag : ''].filter(Boolean).join(' · ')], ['Report date', fmtDate(Date.now())]]) +

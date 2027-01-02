@@ -63,6 +63,7 @@
     mismatch: 'Sensor channels did not match: not graded',
     slow: 'Slow movement under 10 Hz: not graded',
     range: "Under 600 RPM, below this check's range: not graded",
+    noSignal: 'No signal came in, 0.000 in/s: not graded',
     none: 'Reading not complete: not graded'
   };
   const reasonOf = u => UNGRADED[u] || UNGRADED.none;

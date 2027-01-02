@@ -150,7 +150,7 @@
   const UNGRADED = { notRunning: 'not running', mic: "phone mic, not the sensor", mismatch: "the two channels did not match the sensor",
     notChecked: 'marked not checked on the route', meter: 'handheld meter only, no sensor reading',
     incomplete: 'the sound dropped out during the recording', clip: 'too strong, cut off at the top',
-    range: "under 600 RPM, below this check's range (needs 2 to 1000 Hz)" };
+    range: "under 600 RPM, below this check's range (needs 2 to 1000 Hz)", noSignal: 'no signal came in, 0.000 in/s; record it again' };
   const ungradedOf = o => (!isObj(o) ? '' : o.notRunning ? 'notRunning' : UNGRADED[o.ungraded] && o.ungraded !== 'meter' && o.ungraded !== 'notChecked' ? o.ungraded : '');
   const ncReason = it => (/not running|stopped|shut ?down/i.test(String(it.ncReason || it.reason || '')) ? 'notRunning' : 'notChecked');
   // The machine status the tech set on the route for that walk (route rows only), and why it was not checked, so an analyst sees a
@@ -325,6 +325,9 @@
     kept.forEach(r => {
       if (r.notRunning && !r.ungraded) r.ungraded = 'notRunning';
       if (r.ungraded === 'meter') { r.levelNum = 0; r.level = ''; return; }
+      // A sensor reading an older version saved at exactly 0.000 (a dead input, Build 3.4.1; AceStore.deadSensor): not graded. Its
+      // number stays in the row as saved. A meter value typed in is a 'meter' row, never this.
+      if (!r.ungraded && r.mode === 'sensor' && r.overall === 0) r.ungraded = 'noSignal';
       if (r.ungraded) { r.levelNum = 0; r.level = 'Not graded (' + UNGRADED[r.ungraded] + ')'; return; }
       if (r.storedLevel >= 1 && r.storedLevel <= 5) r.levelNum = Math.round(r.storedLevel);
       if (!r.levelNum && r.mode === 'sensor' && r.overall != null && AceVib) r.levelNum = AceVib.level5(r.overall, r.twoX, limitsUsed(r).l);

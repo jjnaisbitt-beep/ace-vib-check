@@ -273,7 +273,28 @@
   //    check stands over them.
   // Other tools (PMs, cost, map, notes) keep their own lines as before.
   const filled = x => x !== undefined && x !== null && x !== '';
-  const gradedVib = v => !!v && typeof v === 'object' && !v.notRunning && !v.ungraded && filled(v.overall) && isFinite(Number(v.overall));
+  // ---- a dead sensor input saved by an older version (Build 3.4.1) ----
+  // Before Build 3.3 an input that sent nothing (sensor unplugged or loose, the wrong input) could be saved as 0.000 in/s and graded
+  // GOOD (level 1). A sensor reading of exactly 0 is no reading: it gives no level and never sets a status, a count, a trend, a report
+  // grade, an export's grade or a map colour. It shows as NO READING (NO_SIGNAL_SAY), and the machine's previous real reading stands,
+  // the same way any reading saved without a grade is skipped. Display only: the stored entry keeps its level 1 and its 0 as saved.
+  // x: a history line ({ tool:'vib', level, data }), a spot point (spot.hist[i] / spot.last: { mode, val, level }), a route reading
+  // (point.vib / it.vib: { overall, level5 }) or a route line's point (data.points[i]). Only the sensor's own readings: a phone mic
+  // reading, a value typed from a meter (the route's meter box or Vibration box) and anything not in in/s are never dead.
+  const NO_SIGNAL_SAY = "No signal came in (0.000 in/s), so this reading isn't graded. Record it again.";
+  function deadSensor(x) {
+    if (!isObj(x)) return false;
+    const line = typeof x.tool === 'string';
+    if (line && x.tool !== 'vib') return false;
+    const d = line ? x.data : x; if (!isObj(d)) return false;
+    if (d.mode === 'mic' || d.ungraded === 'mic' || d.ungraded === 'meter' || (d.mode != null && d.mode !== 'sensor')) return false;
+    if (d.unit != null ? d.unit !== 'in/s' : line && d.mode == null) return false;   // a history line says it is the sensor's
+    const v = filled(d.overall) ? d.overall : filled(d.value) ? d.value : d.val;
+    return (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number(v) === 0;
+  }
+  // A history line's level as shown: 0 for a dead sensor reading, else its own level (1-5), else 0.
+  const levelOf = e => (isObj(e) && e.level >= 1 && e.level <= 5 && !deadSensor(e) ? e.level : 0);
+  const gradedVib = v => !!v && typeof v === 'object' && !v.notRunning && !v.ungraded && filled(v.overall) && isFinite(Number(v.overall)) && !deadSensor(v);
   function routeItem(m, d, at) {
     if (!m || m.id == null || !d || d.runId == null) return null;
     try { const s = at.site === undefined ? (at.site = find(m.id).site || null) : at.site, run = s && Array.isArray(s.routes) && s.routes.find(r => r && r.id === d.runId);
@@ -312,7 +333,7 @@
         // every walk's spot readings count per spot; only the latest walk with a level gives the status
         const ri = routeItem(m, d, at), pts = ri && Array.isArray(ri.it.points) && ri.it.points.length
           ? ri.it.points.filter(p => p && gradedVib(p.vib) && p.vib.level5 > 0).map(p => ({ spotId: p.spotId, spot: p.spot, level5: p.vib.level5, t: p.vib.t }))
-          : (d && Array.isArray(d.points) ? d.points : []);
+          : (d && Array.isArray(d.points) ? d.points.filter(p => !deadSensor(p)) : []);
         // A spot reading never says worse than the walk's own history level: when the tech tapped a status, that call is the level
         // (the sensor grade stays in the text as data); otherwise the level already takes the worst sensor grade.
         // raw: the sensor's own grade, kept beside the capped level so a report can say "Tech marked GOOD; readings say CALL ACE".
@@ -323,13 +344,15 @@
         if (e.level && (!route || e.t >= route.e.t)) route = { e, d, ri };   // a Not checked walk (no level) leaves the last status standing, as before
         return;
       }
-      if (!e.level) return;
+      if (!e.level || deadSensor(e)) return;   // a dead sensor reading (0.000) gives no level: the one before it stands
       if (e.tool === 'vib') putSpot(d && d.spot, e, !!(d && d.mode === 'mic')); else put(lineOf(e), e);
     });
     if (route) {
       const { e, d, ri } = route, it = ri && ri.it;
       const pointsKnown = (it && Array.isArray(it.points) && it.points.some(p => p && gradedVib(p.vib))) || (d && Array.isArray(d.points) && d.points.length > 0);
       const wholeSensor = !pointsKnown && ((d && (d.vib || filled(d.overall))) || (it && gradedVib(it.vib)));
+      // an older whole-machine reading of exactly 0 (dead input): the walk is still marked as read, but its reading gives no level
+      const wholeDead = wholeSensor && (it && isObj(it.vib) ? deadSensor(it.vib) : !!d && deadSensor({ overall: d.overall }));
       const marked = pointsKnown || wholeSensor;
       const vibT = () => Math.max(0, ...Object.keys(latest).filter(k => k.startsWith('vib|')).map(k => latest[k].t));
       // the status line
@@ -341,7 +364,7 @@
         if (!marked && !ri && vibT() > e.t) lv = 0;                   // saved before the sensor mark: a newer vibration check stands over it
       }
       // an older reading with no spot speaks for the whole machine
-      if (wholeSensor && e.level) {
+      if (wholeSensor && !wholeDead && e.level) {
         const wl = Math.min((it && it.vib && it.vib.level5 > 0) ? it.vib.level5 : e.level, e.level);
         const raw = it && it.vib && it.vib.level5 > 0 ? it.vib.level5 : 0;
         if (vibT() <= e.t) { Object.keys(latest).forEach(k => { if (k.startsWith('vib|') && latest[k].t < e.t) delete latest[k]; }); latest['vib|*'] = Object.assign({ t: e.t, level: wl, tool: 'route', text: e.text, status: e.status }, raw > wl ? { raw } : {}); }
@@ -373,7 +396,8 @@
   // data.spot; none means the first spot, 'main'), and the PM route's readings at the spot (site.routes[].items[].points[], or an older
   // whole-machine it.vib on a one-spot machine). Nothing is copied or stored: exports and condition() see each reading once, as before.
   // One reading seen twice (a check's history point and its log line, within 2 s, same mode) is listed once. val: in/s rms for a
-  // graded sensor reading, else null. Ungraded readings (phone mic on a sensor check, not running, mismatched channels) are left out
+  // graded sensor reading, else null. Ungraded readings (phone mic on a sensor check, not running, mismatched channels, a dead input
+  // saved at exactly 0.000 by an older version: ungraded 'noSignal') are left out
   // unless all is true. mode keeps one mode; before keeps readings older than that time.
   // spotLast(m, spotId, opts): the newest of those. lastComparable(m, spotId, mode, before): the newest graded reading at that spot in
   // that mode before that time: the one a new reading is compared with ("down 57% from 0.051"), and the trend's point before "now".
@@ -386,13 +410,13 @@
     // unsure: a sensor reading whose scale this device couldn't confirm (one channel came in): graded as it came, it may read high.
     const unsureOf = (x, mode) => (mode === 'sensor' && x && x.scale === 'none' ? { unsure: true } : {});
     if (sp) (Array.isArray(sp.hist) ? sp.hist : sp.last ? [sp.last] : []).filter(isObj).forEach(h => {
-      const mode = h.mode === 'mic' ? 'mic' : 'sensor', ung = h.ungraded || (h.notRunning ? 'notRunning' : '');
+      const mode = h.mode === 'mic' ? 'mic' : 'sensor', ung = h.ungraded || (h.notRunning ? 'notRunning' : '') || (mode === 'sensor' && deadSensor(h) ? 'noSignal' : '');
       add(Object.assign({ t: Number(h.t) || 0, mode, val: mode === 'sensor' && !ung ? num(h.val) : null, level: ung ? 0 : lvl(h.level), source: 'check' }, ung ? { ungraded: ung } : {}, dirOf(h.dir)));
     });
     (Array.isArray(m.log) ? m.log : []).forEach(e => {
       if (!isObj(e) || e.tool !== 'vib' || !isObj(e.data) || e.data.summary) return; const d = e.data;
       if ((filled(d.spot) ? String(d.spot) : 'main') !== sid) return;
-      const mode = d.mode === 'mic' ? 'mic' : 'sensor', ung = d.ungraded || '';
+      const mode = d.mode === 'mic' ? 'mic' : 'sensor', ung = d.ungraded || (deadSensor(e) ? 'noSignal' : '');
       add(Object.assign({ t: Number(e.t) || 0, mode, val: mode === 'sensor' && !ung && (d.unit == null || d.unit === 'in/s') ? num(filled(d.overall) ? d.overall : d.value) : null, level: ung ? 0 : lvl(e.level), source: 'check' }, ung ? { ungraded: ung } : {}, dirOf(d.dir), unsureOf(d, mode)));
     });
     const site = opts.site || find(m.id).site, one = spots.length <= 1;
@@ -401,13 +425,24 @@
       const pts = Array.isArray(it.points) && it.points.length ? it.points.filter(isObj) : (one && isObj(it.vib) ? [{ spotId: spots[0] ? spots[0].id : 'main', vib: it.vib }] : []);
       pts.forEach(p => {
         const v = p.vib; if (!isObj(v) || String(filled(p.spotId) ? p.spotId : 'main') !== sid) return;
-        const mode = v.mode === 'mic' || v.ungraded === 'mic' ? 'mic' : 'sensor', ung = v.ungraded || (v.notRunning ? 'notRunning' : '') || (gradedVib(v) ? '' : 'none');
+        const mode = v.mode === 'mic' || v.ungraded === 'mic' ? 'mic' : 'sensor', ung = v.ungraded || (v.notRunning ? 'notRunning' : '') || (mode === 'sensor' && deadSensor(v) ? 'noSignal' : '') || (gradedVib(v) ? '' : 'none');
         add(Object.assign({ t: Number(v.t) || Number(it.t) || Number(run.started) || 0, mode, val: ung ? null : num(v.overall), level: ung ? 0 : lvl(Number(v.level5) || 0), source: 'route', runId: run.id || '' }, ung ? { ungraded: ung } : {}, dirOf(v.dir), unsureOf(v, mode)));
       });
     }));
     return out.filter(p => (opts.all || !p.ungraded) && (!opts.mode || p.mode === opts.mode) && (opts.before == null || p.t < opts.before)).sort((a, b) => a.t - b.t);
   }
   const spotLast = (m, spotId, opts) => { const h = spotHistory(m, spotId, opts); return h.length ? h[h.length - 1] : null; };
+  // Spots whose newest sensor reading is a dead input saved at 0.000 (deadSensor), newest first: [{ t, spotId, spotName, source }].
+  // For the words beside a machine's level ("No signal came in ... Record it again."); it never sets a level. Readings before a
+  // "Mark as fixed" don't count, as in condition().
+  function noSignal(m, opts) {
+    if (!m) return [];
+    let fixedAt = 0; (Array.isArray(m.log) ? m.log : []).forEach(e => { if (isObj(e) && e.fixed && e.t > fixedAt) fixedAt = e.t; });
+    const spots = Array.isArray(m.spots) ? m.spots.filter(isObj) : [], ids = spots.length ? spots.map(x => String(x.id)) : ['main'];
+    return ids.map(id => { const h = spotHistory(m, id, Object.assign({}, opts || {}, { all: true, mode: 'sensor' })).filter(p => p.t > fixedAt), p = h[h.length - 1];
+      if (!p || p.ungraded !== 'noSignal') return null; const sp = spots.find(x => String(x.id) === id);
+      return { t: p.t, spotId: id, spotName: sp ? String(sp.name || '') : '', source: p.source }; }).filter(Boolean).sort((a, b) => b.t - a.t);
+  }
   // The unchecked-device warning (Dec 29: "Keep GOOD", with a warning): true when the newest graded sensor reading at any of the
   // machine's spots came from a device whose sensor scale isn't confirmed (scale 'none'). Words only: it never changes a grade.
   const SCALE_SAY = 'Sensor scale not confirmed on this device, so this may read high.';
@@ -524,7 +559,7 @@
   }
 
   // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
-  const APP_VERSION = 'Build 3.4, Jan 1, 2027';
+  const APP_VERSION = 'Build 3.4.1, Jan 1, 2027';
   function envInfo(settings) {
     const o = { app: APP_VERSION, t: Date.now() };
     try {
@@ -562,6 +597,6 @@
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote, startShowing, showing, shownSites, backSite, endShowing, routeState,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, importJSON, mergePin, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
+    log, condition, lastChecked, deadSensor, levelOf, NO_SIGNAL_SAY, noSignal, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, importJSON, mergePin, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
   return api;
 });

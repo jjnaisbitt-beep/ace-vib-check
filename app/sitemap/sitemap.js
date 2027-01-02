@@ -613,7 +613,9 @@
   function machineSheet(id) {
     const m = S.machine(id); if (!m) return;
     const c = cond(m), last = C.lastReading(m), ov = lastRow(), r = rowOf(ov, m) || {};
-    const latest = c.n ? c : (m.log || []).slice().reverse().find(e => e.text) || null;
+    const latest0 = c.n ? c : (m.log || []).slice().reverse().find(e => e.text) || null;
+    // a dead sensor reading an older version saved at 0.000 says why it has no level, never its stored words (Build 3.4.1)
+    const latest = latest0 && !c.n && S.deadSensor && S.deadSensor(latest0) ? Object.assign({}, latest0, { text: S.NO_SIGNAL_SAY }) : latest0;
     const find = latest && latest.text ? `<div class="sm-finding"><b>Latest finding</b>${latest.tool ? ` <small class="muted">${esc(S.TOOL_NAMES[latest.tool] || '')}${latest.t ? ', ' + esc(S.ago(latest.t)) : ''}</small>` : ''}<br>${esc(latest.text)}</div>` : '';
     const placed = isPlaced(m), aerialPos = st.kind === 'aerial' && placed;
     const u = encodeURIComponent(m.id);

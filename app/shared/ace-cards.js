@@ -102,8 +102,14 @@
     x = x || {}; const c = !('level' in x) && W.AceStore ? W.AceStore.condition(m) : null, n = lvl(c ? c.n : x.level), t = x.t || (c && c.t);
     // Build 3.3: an early bearing check that found a pattern shows beside the grade (the grade itself is unchanged).
     const bear = !!(W.AceBearing && W.AceBearing.flags(m).length);
-    return Object.assign({ id: m.id, name: m.name || m.tag || 'Machine', tag: m.name ? m.tag : '', type: m.type || 'motor', loc: m.location, level: n, lastText: n && t ? ago(t) : '', trend: trendOf(m) }, bear ? { bearing: true } : {}, x);
+    const out = Object.assign({ id: m.id, name: m.name || m.tag || 'Machine', tag: m.name ? m.tag : '', type: m.type || 'motor', loc: m.location, level: n, lastText: n && t ? ago(t) : '', trend: trendOf(m) }, bear ? { bearing: true } : {}, x);
+    // Build 3.4.1: a spot whose newest reading is a dead input an older version saved at 0.000. It gives no level (the store skips
+    // it); with no other reading the row says NO READING, and either way a short line says to record it again.
+    const ns = W.AceStore && W.AceStore.noSignal ? W.AceStore.noSignal(m) : [];
+    if (ns.length) { if (!lvl(out.level) && !x.word) { out.word = 'NO READING'; out.lastText = ago(ns[0].t); } if (!out.note) out.note = noSignalNote(ns, lvl(out.level)); }
+    return out;
   }
+  const noSignalNote = (ns, n) => (n ? 'Newest reading' + (ns[0].spotName ? ' at ' + ns[0].spotName : '') + ' had no signal (0.000 in/s), so it isn\'t graded. Record it again.' : W.AceStore.NO_SIGNAL_SAY);
 
   // ---------- a list with quiet headings ----------
   // A row with need:true belongs to Needs attention whatever its level (a reading says worse than the status someone tapped).
@@ -136,5 +142,5 @@
     el.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b && el.contains(b) && o.onFilter) o.onFilter(b.dataset.f, b); });
     return el;
   }
-  W.AceCards = { row, of, list, health, trendOf, trend, badge, ago, first, WORD };
+  W.AceCards = { row, of, list, health, trendOf, trend, badge, ago, first, WORD, noSignalNote };
 })(window);

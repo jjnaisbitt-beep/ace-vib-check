@@ -1534,10 +1534,13 @@ document.addEventListener('click', e => { if(e.isTrusted && e.detail > 0 && perf
 // A short buzz where the phone allows it (Android; iPhones ignore it).
 const buzz = p => { try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){ /* not offered */ } };
 const fmtDate = t => new Date(t).toLocaleDateString('en-US', { month:'short', day:'numeric' });
+// A sensor reading an older version saved at exactly 0.000 (a dead input, Build 3.4.1) has no level: it shows as no reading
+// (AceStore.deadSensor). The stored reading stays as it was saved.
+const deadIn = x => !!(S.deadSensor && S.deadSensor(x)), lastShown = (m, s) => (S.spotLast && S.spotLast(m, s.id)) || (s.last && !deadIn(s.last) ? s.last : null);
 function machineState(m){ let lv = 0, t = 0;
-  (m.spots || []).forEach(s => { const l = S.spotLast ? S.spotLast(m, s.id) || s.last : s.last; if(l){ lv = Math.max(lv, lvOf(l.level)); t = Math.max(t, l.t); } });   // route readings too (S13)
+  (m.spots || []).forEach(s => { const l = lastShown(m, s); if(l){ lv = Math.max(lv, lvOf(l.level)); t = Math.max(t, l.t); } });   // route readings too (S13)
   // A FIX SOON or CALL ACE reading nobody sent, still the latest graded one at its spot.
-  const lastAt = {}; (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.level && e.data && !e.data.summary){ const k = e.data.spot || 'main'; if(!lastAt[k] || e.t >= lastAt[k].t) lastAt[k] = e; } });
+  const lastAt = {}; (m.log || []).forEach(e => { if(e && e.tool === 'vib' && e.level && !deadIn(e) && e.data && !e.data.summary){ const k = e.data.spot || 'main'; if(!lastAt[k] || e.t >= lastAt[k].t) lastAt[k] = e; } });
   return { lv, t, unsent:Object.values(lastAt).some(e => e.data.unsent) }; }
 // Vibration = take a reading (ONE-TEAM-PLAN): search, the machine used last, then plain names grouped by area. Grades, trends and
 // the needs-attention groups live on Home; a machine's grade and trend show once it is tapped (the check screen's top line).
@@ -1623,7 +1626,7 @@ const MICI = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColo
 function renderCheck(){
   const n = cur.spots.length, i = cur.spots.indexOf(spot);
   // spot chips in one row: the level dot (this visit's new dot once checked, with a tick), the current spot outlined in red, + at the end
-  $('spots').innerHTML = cur.spots.map((s, k) => { const now = round.mid === cur.id && round.res[s.id], l = S.spotLast ? S.spotLast(cur, s.id) || s.last : s.last, lv = now ? now.r.status : l ? lvOf(l.level) : 0;   // the PM route's readings too (S13)
+  $('spots').innerHTML = cur.spots.map((s, k) => { const now = round.mid === cur.id && round.res[s.id], l = lastShown(cur, s), lv = now ? now.r.status : l ? lvOf(l.level) : 0;   // the PM route's readings too (S13)
     return `<button class="chip${s === spot ? ' on' : ''}" data-i="${k}" aria-pressed="${s === spot}"><span class="dot L${lv}"></span>${esc(s.name)}${now ? TICK : ''}</button>`; }).join('') + `<button class="chip add" id="spotAdd" aria-label="Add a spot">${PLUS}</button>`;
   $('spots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if(busy) return; spot = cur.spots[+b.dataset.i]; renderCheck(); });
   $('spotAdd').onclick = () => { if(busy) return; $('spotForm').hidden = false; $('spotName').value = ''; $('spotName').focus(); };
@@ -2971,7 +2974,7 @@ $('sSend').onclick = async () => {
   $('sHelp').hidden = false; $('sHelp').innerHTML = `Email this to <b>${esc(D.mail)}</b>: <a href="mailto:${encodeURIComponent(D.mail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}">open email</a>, and attach each spot's picture and recording.`; };
 
 // ---------- site overview: every machine's level now, and the site's health over time ----------
-const histOf = x => x.hist || (x.last ? [x.last] : []);
+const histOf = x => (x.hist || (x.last ? [x.last] : [])).filter(h => !deadIn(h));
 function siteTrend(){   // each day with checks: the average of every checked machine's latest level
   const ev = []; D.machines.forEach(m => m.spots.forEach(x => histOf(x).forEach(h => ev.push({ t:h.t, lv:lvOf(h.level), k:m.id + '/' + x.id, m:m.id }))));
   ev.sort((a, b) => a.t - b.t); const spotLv = {}, pts = [];

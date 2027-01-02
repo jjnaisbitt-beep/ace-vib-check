@@ -57,8 +57,12 @@
   // Grades, spots and the history line are shared with the other pages (app/shared/route-grade.js), so an HP change anywhere
   // grades the route's readings again the same way.
   const RG = window.AceRouteGrade;
-  const { STATUSES, LABEL, WORD, RANK, OLD_PT, graded, vibLevel, routeSensorData, itemVibLevel, isDefaultVib, checkLimits, entryLevel,
+  const { STATUSES, LABEL, WORD, RANK, OLD_PT, vibLevel, routeSensorData, itemVibLevel, isDefaultVib, checkLimits, entryLevel,
     spotsOf, ptsOf, spotsFor, hasVib, ensurePoints, pointFor, gradeVib, mirror, autoStatus, applyAuto, readingText, logText, writeLog } = RG;
+  // A sensor reading an older version saved at exactly 0.000 (a dead input, Build 3.4.1) is shown as NO READING and counts nowhere on
+  // this page; the stored reading is left as it is (AceStore.deadSensor).
+  const dead = v => !!(S.deadSensor && S.deadSensor(v));
+  const graded = v => RG.graded(v) && !dead(v);
   // A spot counts as recorded once it has a sensor reading (graded, or of a stopped machine). A phone-mic reading, or one whose two
   // channels didn't match, is kept but the spot still needs a real one: no check mark, and the walk stays on that spot.
   const NOT_SENSOR = { mic: 1, mismatch: 1, incomplete: 1, clip: 1, quiet: 1, slow: 1 };
@@ -636,7 +640,7 @@
     let best = null; const take = x => { if (x.n >= 1 && x.n <= 5 && x.t > 0 && (!best || x.t > best.t)) best = x; };
     if (sp) {
       const own = realSpot(m, sp.id), h = own && Array.isArray(own.hist) ? own.hist[own.hist.length - 1] : null;
-      if (h) take({ n: Number(h.level) || 0, t: Number(h.t), val: h.mode === 'sensor' ? Number(h.val) : null });
+      if (h && !dead(h)) take({ n: Number(h.level) || 0, t: Number(h.t), val: h.mode === 'sensor' ? Number(h.val) : null });
       runs(s).forEach(r => { if (!r.finished || r === run) return; const it = (r.items || []).find(i => i && i.machineId === m.id), p = it && pointFor(it, m, sp.id, false), v = p && p.vib;
         if (graded(v)) take({ n: vibLevel(v.overall, v.twoXoverOneX, m), t: Number(v.t || it.t || r.finished), val: Number(v.overall) }); });
     }
@@ -1387,7 +1391,7 @@
     // The why sits under it as a banner, in words: never small grey text.
     // NO READING, as the Vibration page says it, with no in/s number beside it: a phone mic's or a mismatched input's number isn't
     // vibration, and one cut off or under strong slow movement can't be read as a level (S5, B8).
-    if (!graded(v)) { const why = v.micWarn || 'Saved, not graded. Record again with the sensor.';
+    if (!graded(v)) { const why = v.micWarn || (dead(v) ? S.NO_SIGNAL_SAY : 'Saved, not graded. Record again with the sensor.');
       const top0 = `<div class="rw-btop"><span class="k">${isSample(v) ? sampleTag() : ''}${sp ? esc(sp.name) : 'Sensor reading'}</span></div>`;
       return `<div class="rt-res g0">${top0}<div class="rw-ng" data-noread>NO READING</div></div>${side}
         <div class="notice warn rt-warn" role="note">${esc(why)}</div>

@@ -153,7 +153,8 @@
   window.__aceHandlesSite = true;
 
   // ---------- helpers ----------
-  function lastReading(m) { let t = 0; (m.log || []).forEach(e => { if (e.level != null && e.t > t) t = e.t; }); return t || null; }
+  // A dead sensor reading an older version saved at 0.000 has no level (AceStore.levelOf), like any reading saved without a grade.
+  function lastReading(m) { let t = 0; (m.log || []).forEach(e => { if (e.level != null && !(S.deadSensor && S.deadSensor(e)) && e.t > t) t = e.t; }); return t || null; }
   const toMs = t => typeof t === 'number' ? t : (t && !isNaN(Date.parse(t)) ? Date.parse(t) : 0);
   // Route schedule from the PM route page: every N days, counted from the last finished run.
   function routeInfo(site) {

@@ -79,7 +79,18 @@
   const distanceM = (a, b) => { const g = { lat: a.lat, lon: a.lon }, d = latLonToXZ(g, b); return Math.hypot(d.x, d.z); };
 
   // ---------------------------------------------------------------- reading history helpers
-  const leveled = m => ((m && m.log) || []).filter(e => e && e.level >= 1 && e.level <= 5 && isFinite(e.t));
+  // A sensor reading an older version saved at exactly 0.000 (a dead input, Build 3.4.1) has no level (AceStore.deadSensor; this file
+  // also runs alone in Node, where the same rule is kept here for a spot point and a vibration history line).
+  const G = typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : {};
+  function dead(x) {
+    if (G.AceStore && G.AceStore.deadSensor) return G.AceStore.deadSensor(x);
+    if (!x || typeof x !== 'object') return false;
+    const d = typeof x.tool === 'string' ? (x.tool === 'vib' && x.data && typeof x.data === 'object' ? x.data : null) : x; if (!d) return false;
+    if ((d.mode != null && d.mode !== 'sensor') || d.ungraded === 'mic' || (d.unit != null ? d.unit !== 'in/s' : x.tool && d.mode == null)) return false;
+    const v = d.overall != null && d.overall !== '' ? d.overall : d.value != null && d.value !== '' ? d.value : d.val;
+    return typeof v === 'number' && v === 0;
+  }
+  const leveled = m => ((m && m.log) || []).filter(e => e && e.level >= 1 && e.level <= 5 && isFinite(e.t) && !dead(e));
   const lastReading = m => { let t = 0; leveled(m).forEach(e => { if (e.t > t) t = e.t; }); return t || null; };
 
   // Same rule as AceStore.condition, evaluated at time `at`: worst of each tool's latest reading in the year before.
@@ -181,8 +192,9 @@
       const seen = new Set();
       const add = (t, level, text) => { t = num(t); level = Math.round(num(level)); if (!t || level < 1 || level > 5 || seen.has(t)) return; seen.add(t); out.push({ t, tool: 'vib', level, text: text || 'Vibration check (from Site View)' }); };
       (Array.isArray(r.spots) ? r.spots : []).forEach(sp => {
-        (Array.isArray(sp && sp.hist) ? sp.hist : []).slice(-30).forEach(p => add(p && p.t, p && p.level));
-        const l = sp && sp.last; if (l) add(l.t, l.level, [sp.name, l.hear].filter(Boolean).join(': ').slice(0, 300));
+        // a dead sensor reading (0.000) brings no level in
+        (Array.isArray(sp && sp.hist) ? sp.hist : []).slice(-30).forEach(p => { if (!dead(p)) add(p && p.t, p && p.level); });
+        const l = sp && sp.last; if (l && !dead(l)) add(l.t, l.level, [sp.name, l.hear].filter(Boolean).join(': ').slice(0, 300));
       });
       add(r.t, r.level);
     }

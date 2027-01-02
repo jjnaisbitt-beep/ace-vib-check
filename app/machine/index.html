@@ -107,9 +107,13 @@
     }
     document.title = m.name + ' | Ace Reliability';
     const c = S.condition(m), fx = lastFixed(m), bear = bearOn(m), need = needsAce(c) || bear;
+    // Build 3.4.1: a spot's newest reading is a dead input an older version saved at 0.000. It gives no level: with nothing else the
+    // machine says NO READING and why; otherwise the earlier real reading stands and one line says to record that spot again.
+    const ns = S.noSignal ? S.noSignal(m) : [], nsOnly = !c.n && ns.length > 0;
     // A status the tech tapped (or Not checked) held a FIX SOON or CALL ACE reading down: say what the readings say, never "fine".
     const say = c.over && c.n < 3 ? overLine(c)
       : c.n ? c.text || 'The latest reading is ' + S.LEVELS[c.n].label + '.'
+      : nsOnly ? S.NO_SIGNAL_SAY
       : fx ? 'Marked fixed. The next check sets its condition.' : 'No readings yet. Check it now, or mark it on your next route.';
     const head = AceCards.first(say), rest = say.replace(/\s+/g, ' ').trim().slice(head.length).trim();
     const call = `<a class="btn${c.n === 5 ? ' btn-primary' : ''}" id="callAce" href="tel:+12094646428">${ic('phone')}Call Ace</a>`, send = `<a class="btn${c.n === 5 ? '' : ' btn-primary'}" id="mailOne" href="#">${ic('mail')}Send to Ace</a>`;
@@ -117,8 +121,8 @@
     main.innerHTML = `
       <section class="card mhead c${c.n}" id="head">
         <div class="mh-top"><span class="art">${ic(m.type || 'motor', 44)}</span><div class="grow"><h1 id="mName">${esc(m.name)}</h1><p class="sub">${esc(subLine(m, site))}</p></div></div>
-        <div class="finding"><div class="mh-ans">${c.n ? UI.level(c) : AceCards.badge(0)}${AceCards.trend(m, c.n)}</div>${c.over ? `<span class="over" id="overSay">Readings say ${esc(c.over.label)}</span>` : ''}
-          <p>${rest ? `<b>${esc(head)}</b>${esc(rest)}` : esc(head)}${c.t ? `<small>${esc([S.TOOL_NAMES[c.tool], AceCards.ago(c.t)].filter(Boolean).join(', '))}</small>` : fx ? `<small>${esc(AceCards.ago(fx.t))}</small>` : ''}</p>${c.n && S.scaleUnsure && S.scaleUnsure(m) ? `<p class="mh-scale" id="scaleSay">${esc(S.SCALE_SAY)}</p>` : ''}${bear ? `<p class="mh-bear" id="bearSay"><b>Early bearing check:</b> ${esc(bearNote(m))}</p>` : ''}</div>
+        <div class="finding"><div class="mh-ans">${c.n ? UI.level(c) : AceCards.badge(0, nsOnly ? 'NO READING' : '')}${AceCards.trend(m, c.n)}</div>${c.over ? `<span class="over" id="overSay">Readings say ${esc(c.over.label)}</span>` : ''}
+          <p>${rest ? `<b>${esc(head)}</b>${esc(rest)}` : esc(head)}${c.t ? `<small>${esc([S.TOOL_NAMES[c.tool], AceCards.ago(c.t)].filter(Boolean).join(', '))}</small>` : nsOnly ? `<small>${esc(AceCards.ago(ns[0].t))}</small>` : fx ? `<small>${esc(AceCards.ago(fx.t))}</small>` : ''}</p>${c.n && ns.length ? `<p class="mh-scale" id="noSignalSay">${esc(AceCards.noSignalNote(ns, c.n))}</p>` : ''}${c.n && S.scaleUnsure && S.scaleUnsure(m) ? `<p class="mh-scale" id="scaleSay">${esc(S.SCALE_SAY)}</p>` : ''}${bear ? `<p class="mh-bear" id="bearSay"><b>Early bearing check:</b> ${esc(bearNote(m))}</p>` : ''}</div>
         ${aceBox}
       </section>
 
@@ -182,10 +186,11 @@
     const shown = showAll ? list : list.slice(0, 5), c = S.condition(m);
     photoUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (er) {} }); photoUrls = [];
     el.innerHTML = '<ul class="tl" id="tlUl">' + shown.map(e => {
-      const n = !e.fixed && S.LEVELS[e.level] ? e.level : 0, who = e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || 'Note';
-      const top = n || (!e.fixed && ROUTE_WORD[e.status]) ? AceCards.badge(n, n ? '' : ROUTE_WORD[e.status]) : `<span class="mc-word">${ic(iconFor(e), 20)}${esc(who)}</span>`;
+      // A dead sensor reading (0.000, saved by an older version) shows as NO READING with why, never its stored GOOD or words.
+      const dead = !e.fixed && S.deadSensor && S.deadSensor(e), n = !e.fixed && S.LEVELS[S.levelOf(e)] ? S.levelOf(e) : 0, who = e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || 'Note';
+      const top = dead ? AceCards.badge(0, 'NO READING') : n || (!e.fixed && ROUTE_WORD[e.status]) ? AceCards.badge(n, n ? '' : ROUTE_WORD[e.status]) : `<span class="mc-word">${ic(iconFor(e), 20)}${esc(who)}</span>`;
       // The latest finding stands in full at the top of the page; here its first sentence is enough.
-      const text = e.text ? (e.t === c.t && e.text === c.text ? AceCards.first(e.text) : String(e.text).replace(/^Marked fixed: /, '')) : '';
+      const text = dead ? (e.data && e.data.spotName && (m.spots || []).length > 1 ? e.data.spotName + ': ' : '') + S.NO_SIGNAL_SAY : e.text ? (e.t === c.t && e.text === c.text ? AceCards.first(e.text) : String(e.text).replace(/^Marked fixed: /, '')) : '';
       return `<li data-tool="${esc(e.tool || '')}"${e.fixed ? ' data-fixed="1"' : ''}><div class="ttop">${top}${e.t ? `<time>${esc(day(e.t))}</time>` : ''}</div>
         ${text ? `<p class="ttext">${esc(text)}</p>` : ''}${/^</.test(top) && top.indexOf(esc(who)) < 0 ? `<small>${esc(who)}</small>` : ''}${photoKey(e) ? `<img class="tphoto" data-photo="${esc(photoKey(e))}" alt="${esc('Photo note' + (e.text ? ': ' + String(e.text).slice(0, 80) : ''))}">` : ''}</li>`;
     }).join('') + '</ul>' +
@@ -199,11 +204,12 @@
     if (!spots.length) { el.innerHTML = `<p class="muted">No spots yet. The first check sets them up from the machine type.</p>`; return; }
     const lim = vibLim(m), fx = lastFixed(m);
     el.innerHTML = '<ul class="spots">' + spots.map(s => {
-      const last = s.last || null, lv = last ? lvOf(last.level) : 0;
-      const pts = (Array.isArray(s.hist) ? s.hist : []).filter(h => h && num(h.val) != null && num(h.t)).map(h => ({ t: num(h.t), v: num(h.val) })), chart = pts.length >= 2;
-      const val = !last ? '' : typeof last.val === 'number' ? (chart ? '' : last.val.toFixed(3) + ' in/s') : last.mode === 'mic' ? 'By the phone mic' : last.mode === 'accel' ? 'By the phone motion sensor' : '';
+      // A dead sensor reading (0.000, saved by an older version) is NO READING: no level, left off the line.
+      const last = s.last || null, dead = !!(last && S.deadSensor && S.deadSensor(last)), lv = last && !dead ? lvOf(last.level) : 0;
+      const pts = (Array.isArray(s.hist) ? s.hist : []).filter(h => h && num(h.val) != null && num(h.t) && !(S.deadSensor && S.deadSensor(h))).map(h => ({ t: num(h.t), v: num(h.val) })), chart = pts.length >= 2;
+      const val = !last ? '' : dead ? S.NO_SIGNAL_SAY : typeof last.val === 'number' ? (chart ? '' : last.val.toFixed(3) + ' in/s') : last.mode === 'mic' ? 'By the phone mic' : last.mode === 'accel' ? 'By the phone motion sensor' : '';
       const sub = last ? [val, last.t ? AceCards.ago(last.t) + (fx && fx.t > last.t ? ', before the fix' : '') : '', s.base ? 'normal saved' : ''].filter(Boolean).join(' \u00b7 ') : '';
-      return `<li><div class="sp-top"><b>${esc(s.name || 'Spot')}</b>${AceCards.badge(lv)}</div>${sub ? `<small>${esc(sub)}</small>` : ''}
+      return `<li><div class="sp-top"><b>${esc(s.name || 'Spot')}</b>${AceCards.badge(lv, dead ? 'NO READING' : '')}</div>${sub ? `<small>${esc(sub)}</small>` : ''}
         ${chart ? spark({ pts, warn: lim.warn, alert: lim.alert, unit: 'in/s', digits: 3, name: (s.name || 'Spot') + ' vibration' }) : ''}</li>`;
     }).join('') + '</ul>';
   }
@@ -246,15 +252,18 @@
       const t = num(it.t) || num(r.finished) || num(r.started); if (!t) return;
       const checks = (Array.isArray(r.checks) && r.checks.length ? r.checks : setup).filter(c => c && c.label);
       const rd = it.readings && typeof it.readings === 'object' && !Array.isArray(it.readings) ? it.readings : {};
+      // The route copies its sensor reading into the Vibration box: a dead one (0.000, saved by an older version) is no reading.
+      // A meter value typed there with no sensor reading on the item stays as it is.
+      const deadVib = !!(it.vib && S.deadSensor && S.deadSensor(it.vib));
       Object.keys(rd).forEach(k => {
         const c = checks.find(x => String(x.label).toLowerCase() === String(k).toLowerCase());
         if (c && c.type && c.type !== 'number') return;
-        const v = num(rd[k]); if (v != null) add(c ? c.label : k, t, v, c);
+        const v = num(rd[k]); if (v != null && !(deadVib && v === 0 && /^vibration$/i.test(k))) add(c ? c.label : k, t, v, c);
       });
       // Amps taken per phase on the route's Amps step: the highest phase, as the Amps line (a plain Amps check is asked there now).
       const hi = it.amps && typeof it.amps === 'object' ? Math.max(...['l1', 'l2', 'l3'].map(k => num(it.amps[k])).filter(v => v != null && v > 0)) : null;
       if (hi != null && isFinite(hi) && !Object.keys(rd).some(k => /^amps$/i.test(k) && num(rd[k]) != null)) add('Amps', t, hi, checks.find(x => /^amps$/i.test(x.label)) || { label: 'Amps', unit: 'A', type: 'number' });
-      if (it.vib && num(it.vib.overall) != null && !Object.keys(rd).some(k => /^vibration$/i.test(k) && num(rd[k]) != null))
+      if (it.vib && !deadVib && num(it.vib.overall) != null && !Object.keys(rd).some(k => /^vibration$/i.test(k) && num(rd[k]) != null))
         add('Vibration', t, num(it.vib.overall), checks.find(x => /^vibration$/i.test(x.label)) || Object.assign({ label: 'Vibration', unit: 'in/s' }, vibLim(m)));
     });
     series.forEach(s => { if (!s.check) s.check = setup.find(c => c && String(c.label).toLowerCase() === s.label.toLowerCase()) || null; });
@@ -316,7 +325,7 @@
       '', `Condition: ${c.label}${c.text ? '. ' + String(c.text).replace(/\s+/g, ' ') : ''}${c.t ? ' (' + (S.TOOL_NAMES[c.tool] || '') + ', ' + S.ago(c.t) + ')' : ''}`];
     if (c.over) L.push(overLine(c));
     if (bearOn(m)) L.push('Early bearing check: ' + bearNote(m));
-    if (recent.length) { L.push('', 'Recent history:'); recent.forEach(e => L.push(`- ${new Date(e.t).toLocaleDateString()} ${e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || ''}: ${S.LEVELS[e.level] ? S.LEVELS[e.level].label + '. ' : ROUTE_WORD[e.status] ? ROUTE_WORD[e.status] + '. ' : ''}${String(e.text).replace(/\s+/g, ' ').slice(0, 140)}${photoKey(e) ? ' (photo on the phone)' : ''}`)); }
+    if (recent.length) { L.push('', 'Recent history:'); recent.forEach(e => L.push(`- ${new Date(e.t).toLocaleDateString()} ${e.fixed ? 'Marked fixed' : photoKey(e) ? 'Photo note' : S.TOOL_NAMES[e.tool] || ''}: ${S.deadSensor && S.deadSensor(e) ? 'NO READING. ' + S.NO_SIGNAL_SAY : (S.LEVELS[S.levelOf(e)] ? S.LEVELS[S.levelOf(e)].label + '. ' : ROUTE_WORD[e.status] ? ROUTE_WORD[e.status] + '. ' : '') + String(e.text).replace(/\s+/g, ' ').slice(0, 140)}${photoKey(e) ? ' (photo on the phone)' : ''}`)); }
     const photos = m.log.filter(e => photoKey(e) && !e.text).length;
     if (photos) L.push('', `${photos} more ${photos === 1 ? 'photo' : 'photos'} on the phone. Ask me and I'll send ${photos === 1 ? 'it' : 'them'}.`);
     if (m.notes) L.push('', 'Notes: ' + String(m.notes).replace(/\s+/g, ' ').slice(0, 300));

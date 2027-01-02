@@ -129,7 +129,7 @@ const enterOrbit = async p => { await p.waitForFunction(() => window.Ace3D && (!
   await press('#bMenu'); await P.waitForTimeout(150); await press('#vMotion'); await press('#mClose'); await P.waitForTimeout(300);
   ok((await st(P)).motion.animating, 'toggle on again: it plays');
   // the flat-map fallback, card and arrows still there
-  ok(await P.evaluate(() => !document.getElementById('hud').hidden && !!document.getElementById('hNext') && document.getElementById('mFlat').getAttribute('href') === '../sitemap/'), 'card, arrows and Flat map unchanged');
+  ok(await P.evaluate(() => !document.getElementById('hud').hidden && !!document.getElementById('hNext') && document.getElementById('mFlat').getAttribute('href') === '../sitemap/?flat=1'), 'card, arrows and Flat map unchanged');
 
   // ---- idle: still after 30 s untouched, a tap plays it again ----
   await P.evaluate(() => window.Ace3D.untouched(31000));

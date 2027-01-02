@@ -215,6 +215,8 @@
     const missing = own.filter(x => !spotOk(it, m, x.id));
     return missing.length ? { done: own.length - missing.length, total: own.length, missing } : null;
   }
+  // Counted as done only with no spot left out, so "done" and the Review's "Still to do" always add up to the whole route.
+  const wholeDone = (run, m) => doneIt(item(run, m.id)) && !spotsLeft(run, m);
   // A machine marked Not checked after it was recorded keeps its readings graded: they were taken while it ran, and a bad one is
   // flagged like a GOOD tapped over a CALL ACE reading. Only when the reason is "Not running" and the tech says yes to one question
   // are they marked as taken while stopped (kept, not graded; vib.nrByStatus, vib.nrOk). Another reason, or marking it checked
@@ -697,7 +699,7 @@
   }
   function renderHome(s) {
     const run = activeRun(s), list = walkList(s, run), left = ordered(s).filter(m => rinfo(m).skip && !list.includes(m));
-    const done = run ? list.filter(m => doneIt(item(run, m.id))).length : 0;
+    const done = run ? list.filter(m => wholeDone(run, m)).length : 0;
     const past = runs(s).filter(r => r.finished).sort((a, b) => b.finished - a.finished);
     const checks = setup(s).checks, every = Number(setup(s).everyDays);
     let hero;
@@ -1135,7 +1137,7 @@
     if ((step === 'spot' || step === 'meter') && !vibOnOf(run, m, it)) step = afterSpots(run, m, it);
     st.step = step; st.pickSpot = false; if (step !== 'meter' || !keysOpen(m, sp)) st.keys = null;
     const steps = stepsOf(run, m, it), si = stepIndex(steps, step, sp.id), recNow = !!(st.rec && !st.rec.done);
-    const done = list.filter(x => doneIt(item(run, x.id))).length;
+    const done = list.filter(x => wholeDone(run, x)).length;
     const panel = step === 'spot' ? panelSpot(s, run, m, it, sp, steps, recNow) : step === 'meter' ? panelMeter(s, run, m, it, sp, steps)
       : step === 'checks' ? panelChecks(s, run, m, it, steps) : step === 'amps' ? panelAmps(s, run, m, it, steps) : panelStatus(s, run, m, it, steps, idx, list);
     main.innerHTML = `<div class="rt-top"><div class="rt-trow">
@@ -1440,7 +1442,7 @@
     const ov = it.status === 'NC' ? RG.overOf(it, m) : null;
     if (hint) { const show = !!ov || (it.status && it.status !== 'NC' && RANK[it.status] < RANK[auto]); hint.hidden = !show;
       hint.textContent = ov ? 'Readings say ' + RG.overWords(ov) + '. They go to Ace with the flagged machines.' : show ? 'The readings point to ' + LABEL[auto] + '.' : ''; }
-    const s = site(), list = walkList(s, run), done = list.filter(x => doneIt(item(run, x.id))).length;
+    const s = site(), list = walkList(s, run), done = list.filter(x => wholeDone(run, x)).length;
     const d = main.querySelector('[data-done]'); if (d) d.textContent = done;
     const bar = main.querySelector('[data-bar]'); if (bar) bar.style.width = Math.round(100 * done / list.length) + '%';
     const pill = main.querySelector('.rt-rail [data-step="status"]'); if (pill) pill.classList.toggle('done', grade5(it, m) != null);
@@ -1540,7 +1542,7 @@
     const flagRows = onPath.concat(others);
     const reportUrl = `../report/?site=${encodeURIComponent(s.id)}&run=${encodeURIComponent(run.id)}`;
     const flagged = rows.filter(x => x.it.status === 'WATCH' || x.it.status === 'ALERT' || x.ov).sort(sev), anyAlert = flagged.some(x => x.it.status === 'ALERT' || (x.ov && x.ov.n >= 5));
-    const done = list.filter(m => doneIt(item(run, m.id))).length;
+    const done = list.filter(m => wholeDone(run, m)).length;
     const flagRow = x => runRow(run, x.m, { data: { act: 'goto' }, note: [itemSample(x.it, x.m) ? 'SAMPLE reading, made up' : '', critReasons(x.m, x.it).join('; '), x.ov ? 'Readings: ' + RG.overWords(x.ov) : '', x.it.status === 'NC' && x.it.ncReason ? x.it.ncReason : '', x.it.action ? 'Action: ' + x.it.action : ''].filter(Boolean).join(' · ') });
     const rowsOf = l => AceCards.list(l, { group: false });
     const notes = `${runSample(run) ? '<p class="hint" data-sample-note style="margin-top:10px">Some readings on this route are made up, not measured. They are marked SAMPLE here, in the report and in every export.</p>' : ''}${gone ? `<p class="hint" style="margin-top:10px">${gone} ${gone > 1 ? 'entries are for machines' : 'entry is for a machine'} no longer saved on this phone. ${gone > 1 ? 'They stay' : 'It stays'} in the counts and the report.</p>` : ''}
@@ -2496,7 +2498,7 @@
     const said = notRunning ? 'Marked Not checked: not running. The recording is kept.'
       : NOT_SENSOR[pt.vib.ungraded] ? where + (pt.vib.ungraded === 'mic' ? 'Not graded: phone mic. Plug in the sensor and record again.' : pt.vib.ungraded === 'incomplete' ? 'Not graded: the sound dropped out. Record again.' : pt.vib.ungraded === 'clip' ? 'Not graded: the signal was too strong. Check the sensor and record again.' : pt.vib.ungraded === 'quiet' ? 'Not graded: almost no signal. Is the sensor on the machine?' : pt.vib.ungraded === 'tap' ? "Not graded: couldn't confirm the sensor. Check the plug and try the tap again." : "Not graded: the sensor channels don't match. Check the plug and record again.")
       : !lv ? where + 'Saved, not graded.'
-      : here && !moved && !goNow && !smp ? '' : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
+      : here && !moved && !goNow ? (smp ? 'SAMPLE reading (made up, not measured).' : '') : where + 'Vibration ' + out.overall.toFixed(3) + ' in/s rms, grade ' + WORD[lv] + '.';
     const boxHere = here && st.spot === String(sp.id), shown = boxHere && NOT_SENSOR[pt.vib.ungraded];
     // Not saved (B10): the red NOT SAVED box on the spot says it; a toast would sit over it. Off this spot, the toast says it.
     // The store's own "out of space" toast came up with the failed save, before the box was drawn: take it down, the box says it.

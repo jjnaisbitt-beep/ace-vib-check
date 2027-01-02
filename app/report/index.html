@@ -1146,7 +1146,7 @@
     const runs = (Array.isArray(site.routes) ? site.routes : []).filter(r => r && r.finished && Array.isArray(r.items)).sort((a, b) => toMs(b.finished) - toMs(a.finished)).slice(0, 3);
     const nav = $('runLinks');
     nav.hidden = !runs.length;
-    nav.innerHTML = runs.length ? '<b>PM route reports</b>' + runs.map(r => `<a href="?site=${encodeURIComponent(site.id)}&amp;run=${encodeURIComponent(r.id)}">${esc(r.name || 'PM route')} · ${esc(fmtShort(r.finished))}</a>`).join('') : '';
+    nav.innerHTML = runs.length ? '<b>PM route reports</b>' + runs.map(r => `<a href="?site=${encodeURIComponent(site.id)}&amp;run=${encodeURIComponent(r.id)}">${esc(r.name || 'PM route')}${String(r.name || '').includes(fmtShort(r.finished)) ? '' : ' · ' + esc(fmtShort(r.finished))}</a>`).join('') : '';
   }
 
   // ---------- PM route run report ----------

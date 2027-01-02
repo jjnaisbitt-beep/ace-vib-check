@@ -940,11 +940,11 @@
     if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' min ago';
     const a = new Date(t), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); const dd = Math.round((b - a) / 864e5);     // days on the calendar, like the rest of the app
     if (dd < 1 || s < 21600) return Math.round(s / 3600) + ' h ago'; if (dd === 1) return '1 day ago';
-    return dd < 45 ? dd + ' days ago' : new Date(t).toLocaleDateString();
+    return dd < 45 ? dd + ' days ago' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
   // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
-  const APP_VERSION = 'Build 3.7, Jan 2, 2027';
+  const APP_VERSION = 'Build 3.7.1, Jan 2, 2027';
   function envInfo(settings) {
     const o = { app: APP_VERSION, t: Date.now() };
     try {

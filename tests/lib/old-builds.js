@@ -5,7 +5,7 @@ const { execFileSync } = require('child_process'), path = require('path'), fs = 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BUILDS = [
   { name: 'Dec 24', commit: '3ed0e36' }, { name: 'Build 3', commit: 'c9a229f' }, { name: 'Build 3.1.1', commit: 'e3bf52b' }, { name: 'Build 3.3', commit: '1ec8fcd' },
-  { name: 'Build 3.4.1', commit: '94d996c' }, { name: 'Build 3.5', commit: '4dc92f5' }, { name: 'Build 3.6', commit: '14904ba' }];
+  { name: 'Build 3.4.1', commit: '94d996c' }, { name: 'Build 3.5', commit: '4dc92f5' }, { name: 'Build 3.6', commit: '14904ba' }, { name: 'Build 3.7', commit: 'fda0f0e' }];
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
 /** A file of an old build as text, or null when that build had none. Throws when the history isn't here (a shallow clone). */
 function read(commit, file) {

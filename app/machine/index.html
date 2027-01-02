@@ -283,7 +283,7 @@
     document.getElementById('rtList').innerHTML = list.map(s => {
       const c = s.check || {}, unit = c.unit || (/^vibration$/i.test(s.label) ? 'in/s' : '');
       const body = s.pts.length >= 2 ? spark({ pts: s.pts, warn: c.warn, alert: c.alert, unit, digits: /^vibration$/i.test(s.label) ? 3 : null, zero: /^vibration$/i.test(s.label), name: s.label })
-        : `<p class="sparkcap">${esc(s.pts[0].v + (unit ? ' ' + unit : ''))} on ${esc(new Date(s.pts[0].t).toLocaleDateString())}. The trend shows after the next route.</p>`;
+        : `<p class="sparkcap">${esc(s.pts[0].v + (unit ? ' ' + unit : ''))} on ${esc(day(s.pts[0].t))}. The trend shows after the next route.</p>`;
       return `<div class="trend" data-label="${esc(s.label)}"><h3>${esc(s.label)}</h3>${body}</div>`;
     }).join('');
   }

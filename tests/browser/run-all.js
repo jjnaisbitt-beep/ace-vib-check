@@ -26,7 +26,7 @@ const SITE = 8790, APP = 8771, GIVE = { 'place-pins.js': d => [`http://127.0.0.1
     const r = await new Promise(res => { const c = spawn(process.execPath, ['-r', path.join(__dirname, '..', 'lib', 'chrome.js'), path.join(__dirname, f), ...(GIVE[f] ? GIVE[f](dir) : [dir])], { env, cwd: dir }); let out = '', late = false;
       c.stdout.on('data', d => { out += d; }); c.stderr.on('data', d => { out += d; }); const t = setTimeout(() => { late = true; c.kill('SIGKILL'); }, 360000); c.on('close', code => { clearTimeout(t); res({ code, out, late }); }); });
     const fails = r.out.split('\n').filter(l => /^(FAIL|ERROR|PAGEERROR)/.test(l)), ok = r.code === 0 && !fails.length && !r.late; if (!ok) bad++;
-    console.log(`${ok ? 'pass' : 'FAIL'}  ${f}  (${((Date.now() - t0) / 1000).toFixed(0)} s)${r.late ? '  took too long' : ''}`); if (!ok) console.log(r.out.split('\n').map(l => '      ' + l.slice(0, 600)).join('\n'));
+    console.log(`${ok ? 'pass' : 'FAIL'}  ${f}  (${((Date.now() - t0) / 1000).toFixed(0)} s)${r.late ? '  took too long' : ''}`); if (!ok || process.env.SHOW) console.log(r.out.split('\n').map(l => '      ' + l.slice(0, 600)).join('\n'));
   }
   console.log(`\n${files.length - bad} of ${files.length} browser checks passed. Pictures: ${SHOTS}`); process.exit(bad ? 1 : 0);
 })();

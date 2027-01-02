@@ -1,7 +1,7 @@
 # Every push and pull request: the whole test suite, every old live build opened in this one and back, and the browser checks.
 # Nothing here publishes the site or changes the repository.
 name: Tests
-on: [push, pull_request]
+on: { push: { branches-ignore: ['look/**'] }, pull_request: {} }
 permissions:
   contents: read
 concurrency:

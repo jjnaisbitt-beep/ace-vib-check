@@ -1,0 +1,53 @@
+/* Maintenance screens: what they need on top of shared/ace.css. Load order: shared/ace.css, work/base.css, work/app.css, shared/ace-style.css (last). */
+:root { --steel: #201D1D; --steel-2: #2E2A2A; --steel-3: #433E3E; --steel-ink: #FFFFFF; --steel-muted: #C4BFBF; }   /* the dark Ace band, same in light and dark */
+html { scroll-padding: calc(var(--header-h) + var(--bar-h, 0px) + 12px) 0 calc(var(--nav-h) + 96px); }
+body { font-size: 1rem; }
+.ace-app { padding-top: calc(var(--header-h) + var(--bar-h, 0px) + env(safe-area-inset-top)); padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px); }
+.ace-main.wide { max-width: 1180px; }
+/* ---------- the tab bar: Report in the middle, four more in the side bar on a laptop ---------- */
+.ace-nav .nav-wide { display: none; } .ace-nav a { position: relative; }
+.ace-nav .nav-plus i { display: grid; place-items: center; width: 50px; height: 50px; margin-top: -18px; border-radius: 50%; background: var(--ace-red); color: #fff; border: 3px solid var(--surface); box-shadow: 0 4px 12px rgba(191,30,46,.35); }
+.ace-app .ace-nav .nav-plus i svg, .ace-app .ace-nav .nav-plus[aria-current="page"] i svg { width: 26px; height: 26px; padding: 0; stroke-width: 2.6; color: inherit; }
+.ace-nav .nav-plus { justify-content: flex-end; padding-bottom: 9px; color: var(--ink); }
+html:not(.mo-on) body.ace-app .ace-nav .nav-plus[aria-current="page"] { box-shadow: none; }
+/* one red button per screen: where the screen has its own main action, Report goes quiet and sits inside the bar */
+@media (max-width: 899px) {
+  .ace-app:has(.ace-main .btn-primary:not([hidden])) .nav-plus i { width: 34px; height: 34px; margin-top: 0; background: var(--ink); color: var(--surface); border: 0; box-shadow: none; }
+  .ace-app:has(.ace-main .btn-primary:not([hidden])) .ace-nav .nav-plus i svg { width: 22px; height: 22px; }
+}
+@media (min-width: 900px) {
+  .ace-nav { overflow-y: auto; } .ace-nav .nav-wide { display: flex; }
+  .ace-nav .nav-plus { justify-content: center; padding-bottom: 0; } .ace-nav .nav-plus i { margin: 0; width: 44px; height: 44px; border: 0; box-shadow: none; }
+  .ace-app:has(.ace-main .btn-primary:not([hidden])) .nav-plus i { background: var(--ink); color: var(--surface); }
+}
+/* ---------- condition words: the same capitals and shapes as Home ---------- */
+.ace-app .lv { letter-spacing: .01em; text-transform: uppercase; white-space: nowrap; }
+.ace-app .lv::before { content: ''; flex: none; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--s, var(--lvs0)) center / contain no-repeat; mask: var(--s, var(--lvs0)) center / contain no-repeat; }
+.lv1 { --s: var(--lvs1); } .lv2 { --s: var(--lvs2); } .lv3 { --s: var(--lvs3); } .lv4 { --s: var(--lvs4); } .lv5 { --s: var(--lvs5); } .lv-down { --s: var(--lvs3); }
+.tag-early { margin-left: 6px; background: color-mix(in srgb, var(--watch) 18%, var(--surface)); border-color: var(--watch); color: var(--ink); }
+/* ---------- sheets, short messages, bands ---------- */
+.ace-sheet .sheet-head [data-close] { color: var(--ink-2); }
+.ace-live, body > .ace-toast { position: fixed; z-index: 100; top: calc(var(--header-h) + var(--bar-h, 0px) + env(safe-area-inset-top) + 10px); bottom: auto; left: 50%; transform: translateX(-50%); }
+.ace-live { display: grid; justify-items: center; gap: 8px; width: max-content; max-width: 92vw; pointer-events: none; }
+.ace-live .ace-toast { position: static; transform: none; }
+.ace-toast { background: var(--ink); color: var(--surface); padding: 12px 18px; border-radius: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: min(92vw, 520px); width: max-content; text-align: center; pointer-events: none; animation: ace-drop .22s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes ace-drop { from { opacity: 0; transform: translateY(-10px); } } body > .ace-toast { animation: none; }
+.ace-bar { position: fixed; z-index: 48; top: calc(var(--header-h) + env(safe-area-inset-top)); left: 0; right: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 10px max(12px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line-2); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.ace-bar p { flex: 1 1 230px; margin: 0; font-size: .95rem; line-height: 1.35; } .ace-bar b { display: block; } .ace-bar .row { gap: 8px; } .ace-bar .btn { flex: 1 0 auto; } .ace-bar .btn-ghost { color: var(--ink-2); }
+.ace-bar.full { background: color-mix(in srgb, var(--watch) 18%, var(--surface)); border-color: var(--watch); }
+.ace-update { position: fixed; left: 12px; right: 12px; bottom: calc(var(--nav-h) + 38px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 8px; max-width: 480px; margin: 0 auto; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--steel); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.ace-update span { flex: 1; font-weight: 700; } .ace-update .btn { min-height: var(--tap); } .ace-update .btn-ghost { color: #fff; border-color: transparent; background: none; }
+@media (min-width: 900px) { .ace-bar { left: 92px; } .ace-update { bottom: 24px; } }
+input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: var(--ink); }
+/* typing with the keyboard up in a short window: the bars step aside so the field shows */
+@media (max-height: 560px) and (max-width: 899px) {
+  .ace-app:has(.ace-main :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])):focus) :is(.sticky-act, .jb-act) { position: static; }
+}
+/* a phone on its side: on job, PM and report screens (body[data-view]) the bottom bar steps aside */
+@media (max-height: 480px) and (max-width: 899px) and (orientation: landscape) {
+  .ace-app { --header-h: 48px; --nav-h: 48px; }
+  .ace-nav a, .ace-nav .nav-plus { flex-direction: row; justify-content: center; gap: 8px; padding-bottom: 0; } .ace-app .ace-nav a svg { flex: none; width: 22px; height: 22px; padding: 0; }
+  .ace-nav .nav-plus i, .ace-app:has(.ace-main .btn-primary:not([hidden])) .nav-plus i { width: 34px; height: 34px; margin: 0; border: 0; box-shadow: none; }
+  .ace-app:is([data-view="job"], [data-view="pm"], [data-view="report"]) { --nav-h: 0px; } .ace-app:is([data-view="job"], [data-view="pm"], [data-view="report"]) .ace-nav { display: none; }
+}
+@media print { .ace-bar, .ace-update { display: none !important; } }

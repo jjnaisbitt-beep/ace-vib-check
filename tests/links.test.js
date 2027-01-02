@@ -76,6 +76,9 @@ function checkRef(v, base, ownFile, ownIds) {
   }
   if (u.hash && u.hash.length > 1 && f.endsWith('.html') && f !== ownFile) {
     const id = decodeURIComponent(u.hash.slice(1));
+    // app/work/ draws its screens from the address (#today, #pms, #board): a screen it has, not a place on the page
+    const WORK_VIEWS = ['ace', 'askace', 'board', 'machine', 'machines', 'more', 'parts', 'pms', 'report', 'setup', 'tags', 'templates', 'today', 'work'];
+    if (rel(f) === 'app/work/index.html' && WORK_VIEWS.includes(id.split('-')[0])) return null;
     if (!idsOf(f).has(id)) return `"${v}": ${rel(f)} has no id "${id}"`;
   }
   return null;
@@ -143,6 +146,8 @@ if (!STATIC_ONLY) {
         for (const ref of refs(doc)) {
           const v = ref.v;
           // links built at runtime are often absolute same-origin URLs; checkRef judges those against the site folder too
+          // app/work/ draws its screens from the address: '#work' is a screen there, not a place on the page
+          const scr = p.window.App && p.window.App.views && /^#([a-z]+)/.exec(v); if (scr && p.window.App.views[scr[1]]) continue;
           const e = checkRef(v, p.url, f, ids);
           if (e) probs.push(`${ref.where} ${e}`);
         }

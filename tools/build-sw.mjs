@@ -12,8 +12,7 @@ import { gzipSync } from 'node:zlib';
 
 const MAX_BYTES = 1.5 * 1024 * 1024;              // skip big binaries; they load on demand instead
 const SKIP_DIRS = new Set(['tests', 'test', '__tests__', 'node_modules',
-  'start',                                        // iPhone start pictures (icons/start): the phone fetches the one it needs when the app is put on the home screen
-  'work']);                                       // the old maintenance system: not part of this version
+  'start']);                                      // iPhone start pictures (icons/start): the phone fetches the one it needs when the app is put on the home screen
 const SKIP_FILES = [/^\./, /\.test\.[cm]?js$/, /\.spec\.[cm]?js$/, /\.map$/, /\.(stl|py|psd|ai|zip|mov|mp4)$/i, /^Thumbs\.db$/i];
 // Files no page asks for once the app is open. They stay on the site; a phone just doesn't have to save them to work without signal.
 //   The two big home screen icons are fetched once, by the phone itself, at install. Leaflet's own pins and layer button are not used (the map draws its own).

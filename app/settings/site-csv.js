@@ -7,16 +7,15 @@
  * Cells that start with = + - @ (or a tab or return) get a leading ' so a spreadsheet never runs them as a formula.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.AceCSV = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(root);
+  else root.AceCSV = factory(root);
+})(typeof self !== 'undefined' ? self : this, function (G0) {
   'use strict';
-  const TYPES = { motor: 'Motor', cc_pump: 'Close-coupled pump', frame_pump: 'Frame-mounted pump', vert_pump: 'Vertical pump motor', dd_fan: 'Direct-drive fan',
-    belt_fan: 'Belt-driven fan or blower', gear: 'Gearbox drive', comp: 'Air compressor' };
+  const typeName = k => (k ? (G && G.AceTypes ? G.AceTypes.label(k) : String(k)) : '');
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'Not checked' };
-  const TOOLS = [['vib', 'Last vibration check'], ['route', 'Last PM route'], ['cost', 'Last running cost'], ['map', 'Last site map'], ['hub', 'Last note']];
+  const TOOLS = [['vib', 'Last vibration check'], ['route', 'Last PM route'], ['cost', 'Last running cost'], ['map', 'Last site map'], ['hub', 'Last note'], ['work', 'Last job or PM']];
   const HEAD = ['Site', 'Customer', 'Machine', 'Tag', 'Type', 'Location', 'HP', 'RPM', 'Criticality', 'Condition', 'Condition from', 'Condition date', 'Finding']
-    .concat(TOOLS.map(t => t[1])).concat(['Running cost a year ($)', 'Vibration spot', 'Vibration (in/s rms)', 'Vibration level', 'Vibration date', 'Each spot (in/s rms)', 'Last route readings']);
+    .concat(TOOLS.map(t => t[1])).concat(['Running cost a year ($)', 'Vibration spot', 'Vibration (in/s rms)', 'Vibration level', 'Vibration date', 'Each spot (in/s rms)', 'Last route readings', 'Open jobs', 'Next PM due']);
 
   const isNum = v => typeof v === 'number' && isFinite(v);
   const num = v => { const x = typeof v === 'string' && v.trim() ? Number(v.replace(/[$,]/g, '')) : v; return isNum(x) ? x : null; };
@@ -40,7 +39,7 @@
   const lvOf = v => typeof v === 'number' ? Math.max(0, Math.min(5, Math.round(v))) : ({ OK: 1, BASE: 1, WATCH: 3, ALERT: 5 })[v] || 0;
   // A sensor reading an older version saved at exactly 0.000 (a dead input) is no reading (AceStore.deadSensor, Build 3.4.1): left out.
   // S: the store (build passes it); else the page's window.AceStore.
-  const G = typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : {};
+  const G = typeof self !== 'undefined' ? self : typeof globalThis !== 'undefined' ? globalThis : (G0 || {});
   const deadIn = S => { const St = S && S.deadSensor ? S : G.AceStore; return x => !!(St && St.deadSensor && St.deadSensor(x)); };
   function spotVib(m, site, S) {
     const dead = deadIn(S);
@@ -99,10 +98,12 @@
       if (skip && made(site, m)) return;
       const c = S.condition(m), last = {};
       (m.log || []).forEach(e => { if (e && e.tool && (!last[e.tool] || (e.t || 0) > last[e.tool])) last[e.tool] = e.t || 0; });
-      const crit = m.route && /^[ABC]$/.test(m.route.crit) ? m.route.crit : '';
-      rows.push([S.siteLabel(site) + (made(site, m) ? ' (SAMPLE, made-up data)' : ''), site.demo && !m.demo ? '' : site.customer || '', m.name || '', m.tag || '', TYPES[m.type] || m.type || '', m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
+      const crit = [m.crit, m.route && m.route.crit].find(x => /^[ABC]$/.test(x)) || '';
+      const open = (Array.isArray(site.wos) ? site.wos : []).filter(w => w && w.machineId === m.id && w.status !== 'done').length;
+      const due = (Array.isArray(site.pms) ? site.pms : []).filter(p => p && p.machineId === m.id && !p.paused && /^\d{4}-\d{2}-\d{2}$/.test(p.next)).map(p => p.next).sort()[0] || '';
+      rows.push([S.siteLabel(site) + (made(site, m) ? ' (SAMPLE, made-up data)' : ''), site.demo && !m.demo ? '' : site.customer || '', m.name || '', m.tag || '', typeName(m.type), m.location || '', num(m.hp) == null ? '' : num(m.hp), num(m.rpm) == null ? '' : num(m.rpm), crit,
         c.n ? c.label : 'Not checked', c.tool ? (S.TOOL_NAMES[c.tool] || '') : '', day(c.t), c.n >= 3 ? String(c.text || '').replace(/\s+/g, ' ') : '']
-        .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m)]).concat(vibCols(m, site, S)).concat([lastRoute(m, site, S)]));
+        .concat(TOOLS.map(([k]) => day(last[k]))).concat([annualCost(m)]).concat(vibCols(m, site, S)).concat([lastRoute(m, site, S), open || '', due]));
     }));
     return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
   }

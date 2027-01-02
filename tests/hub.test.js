@@ -300,7 +300,7 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
     ok(d.getElementById('demoLink').getAttribute('href') === '../demo/', 'settings: sample data link');
     ok(!!d.querySelector('a[href="../../accuracy/"]') && !!d.querySelector('a[href="tel:+12094646428"]'), 'settings: about links');
     // export
-    d.getElementById('exportBtn').click();
+    d.getElementById('exportBtn').click(); await new Promise(r => setTimeout(r, 200));   // the backup also gathers jobs kept in the archive
     const text = await new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(blob); });
     const backup = JSON.parse(text);
     ok(backup.schema === 'ace-reliability/1' && backup.data.sites.length === 2 && backup.data.sites[0].machines.length === 6, 'settings: export holds all data');
@@ -547,7 +547,7 @@ const listed = d => d.querySelectorAll('#attUl [data-id]').length + rows(d);
     Object.defineProperty(inp, 'files', { configurable: true, get: () => [new r.w.File([JSON.stringify(bk)], 'b.json')] });
     inp.dispatchEvent(new r.w.Event('change')); await tick(60);
     ok(/plus 4 pictures/.test(sheet(r.d).textContent) && sheet(r.d).querySelector('#rMail') && /someone@else\.test/.test(sheet(r.d).textContent), 'restore: says how many pictures and asks about the other email');
-    sheet(r.d).querySelector('#rReplace').click(); await tick(); sheet(r.d).querySelector('[data-yes]').click(); await tick(150);
+    ok(!sheet(r.d).querySelector('#rReplace'), 'restore: on an empty phone there is one button, nothing to add to or replace'); sheet(r.d).querySelector('#rMerge').click(); await tick(250);
     ok(r.w.AceStore.allMachines().length === 7 && r.w.AceStore.settings().mail === 'j.naisbitt@aceelectricmotor.com', 'restore: replace keeps this phone\'s Send to Ace email unless ticked');
     const got = await Promise.all(['map:sA', 'photo:r1:m1:1', 'note:m1:a', 'spot:m2:main', 'map:evil'].map(k => r.w.AceStore.blobs.get(k)));
     ok(got.slice(0, 4).every(b => b && b.type === 'image/jpeg') && !got[4], 'restore: pictures come back, a non-image is skipped');

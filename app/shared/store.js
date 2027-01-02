@@ -9,6 +9,11 @@
  *    current:{ site }, settings:{ mail, who, company, phone } }
  *  Machine: { id, name, tag, type, hp, rpm, volts, hoursPerDay, daysPerWeek, location, notes,
  *             spots:[...], route:{...}, cost:{...}, map:{...}, log:[ {t, tool, level, status, text, data} ] }
+ *  Maintenance records (shared/cmms.js) live on the site: pms[], wos[], parts[], people[], woSeq, gone{recordId:t}. Every one has
+ *  id, created and updated, so two copies can be merged record by record (newest wins). gone{} remembers deletes.
+ *  In memory every record has its full shape. In localStorage a finished job is kept short (packJob); jobs finished more than 120 days ago move to
+ *  IndexedDB, one bundle per site and month ("arch:<site>:<month>"), and leave day counts behind in site.arch (see "old jobs" below and cmms.js).
+ *  data.gone{siteKey:t} remembers deleted sites, site.gone{id:t} deleted machines and records.
  *  level is the shared 1-5 scale: 1 GOOD, 2 OKAY, 3 WATCH IT, 4 FIX SOON, 5 CALL ACE.
  */
 (function (root, factory) {
@@ -26,9 +31,19 @@
     { n: 4, key: 'fix', label: 'FIX SOON', color: '#E65100' },
     { n: 5, key: 'call', label: 'CALL ACE', color: '#BF1E2E' }];
   const ROUTE_TO_LEVEL = { OK: 1, WATCH: 3, ALERT: 5 };
-  const TOOL_NAMES = { vib: 'Vibration check', route: 'PM route', cost: 'Running cost', map: 'Site map', hub: 'Machines' };
+  const TOOL_NAMES = { vib: 'Vibration check', route: 'PM route', cost: 'Running cost', map: 'Site map', hub: 'Machines', work: 'Work' };
   const listeners = [];
-  let D = null, warned = false;
+  // Where records are kept. The default is this browser. A hosted version passes its own backend to AceStore.useBackend():
+  //   { name, shared:bool, read()->object|null (sync, last known copy), write(object), watch(fn) } and nothing else in the app changes.
+  /* Several tabs share one text, and a browser may show a tab the others' writes a moment late. So every write notes, in data.saw{tab: time}, which writes of
+   * each tab it already contains. seen: the text this tab last read or wrote. common: the last one it read. mine: its own last few. See catchUp(). */
+  let seen = null, seenAt = 0, common = null, mine = [], lastOwn = 0; const TAB = Math.random().toString(36).slice(2, 8);
+  const local = { name: 'this device', shared: false,
+    read: () => { const t = raw(), d = parse(t); if (d) { seen = common = t; seenAt = d.savedAt || 0; } return d; },
+    write: d => { if (!LS) return; const at = d.savedAt || Date.now(); d.saw = Object.fromEntries(Object.entries(Object.assign({}, isObj(d.saw) ? d.saw : {}, { [TAB]: at })).sort((a, b) => b[1] - a[1]).slice(0, 8)); const t = JSON.stringify(pack(d)).replace(/[\u0100-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); LS.setItem(KEY, t); seen = t; seenAt = lastOwn = at; mine = mine.concat({ at, t }).slice(-3); } };   // plain letters only: some browsers count every letter double as soon as one fancy one is in the text
+  let backend = local;
+  const RECORDS = ['pms', 'wos', 'parts'];
+  let D = null;
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const blank = () => ({ v: 1, sites: [], current: { site: null }, settings: { mail: 'j.naisbitt@aceelectricmotor.com', who: '', company: '', phone: '' } });
@@ -42,10 +57,115 @@
     return typeof x === 'number' && !Number.isFinite(x) ? null : x;
   }
   function read(k) { try { return LS ? JSON.parse(LS.getItem(k)) : null; } catch (e) { return null; } }
+  const raw = () => { try { return LS ? LS.getItem(KEY) : null; } catch (e) { return null; } };
+  const parse = t => { try { return t ? unpack(JSON.parse(t)) : null; } catch (e) { return null; } };
+
+  // ---------- finished jobs, kept short on disk ----------
+  const eq = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length !== b.length ? false : Array.isArray(a) && !a.length && Array.isArray(b)) || (a != null && b != null && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
+  // What a finished job has when nobody filled anything in. Fields equal to this, or to the PM the job came from, are left out.
+  const PLAIN = { kind: 'pm', status: 'done', prio: 2, down: false, by: '', who: '', due: '', minutes: null, doneBy: '', fix: '', tags: [], parts: [], photos: [], notes: [], from: null, ace: null, waitFor: '', machineId: null, machineName: '', title: '',
+    lockout: false, qualified: false, certified: false, care: '', every: null };
+  const FROM_PM = ['machineId', 'title', 'lockout', 'qualified', 'certified', 'care', 'every'], ANSWER = new Set(['ok', 'value', 'level', 'note', 'skipped', 'photo', 'photos']);
+  function plainFor(p, name) { const d = Object.assign({}, PLAIN); if (p) FROM_PM.forEach(k => { if (p[k] != null) d[k] = p[k]; }); d.machineName = name(d.machineId); return d; }
+  const question = st => { const o = {}; Object.keys(st).forEach(k => { if (!ANSWER.has(k)) o[k] = st[k]; }); return o; };
+  function packStep(st) {
+    const a = {}; let n = 0; Object.keys(st).forEach(k => { if (ANSWER.has(k)) { a[k] = st[k]; n++; } });
+    if (!n) return 0; if (n === 1) { if (a.ok === true) return 1; if (a.ok === false) return 2; if (a.skipped === true) return 3; }
+    return n === 3 && a.ok === true && a.level === 1 && (num(a.value) || typeof a.value === 'string') ? [a.value] : a;
+  }
+  const sameQuestion = (x, y) => { if (!isObj(x) || !isObj(y)) return false; let n = 0; for (const k in x) if (!ANSWER.has(k)) { if (x[k] !== y[k]) return false; n++; } for (const k in y) if (!ANSWER.has(k)) n--; return n === 0; };
+  const openStep = a => a === 1 ? { ok: true } : a === 2 ? { ok: false } : a === 3 ? { skipped: true } : Array.isArray(a) ? { value: a[0], level: 1, ok: true } : isObj(a) ? a : {};
+  function packJob(w, p, name, plain) {
+    if (w.status !== 'done' || !num(w.done) || !num(w.created) || !num(w.updated) || w.z) return w;
+    const o = { id: w.id, z: 1, t: [w.done, w.done - w.created, num(w.started) ? w.done - w.started : null, w.updated - w.done] }, d = plain || plainFor(p, name), none = [], mn = w.machineId !== d.machineId ? name(w.machineId) : d.machineName;
+    for (const k in d) if (w[k] === undefined) none.push(k);
+    Object.keys(w).forEach(k => {
+      if (k === 'id' || k === 'done' || k === 'created' || k === 'updated' || w[k] === undefined) return;
+      if (k === 'started' && (w.started === null || num(w.started))) return;
+      if (k === 'steps') { if (!Array.isArray(w.steps)) o.steps = w.steps; else if (w.steps.length) { if (p && Array.isArray(p.steps) && p.steps.length === w.steps.length && w.steps.every((x, i) => sameQuestion(x, p.steps[i]))) o.s = w.steps.map(packStep); else o.steps = w.steps; } return; }
+      if (k === 'machineName' ? w[k] === mn : has(d, k) && eq(w[k], d[k])) return;
+      o[k] = w[k];
+    });
+    if (!has(w, 'started')) none.push('started'); if (!Array.isArray(w.steps)) { if (w.steps === undefined) none.push('steps'); }
+    if (none.length) o.x = none; return o;
+  }
+  function openJob(o, p, name) {
+    if (!o || !o.z || !Array.isArray(o.t)) return o;
+    const d = plainFor(p, name), w = { id: o.id }, [done, c, s, u] = o.t; if (has(o, 'machineId')) d.machineName = name(o.machineId);
+    Object.keys(d).forEach(k => { w[k] = d[k] !== null && typeof d[k] === 'object' ? clean(d[k], 0) : d[k]; });
+    Object.assign(w, { done, created: done - c, started: s == null ? null : done - s, updated: done + u, steps: [] });
+    Object.keys(o).forEach(k => { if (k !== 'z' && k !== 't' && k !== 's' && k !== 'x') w[k] = o[k]; });
+    if (Array.isArray(o.s)) w.steps = o.s.map((a, i) => Object.assign(question((p && Array.isArray(p.steps) && p.steps[i]) || { id: 's' + i, text: '', kind: 'check' }), openStep(a)));
+    (o.x || []).forEach(k => { delete w[k]; }); return w;
+  }
+  // What a finished job writes on its line in the machine's history. Left out on disk while the job is there to tell it again.
+  function doneData(w) {
+    const readings = {}; (w.steps || []).forEach(s => { if (s.kind === 'reading' && s.value !== '' && s.value != null) readings[s.text] = { value: s.value, unit: s.unit || '', level: s.level || null }; });
+    const o = { wo: w.id, no: w.no, event: 'done', kind: w.kind, by: w.doneBy, minutes: w.minutes, tags: w.tags, parts: (w.parts || []).map(u => ({ partId: u.partId || null, name: u.name, qty: u.qty })), readings, due: w.due || '' }; if (w.pmId) o.pm = w.pmId; return o;
+  }
+  // Is this history line still what the job would write? The same as eq(x, doneData(w)), without building it.
+  function sameDone(x, w) {
+    let n = 0; for (const k in x) n++;
+    if (n !== (w.pmId ? 11 : 10) || x.no !== w.no || x.kind !== w.kind || x.by !== w.doneBy || x.minutes !== w.minutes || x.due !== (w.due || '') || (w.pmId && x.pm !== w.pmId) || !x.readings || !Array.isArray(x.parts)) return false;
+    return !w.parts.length && !x.parts.length && !w.steps.some(s => s.kind === 'reading') && !Object.keys(x.readings).length ? eq(x.tags, w.tags) : eq(x, doneData(w));
+  }
+  function names(s) { const by = new Map((s.machines || []).map(m => [m.id, m.name])); return id => by.get(id) || ''; }
+  function pack(d) {
+    const out = Object.assign({ v: d.v, savedAt: d.savedAt }, d);
+    out.sites = (d.sites || []).map(s => {
+      if (!Array.isArray(s.wos) || !s.wos.some(w => w.status === 'done')) return s;
+      const pm = new Map((s.pms || []).map(p => [p.id, p])), name = names(s), done = new Map(); s.wos.forEach(w => { if (w.status === 'done') done.set(w.id, w); });
+      const plain = new Map(), plainOf = id => { let d = plain.get(id); if (!d) plain.set(id, d = plainFor(pm.get(id), name)); return d; };
+      return Object.assign({}, s, { wos: s.wos.map(w => packJob(w, pm.get(w.pmId), name, plainOf(w.pmId))), machines: (s.machines || []).map(m => {
+        if (!Array.isArray(m.log)) return m; let ch = false;
+        const log = m.log.map(e => { const x = e && e.data, w = x && x.event === 'done' && !x.declined && done.get(x.wo); if (!w || !sameDone(x, w)) return e; ch = true; return Object.assign({}, e, { data: { wo: x.wo, z: 1 } }); });
+        return ch ? Object.assign({}, m, { log }) : m; }) });
+    });
+    return out;
+  }
+  function unpack(d) {
+    if (!isObj(d) || !Array.isArray(d.sites)) return d;
+    d.sites.forEach(s => {
+      if (!isObj(s) || !Array.isArray(s.wos)) return; const ms = (Array.isArray(s.machines) ? s.machines : []).filter(isObj), pm = new Map((Array.isArray(s.pms) ? s.pms : []).filter(isObj).map(p => [p.id, p])), name = names({ machines: ms }), by = new Map();
+      s.wos = s.wos.map(w => { const o = isObj(w) && w.z ? openJob(w, pm.get(w.pmId), name) : w; if (isObj(o)) by.set(o.id, o); return o; });
+      ms.forEach(m => (Array.isArray(m.log) ? m.log : []).forEach(e => { if (e && e.data && e.data.z) { const w = by.get(e.data.wo); e.data = w ? doneData(w) : { wo: e.data.wo, event: 'done' }; } }));
+    });
+    return d;
+  }
+
+  // ---------- making any copy safe to use, whatever it came from ----------
+  const STATUSES = ['new', 'open', 'wait', 'done'], KINDS = ['fix', 'pm', 'project'], UNITS = ['day', 'week', 'month', 'year'], STEPS = ['check', 'reading', 'photo'];
+  const word = (r, ks) => ks.forEach(k => { if (typeof r[k] !== 'string') r[k] = typeof r[k] === 'number' ? String(r[k]) : ''; });
+  const maybe = (r, ks) => ks.forEach(k => { if (r[k] != null && typeof r[k] !== 'string') { if (typeof r[k] === 'number') r[k] = String(r[k]); else delete r[k]; } });
+  const time = (r, ks) => ks.forEach(k => { if (r[k] != null && !(num(r[k]) && r[k] >= 0)) { const n = Number(r[k]); if (typeof r[k] === 'string' && n > 0) r[k] = n; else delete r[k]; } });
+  const listOf = (r, k, ok) => { if (!Array.isArray(r[k])) r[k] = []; else if (!r[k].every(ok)) r[k] = r[k].filter(ok); };
+  const isStr = x => typeof x === 'string';
+  function tidySteps(r) { listOf(r, 'steps', isObj); r.steps.forEach(x => { if (!isStr(x.id) || !x.id) x.id = uid(); word(x, ['text']); if (!STEPS.includes(x.kind)) x.kind = 'check'; maybe(x, ['note', 'unit']); if (x.value != null && typeof x.value === 'object') delete x.value; if (x.level != null && !(x.level >= 1 && x.level <= 5)) x.level = null; }); }
+  function tidyPm(p) {
+    word(p, ['title', 'who', 'next', 'machineId']); if (!p.title.trim()) p.title = 'PM check'; maybe(p, ['care', 'tpl', 'since']); if (p.src != null && !isStr(p.src) && !Array.isArray(p.src)) p.src = '';
+    const e = isObj(p.every) ? p.every : (p.every = {}); if (!(Number(e.n) >= 1)) e.n = 1; else if (!Number.isInteger(e.n)) e.n = Math.round(Number(e.n)); if (!UNITS.includes(e.unit)) e.unit = 'month';
+    if (p.next && !/^\d{4}-\d{2}-\d{2}$/.test(p.next)) p.next = ''; time(p, ['last', 'created', 'updated']); if (p.minutes != null && !num(p.minutes)) p.minutes = Number(p.minutes) || null; tidySteps(p);
+  }
+  function tidyJob(w) {
+    word(w, ['title', 'who', 'by', 'doneBy', 'due', 'fix', 'machineName']); if (!w.title.trim()) w.title = 'Job'; maybe(w, ['waitFor', 'care', 'why', 'machineId', 'pmId']); if (w.due && !/^\d{4}-\d{2}-\d{2}$/.test(w.due)) w.due = '';
+    if (![1, 2, 3].includes(w.prio)) w.prio = [1, 2, 3].includes(Number(w.prio)) ? Number(w.prio) : 2; if (!STATUSES.includes(w.status)) w.status = 'open'; if (!KINDS.includes(w.kind)) w.kind = 'fix';
+    time(w, ['created', 'updated', 'started', 'done', 'reopened']); if (w.no != null && !num(w.no)) w.no = Number(w.no) || 0; if (w.status === 'done' && !w.done) w.done = w.updated || w.created || Date.now(); if (!w.created) w.created = w.done || w.updated || Date.now();
+    if (w.minutes != null && !num(w.minutes)) w.minutes = Number(w.minutes) || null; if (w.down !== true && w.down !== false) w.down = !!w.down;
+    tidySteps(w); ['tags', 'photos'].forEach(k => listOf(w, k, isStr)); listOf(w, 'notes', isObj); w.notes.forEach(n => { word(n, ['text', 'who']); time(n, ['t']); }); listOf(w, 'parts', isObj); w.parts.forEach(p => word(p, ['name']));
+    if (w.from != null) { if (!isObj(w.from)) w.from = null; else { maybe(w.from, ['tool', 'text', 'wo']); time(w.from, ['t']); if (w.from.level != null && !num(w.from.level)) delete w.from.level; } } if (w.ace != null && !isObj(w.ace)) w.ace = null;
+    if (w.declined && !w.why && isStr(w.declined)) w.why = w.declined;
+  }
+  function tidyPart(p) { word(p, ['name', 'no', 'maker', 'bin', 'note']); if (!p.name.trim()) p.name = 'Part'; ['qty', 'min'].forEach(k => { if (p[k] != null && !num(p[k])) p[k] = p[k] === '' || !Number.isFinite(Number(p[k])) ? null : Number(p[k]); }); listOf(p, 'machineIds', isStr); time(p, ['created', 'updated']); }
+  function tidyMachine(m) {
+    if (!isStr(m.name) || !m.name) m.name = num(m.name) ? String(m.name) : 'Machine'; if (!isStr(m.type) || !/^[\w -]{1,40}$/.test(m.type)) m.type = 'motor'; maybe(m, ['tag', 'area', 'location', 'notes', 'crit', 'spare', 'parentId']); time(m, ['created', 'updated']);
+    if (m.spots != null && !Array.isArray(m.spots)) delete m.spots; else if (m.spots) m.spots = m.spots.filter(isObj); ['route', 'cost', 'map'].forEach(k => { if (m[k] != null && !isObj(m[k])) delete m[k]; });
+    m.log.forEach(e => { if (e.text != null && !isStr(e.text)) e.text = num(e.text) ? String(e.text) : ''; if (e.tool != null && !(isStr(e.tool) && /^\w{1,20}$/.test(e.tool))) e.tool = 'hub'; if (e.level != null && !(Number.isInteger(e.level) && e.level >= 1 && e.level <= 5)) delete e.level; if (e.data != null && !isObj(e.data)) delete e.data; if (e.t != null && !num(e.t)) e.t = Number(e.t) || 0; });
+  }
 
   function normalize(d) {
-    d = Object.assign(blank(), d || {});
-    d.settings = Object.assign(blank().settings, d.settings || {});
+    d = Object.assign(blank(), isObj(d) ? d : {});
+    d.settings = Object.assign(blank().settings, isObj(d.settings) ? d.settings : {}); maybe(d.settings, ['mail', 'who', 'company', 'phone', 'lang']); if (d.gone != null && !isObj(d.gone)) d.gone = {};
     d.current = d.current || { site: null };
     if (!d.current || typeof d.current !== 'object') d.current = { site: null };
     if (!Array.isArray(d.sites)) d.sites = [];
@@ -53,8 +173,12 @@
     d.sites.forEach(s => {
       if (!s.id || typeof s.id !== 'string') s.id = uid();
       if (!Array.isArray(s.machines)) s.machines = [];
+      RECORDS.forEach(k => { if (s[k] != null) s[k] = (Array.isArray(s[k]) ? s[k] : []).filter(x => isObj(x) && typeof x.id === 'string'); });
+      if (s.people != null) s.people = (Array.isArray(s.people) ? s.people : []).filter(x => typeof x === 'string');
+      if (s.gone != null && !isObj(s.gone)) s.gone = {}; if (s.arch != null && !isObj(s.arch)) delete s.arch; maybe(s, ['name', 'customer', 'address', 'notes']); if (s.name == null) s.name = ''; if (s.routes != null && !Array.isArray(s.routes)) delete s.routes; if (s.woSeq != null && !num(s.woSeq)) s.woSeq = Number(s.woSeq) || 0;
+      (s.pms || []).forEach(tidyPm); (s.wos || []).forEach(tidyJob); (s.parts || []).forEach(tidyPart);
       s.machines = s.machines.filter(isObj);
-      s.machines.forEach(m => { if (!m.id || typeof m.id !== 'string') m.id = uid(); if (!Array.isArray(m.log)) m.log = []; m.log = m.log.filter(isObj); if (!m.type) m.type = 'motor'; });
+      s.machines.forEach(m => { if (!m.id || typeof m.id !== 'string') m.id = uid(); if (!Array.isArray(m.log)) m.log = []; m.log = m.log.filter(isObj); tidyMachine(m); });
     });
     if (!d.sites.length) d.sites.push({ id: 'main', name: '', machines: [] });
     if (!d.sites.find(s => s.id === d.current.site)) d.current.site = d.sites[0].id;
@@ -103,27 +227,107 @@
   }
 
   function load() {
-    D = read(KEY);
+    D = backend.read();
     const fresh = !D, was = !!(D && D.migratedVib);
     D = normalize(migrateVib(normalize(D)));
     if (fresh || (D.migratedVib && !was)) save();
     return D;
   }
   function get() { return D || load(); }
+  const tell = (f, how) => { try { f(D, how); } catch (e) { if (G && G.console && G.console.error) G.console.error('Ace store: a screen could not take the change', e); } };
+  const shout = how => listeners.slice().forEach(f => tell(f, how));
+  const event = (name, detail) => { try { if (G && G.dispatchEvent && G.CustomEvent) G.dispatchEvent(new G.CustomEvent(name, { detail })); } catch (e) {} };
   function save() {
     if (!D) return;
-    D.savedAt = Date.now();
-    try { LS && LS.setItem(KEY, JSON.stringify(D)); api.saveError = null; }
+    if (backend === local) catchUp(true);
+    D.savedAt = Math.max(Date.now(), seenAt + 1); const was = api.saveError;
+    try { backend.write(D); api.saveError = null; if (was) event('ace:save-ok'); room(); }
     catch (e) {
       api.saveError = e;
-      if (G && G.console) console.warn('Ace store: could not save', e);
-      if (!warned && G && G.AceUI && G.AceUI.toast) { warned = true; G.AceUI.toast('This phone is out of space for Ace data. Save a backup in Settings, then delete old routes or photos.', 8000); }
-      try { if (G && G.dispatchEvent && G.CustomEvent) G.dispatchEvent(new G.CustomEvent('ace:save-failed', { detail: e })); } catch (er) {}
+      if (!was) {      // said once, when it starts; saveError stays set until a save lands
+        if (G && G.console) console.warn('Ace store: could not save', e);
+        event('ace:save-failed', e);
+        // The maintenance screens show a band with a way out; every other page says it in a pop-up, as it always has.
+        if (G && G.AceUI && G.AceUI.toast && !G.AceUI.showsSaveErrors) G.AceUI.toast('This phone is out of space for Ace data. Save a backup in Settings, then delete old routes or photos.', 8000);
+      }
+      if (api.makeRoom) api.makeRoom();
     }
-    listeners.forEach(f => { try { f(D, 'local'); } catch (e) {} });
+    shout('local');
+  }
+  /* Another tab saved since we last looked. When its copy already contains everything saved here, and nothing waits to be saved, it is simply taken.
+   * Otherwise both are joined record by record, in place, because screens hold on to the records they show.
+   * waiting: there is a change here that is not saved yet. Says 'took', 'joined' (ours has more than what is stored) or false (nothing new). */
+  function catchUp(waiting) {
+    const t = raw(); if (!t || t === seen || !D) return false; const theirs = parse(t); if (!isObj(theirs) || !Array.isArray(theirs.sites)) return false;
+    const k = isObj(theirs.saw) ? theirs.saw[TAB] || 0 : Infinity, whole = k >= lastOwn, was = seen; let more = false;
+    if (whole && !waiting && !api.saveError) D = normalize(theirs);
+    else {
+      const base = parse(whole ? was : (mine.find(x => x.at === k) || { t: common }).t) || {}, told = Object.assign({}, D.saw); Object.keys(theirs.saw || {}).forEach(x => { told[x] = Math.max(told[x] || 0, theirs.saw[x]); });
+      delete base.saw; delete theirs.saw; delete D.saw; merge3(base, D, theirs); D = normalize(D);
+      D.sites.forEach(s => { const g = s.gone || {}; RECORDS.forEach(r => { if (s[r]) s[r] = s[r].filter(x => !(g[x.id] >= (x.updated || 0))); }); s.machines = s.machines.filter(m => !(g[m.id] >= born(m))); numbers(s); joinPms(s); dropStale(s); });
+      more = body(D) !== body(theirs); D.saw = told;
+    }
+    seen = common = t; seenAt = Math.max(seenAt, theirs.savedAt || 0); return more ? 'joined' : 'took';
+  }
+  const body = d => JSON.stringify(Object.assign({}, d, { savedAt: 0, saw: 0 }));
+  // Something came in from another tab: take it, tell the pages, and put the joined copy back when the other tab was missing something of ours.
+  function hear() { const how = catchUp(false); if (!how) return false; if (how === 'joined') save(); shout('remote'); return true; }
+  const same3 = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const idOf = x => isObj(x) ? (isStr(x.id) ? x.id : isStr(x.machineId) && x.wo == null && !x.t ? x.machineId : null) : null, keyed = l => l.every(x => idOf(x) != null) && new Set(l.map(idOf)).size === l.length;
+  // Three-way: a side that didn't change gives way to the side that did. Both changed the same field: the newer record (updated) wins, else ours.
+  function merge3(b, o, t) {
+    const theirs = Number(t.updated) > (Number(o.updated) || 0);
+    new Set(Object.keys(o).concat(Object.keys(t))).forEach(k => {
+      const B = isObj(b) ? b[k] : undefined, O = o[k], T = t[k]; if (same3(O, T) || same3(B, T)) return;
+      const lists = Array.isArray(O) && Array.isArray(T);
+      if (same3(B, O) && !(isObj(O) && isObj(T)) && !(lists && keyed(O) && keyed(T))) { if (T === undefined) delete o[k]; else o[k] = T; return; }
+      if (k === 'gone' && isObj(O) && isObj(T)) { Object.keys(T).forEach(x => { if (T[x] > (O[x] || 0)) O[x] = T[x]; }); return; }
+      if (k === 'arch' && isObj(O) && isObj(T)) { Object.keys(T).forEach(x => { if (!O[x] || T[x].n > O[x].n) O[x] = T[x]; }); return; }
+      if (isObj(O) && isObj(T)) return merge3(isObj(B) ? B : {}, O, T);
+      if (lists) { o[k] = lists3(Array.isArray(B) ? B : [], O, T, k); return; }
+      if (k === 'woSeq' || k === 'updated') { o[k] = Math.max(Number(O) || 0, Number(T) || 0); return; }
+      if (theirs && T !== undefined) o[k] = T;
+    });
+    return o;
+  }
+  function lists3(b, o, t, name) {
+    if (keyed(o) && keyed(t) && keyed(b)) {
+      const B = new Map(b.map(x => [idOf(x), x])), T = new Map(t.map(x => [idOf(x), x])), O = new Set(o.map(idOf)), out = [];
+      o.forEach(x => { const y = T.get(idOf(x)), z = B.get(idOf(x)); if (y) out.push(merge3(z || {}, x, y)); else if (!z) out.push(x); });     // in the base but not there any more: deleted in the other tab
+      t.forEach(y => { if (!O.has(idOf(y)) && !B.has(idOf(y))) out.push(y); }); return out;
+    }
+    const key = x => JSON.stringify(x), B = new Set(b.map(key)), T = new Set(t.map(key)), O = new Set(o.map(key));
+    const out = o.filter(x => T.has(key(x)) || !B.has(key(x))).concat(t.filter(x => !O.has(key(x)) && !B.has(key(x))));
+    return name === 'log' || name === 'notes' ? out.sort((x, y) => (x.t || 0) - (y.t || 0)) : out;
   }
   function on(fn) { listeners.push(fn); }
-  if (G && G.addEventListener) G.addEventListener('storage', e => { if (e.key === KEY) { D = normalize(read(KEY)); listeners.forEach(f => { try { f(D, 'remote'); } catch (er) {} }); } });
+  if (G && G.addEventListener) {
+    G.addEventListener('storage', e => { if (e.key !== KEY && e.key !== null) return; if (backend !== local) return;
+      if (!raw() || !D) { D = normalize(local.read()); shout('remote'); } else hear(); });
+    // Coming back to a page the browser kept frozen: it slept through what other tabs did.
+    const wake = () => { if (backend === local && D) hear(); };
+    G.addEventListener('pageshow', e => { if (e && e.persisted) wake(); });
+    if (G.document && G.document.addEventListener) G.document.addEventListener('visibilitychange', () => { if (!G.document.hidden) wake(); });
+  }
+
+  // ---------- how full is it ----------
+  const LIMIT = 5200000; let high = false;                        // letters a browser gives one site; most take 5.24 million
+  // { used, limit, pct } in letters, for everything this site keeps outside IndexedDB.
+  function usage() {
+    let used = 0; try { for (let i = 0; LS && i < LS.length; i++) { const k = LS.key(i); if (k == null) continue; used += k.length + (k === KEY && seen ? seen.length : (LS.getItem(k) || '').length); } } catch (e) {}
+    if (!used && seen) used = KEY.length + seen.length; const limit = api.saveError ? Math.max(1, Math.min(LIMIT, used)) : LIMIT;
+    return { used, limit, pct: api.saveError ? 100 : Math.min(100, Math.round(1000 * used / limit) / 10) };
+  }
+  function room() { if (!seen || seen.length < LIMIT * .5) { high = false; return; } const u = usage(); if (u.pct >= 70 && !high) { high = true; event('ace:storage-high', u); } else if (u.pct < 65) high = false; }
+
+  // Take a newer copy that came from somewhere else (a shared backend) and tell the pages. It is checked like any other file.
+  function receive(d) { D = normalize(clean(d, 0)); shout('remote'); }
+  function useBackend(b) {
+    backend = b || local; api.backend = backend; D = null; load();
+    if (backend.watch) backend.watch(receive);
+    shout('remote');
+    return D;
+  }
 
   // ---- sites ----
   const sites = () => get().sites;
@@ -163,10 +367,11 @@
     const s = Object.assign({ id: uid(), name: 'New site', machines: [] }, f || {});
     if (!Array.isArray(s.machines)) s.machines = [];
     const empty = d.sites.length === 1 && d.sites[0].id === 'main' && !d.sites[0].machines.length && !d.sites[0].name;
-    if (empty) d.sites = [];
+    if (empty) d.sites = []; if (d.gone) delete d.gone[siteKey(s)];
     d.sites.push(s); d.current.site = s.id; if (!s.demo) { delete d.current.showing; delete d.current.back; } save(); return s;
   }
-  function updateSite(id, patch) { const s = site(id); if (s) { Object.assign(s, patch); save(); } return s; }
+  const siteKey = s => s.id === 'main' ? 'main|' + norm(s.name) : s.id;       // every fresh device starts with a site called main, so that id says little
+  function updateSite(id, patch) { const s = site(id); if (s) { Object.assign(s, patch); s.updated = Math.max(Date.now(), (s.updated || 0) + 1); save(); } return s; }
   // The sample plant never takes a person's own machines with it: whatever has no demo:true moves to "My machines" first (made if
   // there is none), each with its own history, spots and recordings (kept by machine), and the route runs it was walked on.
   // Returns the site they went to, or null. (app/demo/demo.js does the same for its own Remove; this covers Delete anywhere else.)
@@ -177,6 +382,7 @@
     const runs = (Array.isArray(s.routes) ? s.routes : []).filter(r => r && !r.demo && Array.isArray(r.items) && r.items.some(i => i && ids.has(i.machineId)))
       .map(r => Object.assign({}, r, { items: r.items.filter(i => i && ids.has(i.machineId)) }));
     if (runs.length) to.routes = (Array.isArray(to.routes) ? to.routes : []).concat(runs.filter(r => !(to.routes || []).some(x => x && x.id === r.id)));
+    ['pms', 'wos'].forEach(k => { const mine = (Array.isArray(s[k]) ? s[k] : []).filter(r => r && !r.demo && ids.has(r.machineId)); if (mine.length) { s[k] = s[k].filter(r => !mine.includes(r)); to[k] = (Array.isArray(to[k]) ? to[k] : []).concat(mine); } });   // their maintenance records go along
     own.forEach(m => { delete m.map; s.machines.splice(s.machines.indexOf(m), 1); to.machines.push(m); });   // its place on the sample drawing means nothing elsewhere
     return to;
   }
@@ -188,7 +394,7 @@
   }
   function removeSite(id) {
     const kept = keepOwn(site(id)), was = site(id);
-    const d = get(); d.sites = d.sites.filter(s => s.id !== id);
+    const d = get(), x = site(id); if (x && !isBlank(x)) { d.gone = d.gone || {}; d.gone[siteKey(x)] = Math.max(Date.now(), siteAt(x)); if (x.arch) Object.keys(x.arch).forEach(k => blobs.del(archKey(id, k)).catch(() => {})); } d.sites = d.sites.filter(s => s.id !== id);
     if (!d.sites.length) d.sites.push({ id: 'main', name: '', machines: [] });
     // The sample plant removed while it was being shown: back to the tech's own site.
     const back = d.current.showing && was && was.demo && d.current.site === id ? site(d.current.back) : null;
@@ -221,10 +427,18 @@
     if (sizeOf(m) !== was) { try { const RG = G && G.AceRouteGrade; if (RG && G.AceVib) RG.machineChanged(m); } catch (e) { /* graded when a page opens */ } }
     save(); return m;
   }
-  function removeMachine(id) { for (const s of get().sites) { const i = s.machines.findIndex(x => x.id === id); if (i >= 0) { s.machines.splice(i, 1); save(); return true; } } return false; }
+  function removeMachine(id) { for (const s of get().sites) { const i = s.machines.findIndex(x => x.id === id); if (i >= 0) {
+    s.gone = s.gone || {}; s.gone[id] = Math.max(Date.now(), s.machines[i].updated || 0); s.machines.splice(i, 1);
+    // its PM schedules go with it; finished and open jobs stay in the history under the machine's name
+    if (Array.isArray(s.pms)) { s.pms.filter(p => p.machineId === id).forEach(p => { s.gone[p.id] = Date.now(); }); s.pms = s.pms.filter(p => p.machineId !== id); }
+    (s.machines).forEach(x => { if (x.parentId === id) delete x.parentId; });
+    save(); return true; } } return false; }
   function moveMachine(id, toSiteId) {
     const { machine: m, site: from } = find(id), to = site(toSiteId);
-    if (!m || !to || from === to) return m; from.machines.splice(from.machines.indexOf(m), 1); to.machines.push(m); save(); return m;
+    if (!m || !to || from === to) return m; from.machines.splice(from.machines.indexOf(m), 1); to.machines.push(m); delete m.parentId; m.updated = Math.max(Date.now(), (m.updated || 0) + 1); if (to.gone) delete to.gone[id];
+    ['pms', 'wos'].forEach(k => { const mv = (from[k] || []).filter(x => x.machineId === id); if (mv.length) { from[k] = from[k].filter(x => x.machineId !== id); to[k] = (to[k] || []).concat(mv); } });
+    from.machines.forEach(x => { if (x.parentId === id) delete x.parentId; });
+    save(); return m;
   }
 
   // ---- history and condition ----
@@ -377,7 +591,8 @@
     Object.keys(latest).forEach(k => { if (!k.endsWith('|mic')) return; const g = latest[k.slice(0, -4)] || latest['vib|*'];
       if (g && g.t >= latest[k].t) delete latest[k]; });
     let worst = null;
-    Object.values(latest).forEach(e => { if (!(e.level > 0)) return; if (!worst || e.level > worst.level || (e.level === worst.level && e.t > worst.t)) worst = e; });
+    // A PM that found nothing clears what that same PM found before, but it is not a reading: on its own it never makes a machine GOOD.
+    Object.values(latest).forEach(e => { if (!(e.level > 0) || (e.tool === 'work' && e.level < 3)) return; if (!worst || e.level > worst.level || (e.level === worst.level && e.t > worst.t)) worst = e; });
     const none = { n: 0, key: 'none', label: 'NOT CHECKED', color: '#808080', t: null, tool: null, text: '' };
     // A tapped route status held a spot's FIX SOON or CALL ACE sensor reading down. The level stays the tech's call; over says what the
     // readings say, so a report never calls the machine fine: { n, label, status, t, spots:[{ name, n }] } (worst first).
@@ -467,7 +682,7 @@
   const isCheck = e => { if (!isObj(e) || !(e.t > 0)) return false; const d = isObj(e.data) ? e.data : {};
     if (e.level > 0) return true;
     if (e.tool === 'vib') return !e.fixed && !d.summary;
-    if (e.tool === 'work') return d.event === 'done';
+    if (e.tool === 'work') return d.event === 'done' && d.kind === 'pm';   // a repair is not a check
     if (e.tool === 'route') return e.status !== 'NC' ? !!e.status : !!(d.vib || filled(d.overall) || (Array.isArray(d.points) && d.points.length));
     return false; };
   const lastChecked = m => { const t = (m && Array.isArray(m.log) ? m.log : []).filter(isCheck).map(e => e.t); return t.length ? Math.max.apply(null, t) : null; };
@@ -503,37 +718,193 @@
     if (moved) added = 0;
     return { map: nx, added, moved };
   }
+  // ---- old jobs: one bundle per site and month in IndexedDB ----
+  const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const isBlank = s => !s.name && !s.machines.length && !RECORDS.some(k => (s[k] || []).length);
+  const top = l => l.reduce((a, x) => Math.max(a, Number(x) || 0), 0);
+  const siteAt = s => top([s.updated, s.created].concat(...[s.machines].concat(RECORDS.map(k => s[k] || [])).map(l => l.map(x => Math.max(x.updated || 0, x.created || 0)))));
+  const archKey = (siteId, month) => 'arch:' + siteId + ':' + month, MONTH = /^\d{4}-\d{2}$/;
+  const monthOf = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  let queue = Promise.resolve();
+  const settled = () => queue;                              // resolves when old jobs from an import or a clean-up are written
+  const inLine = f => { const p = queue.then(f); queue = p.catch(e => { if (G && G.console) console.warn('Ace store: old jobs', e); }); return p; };
+  const newer = (a, b) => !a || (b.updated || 0) > (a.updated || 0) ? b : a;
+  // Bundles are kept as text. A job in a bundle has its full shape, plus lines[]: what it wrote in the machine's history.
+  const arch = {
+    ok: () => backend === local && blobs.ok, key: archKey, month: monthOf, inLine,
+    read: (siteId, month) => blobs.get(archKey(siteId, month)).then(t => { const l = typeof t === 'string' ? JSON.parse(t) : []; return Array.isArray(l) ? l : []; }),
+    // Joins jobs into a month (the newest copy of each wins) and gives back everything in it. Only what is safely written is returned.
+    add: (siteId, month, jobs) => blobs.change(archKey(siteId, month), t => { const by = new Map(); (typeof t === 'string' ? JSON.parse(t) : []).concat(jobs).forEach(w => by.set(w.id, newer(by.get(w.id), w))); return JSON.stringify([...by.values()].sort((a, b) => a.done - b.done)); }).then(() => arch.read(siteId, month)),
+    take: (siteId, month, id) => { let got = null; return blobs.change(archKey(siteId, month), t => { const l = typeof t === 'string' ? JSON.parse(t) : []; got = l.find(w => w.id === id) || null; return JSON.stringify(l.filter(w => w.id !== id)); }).then(() => got); },
+    // Writes what a month adds up to on the site, so charts and numbers don't need the bundle.
+    count(s, month, jobs) { const t = api.tally ? api.tally(jobs) : { n: jobs.length, stale: 1 }, o = s.arch && s.arch[month]; s.arch = s.arch || {}; if (!jobs.length && !(o && o.x)) { delete s.arch[month]; return; } s.arch[month] = o && o.x && o.n > t.n ? o : t; }
+  };
 
   // ---- backup ----
+  // exportJSON: everything but jobs moved to the archive; made at once. exportFull: everything, archive too (a Promise). A backup file is exportFull's.
   function exportJSON() { return { schema: 'ace-reliability/1', exported: new Date().toISOString(), data: get() }; }
-  function importJSON(obj, mode) {
-    const raw = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj;
-    if (!isObj(raw) || !Array.isArray(raw.sites)) throw new Error('This file is not an Ace Reliability backup.');
-    const inc = clean(raw, 0);
-    inc.sites = inc.sites.filter(isObj).slice(0, 500);
-    inc.sites.forEach(s => { s.machines = (Array.isArray(s.machines) ? s.machines : []).filter(isObj).slice(0, 5000);
-      s.machines.forEach(m => { m.log = (Array.isArray(m.log) ? m.log : []).filter(e => isObj(e) && Number.isFinite(e.t)).slice(-300);
-        m.log.forEach(e => { if (!(Number.isInteger(e.level) && e.level >= 1 && e.level <= 5)) delete e.level; }); }); });
-    if (mode === 'replace') { const nd = normalize(inc); D = nd; save(); return D; }
-    const d = clean(get(), 0);   // work on a copy; swap in only when the merge succeeded
-    inc.sites.forEach(is => {
-      let s = d.sites.find(x => x.id === is.id);
-      if (!s) { const empty = d.sites.length === 1 && d.sites[0].id === 'main' && !d.sites[0].machines.length && !d.sites[0].name; if (empty) d.sites = []; d.sites.push(is); return; }
-      Object.keys(is).forEach(k => { if (k !== 'machines' && s[k] == null) s[k] = is[k]; });   // keep map, routes, etc. the phone doesn't have
-      if (Array.isArray(is.routes)) { s.routes = Array.isArray(s.routes) ? s.routes : []; is.routes.forEach(r => { if (isObj(r) && !s.routes.find(x => x.id === r.id)) s.routes.push(r); }); }
-      is.machines.forEach(im => {
-        const m = s.machines.find(x => x.id === im.id);
-        if (!m) { s.machines.push(im); return; }
-        Object.keys(im).forEach(k => { if (k !== 'log' && m[k] == null) m[k] = im[k]; });
-        if (isObj(im.map)) m.map = mergePin(m.map, im.map).map;   // pins: a pin this phone lacks comes in, a later one moves it
-        if (!Array.isArray(m.log)) m.log = [];
-        const seen = new Set(m.log.map(e => e.t + '|' + e.tool));
-        im.log.forEach(e => { if (!seen.has(e.t + '|' + e.tool)) m.log.push(e); });
-        m.log.sort((a, b) => a.t - b.t);
-      });
+  async function exportFull() {
+    await queue; const out = exportJSON(), a = {}; if (!arch.ok()) return out;
+    for (const s of get().sites) for (const month of Object.keys(s.arch || {}).sort()) { const l = await arch.read(s.id, month); if (l.length) (a[s.id] = a[s.id] || {})[month] = l; }
+    if (Object.keys(a).length) out.archive = a; return out;
+  }
+  // A phone with a fast clock must not win every merge: nothing in a file can be from later than now.
+  const SLACK = 60000;                       // two honest clocks are never quite equal
+  function noFuture(sites, now) {
+    const cap = (r, ks) => ks.forEach(k => { if (r[k] > now + SLACK) r[k] = now; });
+    sites.forEach(s => { cap(s, ['updated', 'created']); Object.keys(s.gone || {}).forEach(k => { s.gone[k] = Number(s.gone[k]) || 0; }); cap(s.gone || {}, Object.keys(s.gone || {}));
+      s.machines.forEach(m => { cap(m, ['updated', 'created']); m.log.forEach(e => cap(e, ['t'])); }); (s.wos || []).forEach(w => jobPast(w, now)); (s.pms || []).concat(s.parts || []).forEach(x => cap(x, ['updated', 'created', 'last'])); });
+  }
+  const jobPast = (w, now) => { ['updated', 'created', 'started', 'done', 'reopened'].forEach(k => { if (w[k] > now + SLACK) w[k] = now; }); w.notes.forEach(n => { if (n.t > now + SLACK) n.t = now; }); };
+  const answered = s => s.ok === true || s.ok === false || (s.value != null && s.value !== '') || !!s.skipped;
+  const touched = w => (w.steps || []).some(answered) || w.notes.length > 0 || w.photos.length > 0;
+  // Fill the blanks in `into` with what the other copy has: answers, notes, photos. True when something was added.
+  function fillIn(into, from) {
+    let ch = false; const seen = new Set(into.notes.map(n => n.t + '|' + n.text));
+    from.notes.forEach(n => { if (!seen.has(n.t + '|' + n.text)) { into.notes.push(n); ch = true; } }); if (ch) into.notes.sort((a, b) => (a.t || 0) - (b.t || 0));
+    from.photos.forEach(k => { if (!into.photos.includes(k)) { into.photos.push(k); ch = true; } });
+    from.steps.forEach(x => { const o = answered(x) && into.steps.find(y => y.id === x.id); if (o && !answered(o)) { ANSWER.forEach(k => { if (x[k] != null) o[k] = x[k]; }); ch = true; } });
+    if (!into.who && from.who) { into.who = from.who; ch = true; } return ch;
+  }
+  // Two copies of one job. Done beats open, unless it was opened again after that; otherwise the newest wins. Notes and answers of both stay.
+  function mergeJob(a, b) {
+    let w = (b.updated || 0) > (a.updated || 0) ? b : a; if ((a.status === 'done') !== (b.status === 'done')) { const d = a.status === 'done' ? a : b, o = d === a ? b : a; w = o.reopened > d.done ? o : d; }
+    const x = w === a ? b : a, before = Math.max(w.updated || 0, w === a ? 0 : a.updated || 0); if (w.status === 'done' ? fillIn(Object.assign(w), Object.assign({}, x, { who: '', steps: [] })) : fillIn(w, x)) w.updated = before + 1; else if (w !== a) w.updated = before; return w;
+  }
+  // Two jobs with one number (made on two phones): the later one gets the next free number, the same way on every device.
+  function numbers(s) {
+    const l = (s.wos || []).slice().sort((a, b) => (a.created || 0) - (b.created || 0) || (a.id < b.id ? -1 : 1)), used = new Set(); let max = Math.max(Number(s.woSeq) || 0, top(l.map(w => w.no)));
+    l.forEach(w => { if (w.no > 0 && !used.has(w.no)) { used.add(w.no); return; } const was = w.no; w.no = ++max; used.add(w.no); w.updated = (w.updated || 0) + 1;
+      s.machines.forEach(m => m.log.forEach(e => { if (!e.data || e.data.wo !== w.id) return; if (e.data.no != null) e.data.no = w.no; if (e.data.event === 'opened' && isStr(e.text)) e.text = e.text.replace('Job ' + was + ':', 'Job ' + w.no + ':'); })); });
+    if (l.length) s.woSeq = max;
+  }
+  // One open job per PM: the first one stays and takes over the others' answers, notes and photos.
+  function joinPms(s, keepId, strict) {
+    const by = new Map(), drop = new Set(); (s.wos || []).forEach(w => { if (w.pmId && w.status !== 'done') { if (!by.has(w.pmId)) by.set(w.pmId, []); by.get(w.pmId).push(w); } });
+    by.forEach((l, pmId) => {
+      l.sort((a, b) => (b.id === keepId) - (a.id === keepId) || (a.created || 0) - (b.created || 0) || (a.id < b.id ? -1 : 1));
+      l.slice(1).forEach(x => { if (fillIn(l[0], x)) l[0].updated = Math.max(l[0].updated || 0, x.updated || 0) + 1; drop.add(x); });
+      // the other phone already did this round: an untouched copy of the same one is not work left to do
+      if (strict && !touched(l[0]) && s.wos.some(w => w.pmId === pmId && w.status === 'done' && !w.declined && w.done >= (l[0].created || 0) && (w.due || '') >= (l[0].due || ''))) drop.add(l[0]);
     });
-    if (isObj(inc.settings)) Object.keys(inc.settings).forEach(k => { if (k !== 'mail' && d.settings[k] == null) d.settings[k] = inc.settings[k]; });
-    const nd = normalize(d); D = nd; save(); return D;
+    if (drop.size) { s.gone = s.gone || {}; drop.forEach(w => { s.gone[w.id] = Math.max(Date.now(), w.updated || 0); }); s.wos = s.wos.filter(w => !drop.has(w)); }
+  }
+  // A job that is open has no "finished" line in the history, and one that is done has one.
+  function dropStale(s) {
+    const by = new Map((s.wos || []).map(w => [w.id, w])); if (!by.size) return;
+    s.machines.forEach(m => { const seen = new Map(), bad = new Set(); m.log.forEach(e => { const x = e.data, w = x && x.wo && by.get(x.wo); if (!w || (x.event !== 'done' && x.event !== 'opened')) return; if (x.event === 'done' && w.status !== 'done') return bad.add(e);
+      const k = x.event + '|' + x.wo, o = seen.get(k); if (!o) return seen.set(k, e); const keep = x.event === 'done' && Math.abs(e.t - w.done) < Math.abs(o.t - w.done) ? e : o; bad.add(keep === e ? o : e); seen.set(k, keep); });
+      if (bad.size) m.log = m.log.filter(e => !bad.has(e)); });
+  }
+  const lineKey = e => e.t + '|' + e.tool + '|' + (e.data && e.data.wo ? e.data.wo + '|' + e.data.event : e.text || '');
+  const born = r => Math.max(r.updated || 0, r.created || 0);
+  function mergeSite(d, s, is, left, back) {
+    const newSite = (is.updated || 0) > (s.updated || 0), SKIP = new Set(['id', 'machines', 'gone', 'people', 'aceAsks', 'woSeq', 'routes', 'arch', 'updated'].concat(RECORDS));
+    Object.keys(is).forEach(k => { if (!SKIP.has(k) && is[k] != null && is[k] !== '' && (s[k] == null || s[k] === '' || newSite)) s[k] = is[k]; }); if (newSite) s.updated = is.updated;
+    const mineGone = Object.assign({}, s.gone || {}); s.gone = Object.assign({}, mineGone); Object.keys(isObj(is.gone) ? is.gone : {}).forEach(k => { if (is.gone[k] > (s.gone[k] || 0)) s.gone[k] = is.gone[k]; });
+    const holder = (k, id) => d.sites.find(x => (x[k] || []).some(r => r.id === id)), lift = r => { if (back && s.gone[r.id]) { delete s.gone[r.id]; r.updated = Date.now(); } };
+    // machines first, so PMs of a deleted machine are not brought in on their own
+    is.machines.forEach(im => {
+      const h = holder('machines', im.id); if (!h) { lift(im); if (s.gone[im.id] >= born(im)) { if (mineGone[im.id]) left.machines++; return; } delete s.gone[im.id]; s.machines.push(im); return; }
+      const m = h.machines.find(x => x.id === im.id), later = (im.updated || 0) > (m.updated || 0), pin = m.map;          // edited later on the other device
+      Object.keys(im).forEach(k => { if (k !== 'log' && (m[k] == null || (later && im[k] != null))) m[k] = im[k]; });
+      if (isObj(im.map)) m.map = mergePin(pin, im.map).map;   // pins: a pin this phone lacks comes in, a later one moves it (Build 3.5)
+      const seen = new Set(m.log.map(lineKey)); im.log.forEach(e => { if (!seen.has(lineKey(e))) m.log.push(e); }); m.log.sort((a, b) => a.t - b.t);
+      if (h !== s && later) { h.machines = h.machines.filter(x => x !== m); s.machines.push(m); }
+    });
+    s.machines = s.machines.filter(m => !(s.gone[m.id] >= Math.max(born(m), top(m.log.map(e => e.t)))));
+    const lost = [];
+    RECORDS.forEach(k => {
+      const theirs = is[k] || []; if (!theirs.length && !s[k]) return; if (!s[k]) s[k] = [];
+      theirs.forEach(x => {
+        const h = holder(k, x.id); if (!h) { lift(x); const orphan = k === 'pms' && x.machineId && s.gone[x.machineId] && !s.machines.some(m => m.id === x.machineId); if (orphan || s.gone[x.id] >= (x.updated || 0)) { if (orphan || mineGone[x.id]) left[k]++; return; } s[k].push(x); return; }
+        const o = h[k].find(y => y.id === x.id), w = k === 'wos' ? mergeJob(o, x) : (x.updated || 0) > (o.updated || 0) ? x : o; if (k === 'pms') lost.push([w, w === o ? x : o]);
+        if (w !== o) h[k][h[k].indexOf(o)] = w; if (h !== s && w === x) { h[k] = h[k].filter(y => y !== w); s[k].push(w); }
+      });
+      s[k] = s[k].filter(x => !(s.gone[x.id] >= (x.updated || 0)));
+    });
+    // A PM done here and only renamed there keeps the round that was done.
+    lost.forEach(([w, o]) => { if ((o.last || 0) > (w.last || 0) && s.wos && s.wos.some(j => j.pmId === w.id && j.status === 'done' && j.done === o.last)) { w.last = o.last; w.next = o.next; w.updated = Math.max(w.updated || 0, o.updated || 0) + 1; } });
+    if (Array.isArray(is.people)) s.people = [...new Set((s.people || []).concat(is.people))];
+    if (Array.isArray(is.aceAsks)) { const l = Array.isArray(s.aceAsks) ? s.aceAsks : [], seen = new Set(l.map(a => JSON.stringify([a && a.t, a && a.kind]))); s.aceAsks = l.concat(is.aceAsks.filter(a => isObj(a) && !seen.has(JSON.stringify([a.t, a.kind])))); }
+    if (is.woSeq > (s.woSeq || 0)) s.woSeq = is.woSeq;
+    if (Array.isArray(is.routes)) { s.routes = Array.isArray(s.routes) ? s.routes : []; is.routes.forEach(r => { if (isObj(r) && !s.routes.find(x => x.id === r.id)) s.routes.push(r); }); }
+    Object.keys(is.arch || {}).forEach(k => { s.arch = s.arch || {}; if (!s.arch[k]) s.arch[k] = Object.assign({}, is.arch[k], { x: 1 }); });      // counts of jobs that are not in this file
+    if (!Object.keys(s.gone).length) delete s.gone;
+  }
+  /* Which plant here is this one? The same id is not proof: every fresh device calls its first plant "main". Shared machines are.
+   * Two plants with different names and no machine in common are never put together. */
+  function homeFor(d, is) {
+    const ids = new Set(is.machines.map(m => m.id)), shares = d.sites.find(s => s.machines.some(m => ids.has(m.id))), s = d.sites.find(x => x.id === is.id); if (shares) return shares; if (!s) return null;
+    if (norm(s.name) && norm(s.name) === norm(is.name)) return s;
+    if (!norm(s.name) || !norm(is.name)) return !s.machines.length || !is.machines.length ? s : null;      // one was never named: only together when nothing can get mixed
+    return is.id !== 'main' && (!s.machines.length || !is.machines.length) ? s : null;        // renamed, and nothing that could get mixed
+  }
+  const move = (o, a, b) => { if (isObj(o) && has(o, a) && !has(o, b)) { o[b] = o[a]; delete o[a]; } };
+  /* Bring in a backup. mode 'replace' swaps everything; anything else adds to what is here:
+   * the newest copy of a record wins, a delete beats an older edit, and two different plants stay two plants.
+   * opts.bringBack: also take back things in the file that were deleted here. S.lastImport says what happened:
+   *   { left:{ sites, machines, pms, wos, parts, total }, moved:{ fileSiteId: siteIdHere } }.  Old jobs in obj.archive are written after; see settled(). */
+  function importJSON(obj, mode, opts) {
+    const file = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj;
+    if (!isObj(file) || !Array.isArray(file.sites)) throw new Error('This file is not an Ace Reliability backup.');
+    const back = !!(opts && opts.bringBack), now = Date.now(), left = { sites: 0, machines: 0, pms: 0, wos: 0, parts: 0, total: 0 }, moved = {};
+    let inc = unpack(clean(file, 0));
+    inc.sites = inc.sites.filter(isObj).slice(0, 500);
+    inc.sites.forEach(s => { s.machines = (Array.isArray(s.machines) ? s.machines : []).filter(isObj).slice(0, 5000); s.machines.forEach(m => { m.log = (Array.isArray(m.log) ? m.log : []).filter(e => isObj(e) && Number.isFinite(e.t)); }); });
+    inc = normalize(inc); noFuture(inc.sites, now); const old = oldJobs(obj && obj.archive, now);
+    inc.sites.forEach(s => { s.machines.forEach(trimLog); if (s.arch) Object.keys(s.arch).forEach(k => { if (!MONTH.test(k) || !isObj(s.arch[k])) delete s.arch[k]; else s.arch[k].x = 1; }); });
+    const was = get();
+    if (mode === 'replace') {
+      const names = new Map(was.sites.map(s => [s.id, siteKey(s)])); D = inc; api.lastImport = { left, moved }; if (old && !arch.ok()) inlineJobs(D, old); save();
+      if (arch.ok() && !api.saveError) inLine(() => swapBundles(names, old)); return D;
+    }
+    const d = clean(was, 0);   // work on a copy; swap in only when the merge succeeded
+    inc.sites.forEach(is => {
+      if (isBlank(is)) return; const key = siteKey(is);
+      if (d.gone && d.gone[key] && !d.sites.some(x => x.id === is.id && !isBlank(x))) { if (!back && d.gone[key] >= siteAt(is)) { left.sites++; left.machines += is.machines.length; return; } delete d.gone[key]; }
+      let s = homeFor(d, is); const from = is.id;
+      if (!s || isBlank(s)) {
+        d.sites = d.sites.filter(x => !(isBlank(x) && (x === s || (x.id === 'main' && d.sites.length === 1))));
+        if (d.sites.some(x => x.id === is.id)) { is.id = 'p-' + (is.machines[0] ? is.machines[0].id : norm(is.name).replace(/[^a-z0-9]+/g, '-').slice(0, 40) || uid()); if (is.map && is.map.blob === 'map:' + from) is.map.blob = 'map:' + is.id; move(obj && obj.files, 'map:' + from, 'map:' + is.id); move(obj && obj.notes, 'site:' + from, 'site:' + is.id); }
+        s = d.sites.find(x => x.id === is.id); if (s) mergeSite(d, s, is, left, back); else { s = is; d.sites.push(s); }
+      } else mergeSite(d, s, is, left, back);
+      moved[from] = s.id; s.machines.forEach(m => { if (m.log.length > LOG_MAX) trimLog(m); });
+    });
+    d.sites.forEach(s => { numbers(s); joinPms(s, null, true); dropStale(s); });
+    const empty = was.sites.every(isBlank);          // bringing a backup back on a new device: take the name, the language and the rest along too
+    if (isObj(inc.settings)) Object.keys(inc.settings).forEach(k => { if (k !== 'mail' && (d.settings[k] == null || (empty && d.settings[k] === ''))) d.settings[k] = inc.settings[k]; });
+    if (empty) { Object.keys(inc).forEach(k => { if (d[k] == null && k !== 'savedAt' && k !== 'gone' && k !== 'trial') d[k] = inc[k]; }); if (moved[inc.current.site]) d.current = { site: moved[inc.current.site] }; }
+    if (d.gone && !Object.keys(d.gone).length) delete d.gone;
+    const nd = normalize(d); D = nd; left.total = left.machines + left.pms + left.wos + left.parts + left.sites; api.lastImport = { left, moved };
+    if (old) { const k0 = Object.keys(old), m0 = Object.keys(moved); if (k0.length === 1 && m0.length === 1 && !moved[k0[0]]) moved[k0[0]] = moved[m0[0]];
+      Object.keys(old).forEach(k => { const to = moved[k]; if (to === k) return; if (to) old[to] = old[k]; delete old[k]; }); if (!arch.ok()) inlineJobs(D, old); }
+    save(); if (old && arch.ok()) inLine(() => writeOld(old)); if (api.makeRoom && !api.saveError) api.makeRoom(true); return D;
+  }
+  // The archive part of a file, checked like the rest: { siteId: { 'YYYY-MM': [job] } } or null.
+  function oldJobs(a, now) {
+    if (!isObj(a)) return null; const out = {}; a = clean(a, 0);
+    Object.keys(a).forEach(id => { if (!isObj(a[id])) return; Object.keys(a[id]).forEach(m => { if (!MONTH.test(m) || !Array.isArray(a[id][m])) return;
+      const l = a[id][m].filter(w => isObj(w) && isStr(w.id) && w.status === 'done').slice(0, 20000); l.forEach(w => { tidyJob(w); jobPast(w, now); w.lines = (Array.isArray(w.lines) ? w.lines : []).filter(e => isObj(e) && num(e.t)); }); if (l.length) (out[id] = out[id] || {})[m] = l; }); });
+    return Object.keys(out).length ? out : null;
+  }
+  function inlineJobs(d, old) {        // no place for bundles here: old jobs go back among the others
+    Object.keys(old).forEach(id => { const s = d.sites.find(x => x.id === id); if (!s) return; s.wos = s.wos || []; const seen = new Set(s.wos.map(w => w.id)), ms = new Map(s.machines.map(m => [m.id, m]));
+      Object.keys(old[id]).forEach(k => { old[id][k].forEach(w => { if (seen.has(w.id) || (s.gone && s.gone[w.id] >= (w.updated || 0))) return; const o = Object.assign({}, w); delete o.lines; s.wos.push(o); const m = ms.get(w.machineId); if (m) { w.lines.forEach(e => m.log.push(e)); m.log.sort((a, b) => a.t - b.t); } }); if (s.arch) delete s.arch[k]; }); });
+  }
+  async function writeOld(old) {
+    for (const id of Object.keys(old)) for (const month of Object.keys(old[id])) {
+      let s = site(id); if (!s) continue; const live = new Set((s.wos || []).map(w => w.id)), l = old[id][month].filter(w => !live.has(w.id) && !(s.gone && s.gone[w.id] >= (w.updated || 0))); if (!l.length) continue;
+      let all; try { all = await arch.add(id, month, l); } catch (e) { inlineJobs(get(), { [id]: { [month]: l } }); continue; }
+      s = site(id); if (s) { if (s.arch && s.arch[month]) delete s.arch[month].x; arch.count(s, month, all); }
+    }
+    save();
+  }
+  async function swapBundles(names, old) {        // after "replace": bundles of plants that are no longer here go, the file's come in
+    const keys = (await blobs.keys()).filter(k => isStr(k) && k.startsWith('arch:')), kept = new Set();
+    for (const s of get().sites) for (const m of Object.keys(s.arch || {})) { const k = archKey(s.id, m); if (names.get(s.id) === siteKey(s) && !(old && old[s.id]) && keys.includes(k)) { kept.add(k); delete s.arch[m].x; } }
+    for (const k of keys) if (!kept.has(k)) await blobs.del(k);
+    if (old) await writeOld(old);
   }
 
   // ---- IndexedDB for big files ----
@@ -554,12 +925,14 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function ago(t) {
     if (!t) return 'never'; const s = (Date.now() - t) / 1000;
-    if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' min ago'; if (s < 129600) return Math.round(s / 3600) + ' h ago';
-    const dd = Math.round(s / 86400); return dd < 45 ? dd + ' days ago' : new Date(t).toLocaleDateString();
+    if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' min ago';
+    const a = new Date(t), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); const dd = Math.round((b - a) / 864e5);     // days on the calendar, like the rest of the app
+    if (dd < 1 || s < 21600) return Math.round(s / 3600) + ' h ago'; if (dd === 1) return '1 day ago';
+    return dd < 45 ? dd + ' days ago' : new Date(t).toLocaleDateString();
   }
 
   // ---- what made a reading (Build 3.1.1): the app version, the browser and the input's own settings as the browser reported them ----
-  const APP_VERSION = 'Build 3.5, Jan 1, 2027';
+  const APP_VERSION = 'Build 3.6, Jan 2, 2027';
   function envInfo(settings) {
     const o = { app: APP_VERSION, t: Date.now() };
     try {
@@ -597,6 +970,7 @@
   const api = { KEY, LEVELS, TOOL_NAMES, ROUTE_TO_LEVEL, uid, load, get, save, on,
     sites, site, currentSite, setCurrentSite, addSite, updateSite, removeSite, siteLabel, sampleNote, startShowing, showing, shownSites, backSite, endShowing, routeState,
     find, machine, allMachines, addMachine, updateMachine, removeMachine, moveMachine,
-    log, condition, lastChecked, deadSensor, levelOf, NO_SIGNAL_SAY, noSignal, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, importJSON, mergePin, blobs, esc, ago, APP_VERSION, envInfo, wavAll, saveError: null };
+    log, condition, lastChecked, deadSensor, levelOf, NO_SIGNAL_SAY, noSignal, spotHistory, spotLast, scaleUnsure, SCALE_SAY, appMode, setAppMode, MODE_KEY, lastComparable, attention, settings, setSettings, exportJSON, exportFull, importJSON, mergePin, lastImport: null, settled, usage, blobs, arch, doneData, clearLine, lineOf, trimLog, joinPms, tidyJob, esc, ago,
+    APP_VERSION, envInfo, wavAll, saveError: null, useBackend, receive, backend: local };
   return api;
 });

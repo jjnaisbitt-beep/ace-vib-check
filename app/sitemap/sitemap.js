@@ -212,7 +212,7 @@
   function rowHTML(m) {
     const onMap = !st.kind || C.placed(m, st.kind);
     return `<li><button class="item" type="button" data-m="${esc(m.id)}"><span class="grow"><b>${esc(m.name || 'Machine')}</b>
-      <small>${esc([m.tag, m.location || TYPE_LABEL[m.type]].filter(Boolean).join(' · '))}</small>${onMap ? '' : '<span class="tags"><span class="sm-tag">Not on the map</span></span>'}</span>
+      <small>${esc([m.tag, m.location || (TYPE_LABEL[m.type] || (window.AceTypes && m.type ? AceTypes.label(m.type) : ''))].filter(Boolean).join(' · '))}</small>${onMap ? '' : '<span class="tags"><span class="sm-tag">Not on the map</span></span>'}</span>
       <span class="chev" aria-hidden="true">›</span></button></li>`;
   }
   function bindPanel(body) {
@@ -622,7 +622,7 @@
     const placed = isPlaced(m), aerialPos = st.kind === 'aerial' && placed;
     const u = encodeURIComponent(m.id);
     const html = `<div class="row" style="margin-bottom:6px">${UI().level(c)}${r.never ? '<span class="sm-tag warn">Never checked</span>' : r.overdue ? '<span class="sm-tag warn">No reading in 90 days</span>' : ''}</div>
-      <p class="muted" style="margin-bottom:4px">${esc([m.tag, TYPE_LABEL[m.type], m.hp ? m.hp + ' HP' : '', m.location].filter(Boolean).join(' · ')) || 'Machine'}</p>
+      <p class="muted" style="margin-bottom:4px">${esc([m.tag, (TYPE_LABEL[m.type] || (window.AceTypes && m.type ? AceTypes.label(m.type) : '')), m.hp ? m.hp + ' HP' : '', m.location].filter(Boolean).join(' · ')) || 'Machine'}</p>
       <p style="margin:0">Last checked: <b>${esc(S.ago(last))}</b></p>
       ${find}
       <div class="sm-actions" style="margin-top:12px">

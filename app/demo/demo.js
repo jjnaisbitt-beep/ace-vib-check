@@ -186,8 +186,8 @@
     return (it.notes || 'Looked and sounded normal.') + ' ' + it.readings.Temperature + '\u00a0°F, ' + it.readings.Amps + '\u00a0A.';
   }
 
-  // The app that knows ammonia compressors (its store keeps history lines) gets that type; the older one would only print "Machine".
-  const knowsNh3 = () => !!(root.AceTypes && root.AceTypes.label('nh3') === 'Ammonia compressor') || !!(root.AceStore && root.AceStore.lineOf);
+  // Ammonia compressor is a type only the maintenance screens know so far, so the sample one is filed as an air compressor: every page can name it.
+  const typeFor = t => (t === 'nh3' ? 'comp' : t);
 
   // What else the check keeps with a sensor reading, made up to match the story (for the 3D view's Reading motion): the running speed it
   // used (the nameplate agreed), the 1x and 2x lines in in/s rms, the biggest peak, and the way the sensor was held (H, V or A) where the
@@ -219,7 +219,7 @@
   ].map(([name, kind, x, z, w, d, h], i) => ({ id: 'vf3d' + (i + 1), name, kind, x, z, w, d, h, rot: 0, lock: true }));
 
   function buildMachine(p, idx, now, days) {
-    const m = { id: 'demo-' + p.key, name: p.name, tag: p.tag, type: p.type === 'nh3' && !knowsNh3() ? 'comp' : p.type, hp: p.hp, rpm: p.rpm, volts: 460,
+    const m = { id: 'demo-' + p.key, name: p.name, tag: p.tag, type: typeFor(p.type), hp: p.hp, rpm: p.rpm, volts: 460,
       hoursPerDay: p.h, daysPerWeek: p.d, location: p.loc, notes: p.about || '', created: at(now, p.fresh ? 8 : 185, 0), demo: true,
       map: { x: p.map[0], y: p.map[1] }, log: [],
       route: { crit: p.crit, spare: p.spare, order: idx, skip: !p.route } };

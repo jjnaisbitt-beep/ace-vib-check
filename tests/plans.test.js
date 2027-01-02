@@ -199,7 +199,9 @@ console.log('accuracy/index.html');
 
   const ahtml = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8');
   const adoc = new JSDOM(ahtml).window.document;
-  const al = [...adoc.querySelectorAll('main a[href^="../plans/"]')];
+  // Build 3.6: Home's All tools list (closed until tapped) has Plans too; apart from it, one quiet footer link
+  const al = [...adoc.querySelectorAll('main a[href^="../plans/"]')].filter(a => !a.closest('#allTools'));
+  ok(adoc.querySelectorAll('#allTools a[href="../plans/?from=app"]').length === 1, 'app Home: All tools has one Plans entry');
   ok(al.length === 1 && al[0].closest('.foot') && !al[0].closest('.fo-only'), "app Home: one quiet Plans link in the footer, shown to new and returning users");
   ok(al[0] && new URL(al[0].getAttribute('href'), 'https://example.github.io/ace-vib-check/app/').pathname === '/ace-vib-check/plans/' && !al[0].hasAttribute('target'), 'app Home: the link opens plans/ in the same tab');
   ok(al[0] && /from=app/.test(al[0].getAttribute('href')), 'app Home: the link tells the plans page it came from the app');

@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#C41230">
+<title>Request a Quote – Ace Electric Motor & Pump Co.</title>
+<link rel="icon" href="../icons/icon-192.png">
+<style id="css-form" media="all">
+  :root{--red:#C41230;--dred:#9B0E27;--ink:#2B2B2E;--gray:#4D4D4D;--mute:#73737A;--line:#DADADF;--bg:#F4F4F6;--tint:#FDF0F2;--ok:#2E7D32}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--gray);font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%}
+  button,input,select,textarea{font:inherit}
+  a{color:var(--red)}
+  .top{background:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;border-bottom:3px solid var(--red)}
+  .top img{height:38px;display:block}
+  .call{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-weight:bold;color:#fff;background:var(--red);border-radius:999px;padding:9px 14px;font-size:15px;white-space:nowrap}
+  .call svg{width:16px;height:16px}
+  main{max-width:560px;margin:0 auto;padding:16px 14px 28px}
+  .card{background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(40,0,10,.08);padding:22px 18px}
+  @media(min-width:520px){.card{padding:28px}}
+  h1{margin:0;color:var(--ink);font-size:25px;line-height:1.15;letter-spacing:-.01em}
+  .sub{margin:6px 0 18px;color:var(--mute);font-size:15px;line-height:1.4}
+  label.f{display:block;font-weight:bold;color:var(--ink);font-size:15px;margin:0 0 14px}
+  label.f span.o{font-weight:normal;color:var(--mute);font-size:13px}
+  input[type=text],select,textarea{display:block;width:100%;margin-top:6px;font-size:17px;color:#222;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;-webkit-appearance:none;appearance:none}
+  select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23C41230' stroke-width='2.2'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:40px}
+  textarea{min-height:90px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 4px rgba(196,18,48,.12)}
+  .bad input,.bad select{border-color:var(--red)}
+  .err{color:var(--red);font-size:14px;font-weight:bold;margin-top:5px}
+  .grp{font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:13px 12px;cursor:pointer;color:var(--ink);transition:border-color .12s,background .12s,transform .08s}
+  .tile:hover,.tile.sug{border-color:var(--red)}.tile.sug{background:var(--tint)}.tile:active{transform:scale(.98);background:var(--tint)}
+  .tile b{font-size:15.5px;line-height:1.2}.tile small{font-size:12.5px;color:var(--mute);line-height:1.3}
+  .tiles>.tile:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center}
+  .ico{flex:0 0 38px;width:38px;height:38px;border-radius:11px;background:var(--tint);color:var(--red);display:flex;align-items:center;justify-content:center}
+  .ico svg{width:22px;height:22px}
+  .chosen{display:flex;align-items:center;gap:11px;background:var(--tint);border-radius:14px;padding:10px 12px;margin:0 0 16px;color:var(--ink)}
+  .chosen b{display:block;font-size:15px}.chosen small{color:var(--mute);font-size:12.5px}
+  .chosen>div:nth-child(2){flex:1}
+  .change{border:0;background:none;color:var(--red);font-weight:bold;font-size:14px;text-decoration:underline;cursor:pointer;padding:6px}
+  .human{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--gray);margin:-6px 0 4px}
+  .human i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0}
+  .down{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;cursor:pointer;color:var(--ink);font-weight:bold}
+  .down small{display:block;font-weight:normal;color:var(--mute);font-size:13px;margin-top:2px}
+  .down.on{border-color:var(--red);background:var(--tint)}
+  .sw{flex:0 0 50px;height:30px;border-radius:15px;background:#D0D0D6;position:relative;transition:background .15s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .down.on .sw{background:var(--red)}.down.on .sw::after{left:23px}
+  .extra{border-top:1px dashed var(--line);padding-top:14px}
+  .extra h2{font-size:14px;color:var(--mute);font-weight:normal;margin:0 0 10px}
+  .photo{display:flex;align-items:center;gap:12px;width:100%;border:1.5px dashed #BDBDC4;border-radius:12px;background:#FAFAFB;padding:12px 14px;color:var(--ink);font-weight:bold;cursor:pointer;margin:0 0 12px;text-align:left}
+  .photo svg{width:26px;height:26px;color:var(--red);flex-shrink:0}
+  .photo small{display:block;font-weight:normal;color:var(--mute);font-size:13px}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}
+  .thumbs figure{margin:0;position:relative}
+  .thumbs img,.thumbs .doc{width:72px;height:72px;object-fit:cover;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#EEE;font-size:11px;padding:2px;word-break:break-all}
+  .thumbs button{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:12px;border:0;background:#333;color:#fff;font-size:13px;line-height:24px;padding:0;cursor:pointer}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;cursor:pointer;text-align:center;text-decoration:none}
+  .go{background:var(--red);color:#fff;box-shadow:0 6px 16px rgba(196,18,48,.25);margin-top:6px}
+  .go:hover{background:var(--dred)}
+  .alt{background:#fff;color:var(--red);border:2px solid var(--red);margin-top:10px}
+  .btn:disabled{opacity:.6}
+  .more{display:block;margin:16px auto 0;border:0;background:none;color:var(--gray);font-size:15px;text-decoration:underline;cursor:pointer;text-align:center}
+  details.det>summary{list-style:none}details.det>summary::-webkit-details-marker{display:none}
+  .det-body{border-top:1px solid var(--line);margin-top:14px;padding-top:16px}
+  .det-body h3{font-size:16px;color:var(--ink);margin:18px 0 8px}
+  .det-body h3:first-child{margin-top:0}
+  .q{margin:0 0 14px}.q>b{display:block;color:var(--ink);font-size:15px;margin-bottom:7px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{border:1.5px solid var(--line);background:#fff;color:var(--gray);border-radius:999px;padding:9px 13px;font-size:14px;cursor:pointer}
+  .chip.on{background:var(--red);border-color:var(--red);color:#fff}
+  .note{background:#FFF8E8;border:1.5px solid #F0D28A;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px;color:var(--ink)}
+  .fine{font-size:13px;color:var(--mute);text-align:center;margin:16px 0 0;line-height:1.5}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .done{text-align:center}
+  .tick{width:72px;height:72px;margin:4px auto 12px;border-radius:50%;background:var(--ok);color:#fff;font-size:38px;line-height:72px;animation:pop .4s ease-out}
+  @keyframes pop{from{transform:scale(.4);opacity:0}}
+  .ref{display:inline-block;background:var(--bg);border-radius:8px;padding:4px 10px;font-weight:bold;color:var(--ink);letter-spacing:.05em}
+  .urgent{display:inline-block;background:var(--red);color:#fff;border-radius:8px;padding:4px 10px;font-weight:bold;margin-top:8px}
+  .ask{text-align:left;background:var(--bg);border-radius:14px;padding:16px;margin:18px 0 6px}
+  .preview{text-align:left;white-space:pre-wrap;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#1F1F22;color:#EDEDED;border-radius:12px;padding:14px;margin-top:10px;max-height:340px;overflow:auto}
+  footer{max-width:560px;margin:0 auto;padding:0 14px calc(22px + env(safe-area-inset-bottom));font-size:13px;color:var(--mute);text-align:center;line-height:1.6}
+  footer a{color:var(--gray)}
+  .feat{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:0;border-radius:16px;background:#201d1d;color:#fff;padding:14px 15px;cursor:pointer;margin:0;transition:transform .08s}
+  .feat:active{transform:scale(.98)}
+  .feat .ico{background:#3a2226;color:#ff8088}
+  .feat b{display:block;font-size:16.5px;line-height:1.2}.feat small{display:block;font-size:13.5px;color:#d8d1cf;line-height:1.35;margin-top:3px}
+  .feat .arr{margin-left:auto;color:#e6c06a;font-size:24px;line-height:1}
+  .app-back{display:flex;align-items:center;min-height:44px;padding:calc(2px + env(safe-area-inset-top)) 16px 2px;background:#201d1d;color:#fff!important;font-weight:bold;font-size:15px;text-decoration:none}
+  .app-back + .top{padding-top:8px}
+  [hidden]{display:none!important}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="formView">
+<a class="app-back" id="appBack" href="../">&lsaquo; Ace Reliability</a>
+<div class="top">
+  <img src="../shared/ace-logo.png" alt="Ace Electric Motor & Pump Co.">
+  <a class="call" id="callTop" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span id="phoneTop"></span></a>
+</div>
+<main><div class="card" id="card"></div></main>
+<footer>Ace Electric Motor & Pump Co. · EASA Accredited · Stockton, CA<br>
+  <a id="lnAce" target="_blank" rel="noopener">aceelectricmotor.com</a> · <a id="lnPro" target="_blank" rel="noopener">ProTech Institute training</a></footer>
+</div>
+
+<script src="../shared/store.js"></script>
+<script src="forms.js"></script>
+<script>
+'use strict';
+const { CONFIG } = AceForms;
+const $ = id => document.getElementById(id);
+function h(tag, props, ...kids){ const e = document.createElement(tag);
+  for(const k in (props || {})){ const v = props[k];
+    if(k === 'class') e.className = v; else if(k.startsWith('on')) e[k] = v; else if(v !== false && v != null) e.setAttribute(k, v); }
+  kids.flat().forEach(c => { if(c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c))); });
+  return e; }
+const CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+const svgOf = m => { const t = document.createElement('template'); t.innerHTML = m; return t.content.firstChild; };   // our own static icons only
+const camera = () => svgOf(CAMERA);
+const icon = k => h('span', {class:'ico'}, svgOf(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`));
+const clean = (v, n = 80) => String(v || '').replace(/[<>]/g, '').trim().slice(0, n);
+const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+const digits = v => String(v || '').replace(/\D/g, '');
+const fmtPhone = v => { const d = digits(v).replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : clean(v, 30); };
+
+// ---------- what the page and the link already know ----------
+const Q = new URLSearchParams(location.search);
+const H = new URLSearchParams(location.hash.slice(1).includes('=') ? location.hash.slice(1) : '');
+const param = k => H.get(k) || Q.get(k) || '';
+// What the first page shows: an overview of what Ace does, in plain words.
+const SERVICES = {
+  'motor-repair': { g:'Repair', t:'Motor repair', d:'3-phase AC and servo', i:'motor', ex:"e.g. 50 HP motor tripped twice", intro:'Tell us what the motor is doing. A photo of the nameplate is the quickest way to a quote.' },
+  'pump-repair': { g:'Repair', t:'Pump repair', d:'Rebuilds and repairs', i:'pump', ex:"e.g. Leaking at the seal", intro:'Tell us what the pump is doing. A photo of the nameplate is the quickest way to a quote.' },
+  'new-motor': { g:'New equipment', t:'New motor', d:'Matched to your application', i:'motor', ex:"e.g. 25 HP, 1800 RPM, runs a fan", intro:"Send a photo of the old nameplate, or just tell us what it runs, and we'll match it." },
+  'new-pump': { g:'New equipment', t:'New pump', d:'Sized to your system', i:'pump', ex:"e.g. Transfer pump, about 200 GPM", intro:"Tell us what it pumps, or send a photo of the old nameplate, and we'll size it." },
+  'field-service': { g:'At your site', t:'Field service', d:'Installs, swap-outs, removals', i:'wrench', ex:"e.g. Swap a 50 HP motor on a fan", intro:"Tell us what needs to come out or go in. We'll plan the job with you." },
+  'electrical': { g:'At your site', t:'Electrical', d:'Power, VFDs, troubleshooting', i:'bolt', ex:"e.g. Breaker keeps tripping on line 2", intro:"Big project or quick fix, tell us what's going on and we'll follow up to talk it through." },
+  'reliability': { g:'At your site', t:'Reliability & PM', d:'Vibration, alignment, PM programs', i:'pulse', ex:"e.g. 12 pumps, checked every quarter", intro:"Tell us which machines you want to keep running. We'll help you plan the right checks." },
+  'controls': { g:'At your site', t:'Controls & panels', d:'PLC, HMI and UL508A panels', i:'panel', ex:"e.g. New panel for a pump station", intro:"Tell us what the panel needs to do. Drawings help, but you don't need them to start." },
+  'training': { g:'Training & more', t:'Training', d:'Classes for your team', i:'cap', ex:"e.g. 6 techs, vibration basics", intro:"Tell us who needs training and we'll help you pick the right class." },
+  'other': { g:'Training & more', t:'Not sure?', d:"Tell us what's going on", i:'chat', long:'Something else / not sure', ex:"e.g. What's going on", intro:"Tell us a little about what's going on and we'll get you to the right person." },
+};
+const PLAN_SVC = 'reliability';   // the plan builder is part of this service and goes to its people
+const LABEL = Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, v.long || v.t]));
+const GROUPS = [...new Set(Object.values(SERVICES).map(v => v.g))].map(g => [g, Object.keys(SERVICES).filter(k => SERVICES[k].g === g)]);
+const ICONS = {   // our own static line icons
+  motor:'<rect x="2.5" y="7" width="13" height="10" rx="2"/><path d="M15.5 12h6M6 7v10M9 7v10M12 7v10M4 20h10M6 17v3M12 17v3"/>',
+  pump:'<circle cx="10" cy="13" r="6.5"/><circle cx="10" cy="13" r="2"/><path d="M14 7.5V3h7v5h-4.5M3 21h14"/>',
+  wrench:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  pulse:'<path d="M2 12h4l3-7 4 14 3-7h6"/>',
+  panel:'<rect x="4" y="2.5" width="16" height="19" rx="2"/><circle cx="9" cy="8" r="1.6"/><circle cx="15" cy="8" r="1.6"/><path d="M8 13.5h8M8 17h5"/>',
+  cap:'<path d="M2 9.5 12 4.5l10 5-10 5z"/><path d="M6 11.5V16c3 2.3 9 2.3 12 0v-4.5M22 9.5v5"/>',
+  chat:'<path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/><path d="M9.8 9.5a2.3 2.3 0 0 1 4.4.8c0 1.5-2.2 1.9-2.2 3.2M12 16.5h.01"/>',
+};
+// A service page already knows what they want: Wix line ACE_SERVICE, or ?service= / ?f= on a link.
+const wanted = clean(self.ACE_SERVICE || param('service') || param('f'), 40);
+const pageService = AceForms.serviceOf(wanted === 'plan' ? PLAN_SVC : wanted);
+const PREVIEW = !!(window.claude && window.claude.use);
+let ref = null; try{ if(document.referrer) ref = new URL(document.referrer); }catch(e){}
+const source = {   // where the lead came from, recorded quietly
+  link: clean(param('src'), 30).toLowerCase().replace(/[^a-z0-9_-]/g, ''),        // tag, invoice, sig, linkedin, gbp …
+  page: pageService ? pageService.title + ' page' : (self.ACE_EMBED ? 'Request a Quote page' : 'Request form'),
+  referrer: ref && ref.hostname !== location.hostname ? ref.hostname : '',
+  utm: ['utm_source', 'utm_medium', 'utm_campaign'].map(k => param(k) || (ref && ref.searchParams.get(k))).filter(Boolean).join(' / '),
+};
+const sharedBy = clean(param('by'), 60) ? { name:clean(param('by'), 60), email:isEmail(param('e')) ? param('e') : '' } : null;   // salesperson credit only
+if(location.hash.includes('=')) try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+
+// ---------- state ----------
+let svc, A, down, sent = null, startedAt = Date.now(), errs = {}, detOpen = false;
+function reset(){ svc = null; A = { name:'', reach:'', note:'', company:'', site:'', fields:{}, priorities:{}, addOns:[], photos:[], plan:null }; down = false; errs = {}; }
+reset();
+// Build 3.6: opened from the Ace Reliability app, the site picked there fills Company and Where (never the sample plant's made-up names).
+const appSite = (() => { try{ const S = window.AceStore, s = S && S.currentSite(); return s && !s.demo ? { company:clean(s.customer, 80), site:clean(s.name, 80) } : null; }catch(e){ return null; } })();
+const fromApp = () => { if(appSite){ if(!A.company) A.company = appSite.company; if(!A.site) A.site = appSite.site; } };
+fromApp();
+const planOn = () => null;   // Build 3.6: the 2027 plan builder is not part of the app (it shows prices); a plan never travels with a request here
+$('phoneTop').textContent = CONFIG.phone; $('callTop').href = 'tel:' + digits(CONFIG.phone);
+$('lnAce').href = CONFIG.links.ace; $('lnPro').href = CONFIG.links.protech;
+
+// ---------- the one screen ----------
+function render(){
+  const card = $('card'); card.replaceChildren();
+  if(sent) return renderDone(card);
+  if(!svc) return renderPick(card);
+  const S = SERVICES[svc.id];
+  card.append(h('div', {class:'chosen'}, icon(S.i), h('div', null, h('b', null, LABEL[svc.id]), h('small', null, S.d)),
+    h('button', {type:'button', class:'change', id:'changeSvc', onclick:back}, 'Change')));
+  const pl = planOn();
+  card.append(h('h1', null, 'A few quick details'), h('p', {class:'sub'}, S.intro));
+  const nm = h('input', {type:'text', id:'f_name', autocomplete:'name', placeholder:'First and last name', oninput:e => { A.name = e.target.value; clearErr('name'); }}); nm.value = A.name;
+  const rc = h('input', {type:'text', id:'f_reach', autocomplete:'tel', placeholder:'Phone number or email', oninput:e => { A.reach = e.target.value; clearErr('reach'); }}); rc.value = A.reach;
+  card.append(field('name', "What's your name?", nm), field('reach', 'Best way to reach you?', rc));
+  if(svc.id !== 'training' && (!pl || down)){
+    const flip = () => { down = !down; render(); };
+    card.append(h('div', {class:'down' + (down ? ' on' : ''), role:'switch', 'aria-checked':String(down), tabindex:'0', id:'f_down', onclick:flip,
+      onkeydown:e => { if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); flip(); } }},
+      h('div', null, "It's down right now", h('small', null, down ? "Marked urgent. We'll move fast." : 'Tap if your equipment is down.')), h('div', {class:'sw'}))); }
+  if(pl){ const co = h('input', {type:'text', id:'f_company', autocomplete:'organization', oninput:e => { A.company = e.target.value; }}); co.value = A.company;
+    card.append(h('label', {class:'f'}, 'Company or site ', h('span', {class:'o'}, '(optional)'), co)); }
+  const ex = h('div', {class:'extra'}, h('h2', null, 'Optional, but it helps us quote faster'));
+  const qp = quickPhoto();
+  if(qp) ex.append(photoButton(qp.role, A.photos.length ? 'Add another photo' : qp.t, qp.d, 'image/*'));
+  ex.append(thumbs(A.photos));
+  const nt = h('input', {type:'text', id:'f_note', maxlength:'200', placeholder:pl ? 'e.g. Two of these only run in summer' : S.ex, oninput:e => { A.note = e.target.value; }}); nt.value = A.note;
+  ex.append(h('label', {class:'f'}, 'Anything we should know? ', h('span', {class:'o'}, '(optional)'), nt));
+  card.append(ex, h('input', {class:'hp', id:'hp_url', tabindex:'-1', autocomplete:'off', 'aria-hidden':'true'}));   // bots fill this; people never see it
+  card.append(h('button', {class:'btn go', id:'sendQuote', onclick:() => send('quote')}, pl ? 'Send my plan to Ace' : 'Get my quote'),
+    h('button', {class:'btn alt', id:'sendCall', onclick:() => send('call')}, 'Just call me'), details(),
+    h('p', {class:'fine'}, 'Rather talk now? Call ', h('a', {href:'tel:' + digits(CONFIG.phone)}, CONFIG.phone), '.', h('br'), 'We use your details only to answer this request.'));
+}
+function renderPick(card){
+  card.append(h('h1', null, 'How can we help?'), h('p', {class:'sub'}, 'Pick what you need. It takes about 30 seconds to ask for a quote or a call back.'),
+    h('div', {class:'human'}, h('i'), 'Real people at our Stockton shop read every request.'));
+  GROUPS.forEach(([g, ids], i) => { card.append(h('div', {class:'grp'}, g), h('div', {class:'tiles'}, ids.map(id =>
+    h('button', {type:'button', class:'tile' + (pageService && pageService.id === id ? ' sug' : ''), 'data-svc':id, onclick:() => choose(id)}, icon(SERVICES[id].i), h('span', null, h('b', null, SERVICES[id].t), h('br'), h('small', null, SERVICES[id].d)))))); });
+  card.append(h('p', {class:'fine'}, 'Rather talk now? Call ', h('a', {href:'tel:' + digits(CONFIG.phone)}, CONFIG.phone), '.')); }
+function choose(id){ svc = AceForms.byId(id); A.fields = {}; A.priorities = {}; A.addOns = []; errs = {}; detOpen = false;
+  go({ ace:'form', svc:id }); render(); window.scrollTo({ top:0 }); }
+const go = st => { try{ history.pushState(st, ''); }catch(e){} };
+function back(){ const st = history.state; if(st && st.ace === 'form' && !st.plan) history.back(); else { svc = null; go({ ace:'pick' }); render(); window.scrollTo({ top:0 }); } }
+addEventListener('popstate', e => { if(sent) return;   // phone back button: form -> services
+  const st = e.state || {};
+  svc = st.ace === 'form' ? AceForms.byId(st.svc) : null; render(); });
+
+function field(id, label, input){ const l = h('label', {class:'f' + (errs[id] ? ' bad' : '')}, label, input); if(errs[id]) l.append(h('div', {class:'err', role:'alert'}, errs[id])); return l; }
+function clearErr(id){ if(!errs[id]) return; delete errs[id]; const l = $('f_' + id)?.closest('label'); if(l){ l.classList.remove('bad'); l.querySelector('.err')?.remove(); } }
+
+// ---------- "add more details": all optional, out of the way ----------
+function details(){
+  const d = h('details', {class:'det', id:'det'}); d.open = detOpen; d.ontoggle = () => { detOpen = d.open; };
+  d.append(h('summary', {class:'more', id:'moreBtn'}, detOpen ? 'Hide extra details' : 'Add more details (optional)'));
+  const b = h('div', {class:'det-body'});
+  const co = h('input', {type:'text', id:'f_company', autocomplete:'organization', oninput:e => { A.company = e.target.value; }}); co.value = A.company;
+  const st = h('input', {type:'text', id:'f_site', placeholder:'City or address', oninput:e => { A.site = e.target.value; }}); st.value = A.site;
+  b.append(planOn() ? '' : h('label', {class:'f'}, 'Company', co), h('label', {class:'f'}, 'Where is the equipment or job?', st));
+  if(!svc){ b.append(h('p', {class:'fine', style:'text-align:left'}, 'Choose what you need help with at the top to see a few more questions.')); d.append(b); return d; }
+  const fields = detailFields();
+  if(fields.length) b.append(h('h3', null, 'About the equipment or job'));
+  fields.forEach(f => b.append(question(f)));
+  const more = svc.photos.filter(p => p.id !== (quickPhoto() || {}).role);
+  if(more.length){ b.append(h('h3', null, 'More photos or files')); more.forEach(p => b.append(photoButton(p.id, p.t, p.d, p.files ? 'image/*,application/pdf' : 'image/*'))); }
+  const pr = activePriorities();
+  if(pr.length){ b.append(h('h3', null, 'What matters most to you?')); pr.forEach(q => b.append(chips({ id:q.id, label:q.q, options:q.options }, A.priorities, false))); }
+  if(svc.addOns.length){ b.append(h('h3', null, 'Also tell me about'), h('div', {class:'chips'}, svc.addOns.map(a => h('button', {type:'button', class:'chip' + (A.addOns.includes(a.id) ? ' on' : ''),
+    'aria-pressed':String(A.addOns.includes(a.id)), onclick:() => { A.addOns = A.addOns.includes(a.id) ? A.addOns.filter(x => x !== a.id) : [...A.addOns, a.id]; render(); }}, a.t)))); }
+  b.append(h('button', {class:'btn go', id:'sendQuote2', style:'margin-top:20px', onclick:() => send('quote')}, planOn() ? 'Send my plan to Ace' : 'Get my quote'));   // no scrolling back up
+  d.append(b); return d;
+}
+function question(f){
+  if(f.type === 'chips' || f.type === 'multi') return chips(f, A.fields, f.type === 'multi');
+  const inp = f.type === 'textarea' ? h('textarea', {placeholder:f.placeholder || ''}) : h('input', {type:'text', inputmode:f.type === 'number' ? 'decimal' : null, placeholder:f.placeholder || ''});
+  inp.value = A.fields[f.id] || ''; inp.oninput = e => { A.fields[f.id] = e.target.value; };
+  return h('label', {class:'f'}, f.label.replace(/\s*\(.*?\)\s*$/, ''), inp);
+}
+function chips(f, store, multi){
+  const v = store[f.id], box = h('div', {class:'chips'});
+  f.options.forEach(o => { const on = multi ? (v || []).includes(o.v) : v === o.v;
+    box.append(h('button', {type:'button', class:'chip' + (on ? ' on' : ''), 'aria-pressed':String(on), onclick:() => {
+      if(multi){ const s = new Set(store[f.id] || []); s.has(o.v) ? s.delete(o.v) : s.add(o.v); store[f.id] = [...s]; } else store[f.id] = on ? '' : o.v; render(); }}, o.t)); });
+  const q = h('div', {class:'q', 'data-f':f.id}, h('b', null, f.label), box);
+  [].concat(f.notices || []).filter(n => v === n.when).forEach(n => q.append(h('div', {class:'note'}, n.text)));
+  return q;
+}
+const detailFields = () => AceForms.visibleFields(svc, A.fields).filter(f => f.id !== 'down' && !(planOn() && ['services', 'frequency', 'machines'].includes(f.id)));   // the switch on the first screen already asks this
+// The one photo asked for up front, in words that fit the service.
+const QUICK_PHOTO = { nameplate:['Add a nameplate photo', 'The tag on the motor or pump'], area:['Add a photo', 'The machine or work area'], panel:['Add a photo', 'The panel or equipment, plus any labels'] };
+const quickPhoto = () => { const p = svc && svc.photos[0]; return p && QUICK_PHOTO[p.id] ? { role:p.id, t:QUICK_PHOTO[p.id][0], d:QUICK_PHOTO[p.id][1] } : null; };
+const variant = () => svc ? AceForms.variantOf(svc, A.fields) : null;
+const activePriorities = () => { const vr = variant(); return svc && !planOn() ? svc.priorities.filter(p => !(vr && (vr.hidePriorities || []).includes(p.id))) : []; };
+
+// ---------- photos: re-drawn upright and smaller, which also removes location data ----------
+function photoButton(role, title, hint, accept){
+  const pick = h('input', {type:'file', accept, multiple:true, hidden:true, onchange:async e => {
+    const files = [...e.target.files].slice(0, Math.max(0, 6 - A.photos.length)); e.target.value = '';
+    for(const f of files){ try{ A.photos.push(await readFile(f, role)); }catch(err){ alert(err.message); } }
+    render(); }});
+  return h('div', null, pick, h('button', {type:'button', class:'photo', 'data-role':role, onclick:() => A.photos.length >= 6 ? alert('Up to 6 photos or files. We can get more later.') : pick.click()},
+    camera(), h('span', null, title, h('small', null, hint)))); }
+function thumbs(list){ return list.length ? h('div', {class:'thumbs'}, list.map(x => h('figure', null, x.kind === 'file' ? h('div', {class:'doc'}, x.name) : h('img', {src:x.data, alt:''}),
+  h('button', {type:'button', 'aria-label':'Remove', onclick:() => { A.photos = A.photos.filter(y => y !== x); render(); }}, '✕')))) : ''; }
+const fileToData = f => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(f); });
+async function readFile(file, role){
+  if(file.type === 'application/pdf'){ if(file.size > 8e6) throw new Error('That PDF is over 8 MB. We can get it from you later.');
+    return { role, kind:'file', name:file.name, mime:file.type, data:await fileToData(file) }; }
+  let src; try{ src = await createImageBitmap(file, { imageOrientation:'from-image' }); }
+  catch(e){ src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not read that photo.')); i.src = URL.createObjectURL(file); }); }
+  const W = src.width || src.naturalWidth, Ht = src.height || src.naturalHeight, s = Math.min(1, 1600 / Math.max(W, Ht));
+  const c = document.createElement('canvas'); c.width = Math.round(W * s); c.height = Math.round(Ht * s);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return { role, kind:'image', name:file.name || role + '.jpg', mime:'image/jpeg', data:c.toDataURL('image/jpeg', 0.8), w:c.width, h:c.height }; }
+
+// ---------- build the request ----------
+function check(path){
+  errs = {};
+  if(!svc && path === 'quote') errs.svc = 'Choose what you need help with.';
+  if(!A.name.trim()) errs.name = 'Please add your name.';
+  const r = A.reach.trim();
+  if(!r) errs.reach = 'A phone number or email, so we can reach you.';
+  else if(r.includes('@') ? !isEmail(r) : digits(r).length < 10) errs.reach = r.includes('@') ? 'That email does not look right.' : 'Please include the area code.';
+  else if(path === 'call' && r.includes('@')) errs.reach = 'Add a phone number so we can call you.';
+  return !Object.keys(errs).length; }
+// What the plan builder's "Also quote me on" means here: who follows up.
+const ALSO = { 'Motor and pump repair':{ id:'motor-pump-repair', t:'Motor and pump repair', owner:'shop' }, 'Electrical work':{ id:'electrical-work', t:'Electrical work', owner:'electrical' }, 'ProTech Institute classes':{ id:'training', t:'ProTech Institute classes', owner:'protech' } };
+const optText = (f, v) => Array.isArray(v) ? v.map(x => (f.options.find(o => o.v === x) || { t:x }).t).join(', ') : f.options ? (f.options.find(o => o.v === v) || { t:v }).t : v;
+const newId = () => 'ACE-' + Date.now().toString(36).slice(-5).toUpperCase() + Math.random().toString(36).slice(2, 4).toUpperCase();
+function payload(path){
+  const r = A.reach.trim(), vr = variant(), answers = [], id = newId();
+  if(A.note.trim()) answers.push({ id:'need', label:'In their words', value:A.note.trim(), display:A.note.trim() });
+  if(svc) detailFields().forEach(f => { const v = A.fields[f.id]; if(Array.isArray(v) ? v.length : v) answers.push({ id:f.id, label:f.label, value:v, display:optText(f, v) }); });
+  const addOns = svc ? svc.addOns.filter(a => A.addOns.includes(a.id)) : [];
+  const plan = planOn() || null;
+  if(plan) plan.alsoQuote.forEach(t => { const a = ALSO[t]; if(a && !addOns.some(x => x.id === a.id)) addOns.push(a); });
+  return {
+    schema:'ace-rfq/1', id, submittedAt:new Date().toISOString(),
+    form:{ id:svc ? svc.id : 'general', title:svc ? svc.title : 'General', path, version:CONFIG.formVersion, service:svc ? svc.id : null, servicePage:!!pageService,
+      routeTo:(vr && vr.routeTo) || (svc ? svc.routeTo : 'triage'), alsoRouteTo:(vr && vr.alsoRouteTo) || [], variant:vr ? vr.id : null, note:vr ? vr.note : null },
+    contact:{ name:clean(A.name, 80), phone:r.includes('@') ? '' : fmtPhone(r), email:r.includes('@') ? r : '', company:clean(A.company, 100), shipTo:clean(A.site, 160) },
+    down, urgency:down ? 'now' : null, answers, photos:A.photos.map((x, i) => ({ ...x, file:`${id}-${i + 1}-${x.role}.${x.kind === 'file' ? 'pdf' : 'jpg'}` })),
+    priorities:activePriorities().filter(p => A.priorities[p.id]).map(p => ({ id:p.id, question:p.q, answer:A.priorities[p.id], display:p.options.find(o => o.v === A.priorities[p.id]).t })),
+    addOns:addOns.map(a => ({ id:a.id, label:a.t, owner:a.owner })),
+    source:{ ...source }, sentBy:sharedBy,
+    routing:{ inbox:CONFIG.inbox, recipients:[{ role:'central', name:'Ace request inbox', email:CONFIG.inbox }] },
+    ...(plan ? { plan } : {}),
+    tags:[`path:${path}`, `service:${svc ? svc.id : 'none'}`, `form-version:${CONFIG.formVersion}`, ...(down ? ['urgent'] : []), ...(source.link ? ['src:' + source.link] : []), ...(plan ? ['plan:' + plan.setId] : []), ...addOns.map(a => 'interest:' + a.id)],
+  }; }
+// The request as Markdown: the email body, and (with the header block) the file handed to RepairStack.
+// Plain enough to read as an email, structured enough for an agent. Customer text stays on one line, as data.
+const one = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+const when = p => new Date(p.submittedAt).toLocaleString('en-US', { timeZone:'America/Los_Angeles', dateStyle:'medium', timeStyle:'short' }) + ' PT';
+const leadSource = p => { const s = p.source; return [s.page, s.link && 'link: ' + s.link, s.referrer && 'came from ' + s.referrer, s.utm, s.heardLabel && 'they said: ' + s.heardLabel, p.sentBy && 'shared by ' + p.sentBy.name].filter(Boolean).map(one).join(' · '); };
+function markdown(p){
+  const c = p.contact, L = [], list = (title, items) => { if(items.length) L.push('', '## ' + title, ...items.map(x => '- ' + one(x))); };
+  L.push(`# ${p.down ? 'URGENT – ' : ''}${p.form.path === 'call' ? 'Call this customer' : p.plan ? 'Maintenance plan request' : 'Quote request'}: ${p.plan ? `${p.plan.set}, ${p.plan.machines} machines` : LABEL[p.form.service] || 'not chosen'}`);
+  if(p.down) L.push('', 'Equipment is down right now.');
+  L.push('', `Ref ${p.id} · ${when(p)}`);
+  list('Contact', [`Name: ${c.name}`, c.phone && `Phone: ${c.phone}`, c.email && `Email: ${c.email}`, c.company && `Company: ${c.company}`, c.shipTo && `Location: ${c.shipTo}`].filter(Boolean));
+  list('Details', [...p.answers.map(a => `${String(a.label).replace(/\s*\(.*?\)\s*$/, '')}: ${a.display}`), ...(p.form.note ? [p.form.note] : [])]);
+  list('What matters most', p.priorities.map(x => x.display));
+  list('Also asked about', p.addOns.map(a => a.label));
+  list('Photos and files (attached)', p.photos.map(x => x.file));
+  if(p.nextRisk) list('Next machine to watch', [p.nextRisk.answer]);
+  list('Lead source', [leadSource(p), 'Form version ' + p.form.version]);
+  return L.join('\n') + '\n'; }
+const mdFile = p => ['---', ...Object.entries({ schema:p.schema, ref:p.id, received:p.submittedAt, request:p.form.path, service:p.form.service, urgent:!!p.down,
+  name:p.contact.name, phone:p.contact.phone, email:p.contact.email, company:p.contact.company, location:p.contact.shipTo,
+  photos:p.photos.length, lead_source:leadSource(p), shared_by:p.sentBy ? p.sentBy.name : '', form_version:p.form.version })
+  .map(([k, v]) => `${k}: ${typeof v === 'string' ? JSON.stringify(one(v)) : v}`), '---', '', markdown(p)].join('\n');
+// One flat row per request, for a running Excel log (and to count qualified conversations per form version).
+const rowOf = p => ({ Received:when(p), Ref:p.id, Request:p.form.path === 'call' ? 'Call' : 'Quote', Service:LABEL[p.form.service] || '', Urgent:p.down ? 'Yes' : '',
+  Name:p.contact.name, Phone:p.contact.phone, Email:p.contact.email, Company:p.contact.company, Location:p.contact.shipTo,
+  Note:(p.answers.find(a => a.id === 'need') || {}).value || '', Photos:p.photos.length, Page:p.source.page, Link:p.source.link,
+  Referrer:[p.source.referrer, p.source.utm].filter(Boolean).join(' / '), SharedBy:p.sentBy ? p.sentBy.name : '', FormVersion:p.form.version, Qualified:'' });
+const b64 = t => { const u = new TextEncoder().encode(t); let s = ''; for(let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+const filesOf = p => [{ name:p.id + '.md', mime:'text/markdown', dataUri:'data:text/markdown;base64,' + b64(mdFile(p)) },
+  ...p.photos.map(x => ({ name:x.file, mime:x.mime, dataUri:x.data }))];
+const subjectOf = p => `${p.down ? 'URGENT – ' : ''}${p.form.path === 'call' ? 'Call me' : p.plan ? 'Plan request' : 'Quote request'}${p.plan && p.form.path === 'call' ? ' about a plan' : ''} – ${p.contact.name} (${p.id})`;
+const post = body => fetch(CONFIG.deliver, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=UTF-8' }, body:JSON.stringify(body) });   // plain text = no extra browser check
+
+async function send(path){
+  if(!check(path)){ render(); const bad = document.querySelector('.bad'); if(bad){ bad.scrollIntoView({ behavior:'smooth', block:'center' }); bad.querySelector('input,select')?.focus(); } return; }
+  const btn = $(path === 'call' ? 'sendCall' : 'sendQuote'); btn.disabled = true; btn.textContent = 'Sending…';
+  const p = payload(path);
+  if($('hp_url').value || Date.now() - startedAt < 1500){ sent = { p, via:'ignored' }; return render(); }   // spam: say thanks, send nothing
+  let via = PREVIEW ? 'preview' : 'email';
+  if(!PREVIEW && CONFIG.deliver){
+    try{ const r = await post({ ...p, photos:p.photos.map(({ data, ...meta }) => meta),   // photo data travels once, in files
+        email:{ to:CONFIG.inbox, subject:subjectOf(p), text:markdown(p) }, files:filesOf(p), row:rowOf(p) }); if(!r.ok) throw new Error('HTTP ' + r.status); via = 'online'; }
+    catch(e){ console.warn('Could not send directly; offering email instead', e); } }
+  sent = { p, via }; window.lastRequest = { ...p, via };
+  render(); window.scrollTo({ top:0, behavior:'smooth' }); }
+
+// ---------- after sending ----------
+function renderDone(card){
+  const { p, via } = sent, first = p.contact.name.split(' ')[0];
+  const done = h('div', {class:'done'}, h('div', {class:'tick'}, '✓'));
+  if(via === 'email') done.append(h('h1', null, 'One last tap to send it'), h('p', {class:'sub'}, 'Your email opens with everything filled in. Just press Send.'));
+  else done.append(h('h1', null, `Thanks${first ? ', ' + first : ''}. We've got it.`),
+    h('p', {class:'sub'}, p.form.path === 'call' ? `We'll call you at ${p.contact.phone}.` : `We'll get back to you at ${p.contact.phone || p.contact.email}.`));
+  done.append(h('div', null, 'Reference ', h('span', {class:'ref'}, p.id)));
+  if(p.down) done.append(h('div', {class:'urgent'}, "Marked urgent: it's down"));
+  const ans = h('input', {type:'text', id:'f_next', maxlength:'120', placeholder:'e.g. main air compressor'});
+  const heard = h('select', {id:'f_heard'}, h('option', {value:''}, 'Choose one'), CONFIG.heardFrom.map(([v, t]) => h('option', {value:v}, t)));
+  const ask = h('div', {class:'ask', id:'ask'}, h('label', {class:'f'}, CONFIG.bestQuestion, ' ', h('span', {class:'o'}, '(optional)'), ans),
+    h('label', {class:'f'}, 'How did you hear about us? ', h('span', {class:'o'}, '(optional)'), heard));
+  const collect = () => { const a = clean(ans.value, 120), hv = heard.value;
+    if(a) p.nextRisk = { id:'next_risk', question:CONFIG.bestQuestion, answer:a, answeredAt:new Date().toISOString() };
+    if(hv){ p.source.heard = hv; p.source.heardLabel = (CONFIG.heardFrom.find(x => x[0] === hv) || [])[1]; }
+    return !!(a || hv); };
+  if(via === 'email'){
+    const mailto = () => `mailto:${CONFIG.inbox}?subject=${encodeURIComponent(subjectOf(p))}&body=${encodeURIComponent(markdown(p))}`;
+    const go = h('a', {class:'btn go', id:'mailBtn', href:mailto(), onclick:() => { collect(); go.href = mailto(); }}, 'Send to Ace');
+    done.append(ask, go);
+    if(p.photos.length && navigator.canShare){   // email links can't carry photos; the phone's share sheet can
+      const files = p.photos.map(x => { const [m, d] = x.data.split(','), bin = atob(d); return new File([Uint8Array.from(bin, ch => ch.charCodeAt(0))], x.file, { type:x.mime }); });
+      if(navigator.canShare({ files })) done.append(h('button', {class:'btn alt', onclick:async () => { collect();
+        try{ await navigator.share({ files, title:p.id, text:`Photos for request ${p.id}. Please send to ${CONFIG.inbox}` }); }catch(e){} }}, 'Send my photos too')); }
+    done.append(h('button', {class:'more', onclick:() => { sent = null; render(); }}, '← Back to edit'));
+  } else {
+    const add = h('button', {class:'btn alt', id:'askBtn', onclick:async () => {
+      if(!collect()) return; add.disabled = true;
+      if(via === 'online') try{ await post({ schema:'ace-rfq-followup/1', id:p.id, submittedAt:new Date().toISOString(), routing:p.routing, nextRisk:p.nextRisk || null, source:p.source }); }catch(e){}
+      ask.replaceChildren(h('p', {style:'margin:0;text-align:center'}, 'Thanks. That’s added to your request.')); showPreview(); }}, 'Add to my request');
+    ask.append(add); done.append(ask);
+  }
+  if(via === 'preview') done.append(h('p', {class:'note', style:'text-align:left'}, `Preview only: nothing was sent. The inbox gets this as the email, with ${p.id}.md (below, for RepairStack)` +
+    (p.photos.length ? ` and ${p.photos.length} photo file${p.photos.length > 1 ? 's' : ''}` : '') + ' attached.'), h('div', {class:'preview', id:'preview'}));
+  done.append(h('button', {class:'more', id:'newBtn', onclick:() => { reset(); fromApp(); sent = null; detOpen = false; startedAt = Date.now(); render(); }}, 'Start a new request'));
+  card.append(done); showPreview(); }
+function showPreview(){ const el = $('preview'); if(el) el.textContent = `To: ${CONFIG.inbox}\nSubject: ${subjectOf(sent.p)}\n\n${sent.p.id}.md\n` + mdFile(sent.p); }
+
+// Work in progress survives a page refresh where the host keeps it (the private preview does).
+const hot = self.claude && self.claude.hot;
+function start(d){ d = d || {};
+  if(d.A){ A = { ...A, ...d.A, photos:[] }; if(d.svc) svc = AceForms.byId(d.svc); }
+  render();
+ }
+if(hot && hot.snapshot) hot.snapshot(() => sent ? {} : ({ A:{ ...A, photos:[] }, svc:svc && svc.id }));
+if(hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+</script>
+</body>
+</html>

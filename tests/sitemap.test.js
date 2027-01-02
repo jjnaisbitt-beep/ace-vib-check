@@ -336,7 +336,7 @@ test('page: tap a pin opens the machine sheet with tool links and Google Maps', 
   await page.settle(30);
   const sh = page.$('.ace-sheet'); assert.ok(sh, 'sheet open');
   const t = sh.textContent.replace(/\s+/g, ' ');
-  assert.match(t, /Boiler feed pump/); assert.match(t, /WATCH IT/); assert.match(t, /Last checked: 1 days ago|Last checked: 24 h ago/); assert.match(t, /Strong 1x at running speed/);
+  assert.match(t, /Boiler feed pump/); assert.match(t, /WATCH IT/); assert.match(t, /Last checked: 1 days? ago|Last checked: 24 h ago/); assert.match(t, /Strong 1x at running speed/);
   const hrefs = [...sh.querySelectorAll('a')].map(a => a.getAttribute('href'));
   ['../vibration/?m=m1', '../route/?m=m1', '../cost/?m=m1'].forEach(h => assert.ok(hrefs.includes(h), 'link ' + h));
   assert.ok(hrefs.some(h => /\/app\/machine\/\?id=m1$/.test(h)), 'machine page');

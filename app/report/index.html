@@ -282,6 +282,7 @@
   <article class="paper" id="report"></article>
 </main>
 <script src="../shared/store.js"></script>
+<script src="../shared/types.js"></script>
 <script src="../shared/shell.js" data-page="report" data-title="Report"></script>
 <script src="../route/vib.js"></script>
 <script src="../shared/bearings.js"></script><script src="../shared/bearing.js"></script>
@@ -436,7 +437,7 @@
   const fmtTime = t => { const m = toMs(t); return m ? new Date(m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''; };
   const localDay = t => { const d = new Date(t || Date.now()); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const isoDay = () => localDay();
-  const typeLabel = t => TYPES[t] || (t ? String(t).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : 'Machine');
+  const typeLabel = t => TYPES[t] || (t && window.AceTypes ? AceTypes.label(t) : t ? String(t).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : 'Machine');
   const badge = n => `<span class="rb rb${n || 0}">${esc(LV(n).label)}</span>`;
   const rbadge = s => `<span class="rb rb${(ROUTE[s] || ROUTE.NC).n}">${esc((ROUTE[s] || ROUTE.NC).label)}</span>`;
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : (b || a + 's'));

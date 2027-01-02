@@ -486,7 +486,7 @@ test('esc, ago, uid', () => {
 
 test('TOOL_NAMES covers every tool key in the contract', () => {
   const { S } = fresh();
-  assert.deepEqual(Object.keys(S.TOOL_NAMES).sort(), ['cost', 'hub', 'map', 'route', 'vib']);
+  assert.deepEqual(Object.keys(S.TOOL_NAMES).sort(), ['cost', 'hub', 'map', 'route', 'vib', 'work']);
 });
 
 // ---------- showing the sample plant, and the route at a site ----------

@@ -1,0 +1,62 @@
+/* Main app screens. Builds on shared/ace.css tokens. Base pieces shared by every screen are here; each screen keeps its own rules in
+   its section at the bottom, prefixed with the view class (.view-today, .view-job, ...). */
+.vhead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 2px 2px 14px; }
+.vhead h1 { margin: 0; font-size: 1.7rem; font-weight: 800; letter-spacing: -.02em; overflow-wrap: break-word; } .vhead > .grow { flex: 1 1 min-content; }
+.vhead h1:focus, .view :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
+.vhead p { margin: 2px 0 0; color: var(--muted); }
+.backlink { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; margin: -8px 0 0 -6px; padding: 0 10px 0 0; color: var(--ink-2); font-weight: 700; text-decoration: none; }
+.ic { width: 22px; height: 22px; flex: none; } .chev { width: 18px; height: 18px; color: var(--muted); flex: none; } .backlink .ic { width: 24px; height: 24px; }
+.sec { display: flex; align-items: center; gap: 10px; margin: 24px 2px 10px; } .sec h2 { flex: 1; margin: 0; font-size: 1.15rem; } .sec small { color: var(--muted); font-weight: 600; }
+
+/* the dark Ace band: heroes and anything that should feel like equipment */
+.steel { position: relative; overflow: hidden; background: linear-gradient(160deg, var(--steel-2), var(--steel) 60%); color: #fff; border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+.steel h1, .steel h2 { color: #fff; } .steel .muted, .steel small { color: var(--steel-muted); }
+.steel .btn:not(.btn-primary) { background: rgba(255,255,255,.08); border-color: #8A8484; color: #fff; }
+
+/* one thing to do */
+.todos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.todo { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.todo:active { transform: scale(.99); }
+.todo b { display: block; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; } .todo small { color: var(--muted); display: block; margin-top: 2px; overflow-wrap: anywhere; }
+.todo-art { width: 52px; height: 52px; flex: none; display: grid; place-items: center; } .todo-art svg { width: 100%; height: 100%; }
+.todo.down { border-color: var(--ace-red); } .todo.st-wait:not(.down) { opacity: .85; }
+.tag { flex: none; max-width: 42%; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: .8rem; font-weight: 700; color: var(--ink-2); text-align: center; }
+.tag-late { background: color-mix(in srgb, var(--lv4) 12%, var(--surface)); border-color: var(--lv4); color: var(--ink); }
+.tag-down { background: var(--ace-red); border-color: var(--ace-red); color: #fff; } .tag-new { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.tag-wait { background: var(--surface-2); }
+/* phones: the title gets the whole row and the tag goes under it */
+@media (max-width: 600px) {
+  .todo { display: grid; grid-template-columns: minmax(0, 1fr) 18px; gap: 0 12px; padding: 12px; }
+  .todo:has(> .todo-art) { grid-template-columns: 52px minmax(0, 1fr) 18px; }
+  .todo > .todo-art { grid-row: 1 / 3; } .todo > .chev { grid-column: -2; grid-row: 1 / 3; }
+  .todo > .tag { grid-column: -3; grid-row: 2; justify-self: start; max-width: 100%; margin-top: 7px; }
+}
+
+.big { min-height: 64px; font-size: 1.15rem; font-weight: 800; border-radius: 18px; }
+.btn-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn-ok { color: #fff; } }
+/* The main action, always under the thumb. Rows fade out behind it instead of showing around it. */
+.sticky-act { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); z-index: 20; margin-top: 16px; }
+.sticky-act::before { content: ''; position: absolute; z-index: -1; inset: -22px -16px -12px; background: linear-gradient(transparent, var(--bg) 20px); pointer-events: none; }
+@media (min-width: 900px) { .sticky-act { bottom: 16px; } .sticky-act::before { inset: -22px -8px -16px; } }
+@media (max-height: 480px) and (max-width: 899px) and (orientation: landscape) {
+  .sticky-act { width: 50%; margin-left: auto; bottom: calc(var(--nav-h) + 10px); } .sticky-act::before { inset: -6px -6px -10px; border-radius: 22px; background: var(--bg); opacity: .9; }
+  .big { min-height: 56px; } .vhead h1 { font-size: 1.35rem; }
+}
+@media (prefers-color-scheme: dark) { .steel { box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 0 0 1px #332E2E; } }
+/* shared/ace-style.css (loaded last) colors plain links and button pictures; these keep their own */
+.ace-app :is(.wk-seg, .pa-tabs) a[aria-current] { color: var(--surface) !important; }
+.ace-app .steel .btn svg, .ace-app .steel .acts.acts .btn svg, .ace-app .steel .btn:not(.btn-primary) { color: #fff; }
+/* .go is a big number on the live route page; here it is a row */
+.ace-app .go.go:not(.tool) { font-size: inherit; }
+.nophoto { display: inline-block; padding: 12px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--muted); font-size: .85rem; }
+.pics { display: flex; gap: 10px; flex-wrap: wrap; } .pics img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+
+/* sheets the frame itself opens */
+.who-chips { margin: 0 0 18px; } .who-chips .chip { min-height: 56px; padding: 0 20px; font-size: 1.05rem; } .who-chips ~ .btn-ghost, .ace-sheet [data-skip] { color: var(--ink-2); margin-top: 4px; }
+.room { list-style: none; margin: 0 0 8px; padding: 0; } .room li { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); } .room b, .room small { display: block; } .room small { color: var(--muted); margin-top: 2px; } .room .btn { flex: none; }
+
+/* the ready-made PM library is not yet reviewed by Ace */
+.wk-unchecked { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-sm, 10px); border: 1px solid color-mix(in srgb, var(--lv3) 55%, var(--line)); border-left: 4px solid var(--lv3); background: color-mix(in srgb, var(--lv3) 10%, var(--surface, #fff)); color: var(--ink-2, inherit); font-size: .9rem; line-height: 1.35; }
+.wk-unchecked svg { flex: none; width: 20px; height: 20px; color: var(--lv3-ink); margin-top: 1px; } .wk-unchecked b { color: var(--lv3-ink); }
+.wk-unchecked.short { padding: 7px 10px; margin-bottom: 10px; }

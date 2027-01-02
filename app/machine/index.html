@@ -60,8 +60,10 @@
 <script src="../shared/bearing.js"></script><script src="../shared/ace-cards.js"></script>
 <script src="../route/vib.js"></script>
 <script src="../shared/route-grade.js"></script>
+<script src="../shared/types.js"></script>
 <script src="../shared/shell.js" data-page="machine" data-title="Machine"></script>
 <script src="../shared/st-states.js"></script>
+<script src="../work/entry.js"></script>
 <script>
 (function () {
   'use strict';
@@ -70,7 +72,7 @@
   const id = new URLSearchParams(location.search).get('id') || '';
   const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
     ['dd_fan', 'Direct-drive fan'], ['belt_fan', 'Belt-driven fan or blower'], ['gear', 'Gearbox drive'], ['comp', 'Air compressor']];
-  const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, 'Machine'])[1];
+  const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, window.AceTypes && k ? AceTypes.label(k) : 'Machine'])[1];   // types the maintenance screens added (shared/types.js)
   const NAMES = { vib: 'vibration', map: 'sitemap', hub: 'note', camera: 'photo', fixed: 'wrench', mail: 'send' };
   const ic = (k, size) => window.AceIcons ? AceIcons.svg(AceIcons.has(NAMES[k] || k) ? NAMES[k] || k : 'note', { size: size || 24 }) : '';
   const ROUTE_WORD = { OK: 'GOOD', WATCH: 'WATCH IT', ALERT: 'CALL ACE', NC: 'Not checked' };

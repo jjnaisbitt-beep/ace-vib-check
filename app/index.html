@@ -114,6 +114,20 @@
     .hm-hero .hm-line { grid-column: 1 / -1; } .hm-hero #summary { margin-bottom: 0; }
     .hm-hero:not(:has(#summary[hidden])) .hm-do > div { grid-template-columns: minmax(0, 1fr); } .hm-hero .hm-do .btn-primary { min-height: 80px; }
   }
+  /* Build 3.6: All tools, a short list that opens in place */
+  .hm-all { margin: 0 0 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+  .hm-all > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; cursor: pointer; list-style: none; border-radius: 16px; }
+  .hm-all > summary::-webkit-details-marker { display: none; }
+  .hm-all > summary .grow { flex: 1; min-width: 0; } .hm-all > summary b { display: block; font-size: 1.0625rem; font-weight: 750; } .hm-all > summary small { display: block; font-size: .9375rem; color: var(--ink-2); }
+  .hm-all .chev { flex: none; width: 22px; height: 22px; color: var(--muted); transition: transform .2s; } .hm-all[open] .chev { transform: rotate(180deg); }
+  .hm-all ul { list-style: none; margin: 0; padding: 0 6px 6px; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+  .hm-all li { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); } .hm-all li:last-child { border-bottom: 0; }
+  .hm-all li > a { flex: 1 1 14rem; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px; color: var(--ink) !important; text-decoration: none !important; font-weight: 700; border-radius: 12px; }
+  .hm-all li > a:active { background: var(--surface-2); }
+  .hm-all li > a i { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--surface-2); color: var(--ink); } .hm-all li > a i svg { width: 22px; height: 22px; }
+  .hm-all li > a small { display: block; font-size: .875rem; font-weight: 500; color: var(--ink-2); line-height: 1.25; }
+  .hm-all .hm-sub { display: flex; gap: 6px; padding: 0 8px 8px 60px; flex-basis: 100%; } .hm-all .hm-sub a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; font-weight: 650; font-size: .9375rem; color: var(--ink) !important; text-decoration: none !important; }
+  @media (min-width: 700px) { .hm-all ul { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 10px; } .hm-all li:nth-last-child(2):nth-child(odd) { border-bottom: 0; } }
 </style>
 <link rel="stylesheet" href="shared/ace-levels.css">
 <link rel="stylesheet" href="shared/tablet.css">
@@ -128,6 +142,21 @@
   <section id="tools" class="hm-do" aria-label="What to do"><div>
     <a class="btn btn-primary" id="goCheck" href="vibration/"></a><a class="btn" id="routeDue" href="route/"></a><a class="btn hm-stat" id="statusLink" href="status/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Site status</span></a></div></section>
   </div>
+  <!-- Build 3.6: every tool in the app, one tap to open the list, one tap to the tool. Each opens on the site picked here. -->
+  <details class="hm-all" id="allTools"><summary><span class="grow"><b>All tools</b><small id="allToolsSub">Every Ace tool for this site</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <ul>
+      <li><a href="route/" data-ic="route"><i></i><span>PM route<small>Walk the route, one machine at a time</small></span></a></li>
+      <li><a href="vibration/" data-ic="vibration"><i></i><span>Vibration check<small>Check one machine now</small></span></a></li>
+      <li><a href="sitemap/" data-ic="sitemap"><i></i><span>Site map (3D)<small>The plant in 3D, each machine in its place</small></span></a></li>
+      <li><a href="status/" data-ic="info"><i></i><span>Site status<small>Every machine's level at a glance</small></span></a></li>
+      <li><a href="work/#today" data-ic="wrench" id="allWork"><i></i><span>Maintenance<small>Jobs, PMs and the plant board</small></span></a><span class="hm-sub"><a href="work/#work">Jobs</a><a href="work/#pms">PMs</a><a href="work/#board">Board</a></span></li>
+      <li><a href="cost/" data-ic="cost"><i></i><span>Running cost<small>What a motor costs to run in a year</small></span></a></li>
+      <li><a href="report/" data-ic="report"><i></i><span>Reports<small>A report for this site, Ace or customer copy</small></span></a></li>
+      <li><a href="request/" data-ic="send"><i></i><span>Ask Ace<small>Request a repair, a service or a quote</small></span></a></li>
+      <li><a href="demo/" data-ic="play"><i></i><span>Sample plant<small>Try every tool on made-up data</small></span></a></li>
+      <li><a href="../plans/?from=app" data-ic="note"><i></i><span>Plans<small>Ace's service plans</small></span></a></li>
+    </ul>
+  </details>
   <section id="welcome" hidden></section>
 
   <section id="attention" aria-labelledby="attH">
@@ -164,8 +193,10 @@
 <script src="shared/st-states.js"></script>
 <script src="route/vib.js"></script>
 <script src="shared/route-grade.js"></script>
+<script src="shared/types.js"></script>
 <script src="settings/site-csv.js"></script>
 <script src="shared/site-file.js"></script>
+<script src="work/entry.js"></script>
 <script>
 (function () {
   'use strict';
@@ -174,7 +205,7 @@
   const DAY = 864e5, OVERDUE_DAYS = 90;   // used when the site has no route schedule (site.routeSetup.everyDays)
   const TYPES = [['motor', 'Motor'], ['cc_pump', 'Close-coupled pump'], ['frame_pump', 'Frame-mounted pump'], ['vert_pump', 'Vertical pump motor'],
     ['dd_fan', 'Direct-drive fan'], ['belt_fan', 'Belt-driven fan or blower'], ['gear', 'Gearbox drive'], ['comp', 'Air compressor']];
-  const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, 'Machine'])[1];
+  const typeLabel = k => (TYPES.find(t => t[0] === k) || [k, window.AceTypes && k ? AceTypes.label(k) : 'Machine'])[1];   // types the maintenance screens added (shared/types.js)
   const ic = (name, size) => window.AceIcons ? AceIcons.svg(name, { size: size || 24 }) : '';
   // filter: 'rest' (everything that is not already in Needs attention above), 'all', '5'..'1', 'nc' or 'overdue'.
   let filter = 'rest', query = '', allAtt = false;
@@ -497,4 +528,16 @@
   document.addEventListener('visibilitychange', helloAgain); window.addEventListener('pageshow', helloAgain); setInterval(helloAgain, 60000);
   if (location.hash === '#sites' && !$('sites').hidden) setTimeout(() => { const el = $('sites'); el && el.scrollIntoView && el.scrollIntoView(); }, 50);
 })();
-</script></body></html>
+</script><script>
+// Build 3.6: All tools. Icons from AceIcons; the list stays open on this device if it was left open; the site line names the site.
+(function () {
+  'use strict';
+  const d = document.getElementById('allTools'); if (!d) return; const KEY = 'ace-all-tools-open';
+  d.querySelectorAll('a[data-ic] > i').forEach(i => { const k = i.parentNode.dataset.ic; if (window.AceIcons) i.innerHTML = AceIcons.svg(AceIcons.has(k) ? k : 'note', { size: 22 }); });
+  try { if (sessionStorage.getItem(KEY) === '1') d.open = true; } catch (e) { /* private mode */ }
+  d.addEventListener('toggle', () => { try { sessionStorage.setItem(KEY, d.open ? '1' : '0'); } catch (e) { /* private mode */ } });
+  const sub = document.getElementById('allToolsSub'), say = () => { const S = window.AceStore; if (!S || !sub) return; const s = S.currentSite(); sub.textContent = 'Every Ace tool, open on ' + (s ? S.siteLabel(s) : 'this site'); };
+  say(); if (window.AceStore) AceStore.on(say); window.addEventListener('ace:site', say);
+})();
+</script>
+</body></html>

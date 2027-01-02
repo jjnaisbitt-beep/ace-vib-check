@@ -18,6 +18,7 @@
   .tog input { width: 24px; height: 24px; min-height: 0; flex: none; accent-color: var(--ace-red); }
   .file-btn { position: relative; overflow: hidden; }
   .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; min-height: 0; }
+  .use { display: block; height: 10px; border-radius: 5px; background: var(--line-2); overflow: hidden; margin: 6px 0 4px; } .use i { display: block; height: 100%; min-width: 6px; background: var(--ink); } #backup { scroll-margin-top: calc(var(--header-h) + 16px); }
   .meta { font-size: .85rem; color: var(--muted); margin: 0 0 12px; }
   /* showcase finish: same cards, headings and buttons as Home (tokens from ace.css, with fallbacks) */
   .ace-main > .card { border-radius: 18px; padding: 18px; }
@@ -85,9 +86,10 @@
     <p class="under" id="slSay" aria-live="polite">On an iPhone, a link opens in Safari, not the home screen app. Paste it here in the home screen app instead.</p>
   </section>
 
-  <section class="card" aria-labelledby="bkH">
+  <section class="card" aria-labelledby="bkH" id="backup">
     <h2 id="bkH"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></span>Backup</h2>
     <p class="meta" id="bkMeta">Everything lives on this phone only. Save a backup now and then, and before you switch phones.</p>
+    <p class="due" id="bkDue" hidden></p>
     <label class="tog" for="withPhotos"><input type="checkbox" id="withPhotos"> Include photos and map pictures</label>
     <p class="under tick" id="photoHint" aria-live="polite">Without this, site map pictures and photos stay on this phone only.</p>
     <button class="btn btn-block" type="button" id="exportBtn">Download a backup</button>
@@ -96,6 +98,7 @@
       <label class="file-btn" for="importFile"><span><b>Restore from a backup file</b><small>Add it to what is here, or replace it.</small></span><input id="importFile" type="file" accept="application/json,.json"></label>
       <button type="button" id="csvBtn"><span><b>Download a spreadsheet of every machine</b><small>Condition, last checks, running cost and latest readings, for Excel or Google Sheets.</small></span></button>
     </div>
+    <div id="useBox" hidden style="margin-top:14px"><b>Storage used</b><span class="use" aria-hidden="true"><i id="useBar"></i></span><p class="hint" style="margin:0" id="useText"></p></div>
   </section>
 
   <section class="card" aria-labelledby="youH">
@@ -138,18 +141,20 @@
       <a href="https://www.aceelectricmotor.com" rel="noopener">aceelectricmotor.com</a>
       <a href="../../accuracy/">What a phone can and can't measure</a>
     </div>
-    <p class="meta" id="appVer">App version: Build 3.5, Jan 1, 2027 (new look, site status page, 3D site map with machine models, sensor tap check, pump sample)</p>
+    <p class="meta" id="appVer">App version: Build 3.6, Jan 2, 2027 (maintenance system, every tool from Home, request form)</p>
   </section>
 
   <section class="card" aria-labelledby="erH">
     <h2 id="erH"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span>Erase</h2>
-    <p class="meta">Removes every site, machine, reading and picture from this phone. Download a backup first if you might want it back.</p>
+    <p class="meta">Removes every site, machine, reading, job, PM and picture from this phone. Download a backup first if you might want it back.</p>
     <button class="btn btn-block danger" type="button" id="eraseBtn">Erase all data on this phone</button>
   </section>
 
 </main>
 <script src="../shared/ace-icons.js"></script>
 <script src="../shared/store.js"></script>
+<script src="../shared/cmms.js"></script>
+<script src="../shared/types.js"></script>
 <script src="../shared/shell.js" data-page="settings" data-title="Settings" data-nosite></script>
 <script src="site-csv.js"></script>
 <script src="../route/vib.js"></script>
@@ -167,7 +172,7 @@
   const FIELDS = ['who', 'company', 'phone', 'mail'];
 
   function fill() {
-    const st = S.settings(); FIELDS.forEach(k => { $(k).value = st[k] || ''; });
+    const st = S.settings(); FIELDS.forEach(k => { $(k).value = st[k] || ''; }); if (!st.company) $('company').value = (S.currentSite().demo ? '' : S.currentSite().name) || '';   // setup already asked for the plant's name
     const n = S.allMachines().length, sites = S.sites().length, t = S.get().lastBackup;
     const demo = S.site('demo-valley-foods'), showing = S.showing && S.showing(), real = S.sites().some(x => !x.demo && x.machines.length);
     // Show the sample plant: one tap, on Home, with your own sites hidden (for showing customers); Back to my sites is just as close.
@@ -175,8 +180,25 @@
     $('demoLink').hidden = showing || ((real || showing) && !demo); $('demoLink').textContent = demo ? 'Start over or remove the sample plant' : 'Load sample data';
     $('demoMeta').textContent = showing ? 'The sample plant is on screen. Your own sites are hidden until you go back.' : real ? 'A made-up plant to show customers. Your own sites stay as they are and are hidden while it shows.'
       : demo ? 'The made up sample plant is on this phone, next to your own sites. Remove it any time.' : 'Load a made up plant with machines, readings and a route to see how everything fits together.';
-    $('bkMeta').textContent = `${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}, kept on this phone only. Save a backup now and then, and before you switch phones (not the vibration recordings, those are above).` + (t ? ` Last backup ${S.ago(t)}.` : '');
-    paintData();
+    const w = workCount(S.sites());
+    $('bkMeta').textContent = `${sites} ${sites === 1 ? 'site' : 'sites'} and ${n} ${n === 1 ? 'machine' : 'machines'}${w ? ', with ' + w : ''}, kept on this phone only. Save a backup now and then, and before you switch phones (not the vibration recordings, those are above).` + (t ? ` Last backup ${S.ago(t)}.` : '');
+    paintSpace(); paintData();
+  }
+
+  // "3 PMs, 12 jobs and 4 parts" for a list of sites, or '' when there are none.
+  function workCount(sites) {
+    const n = k => sites.reduce((a, s) => a + rows(s, k).length + (k === 'wos' && s && isObj(s.arch) ? Object.values(s.arch).reduce((b, x) => b + (Number(x && x.n) || 0), 0) : 0), 0), one = (v, a, b) => v ? v + ' ' + (v === 1 ? a : b) : '';
+    const l = [one(n('pms'), 'PM', 'PMs'), one(n('wos'), 'job', 'jobs'), one(n('parts'), 'part', 'parts')].filter(Boolean);
+    return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0] || '';
+  }
+
+  // How full the space for records is, and whether the last two weeks of work exist anywhere else.
+  function paintSpace() {
+    let u = null; try { u = S.usage && S.usage(); } catch (e) {}
+    $('useBox').hidden = !u; if (u) { const p = Math.max(1, Math.min(100, Math.round(u.pct || 0))); $('useBar').style.width = p + '%'; $('useText').textContent = `${p} percent of the space for records on this phone.` + (p >= 70 ? ' Getting full. Save a backup, then remove a site or the sample plant you no longer use.' : ' Photos are kept apart from this.'); }
+    const last = Number(S.get().lastBackup) || 0; let first = 0; const see = t => { t = Number(t) || 0; if (t > last + 1000 && (!first || t < first)) first = t; };
+    S.sites().forEach(s => { if (s.demo) return; s.machines.forEach(m => { see(m.created); (m.log || []).forEach(e => see(e.t)); }); ['pms', 'wos', 'parts'].forEach(k => (s[k] || []).forEach(x => see(x.created))); });
+    const days = first ? Math.floor((Date.now() - first) / 864e5) : 0; $('bkDue').hidden = days < 14; $('bkDue').textContent = `${days} days of work are on this phone only. Download a backup today.`;
   }
 
   $('demoShow').onclick = e => { const b = e.currentTarget; if (S.showing && S.showing()) { S.endShowing(); location.href = '../'; return; } b.disabled = true; UI.showSample().catch(() => { b.disabled = false; }); };
@@ -200,16 +222,10 @@
     const keys = new Set(), add = k => { if (typeof k === 'string' && FILE_KEY.test(k)) keys.add(k); };
     (data.sites || []).forEach(s => {
       if (!s) return;
-      add('map:' + s.id); if (s.map && typeof s.map.blob === 'string') add(s.map.blob);
-      (Array.isArray(s.routes) ? s.routes : []).forEach(r => (r && Array.isArray(r.items) ? r.items : []).forEach(it => {
-        (it && Array.isArray(it.photos) ? it.photos : []).forEach(add);
-        // the thermal picture (and the file as shared) and the clamp meter's screenshot on a route item, kept like route photos
-        [it && it.thermal, it && it.meterPic].forEach(o => { if (o && typeof o === 'object') { add(o.pic); add(o.orig); } });
-      }));
-      (Array.isArray(s.machines) ? s.machines : []).forEach(m => {
-        (Array.isArray(m.spots) ? m.spots : []).forEach(x => { if (x) { add(x.photoKey); add(x.photo); } });
-        (Array.isArray(m.log) ? m.log : []).forEach(e => { if (e && e.data) add(e.data.photo); });
-      });
+      add('map:' + s.id);
+      // job photos, PM step photos, machine pictures and whatever comes next: any text that is a picture key counts
+      const walk = (x, d) => { if (typeof x === 'string') add(x); else if (x && typeof x === 'object' && d < 9) Object.keys(x).forEach(k => walk(x[k], d + 1)); };
+      walk(s, 0);
     });
     return [...keys];
   }
@@ -221,7 +237,8 @@
   }
   async function collectFiles() {
     const files = {}; let bytes = 0;
-    for (const k of blobKeys(S.get())) {
+    const full = await S.exportFull();
+    for (const k of new Set(blobKeys(full.data).concat(blobKeys({ sites: Object.values(full.archive || {}) })))) {
       let b; try { b = await S.blobs.get(k); } catch (e) { continue; }
       if (!b) continue;
       let u = null;
@@ -241,7 +258,7 @@
     hint.textContent = n ? `${n} ${n === 1 ? 'picture' : 'pictures'}, about ${mb(bytes)} in all. A big file can take a while to save and is slow to email, so a cloud drive or a cable works best.` : 'No photos or map pictures on this phone yet.';
   });
   $('exportBtn').onclick = async () => {
-    const obj = S.exportJSON(), notes = readNotes();
+    const obj = await S.exportFull(), notes = readNotes();   // exportFull: jobs older than 4 months too
     if (Object.keys(notes).length) obj.notes = notes;
     if ($('withPhotos').checked) {
       UI.toast('Gathering photos...');
@@ -286,20 +303,6 @@
     UI.toast('Spreadsheet sent to your downloads');
   };
 
-  // Keep only well formed records from a backup file: sites and machines must be objects, history entries too.
-  function clean(obj) {
-    const d = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj;
-    if (!d || typeof d !== 'object' || !Array.isArray(d.sites)) return obj;
-    const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
-    d.sites = d.sites.filter(isObj);
-    d.sites.forEach(st => {
-      st.machines = (Array.isArray(st.machines) ? st.machines : []).filter(isObj);
-      st.machines.forEach(m => { m.log = (Array.isArray(m.log) ? m.log : []).filter(isObj); if (m.spots != null && !Array.isArray(m.spots)) delete m.spots; });
-      if (st.routes != null && !Array.isArray(st.routes)) delete st.routes;
-    });
-    if (d.settings != null && !isObj(d.settings)) delete d.settings;
-    return obj;
-  }
   // ---------- vibration data (AceVibData): every reading and its recording, as one ZIP ----------
   const VD = () => window.AceVibData && window.AceVib ? window.AceVibData : null, plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
   const dataCount = sites => VD() ? VD().count(sites, { label: S.siteLabel }) : { readings: 0, recordings: 0 };
@@ -406,6 +409,11 @@
     sh.querySelector('#dAll').onclick = () => buildData(S.sites(), 'all sites');
   };
 
+  // The store does the careful part (AceStore.importJSON): it checks every record, keeps two plants apart, keeps deletes deleted, and says what it did.
+  const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x), rows = (s, k) => (Array.isArray(s && s[k]) ? s[k] : []).filter(isObj), same = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  // Plants in the file that this phone does not have yet: no machine in common, and another name.
+  const newHere = d => d.sites.filter(s => { const ids = new Set(rows(s, 'machines').map(m => m.id)); return rows(s, 'machines').length && !S.sites().some(x => x.machines.some(m => ids.has(m.id)) || (x.id === s.id && (!same(x.name) || !same(s.name) || same(x.name) === same(s.name)))); });
+  function leftText(n) { const one = (v, a, b) => (v ? v + ' ' + (v === 1 ? a : b) : ''), l = [one(n.sites, 'site', 'sites'), one(n.machines, 'machine', 'machines'), one(n.pms, 'PM', 'PMs'), one(n.wos, 'job', 'jobs'), one(n.parts, 'part', 'parts')].filter(Boolean); return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0] || ''; }
   function readFile(file) {
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
   }
@@ -416,23 +424,25 @@
     if (file.size > MAX_FILE) { UI.toast('That file is too big to be an Ace Reliability backup'); return; }
     let obj;
     { const txt = await readFile(file).catch(() => ''), sf = window.AceSiteFile && AceSiteFile.parse(txt); if (sf) { if (await AceSiteFile.open(sf)) setTimeout(() => location.reload(), 600); return; } }
-    try { obj = clean(JSON.parse(await readFile(file), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v)); const d = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj; if (!d || !Array.isArray(d.sites)) throw new Error('bad'); }
+    try { obj = JSON.parse(await readFile(file), (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v); const d = obj && obj.schema === 'ace-reliability/1' ? obj.data : obj; if (!d || !Array.isArray(d.sites)) throw new Error('bad'); d.sites = d.sites.filter(isObj); }
     catch (er) { UI.toast('That file isn\'t an Ace Reliability backup'); return; }
     const d = obj.schema === 'ace-reliability/1' ? obj.data : obj;
-    const nm = d.sites.reduce((a, s) => a + ((s.machines || []).length), 0);
-    const exp = obj.exported && !isNaN(Date.parse(obj.exported)) ? new Date(obj.exported).toLocaleDateString() : '';
+    const nm = d.sites.reduce((a, s) => a + rows(s, 'machines').length, 0);
+    const wk = workCount(d.sites), exp = obj.exported && !isNaN(Date.parse(obj.exported)) ? new Date(obj.exported).toLocaleDateString() : '';
     const nf = obj.files && typeof obj.files === 'object' ? Object.keys(obj.files).filter(k => FILE_KEY.test(k) && typeof obj.files[k] === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(obj.files[k])).length : 0;
     const fileMail = d.settings && typeof d.settings.mail === 'string' ? d.settings.mail.trim().slice(0, 200) : '', curMail = S.settings().mail || '';
     const mailDiff = fileMail && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fileMail) && fileMail.toLowerCase() !== curMail.toLowerCase();
-    const sh = UI.sheet('Restore backup', `<p>This backup${exp ? ' from ' + esc(exp) : ''} has ${d.sites.length} ${d.sites.length === 1 ? 'site' : 'sites'} and ${nm} ${nm === 1 ? 'machine' : 'machines'}${nf ? `, plus ${nf} ${nf === 1 ? 'picture' : 'pictures'}` : ''}.</p>
+    const empty = !S.allMachines().length && !S.sites().some(s => (s.wos || []).length);
+    const newOnes = newHere(d), names = l => l.map(s => s.name || 'My machines').slice(0, 4).join(', ');
+    const sh = UI.sheet('Restore backup', `<p>This backup${exp ? ' from ' + esc(exp) : ''} has ${d.sites.length} ${d.sites.length === 1 ? 'site' : 'sites'} and ${nm} ${nm === 1 ? 'machine' : 'machines'}${wk ? ', with ' + wk : ''}${nf ? `, plus ${nf} ${nf === 1 ? 'picture' : 'pictures'}` : ''}.</p>
       ${mailDiff ? `<label class="tog" for="rMail" style="margin-bottom:6px"><input type="checkbox" id="rMail"> Use the Send to Ace email from the backup</label>
       <p class="hint" style="margin:0 0 12px">Backup: ${esc(fileMail)}. This phone now: ${esc(curMail || 'not set')}. Leave it off unless you know that address.</p>` : ''}
-      <div class="stack"><button class="btn btn-primary btn-block" type="button" id="rMerge">Add to what's on this phone</button>
-      <p class="hint" style="margin:0">Keeps everything here and adds the machines, readings and pictures from the file.</p>
-      <button class="btn btn-block danger" type="button" id="rReplace">Replace everything on this phone</button></div>`);
+      ${empty ? `<div class="stack"><button class="btn btn-primary btn-block" type="button" id="rMerge">Bring it back</button></div>` : `<div class="stack"><button class="btn btn-primary btn-block" type="button" id="rMerge">Add to what's on this phone</button>
+      <p class="hint" style="margin:0" id="rSay">Keeps everything here and adds the machines, jobs, PMs, readings and pictures from the file.${newOnes.length ? ` ${esc(names(newOnes))} ${newOnes.length === 1 ? 'comes in as its own site' : 'come in as their own sites'}, next to yours.` : ''}</p>
+      <button class="btn btn-block danger" type="button" id="rReplace">Replace everything on this phone</button></div>`}`);
     const useMail = () => { const c = sh.querySelector('#rMail'); return !!(c && c.checked); };
-    sh.querySelector('#rMerge').onclick = () => restore(obj, 'merge', useMail() ? fileMail : curMail);
-    sh.querySelector('#rReplace').onclick = async () => {
+    sh.querySelector('#rMerge').onclick = () => restore(obj, empty ? 'replace' : 'merge', useMail() ? fileMail : curMail, empty);   // nothing here to add to: the file comes back whole, name and settings too
+    if (sh.querySelector('#rReplace')) sh.querySelector('#rReplace').onclick = async () => {
       const mail = useMail() ? fileMail : curMail;
       UI.close();
       const ok = await UI.confirm('Replace everything?', 'Everything now on this phone is removed and swapped for the backup. This can\'t be undone.', 'Replace');
@@ -459,13 +469,25 @@
     Object.keys(inc).forEach(k => { if (typeof inc[k] === 'string' && k.length < 200 && (mode === 'replace' || !cur[k])) cur[k] = inc[k].slice(0, 5000); });
     try { localStorage.setItem(NOTES_KEY, JSON.stringify(cur)); } catch (er) {}
   }
-  async function restore(obj, mode, mail) {
-    try { S.importJSON(obj, mode); } catch (er) { UI.close(); UI.toast(er.message || 'Could not restore that file'); return; }
+  async function restore(obj, mode, mail, empty, bringBack) {
+    const d = obj.schema === 'ace-reliability/1' ? obj.data : obj;
+    const mine = Object.assign({}, S.settings());
+    try { S.importJSON(obj, mode, { bringBack: !!bringBack }); } catch (er) { UI.close(); UI.toast(er.message || 'Could not restore that file'); return; }
+    if (S.saveError) { UI.close(); fill(); UI.toast('This phone is out of space, so the backup was not saved here. Free up space and try again.', 8000); return; }
+    const did = S.lastImport || {}, left = did.left || {}, cur = isObj(d.current) && d.current.site;
+    if (empty && cur) { const id = (did.moved && did.moved[cur]) || cur; if (S.site(id)) S.setCurrentSite(id); }
+    if (empty) { const keep = {}; ['who', 'lang', 'company', 'phone'].forEach(k => { if (mine[k] && !S.settings()[k]) keep[k] = mine[k]; }); if (Object.keys(keep).length) S.setSettings(keep); }
     if (mail && S.settings().mail !== mail) S.setSettings({ mail });
     restoreNotes(obj, mode);
     UI.close(); fill();
-    const n = await restoreFiles(obj, mode);
-    UI.toast((mode === 'replace' ? 'Backup restored' : 'Backup added') + (n ? `, with ${n} ${n === 1 ? 'picture' : 'pictures'}` : ''));
+    const n = await restoreFiles(obj, mode), pics = n ? `, with ${n} ${n === 1 ? 'picture' : 'pictures'}` : '';
+    if (mode === 'merge' && !bringBack && left.total) {   // deleted here after that backup was made: they stay deleted unless the person wants them
+      const one = left.total === 1, sh = UI.sheet('Backup added' + pics, `<p id="rLeft">${esc(leftText(left))} in this file ${one ? 'was' : 'were'} deleted on this phone, so ${one ? 'it stays' : 'they stay'} deleted.</p>
+        <div class="stack"><button class="btn btn-primary btn-block" type="button" data-close>Leave ${one ? 'it' : 'them'} deleted</button><button class="btn btn-block" type="button" id="rBack">Bring ${one ? 'it' : 'them'} back</button></div>`);
+      sh.querySelector('#rBack').onclick = () => restore(obj, 'merge', '', false, true); return;
+    }
+    UI.toast(bringBack ? 'They are back' : (mode === 'replace' ? 'Backup restored' : 'Backup added') + pics);
+    if ((empty || mode === 'replace') && S.allMachines().length) { const k = S.allMachines().length; UI.sheet('Your plant is back', `<p>${esc(S.siteLabel(S.currentSite()))}, ${k} ${k === 1 ? 'machine' : 'machines'} on this phone${pics}.</p><a class="btn btn-primary btn-block" href="../">See the plant</a>`); }
   }
 
   // ---------- erase ----------
@@ -480,7 +502,7 @@
     });
   }
   async function eraseAll() {
-    if (!await UI.confirm('Erase all data?', 'Every site, machine, reading and picture on this phone will be removed.', 'Erase')) return false;
+    if (!await UI.confirm('Erase all data?', 'Every site, machine, job, PM, reading and picture on this phone will be removed.', 'Erase')) return false;
     if (!await UI.confirm('Are you sure?', 'This is your last chance. Without a backup file there is no way to get it back.', 'Yes, erase everything')) return false;
     try {
       const ls = window.localStorage, keys = [];
@@ -499,7 +521,7 @@
   function showUsage() {
     try {
       if (!navigator.storage || !navigator.storage.estimate) return;
-      navigator.storage.estimate().then(e => { if (e && e.usage > 0) { const el = $('bkMeta'); if (el && !/storage/.test(el.textContent)) el.textContent += ` Ace uses about ${mb(e.usage)} of phone storage.`; } }).catch(() => {});
+      navigator.storage.estimate().then(e => { if (e && e.usage > 0) { const el = $('bkMeta'); if (el && !/storage/.test(el.textContent)) el.textContent += ` Ace uses about ${mb(e.usage)} of storage.`; } }).catch(() => {});
     } catch (er) {}
   }
 
@@ -518,6 +540,10 @@
     document.querySelectorAll('[data-os]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     $('ios').hidden = b.dataset.os !== 'ios'; $('android').hidden = b.dataset.os !== 'android';
   });
+  // Photos go into the backup unless someone says no. The size shows right away.
+  if (blobKeys(S.get()).some(k => !k.startsWith('map:'))) { $('withPhotos').checked = true; $('withPhotos').dispatchEvent(new Event('change')); }
+  // "Bring in a backup" lands here: go straight to the backup card.
+  if (/^#?(backup|restore)$/.test(location.hash) || (!S.allMachines().length && /[?&]restore/.test(location.search))) setTimeout(() => { const c = $('backup'); if (c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }, 60);
   if (/android/i.test(navigator.userAgent)) document.querySelector('[data-os="android"]').click();
 
   window.AceSettings = { fill, eraseAll, blobKeys, collectFiles, restoreFiles };

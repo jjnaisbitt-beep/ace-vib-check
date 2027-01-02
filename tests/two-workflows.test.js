@@ -36,10 +36,13 @@ const CASES = [
 const WHY = { 'sensor-phone-mic': 'mic', 'sensor-mismatch': 'mismatch', 'signal-weak': 'quiet', 'signal-strong': 'clip', phone: 'mic', other: 'mic' };
 const say = r => r.asked || /^asks/.test(r.word) ? { said: 'asks' } : r.stopped ? { said: WHY[r.stopped] || r.stopped } : r.ungraded ? { said: r.ungraded } : { said: r.word, v: r.overall };
 
+test('both pages stop a cut-off or silent recording by the same live view', () => {
+  for (const f of ['app/vibration/index.html', 'app/route/route.js']) assert.ok(/onBad:\s*anyway/.test(fs.readFileSync(path.join(L.ROOT, f), 'utf8')), f);
+});
 // CASES=1-5 runs only those, so a slow set can be split.
 const part = process.env.CASES ? process.env.CASES.split('-').map(Number) : [1, CASES.length];
 for (const [name, chs, o, want] of CASES.slice(part[0] - 1, part[1])) test(name, async () => {
-  const opt = Object.assign({ rpm: 1770 }, o), [v, r] = await Promise.all([L.runVibration(L.ROOT, chs, opt), L.runRoute(L.ROOT, chs, opt)]), a = say(v), b = say(r);
+  const opt = Object.assign({ rpm: 1770, noLiveStop: true }, o), [v, r] = await Promise.all([L.runVibration(L.ROOT, chs, opt), L.runRoute(L.ROOT, chs, opt)]), a = say(v), b = say(r);
   console.log(`      vibration ${a.said} ${a.v == null ? '' : a.v} | route ${b.said} ${b.v == null ? '' : b.v}`);
   assert.equal(a.said, b.said, `vibration "${a.said}", route "${b.said}"`);
   if (want === 'graded') { assert.ok(a.v > 0 && L.WORD.indexOf(a.said) > 0, a.said); } else assert.equal(a.said, want);

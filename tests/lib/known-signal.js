@@ -80,6 +80,9 @@ async function open(site, page, o) {
     } });
   await new Promise(r => dom.window.document.readyState === 'complete' ? r() : dom.window.addEventListener('load', r));
   await sleep(30);
+  // Both pages stop a recording by the clock after 2 s cut off or silent, in the one live view they share. Sound is fed here faster than
+  // it plays, so whether that stop comes first depends on the computer. o.noLiveStop leaves it out, as Record anyway does.
+  if (o.noLiveStop && dom.window.AceLiveMoment) { const M = dom.window.AceLiveMoment, c = M.create; M.create = (h, q) => c.call(M, h, Object.assign({}, q, { onBad: null })); }
   const w = dom.window; return { w, st, errors, $: id => w.document.getElementById(id), store: () => JSON.parse(w.localStorage.getItem('ace-reliability-v1')), close: () => {} }   /* closing a page with work still queued throws; scripts exit at the end instead */;
 }
 // The page throws away the first half second, so put that much in front.
